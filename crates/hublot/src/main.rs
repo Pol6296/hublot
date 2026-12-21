@@ -3,8 +3,15 @@
 
 mod app;
 mod capture;
+mod chrome;
 mod demo;
+mod editor;
+mod palette;
+mod sidebar;
+mod sysmon;
+mod tabs;
 mod theme;
+mod toast;
 mod tools_ui;
 mod vault_ui;
 

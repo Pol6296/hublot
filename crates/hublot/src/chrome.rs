@@ -1,0 +1,238 @@
+//! Barre du haut, barre d'état (poste + coffre) et raccourcis clavier.
+use eframe::egui::{self, Align2, CornerRadius, FontId, Key, Modifiers, RichText, Sense, Stroke};
+use hublot_core::Protocol;
+
+use crate::app::{HublotApp, Tab};
+use crate::palette::PaletteState;
+use crate::sysmon::{fmt_bytes, fmt_rate};
+use crate::theme::{self, ic, Palette};
+use crate::vault_ui::{Mode, VaultDialog};
+
+impl HublotApp {
+    pub fn top_bar(&mut self, ui: &mut egui::Ui) {
+        let p = theme::palette(ui.ctx());
+        let logo = self.logo_texture(ui.ctx());
+        egui::Panel::top("top")
+            .frame(egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(12, 8)).stroke(Stroke::new(1.0, p.border)))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.add(egui::Image::new(&logo).fit_to_exact_size(egui::vec2(24.0, 24.0)));
+                    ui.label(RichText::new("Hublot").size(17.0).family(theme::semibold()));
+                    ui.add_space(18.0);
+
+                    // Champ de recherche factice : ouvre la palette.
+                    let w = (ui.available_width() - 260.0).clamp(220.0, 520.0);
+                    let (rect, r) = ui.allocate_exact_size(egui::vec2(w, 30.0), Sense::click());
+                    let painter = ui.painter();
+                    painter.rect(rect, CornerRadius::same(7), p.bg, Stroke::new(1.0, if r.hovered() { p.accent } else { p.border }), egui::StrokeKind::Inside);
+                    painter.text(egui::pos2(rect.left() + 12.0, rect.center().y), Align2::LEFT_CENTER, ic::SEARCH, FontId::new(12.0, egui::FontFamily::Name("icons".into())), p.muted);
+                    painter.text(egui::pos2(rect.left() + 34.0, rect.center().y), Align2::LEFT_CENTER, "Rechercher ou lancer…", FontId::proportional(13.5), p.muted);
+                    painter.text(egui::pos2(rect.right() - 12.0, rect.center().y), Align2::RIGHT_CENTER, "Ctrl K", FontId::monospace(11.5), p.muted);
+                    if r.on_hover_cursor(egui::CursorIcon::Text).clicked() {
+                        self.palette = Some(PaletteState::default());
+                    }
+
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.menu_button(theme::icon(ic::MENU, 14.0), |ui| {
+                            if ui.button("Importer des connexions…").clicked() {
+                                ui.close();
+                                self.start_import();
+                            }
+                            if ui.button("Exporter le carnet (JSON)…").clicked() {
+                                ui.close();
+                                self.export_json();
+                            }
+                            ui.separator();
+                            if self.vault.is_some() && ui.button("Changer le mot de passe maître…").clicked() {
+                                ui.close();
+                                self.vault_dialog = Some(VaultDialog::new(Mode::ChangeMaster));
+                            }
+                            if ui.button("Réglages").clicked() {
+                                ui.close();
+                                self.open_tab(Tab::Settings);
+                            }
+                        });
+                        let (lock_glyph, lock_tip) = match (&self.vault, self.vault_exists()) {
+                            (Some(_), _) => (ic::UNLOCK, "Coffre ouvert : cliquer pour verrouiller (Ctrl+L)"),
+                            (None, true) => (ic::LOCK, "Coffre verrouillé : cliquer pour l'ouvrir"),
+                            (None, false) => (ic::LOCK, "Créer le coffre chiffré"),
+                        };
+                        if theme::ghost_icon(ui, lock_glyph, lock_tip).clicked() {
+                            if self.vault.is_some() {
+                                self.lock();
+                            } else {
+                                self.ask_vault();
+                            }
+                        }
+                        let dark = ui.ctx().theme() == egui::Theme::Dark;
+                        if theme::ghost_icon(ui, if dark { ic::SUN } else { ic::MOON }, if dark { "Thème clair" } else { "Thème sombre" }).clicked() {
+                            let ctx = ui.ctx().clone();
+                            self.toggle_theme(&ctx);
+                        }
+                        if theme::ghost_icon(ui, ic::NETWORK, "Outils réseau").clicked() {
+                            self.open_tab(Tab::Tools);
+                        }
+                        ui.menu_button(RichText::new("+  Nouvelle").strong(), |ui| {
+                            for proto in Protocol::ALL {
+                                if ui.button(format!("{}  {}", proto.label(), match proto {
+                                    Protocol::Rdp => "Bureau à distance",
+                                    Protocol::Ssh => "Terminal sécurisé",
+                                    Protocol::Vnc => "Écran partagé",
+                                    Protocol::Web => "Interface web",
+                                    Protocol::PowerShell => "Session à distance",
+                                })).clicked() {
+                                    ui.close();
+                                    self.new_entry(proto, None);
+                                }
+                            }
+                        });
+                    });
+                });
+            });
+    }
+
+    pub fn status_bar(&mut self, ui: &mut egui::Ui) {
+        let p = theme::palette(ui.ctx());
+        let snap = self.sysmon.latest();
+        egui::Panel::bottom("status")
+            .frame(egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(12, 5)).stroke(Stroke::new(1.0, p.border)))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    let small = |t: String| RichText::new(t).size(12.0).color(p.muted);
+                    ui.label(small(format!("{} connexions", self.db.entries.len())));
+                    sep(ui, &p);
+                    let (glyph, text, color) = match &self.vault {
+                        Some(v) => (ic::UNLOCK, format!("Coffre ouvert · {} mot(s) de passe", v.len()), p.ok),
+                        None if self.vault_exists() => (ic::LOCK, "Coffre verrouillé".to_string(), p.muted),
+                        None => (ic::LOCK, "Pas de coffre".to_string(), p.muted),
+                    };
+                    let r = ui.add(egui::Label::new(theme::icon(glyph, 11.0).color(color)).sense(Sense::click()))
+                        | ui.add(egui::Label::new(RichText::new(text).size(12.0).color(color)).sense(Sense::click()));
+                    if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && self.vault.is_none() {
+                        self.ask_vault();
+                    }
+                    if self.demo {
+                        sep(ui, &p);
+                        ui.label(RichText::new("Mode démo").size(12.0).color(p.warn));
+                    }
+
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let Some(s) = snap else {
+                            ui.label(small("Mesure du poste…".into()));
+                            return;
+                        };
+                        // Ordre inversé (droite → gauche) : réseau, disque, RAM, CPU.
+                        metric(ui, &p, ic::UP, fmt_rate(s.net_tx_bps), "Envoi réseau", None);
+                        metric(ui, &p, ic::DOWN, fmt_rate(s.net_rx_bps), "Réception réseau", None);
+                        sep(ui, &p);
+                        let disk_ratio = if s.disk_total > 0 { 1.0 - s.disk_free as f32 / s.disk_total as f32 } else { 0.0 };
+                        metric(ui, &p, ic::DISK, format!("{} libres", fmt_bytes(s.disk_free)), "Disque système", Some(disk_ratio));
+                        sep(ui, &p);
+                        let ram_ratio = if s.ram_total > 0 { s.ram_used as f32 / s.ram_total as f32 } else { 0.0 };
+                        metric(ui, &p, ic::RAM, format!("{} / {}", fmt_bytes(s.ram_used), fmt_bytes(s.ram_total)), "Mémoire vive", Some(ram_ratio));
+                        sep(ui, &p);
+                        let temp = match s.temp_c {
+                            Some(t) => format!(" · {t:.0} °C"),
+                            None => " · — °C".into(),
+                        };
+                        let r = metric(ui, &p, ic::CPU, format!("{:.0} %{temp}", s.cpu), "Processeur", Some(s.cpu / 100.0));
+                        if s.temp_c.is_none() {
+                            r.on_hover_text("Windows ne fournit pas la température du processeur sans droits administrateur.");
+                        }
+                    });
+                });
+            });
+    }
+
+    pub fn shortcuts(&mut self, ctx: &egui::Context) {
+        let typing = ctx.memory(|m| m.focused().is_some());
+        let modal = self.palette.is_some() || self.vault_dialog.is_some() || self.confirm_delete.is_some() || self.folder_rename.is_some();
+        let pressed = |m: Modifiers, k: Key| ctx.input_mut(|i| i.consume_key(m, k));
+
+        let dialog = self.vault_dialog.is_some() || self.confirm_delete.is_some() || self.folder_rename.is_some();
+        if !dialog && (pressed(Modifiers::CTRL, Key::K) || pressed(Modifiers::CTRL, Key::P)) {
+            self.palette = if self.palette.is_some() { None } else { Some(PaletteState::default()) };
+            return;
+        }
+        if modal {
+            return;
+        }
+        // Raccourcis sûrs même pendant la saisie.
+        if pressed(Modifiers::CTRL, Key::F) {
+            self.focus_filter = true;
+        }
+        if pressed(Modifiers::CTRL, Key::L) {
+            self.lock();
+        }
+        if typing {
+            return;
+        }
+        if pressed(Modifiers::CTRL, Key::N) {
+            self.new_entry(Protocol::Rdp, None);
+        }
+        // Ctrl+W ne ferme pas un éditeur : on ne jette pas une saisie en cours.
+        let editing = matches!(self.tabs.get(self.active), Some(Tab::Editor(_)));
+        if pressed(Modifiers::CTRL, Key::W) && !self.tabs.is_empty() && !editing {
+            self.close_tab(self.active);
+        }
+        if pressed(Modifiers::CTRL, Key::Tab) && !self.tabs.is_empty() {
+            self.active = (self.active + 1) % self.tabs.len();
+        }
+        if pressed(Modifiers::CTRL, Key::Comma) {
+            self.open_tab(Tab::Settings);
+        }
+        let Some(id) = self.selected.filter(|id| self.db.get(*id).is_some()) else { return };
+        if pressed(Modifiers::CTRL, Key::E) {
+            self.edit(id);
+        }
+        if pressed(Modifiers::CTRL, Key::D) {
+            self.duplicate(id);
+        }
+        if self.renaming.is_some() {
+            return;
+        }
+        if pressed(Modifiers::NONE, Key::Enter) {
+            self.connect(id);
+        }
+        if pressed(Modifiers::NONE, Key::F2) {
+            self.renaming = self.db.get(id).map(|e| (id, e.name.clone()));
+        }
+        if pressed(Modifiers::NONE, Key::Delete) {
+            self.confirm_delete = Some(id);
+        }
+    }
+
+    /// Import : JSON pour l'instant ; l'écran d'import RDM arrive avec la PR suivante.
+    pub fn start_import(&mut self) {
+        self.import_json();
+    }
+}
+
+fn sep(ui: &mut egui::Ui, p: &Palette) {
+    ui.label(RichText::new("│").size(12.0).color(p.border));
+}
+
+/// Indicateur de la barre d'état, avec une jauge fine quand c'est un taux.
+fn metric(ui: &mut egui::Ui, p: &Palette, glyph: &str, text: String, tip: &str, ratio: Option<f32>) -> egui::Response {
+    let color = match ratio {
+        Some(r) if r >= 0.9 => p.danger,
+        Some(r) if r >= 0.75 => p.warn,
+        _ => p.muted,
+    };
+    let r = ui
+        .horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            if let Some(r) = ratio {
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(26.0, 4.0), Sense::hover());
+                ui.painter().rect_filled(rect, CornerRadius::same(2), p.border);
+                let fill = egui::Rect::from_min_size(rect.min, egui::vec2(rect.width() * r.clamp(0.0, 1.0), rect.height()));
+                ui.painter().rect_filled(fill, CornerRadius::same(2), if color == p.muted { p.ok } else { color });
+            }
+            ui.label(RichText::new(text).size(12.0).color(if color == p.muted { p.text } else { color }));
+            ui.label(theme::icon(glyph, 11.0).color(p.muted));
+        })
+        .response;
+    r.on_hover_text(tip)
+}
+

@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -9,6 +9,25 @@ use uuid::Uuid;
 use crate::model::Entry;
 
 pub const DB_VERSION: u32 = 1;
+
+/// Normalise un chemin de dossier : `\` → `/`, segments vides et espaces
+/// en bord retirés. `""` = racine.
+pub fn normalize_folder(folder: &str) -> String {
+    folder
+        .replace('\\', "/")
+        .split('/')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
 
 /// Mode portable : les données vivent à côté de `hublot.exe`, pour que le
 /// dossier puisse être copié tel quel (clé USB, autre poste).
@@ -36,6 +55,8 @@ pub struct Settings {
     /// Chemin du client VNC (RealVNC, TightVNC, UltraVNC...).
     pub vnc_viewer: String,
     pub theme: ThemeChoice,
+    /// Chemins des outils externes, indexés par `ExtTool::key()`.
+    pub tool_paths: BTreeMap<String, String>,
 }
 
 impl Default for Settings {
@@ -44,6 +65,7 @@ impl Default for Settings {
             use_windows_terminal: true,
             vnc_viewer: String::new(),
             theme: ThemeChoice::System,
+            tool_paths: BTreeMap::new(),
         }
     }
 }
@@ -115,6 +137,94 @@ impl Database {
     /// Tous les dossiers utilisés, triés.
     pub fn folders(&self) -> BTreeSet<String> {
         self.entries.iter().map(|e| e.folder.clone()).collect()
+    }
+
+    /// Les `n` entrées ouvertes le plus récemment, la plus récente d'abord.
+    pub fn recent(&self, n: usize) -> Vec<&Entry> {
+        let mut v: Vec<&Entry> = self.entries.iter().filter(|e| e.last_used.is_some()).collect();
+        v.sort_by_key(|e| std::cmp::Reverse(e.last_used));
+        v.truncate(n);
+        v
+    }
+
+    /// Marque l'entrée comme ouverte maintenant.
+    pub fn touch(&mut self, id: Uuid) {
+        if let Some(e) = self.get_mut(id) {
+            e.last_used = Some(now_secs());
+        }
+    }
+
+    pub fn get_mut(&mut self, id: Uuid) -> Option<&mut Entry> {
+        self.entries.iter_mut().find(|e| e.id == id)
+    }
+
+    /// Déplace l'entrée dans `folder` (normalisé) ; `false` si l'id est inconnu.
+    pub fn move_to_folder(&mut self, id: Uuid, folder: &str) -> bool {
+        match self.get_mut(id) {
+            Some(e) => {
+                e.folder = normalize_folder(folder);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Renomme l'entrée ; `false` si le nom est vide ou l'id inconnu.
+    pub fn rename(&mut self, id: Uuid, name: &str) -> bool {
+        let name = name.trim();
+        if name.is_empty() {
+            return false;
+        }
+        match self.get_mut(id) {
+            Some(e) => {
+                e.name = name.to_string();
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Renomme un dossier et ses sous-dossiers ; renvoie le nombre d'entrées modifiées.
+    pub fn rename_folder(&mut self, from: &str, to: &str) -> usize {
+        let from = normalize_folder(from);
+        let to = normalize_folder(to);
+        if from.is_empty() {
+            return 0;
+        }
+        let prefix = format!("{from}/");
+        let mut n = 0;
+        for e in &mut self.entries {
+            let rest = if e.folder == from {
+                ""
+            } else if let Some(rest) = e.folder.strip_prefix(&prefix) {
+                rest
+            } else {
+                continue;
+            };
+            e.folder = normalize_folder(&format!("{to}/{rest}"));
+            n += 1;
+        }
+        n
+    }
+
+    /// Tous les chemins de dossiers, parents intermédiaires compris, triés sans casse.
+    pub fn folder_tree(&self) -> Vec<String> {
+        let mut set = BTreeSet::new();
+        for e in &self.entries {
+            let mut path = String::new();
+            for seg in e.folder.split('/').filter(|s| !s.is_empty()) {
+                if !path.is_empty() {
+                    path.push('/');
+                }
+                path.push_str(seg);
+                set.insert(path.clone());
+            }
+        }
+        let mut v: Vec<String> = set.into_iter().collect();
+        // Tri segment par segment : un enfant suit toujours son parent
+        // (« Clients/Acme » avant « Clients 2024 »).
+        v.sort_by_cached_key(|s| s.split('/').map(str::to_lowercase).collect::<Vec<_>>());
+        v
     }
 
     /// Exporte les entrées (sans mots de passe) dans un fichier JSON.
@@ -191,5 +301,99 @@ mod tests {
         assert_eq!(db.import(&path).unwrap(), 1);
         assert_eq!(db.entries.len(), 2);
         assert_ne!(db.entries[1].id, original);
+    }
+
+    fn db_with(names: &[&str]) -> Database {
+        let mut db = Database::default();
+        for n in names {
+            db.upsert(Entry::new(*n, Protocol::Ssh));
+        }
+        db
+    }
+
+    #[test]
+    fn recent_orders_by_last_used() {
+        let mut db = db_with(&["a", "b", "c", "d"]);
+        db.entries[0].last_used = Some(100);
+        db.entries[1].last_used = Some(300);
+        db.entries[3].last_used = Some(200);
+        let names: Vec<_> = db.recent(10).iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["b", "d", "a"]);
+        assert_eq!(db.recent(1)[0].name, "b");
+        assert!(db.recent(0).is_empty());
+        let c = db.entries[2].id;
+        db.touch(c);
+        assert_eq!(db.recent(1)[0].name, "c");
+        assert!(db.entries[2].last_used.unwrap() > 1_700_000_000);
+    }
+
+    #[test]
+    fn move_to_folder_roundtrip() {
+        let mut db = db_with(&["a", "b"]);
+        let id = db.entries[0].id;
+        assert!(db.move_to_folder(id, "  Clients\\École\\ "));
+        assert_eq!(db.get(id).unwrap().folder, "Clients/École");
+        assert!(db.move_to_folder(id, "/A//B/"));
+        assert_eq!(db.get(id).unwrap().folder, "A/B");
+        assert!(db.move_to_folder(id, "A/B"));
+        assert_eq!(db.get(id).unwrap().folder, "A/B");
+        assert!(db.move_to_folder(id, ""));
+        assert_eq!(db.get(id).unwrap().folder, "");
+        assert_eq!(db.entries.len(), 2);
+        assert_eq!(db.get(id).unwrap().name, "a");
+        assert!(!db.move_to_folder(Uuid::new_v4(), "X"));
+        assert_eq!(db.entries.len(), 2);
+    }
+
+    #[test]
+    fn rename_trims_and_rejects_empty() {
+        let mut db = db_with(&["a"]);
+        let id = db.entries[0].id;
+        assert!(db.rename(id, "  srv-01  "));
+        assert_eq!(db.get(id).unwrap().name, "srv-01");
+        assert!(!db.rename(id, "   "));
+        assert_eq!(db.get(id).unwrap().name, "srv-01");
+        assert!(!db.rename(Uuid::new_v4(), "x"));
+    }
+
+    #[test]
+    fn rename_folder_moves_subfolders() {
+        let mut db = db_with(&["a", "b", "c", "d"]);
+        db.entries[0].folder = "Clients".into();
+        db.entries[1].folder = "Clients/Acme".into();
+        db.entries[2].folder = "ClientsOld".into();
+        db.entries[3].folder = "Autres".into();
+        assert_eq!(db.rename_folder("Clients", "Partenaires\\"), 2);
+        let f: Vec<_> = db.entries.iter().map(|e| e.folder.as_str()).collect();
+        assert_eq!(f, ["Partenaires", "Partenaires/Acme", "ClientsOld", "Autres"]);
+        assert_eq!(db.rename_folder("Nope", "X"), 0);
+        assert_eq!(db.rename_folder("", "X"), 0);
+    }
+
+    #[test]
+    fn folder_tree_includes_parents() {
+        let mut db = db_with(&["a", "b", "c"]);
+        db.entries[0].folder = "b/C/d".into();
+        db.entries[1].folder = "A".into();
+        let tree = db.folder_tree();
+        assert_eq!(tree, ["A", "b", "b/C", "b/C/d"]);
+        assert!(Database::default().folder_tree().is_empty());
+    }
+
+    #[test]
+    fn folder_tree_keeps_children_under_their_parent() {
+        let mut db = db_with(&["a", "b", "c"]);
+        db.entries[0].folder = "Clients/Acme".into();
+        db.entries[1].folder = "Clients 2024".into();
+        db.entries[2].folder = "Clients-old".into();
+        assert_eq!(db.folder_tree(), ["Clients", "Clients/Acme", "Clients 2024", "Clients-old"]);
+    }
+
+    #[test]
+    fn old_json_without_last_used_loads() {
+        let raw = r#"{"version":1,"entries":[{"id":"6f9619ff-8b86-4d01-b42d-00cf4fc964ff","name":"srv","protocol":"Rdp","host":"h","port":3389}]}"#;
+        let db: Database = serde_json::from_str(raw).unwrap();
+        assert_eq!(db.entries[0].last_used, None);
+        assert!(db.settings.tool_paths.is_empty());
     }
 }

@@ -75,6 +75,9 @@ pub struct Entry {
     pub favorite: bool,
     #[serde(default)]
     pub rdp: RdpOptions,
+    /// Dernière ouverture (secondes depuis l'epoch Unix).
+    #[serde(default)]
+    pub last_used: Option<u64>,
 }
 
 impl Entry {
@@ -95,6 +98,7 @@ impl Entry {
                 redirect_clipboard: true,
                 ..Default::default()
             },
+            last_used: None,
         }
     }
 
@@ -103,6 +107,7 @@ impl Entry {
         Self {
             id: Uuid::new_v4(),
             name: format!("{} (copie)", self.name),
+            last_used: None,
             ..self.clone()
         }
     }
@@ -114,6 +119,19 @@ impl Entry {
         } else {
             format!("{}\\{}", self.domain, self.username)
         }
+    }
+
+    /// Texte indexé par la recherche floue : nom, hôte, dossier, utilisateur, tags.
+    pub fn search_key(&self) -> String {
+        let mut parts = vec![
+            self.name.as_str(),
+            self.host.as_str(),
+            self.folder.as_str(),
+            self.username.as_str(),
+        ];
+        parts.extend(self.tags.iter().map(String::as_str));
+        parts.retain(|p| !p.is_empty());
+        parts.join(" ")
     }
 
     /// Recherche insensible à la casse sur nom, hôte, dossier, utilisateur et tags.
@@ -166,5 +184,22 @@ mod tests {
         let d = e.duplicate();
         assert_ne!(e.id, d.id);
         assert_eq!(d.name, "a (copie)");
+    }
+
+    #[test]
+    fn duplicate_resets_last_used() {
+        let mut e = Entry::new("a", Protocol::Rdp);
+        e.last_used = Some(42);
+        assert_eq!(e.duplicate().last_used, None);
+    }
+
+    #[test]
+    fn search_key_starts_with_name() {
+        let mut e = Entry::new("Serveur AD", Protocol::Rdp);
+        e.host = "dc01".into();
+        e.folder = "Clients/Acme".into();
+        e.username = "admin".into();
+        e.tags = vec!["prod".into(), "ad".into()];
+        assert_eq!(e.search_key(), "Serveur AD dc01 Clients/Acme admin prod ad");
     }
 }

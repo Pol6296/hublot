@@ -1,4 +1,4 @@
-//! Fenêtre « Outils » : les opérations réseau tournent dans un thread
+//! Onglet « Outils réseau » : les opérations réseau tournent dans un thread
 //! pour ne jamais bloquer l'interface.
 
 use std::net::Ipv4Addr;
@@ -36,7 +36,7 @@ fn run(ctx: &egui::Context, job: &Job, f: impl FnOnce() -> String + Send + 'stat
 fn show_job(ui: &mut egui::Ui, job: &Job) {
     if let Some(out) = job.lock().unwrap().as_ref() {
         ui.separator();
-        egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+        egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
             ui.monospace(out);
         });
     }
@@ -73,39 +73,42 @@ impl Default for ToolsState {
 }
 
 impl ToolsState {
-    pub fn window(&mut self, ctx: &egui::Context, open: &mut bool) {
-        egui::Window::new("Outils")
-            .open(open)
-            .default_width(520.0)
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    for (t, label) in [
-                        (Tab::Ping, "Ping"),
-                        (Tab::Ports, "Ports"),
-                        (Tab::Dns, "DNS"),
-                        (Tab::Wol, "Wake-on-LAN"),
-                        (Tab::Subnet, "Sous-réseau"),
-                        (Tab::Password, "Mot de passe"),
-                    ] {
-                        if ui.selectable_value(&mut self.tab, t, label).clicked() {
-                            *self.job.lock().unwrap() = None;
-                            self.note.clear();
-                        }
-                    }
-                });
-                ui.separator();
-                match self.tab {
-                    Tab::Ping => self.ping(ui),
-                    Tab::Ports => self.ports(ui),
-                    Tab::Dns => self.dns(ui),
-                    Tab::Wol => self.wol(ui),
-                    Tab::Subnet => self.subnet(ui),
-                    Tab::Password => self.password(ui),
+    /// Préremplit l'hôte (depuis une fiche) et ouvre l'outil voulu.
+    pub fn prefill_host(&mut self, host: &str) {
+        self.host = host.to_string();
+        self.tab = Tab::Ping;
+        *self.job.lock().unwrap() = None;
+    }
+
+    /// Contenu de l'onglet « Outils réseau ».
+    pub fn ui(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            for (t, label) in [
+                (Tab::Ping, "Ping"),
+                (Tab::Ports, "Ports"),
+                (Tab::Dns, "DNS"),
+                (Tab::Wol, "Wake-on-LAN"),
+                (Tab::Subnet, "Sous-réseau"),
+                (Tab::Password, "Mot de passe"),
+            ] {
+                if ui.selectable_value(&mut self.tab, t, label).clicked() {
+                    *self.job.lock().unwrap() = None;
+                    self.note.clear();
                 }
-                if !self.note.is_empty() {
-                    ui.label(&self.note);
-                }
-            });
+            }
+        });
+        ui.separator();
+        match self.tab {
+            Tab::Ping => self.ping(ui),
+            Tab::Ports => self.ports(ui),
+            Tab::Dns => self.dns(ui),
+            Tab::Wol => self.wol(ui),
+            Tab::Subnet => self.subnet(ui),
+            Tab::Password => self.password(ui),
+        }
+        if !self.note.is_empty() {
+            ui.label(&self.note);
+        }
     }
 
     fn host_field(&mut self, ui: &mut egui::Ui) -> bool {

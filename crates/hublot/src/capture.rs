@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use eframe::egui;
 use hublot_core::ThemeChoice;
@@ -13,6 +14,8 @@ pub struct Args {
     pub demo: bool,
     pub theme: Option<ThemeChoice>,
     pub screenshot: Option<PathBuf>,
+    /// Ouvre la palette avec cette recherche (captures du README).
+    pub palette: Option<String>,
 }
 
 impl Args {
@@ -30,6 +33,7 @@ impl Args {
                     }
                 }
                 "--screenshot" => a.screenshot = it.next().map(PathBuf::from),
+                "--palette" => a.palette = Some(it.next().unwrap_or_default()),
                 _ => {}
             }
         }
@@ -37,25 +41,24 @@ impl Args {
     }
 }
 
-/// Prend une capture de la fenêtre après quelques images, puis ferme l'app.
+/// Prend une capture de la fenêtre après 2,5 s (barre système mesurée), puis ferme l'app.
 pub struct Capture {
     path: PathBuf,
-    frames: u32,
+    started: Instant,
     requested: bool,
     done: Arc<AtomicBool>,
 }
 
 impl Capture {
     pub fn new(path: PathBuf) -> Self {
-        Self { path, frames: 0, requested: false, done: Arc::new(AtomicBool::new(false)) }
+        Self { path, started: Instant::now(), requested: false, done: Arc::new(AtomicBool::new(false)) }
     }
 
     pub fn tick(&mut self, ctx: &egui::Context) {
-        self.frames += 1;
-        ctx.request_repaint();
+        ctx.request_repaint_after(Duration::from_millis(100));
         if self.done.load(Ordering::SeqCst) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-        } else if self.frames >= 12 && !self.requested {
+        } else if self.started.elapsed() >= Duration::from_millis(2500) && !self.requested {
             self.requested = true;
             let path = self.path.clone();
             let done = self.done.clone();

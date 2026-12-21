@@ -1,6 +1,3 @@
-// Les briques non encore branchées servent à la refonte de l'interface (PR 2).
-#![allow(dead_code)]
-
 //! Design system de Hublot : polices, palettes claire/sombre, icônes, espacements.
 //!
 //! Identité : un hublot de navire. Anneau rouille oxydée (accent), vitre bleu
@@ -15,7 +12,6 @@ use eframe::egui::{
 };
 use hublot_core::ThemeChoice;
 
-pub const SPACE_S: f32 = 4.0;
 pub const SPACE_M: f32 = 8.0;
 pub const SPACE_L: f32 = 16.0;
 pub const RADIUS: u8 = 6;
@@ -37,7 +33,6 @@ pub struct Palette {
     pub ok: Color32,
     pub warn: Color32,
     pub danger: Color32,
-    pub glass: Color32,
 }
 
 const fn hex(rgb: u32) -> Color32 {
@@ -59,7 +54,6 @@ pub const DARK: Palette = Palette {
     ok: hex(0x4FB8A3),
     warn: hex(0xE0A84A),
     danger: hex(0xE05A4F),
-    glass: hex(0x16324A),
 };
 
 pub const LIGHT: Palette = Palette {
@@ -77,7 +71,6 @@ pub const LIGHT: Palette = Palette {
     ok: hex(0x2E8B78),
     warn: hex(0xA8711A),
     danger: hex(0xC0392B),
-    glass: hex(0x16324A),
 };
 
 /// Palette du thème effectivement affiché.
@@ -103,7 +96,6 @@ pub mod ic {
     pub const PLAY: &str = "\u{E768}";
     pub const EDIT: &str = "\u{E70F}";
     pub const COPY: &str = "\u{E8C8}";
-    pub const DELETE: &str = "\u{E74D}";
     pub const SUN: &str = "\u{E706}";
     pub const MOON: &str = "\u{E708}";
     pub const GLOBE: &str = "\u{E774}";
@@ -117,7 +109,6 @@ pub mod ic {
     pub const WARNING: &str = "\u{E7BA}";
     pub const INFO: &str = "\u{E946}";
     pub const MENU: &str = "\u{E700}";
-    pub const MORE: &str = "\u{E712}";
     pub const CHEVRON_RIGHT: &str = "\u{E76C}";
     pub const CHEVRON_DOWN: &str = "\u{E70D}";
     pub const CPU: &str = "\u{EEA1}";
