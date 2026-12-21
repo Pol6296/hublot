@@ -1,7 +1,8 @@
 //! Barre latérale : filtre, favoris, récents et arbre des dossiers, avec
 //! glisser-déposer d'une fiche vers un dossier et renommage sur place (F2).
 use eframe::egui::{self, Align2, CornerRadius, FontId, Rect, RichText, Sense, Stroke};
-use hublot_core::{fuzzy, Entry, ExtTool, Protocol};
+use hublot_core::model::tree_cmp;
+use hublot_core::{fuzzy, Entry, EntryStatus, ExtTool, Protocol};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
@@ -60,14 +61,20 @@ fn entry_row(ui: &mut egui::Ui, p: &Palette, e: &Entry, selected: bool, indent: 
             FontId::new(13.0, egui::FontFamily::Name("icons".into())),
             theme::protocol_color(p, e.protocol),
         );
-        let name_galley = painter.layout_no_wrap(e.name.clone(), FontId::proportional(14.0), p.text);
-        let name_w = name_galley.size().x;
-        painter.galley(egui::pos2(x + 22.0, rect.center().y - name_galley.size().y / 2.0), name_galley, p.text);
+        let name_color = theme::entry_color(p, e);
+        let name_galley = painter.layout_no_wrap(e.name.clone(), FontId::proportional(14.0), name_color);
+        let mut end = x + 22.0 + name_galley.size().x;
+        painter.galley(egui::pos2(x + 22.0, rect.center().y - name_galley.size().y / 2.0), name_galley, name_color);
         if e.favorite {
-            painter.text(egui::pos2(x + 28.0 + name_w, rect.center().y), Align2::LEFT_CENTER, ic::STAR_FILLED, FontId::new(10.0, egui::FontFamily::Name("icons".into())), p.warn);
+            let r = painter.text(egui::pos2(end + 6.0, rect.center().y), Align2::LEFT_CENTER, ic::STAR_FILLED, FontId::new(10.0, egui::FontFamily::Name("icons".into())), p.warn);
+            end = r.right();
+        }
+        if let Some(c) = theme::status_color(p, e.status) {
+            painter.circle_filled(egui::pos2(end + 9.0, rect.center().y), 3.5, c);
         }
     }
-    resp.on_hover_text(format!("{} · {}:{}", e.protocol.label(), e.host, e.port))
+    let status = if e.status == EntryStatus::Normal { String::new() } else { format!("\n{}", e.status.label()) };
+    resp.on_hover_text(format!("{} · {}:{}{status}", e.protocol.label(), e.host, e.port))
 }
 
 fn folder_row(ui: &mut egui::Ui, p: &Palette, name: &str, count: usize, open: bool, indent: f32, drop_hover: bool) -> egui::Response {
@@ -245,7 +252,7 @@ impl HublotApp {
                     }
 
                     let mut by_name: Vec<&Entry> = self.db.entries.iter().collect();
-                    by_name.sort_by_key(|e| e.name.to_lowercase());
+                    by_name.sort_by(|a, b| tree_cmp(a, b));
 
                     // Dossiers, dans l'ordre de l'arbre ; un dossier fermé masque ses descendants.
                     let mut hidden_prefix: Option<String> = None;

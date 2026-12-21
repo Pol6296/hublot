@@ -262,6 +262,8 @@ pub(crate) struct Raw {
     pub favorite: bool,
     pub password: Option<String>,
     pub encrypted_password: bool,
+    /// Options RDP lues dans le fichier (RDM XML) ; `None` = options d'une fiche neuve.
+    pub rdp: Option<crate::model::RdpOptions>,
 }
 
 impl Raw {
@@ -295,6 +297,9 @@ impl Raw {
         entry.domain = self.domain.trim().to_string();
         entry.notes = self.notes.trim().to_string();
         entry.favorite = self.favorite;
+        if let (Protocol::Rdp, Some(rdp)) = (protocol, self.rdp) {
+            entry.rdp = rdp;
+        }
         out.items.push(Imported {
             entry,
             password: self.password.filter(|p| !p.is_empty()),

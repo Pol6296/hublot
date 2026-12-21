@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use hublot_core::external::safe_target;
-use hublot_core::{launch, Database, Entry, ExtTool, Protocol, Vault};
+use hublot_core::{launch, CredentialMode, Database, Entry, EntryStatus, ExtTool, Protocol, Vault};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
@@ -27,6 +27,8 @@ pub enum Tab {
     Tools,
     Settings,
     Import(Box<crate::import_ui::ImportState>),
+    MultiPing(Box<crate::netui::MultiPingState>),
+    Scanner(Box<crate::netui::ScannerState>),
 }
 
 impl Tab {
@@ -35,6 +37,7 @@ impl Tab {
             (Tab::Entry(a), Tab::Entry(b)) => a == b,
             (Tab::Editor(a), Tab::Editor(b)) => a.entry.id == b.entry.id,
             (Tab::Tools, Tab::Tools) | (Tab::Settings, Tab::Settings) => true,
+            (Tab::MultiPing(_), Tab::MultiPing(_)) | (Tab::Scanner(_), Tab::Scanner(_)) => true,
             _ => false,
         }
     }
@@ -115,6 +118,12 @@ impl HublotApp {
             app.open_tab(Tab::Settings);
             app.bench.reveal = true;
             app.bench.start(ctx, hublot_core::bench::Sizes::QUICK);
+        }
+        if args.multiping {
+            app.open_multiping();
+        }
+        if args.scanner {
+            app.open_scanner();
         }
         if let Some(q) = args.palette {
             app.palette = Some(crate::palette::PaletteState { query: q, sel: 0 });
@@ -249,6 +258,16 @@ impl HublotApp {
 
     pub fn connect(&mut self, id: Uuid) {
         let Some(entry) = self.db.get(id).cloned() else { return };
+        if entry.status == EntryStatus::Locked {
+            let why = if entry.status_message.trim().is_empty() { String::new() } else { format!(" : {}", entry.status_message.trim()) };
+            self.toasts.error(format!("{} est verrouillée{why}", entry.name));
+            return;
+        }
+        if entry.is_expired(&hublot_core::model::today()) {
+            let date = entry.expires.clone().unwrap_or_default();
+            let why = if entry.expire_message.trim().is_empty() { String::new() } else { format!(" — {}", entry.expire_message.trim()) };
+            self.toasts.warn(format!("{} a expiré le {date}{why}", entry.name));
+        }
         if self.demo {
             self.toasts.info(format!("Démo : connexion à {} simulée", entry.name));
             return;
@@ -257,19 +276,32 @@ impl HublotApp {
             self.toasts.error(format!("{} : hôte ou utilisateur contenant des caractères interdits", entry.name));
             return;
         }
-        if self.vault.is_none() && Vault::exists(&self.vault_path) {
+        let wants_password = entry.credentials == CredentialMode::Stored;
+        if wants_password && self.vault.is_none() && Vault::exists(&self.vault_path) {
             self.pending_connect = Some(id);
             self.ask_vault();
             return;
         }
-        let password: Option<Zeroizing<String>> =
-            self.vault.as_ref().and_then(|v| v.get(id)).map(|p| Zeroizing::new(p.to_string()));
+        let password: Option<Zeroizing<String>> = self
+            .vault
+            .as_ref()
+            .filter(|_| wants_password)
+            .and_then(|v| v.get(id))
+            .map(|p| Zeroizing::new(p.to_string()));
         let settings = self.db.settings.clone();
         let tx = self.launch_tx.clone();
         std::thread::spawn(move || {
             let result = launch::launch(&entry, &settings, password.as_deref().map(|s| s.as_str()))
                 .map_err(|e| format!("{e:#}"));
-            let _ = tx.send(Launched { name: entry.name, result });
+            let (result, child) = match result {
+                Ok(child) => (Ok(()), child),
+                Err(e) => (Err(e), None),
+            };
+            let _ = tx.send(Launched { name: entry.name.clone(), result });
+            // Agitateur de souris : tourne dans ce thread tant que mstsc vit.
+            if let (Some(child), true) = (child, entry.rdp.jiggler) {
+                crate::jiggler::run(child, entry.rdp.jiggler_interval());
+            }
         });
         self.db.touch(id);
         self.save();

@@ -88,5 +88,31 @@
       <ID>00000000-0000-4000-8000-000000000010</ID>
       <Name>Compte de service</Name>
     </Connection>
+    <Connection>
+      <ConnectionType>RDPConfigured</ConnectionType>
+      <Group>Labo</Group>
+      <ID>00000000-0000-4000-8000-000000000011</ID>
+      <Name>Serveur RemoteApp</Name>
+      <Url>srv-app.exemple.lan</Url>
+      <Description>Applications métier</Description>
+      <RDP>
+        <DesktopWidth>1920</DesktopWidth>
+        <DesktopHeight>1080</DesktopHeight>
+        <ScreenColor>C24Bits</ScreenColor>
+        <SoundHook>LeaveAtRemoteComputer</SoundHook>
+        <KeyboardHook>InFullScreenMode</KeyboardHook>
+        <UsesClipboard>false</UsesClipboard>
+        <UsesPrinters>true</UsesPrinters>
+        <UsesSerialPorts>false</UsesSerialPorts>
+        <UsesSmartDevices>true</UsesSmartDevices>
+        <UsesHardDrives>true</UsesHardDrives>
+        <DisableWallpaper>true</DisableWallpaper>
+        <AlternateShell>C:\outils\menu.exe</AlternateShell>
+        <ShellWorkingDirectory>C:\outils</ShellWorkingDirectory>
+        <RemoteApplicationProgram>||gestion</RemoteApplicationProgram>
+        <RemoteApplicationCmdLine>/lecture</RemoteApplicationCmdLine>
+        <GatewayHostname>gw.exemple.lan</GatewayHostname>
+      </RDP>
+    </Connection>
   </Connections>
 </RDMExport>
