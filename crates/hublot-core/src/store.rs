@@ -17,6 +17,16 @@ pub fn portable_dir() -> Result<PathBuf> {
     Ok(exe.parent().context("dossier de l'exécutable introuvable")?.to_path_buf())
 }
 
+/// Thème de l'interface.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ThemeChoice {
+    /// Suit le thème clair/sombre de Windows.
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
 /// Réglages globaux de l'application.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -25,6 +35,7 @@ pub struct Settings {
     pub use_windows_terminal: bool,
     /// Chemin du client VNC (RealVNC, TightVNC, UltraVNC...).
     pub vnc_viewer: String,
+    pub theme: ThemeChoice,
 }
 
 impl Default for Settings {
@@ -32,6 +43,7 @@ impl Default for Settings {
         Self {
             use_windows_terminal: true,
             vnc_viewer: String::new(),
+            theme: ThemeChoice::System,
         }
     }
 }
@@ -140,6 +152,12 @@ mod tests {
         db.upsert(e);
         db.save(&path).unwrap();
         assert_eq!(Database::load(&path).unwrap(), db);
+    }
+
+    #[test]
+    fn settings_theme_defaults_to_system() {
+        let db: Database = serde_json::from_str(r#"{"version":1,"settings":{"use_windows_terminal":true}}"#).unwrap();
+        assert_eq!(db.settings.theme, ThemeChoice::System);
     }
 
     #[test]

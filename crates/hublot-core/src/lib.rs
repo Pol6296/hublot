@@ -8,5 +8,5 @@ pub mod tools;
 pub mod vault;
 
 pub use model::{Entry, Protocol, RdpOptions};
-pub use store::{Database, Settings};
+pub use store::{Database, Settings, ThemeChoice};
 pub use vault::Vault;

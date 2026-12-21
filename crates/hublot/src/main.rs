@@ -2,20 +2,30 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod capture;
+mod demo;
+mod theme;
 mod tools_ui;
 mod vault_ui;
 
 fn main() -> eframe::Result<()> {
+    let args = capture::Args::parse();
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon-256.png"))
+        .expect("icône PNG valide");
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("Hublot")
-            .with_inner_size([1100.0, 700.0])
-            .with_min_inner_size([700.0, 400.0]),
+            .with_icon(icon)
+            .with_inner_size([1180.0, 740.0])
+            .with_min_inner_size([760.0, 440.0]),
         ..Default::default()
     };
     eframe::run_native(
         "Hublot",
         options,
-        Box::new(|_cc| Ok(Box::new(app::HublotApp::load()))),
+        Box::new(|cc| {
+            theme::install_fonts(&cc.egui_ctx);
+            Ok(Box::new(app::HublotApp::load(&cc.egui_ctx, args)))
+        }),
     )
 }

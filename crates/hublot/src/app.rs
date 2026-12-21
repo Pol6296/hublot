@@ -3,7 +3,9 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, RichText};
-use hublot_core::{launch, Database, Entry, Protocol, Vault};
+use hublot_core::{launch, Database, Entry, Protocol, ThemeChoice, Vault};
+
+use crate::theme;
 use uuid::Uuid;
 
 use crate::tools_ui::ToolsState;
@@ -49,10 +51,24 @@ pub struct HublotApp {
     /// Connexion demandée pendant que le coffre était verrouillé.
     pending_connect: Option<Uuid>,
     last_activity: Instant,
+    /// Mode démo : rien n'est enregistré sur disque.
+    demo: bool,
+    capture: Option<crate::capture::Capture>,
 }
 
 impl HublotApp {
-    pub fn load() -> Self {
+    pub fn load(ctx: &egui::Context, args: crate::capture::Args) -> Self {
+        let mut app = if args.demo { Self::open(crate::demo::database(), PathBuf::new(), String::new(), PathBuf::new()) } else { Self::from_disk() };
+        app.demo = args.demo;
+        if app.demo {
+            app.selected = app.db.entries.first().map(|e| e.id);
+        }
+        app.capture = args.screenshot.map(crate::capture::Capture::new);
+        crate::theme::apply(ctx, args.theme.unwrap_or(app.db.settings.theme));
+        app
+    }
+
+    fn from_disk() -> Self {
         let (db, db_path, status) = match Database::default_path() {
             Ok(path) => match Database::load(&path) {
                 Ok(db) => (db, path, String::new()),
@@ -61,8 +77,14 @@ impl HublotApp {
             Err(e) => (Database::default(), PathBuf::from("data.json"), format!("{e:#}")),
         };
         let vault_path = Vault::default_path().unwrap_or_else(|_| PathBuf::from("vault.bin"));
+        Self::open(db, db_path, status, vault_path)
+    }
+
+    fn open(db: Database, db_path: PathBuf, status: String, vault_path: PathBuf) -> Self {
         let vault_dialog = Vault::exists(&vault_path).then(|| VaultDialog::new(Mode::Unlock));
         Self {
+            demo: false,
+            capture: None,
             db,
             db_path,
             selected: None,
@@ -81,6 +103,9 @@ impl HublotApp {
     }
 
     fn save(&mut self) {
+        if self.demo {
+            return;
+        }
         if let Err(e) = self.db.save(&self.db_path) {
             self.status = format!("Échec de la sauvegarde : {e:#}");
         }
@@ -201,6 +226,13 @@ impl HublotApp {
                     }
                 });
                 ui.toggle_value(&mut self.show_tools, "Outils");
+                let dark = ui.ctx().theme() == egui::Theme::Dark;
+                let (glyph, tip) = if dark { (theme::ic::SUN, "Passer en thème clair") } else { (theme::ic::MOON, "Passer en thème sombre") };
+                if theme::ghost_icon(ui, glyph, tip).clicked() {
+                    self.db.settings.theme = if dark { ThemeChoice::Light } else { ThemeChoice::Dark };
+                    theme::apply(ui.ctx(), self.db.settings.theme);
+                    self.save();
+                }
                 ui.separator();
                 ui.label("Rechercher :");
                 ui.add(egui::TextEdit::singleline(&mut self.search).desired_width(220.0));
@@ -525,6 +557,15 @@ impl HublotApp {
         let mut changed = false;
         egui::Window::new("Réglages").open(&mut open).resizable(false).show(ctx, |ui| {
             let s = &mut self.db.settings;
+            ui.horizontal(|ui| {
+                ui.label("Thème :");
+                for (c, label) in [(ThemeChoice::System, "Comme Windows"), (ThemeChoice::Light, "Clair"), (ThemeChoice::Dark, "Sombre")] {
+                    if ui.selectable_value(&mut s.theme, c, label).changed() {
+                        theme::apply(ui.ctx(), c);
+                        changed = true;
+                    }
+                }
+            });
             changed |= ui
                 .checkbox(&mut s.use_windows_terminal, "Ouvrir SSH / PowerShell dans Windows Terminal")
                 .changed();
@@ -588,6 +629,9 @@ impl eframe::App for HublotApp {
         self.tree(ui);
         self.details(ui);
         let ctx = ui.ctx().clone();
+        if let Some(c) = self.capture.as_mut() {
+            c.tick(&ctx);
+        }
         self.vault_window(&ctx);
         self.settings_window(&ctx);
         if self.show_tools {

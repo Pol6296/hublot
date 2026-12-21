@@ -164,7 +164,7 @@ mod tests {
     fn no_wt() -> Settings {
         Settings {
             use_windows_terminal: false,
-            vnc_viewer: String::new(),
+            ..Settings::default()
         }
     }
 
