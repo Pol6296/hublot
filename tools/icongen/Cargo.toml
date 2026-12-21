@@ -1,0 +1,10 @@
+[package]
+name = "icongen"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Génère hublot.ico et les PNG à partir des SVG du logo (outil de dev)."
+
+[dependencies]
+ico = "0.6.0"
+resvg = "0.51.0"

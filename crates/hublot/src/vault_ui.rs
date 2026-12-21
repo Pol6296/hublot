@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use eframe::egui::{self, RichText};
-use relais_core::Vault;
+use hublot_core::Vault;
 use zeroize::Zeroizing;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -54,10 +54,10 @@ impl VaultDialog {
             .show(ctx, |ui| {
                 match self.mode {
                     Mode::Unlock => {
-                        ui.label("Les mots de passe sont chiffrés dans vault.bin, à côté de relais.exe.");
+                        ui.label("Les mots de passe sont chiffrés dans vault.bin, à côté de hublot.exe.");
                     }
                     Mode::Create => {
-                        ui.label("Le coffre chiffre tes mots de passe dans vault.bin, à côté de relais.exe.");
+                        ui.label("Le coffre chiffre tes mots de passe dans vault.bin, à côté de hublot.exe.");
                         ui.label(RichText::new("Sans le mot de passe maître, ils sont irrécupérables.").strong());
                     }
                     Mode::ChangeMaster => {

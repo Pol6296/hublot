@@ -3,7 +3,9 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, RichText};
-use relais_core::{launch, Database, Entry, Protocol, Vault};
+use hublot_core::{launch, Database, Entry, Protocol, ThemeChoice, Vault};
+
+use crate::theme;
 use uuid::Uuid;
 
 use crate::tools_ui::ToolsState;
@@ -33,7 +35,7 @@ impl Editor {
     }
 }
 
-pub struct RelaisApp {
+pub struct HublotApp {
     db: Database,
     db_path: PathBuf,
     selected: Option<Uuid>,
@@ -49,10 +51,24 @@ pub struct RelaisApp {
     /// Connexion demandée pendant que le coffre était verrouillé.
     pending_connect: Option<Uuid>,
     last_activity: Instant,
+    /// Mode démo : rien n'est enregistré sur disque.
+    demo: bool,
+    capture: Option<crate::capture::Capture>,
 }
 
-impl RelaisApp {
-    pub fn load() -> Self {
+impl HublotApp {
+    pub fn load(ctx: &egui::Context, args: crate::capture::Args) -> Self {
+        let mut app = if args.demo { Self::open(crate::demo::database(), PathBuf::new(), String::new(), PathBuf::new()) } else { Self::from_disk() };
+        app.demo = args.demo;
+        if app.demo {
+            app.selected = app.db.entries.first().map(|e| e.id);
+        }
+        app.capture = args.screenshot.map(crate::capture::Capture::new);
+        crate::theme::apply(ctx, args.theme.unwrap_or(app.db.settings.theme));
+        app
+    }
+
+    fn from_disk() -> Self {
         let (db, db_path, status) = match Database::default_path() {
             Ok(path) => match Database::load(&path) {
                 Ok(db) => (db, path, String::new()),
@@ -61,8 +77,14 @@ impl RelaisApp {
             Err(e) => (Database::default(), PathBuf::from("data.json"), format!("{e:#}")),
         };
         let vault_path = Vault::default_path().unwrap_or_else(|_| PathBuf::from("vault.bin"));
+        Self::open(db, db_path, status, vault_path)
+    }
+
+    fn open(db: Database, db_path: PathBuf, status: String, vault_path: PathBuf) -> Self {
         let vault_dialog = Vault::exists(&vault_path).then(|| VaultDialog::new(Mode::Unlock));
         Self {
+            demo: false,
+            capture: None,
             db,
             db_path,
             selected: None,
@@ -81,6 +103,9 @@ impl RelaisApp {
     }
 
     fn save(&mut self) {
+        if self.demo {
+            return;
+        }
         if let Err(e) = self.db.save(&self.db_path) {
             self.status = format!("Échec de la sauvegarde : {e:#}");
         }
@@ -156,7 +181,7 @@ impl RelaisApp {
                     if ui.button("Exporter (JSON, sans mots de passe)…").clicked() {
                         ui.close();
                         if let Some(p) = rfd::FileDialog::new()
-                            .set_file_name("relais-export.json")
+                            .set_file_name("hublot-export.json")
                             .save_file()
                         {
                             self.status = match self.db.export(&p) {
@@ -201,6 +226,13 @@ impl RelaisApp {
                     }
                 });
                 ui.toggle_value(&mut self.show_tools, "Outils");
+                let dark = ui.ctx().theme() == egui::Theme::Dark;
+                let (glyph, tip) = if dark { (theme::ic::SUN, "Passer en thème clair") } else { (theme::ic::MOON, "Passer en thème sombre") };
+                if theme::ghost_icon(ui, glyph, tip).clicked() {
+                    self.db.settings.theme = if dark { ThemeChoice::Light } else { ThemeChoice::Dark };
+                    theme::apply(ui.ctx(), self.db.settings.theme);
+                    self.save();
+                }
                 ui.separator();
                 ui.label("Rechercher :");
                 ui.add(egui::TextEdit::singleline(&mut self.search).desired_width(220.0));
@@ -298,7 +330,7 @@ impl RelaisApp {
             let Some(e) = self.selected.and_then(|id| self.db.get(id)).cloned() else {
                 ui.vertical_centered(|ui| {
                     ui.add_space(80.0);
-                    ui.heading("Relais");
+                    ui.heading("Hublot");
                     ui.label("Sélectionne une connexion, ou crée-en une avec « Nouvelle connexion ».");
                     ui.label("Double-clic pour se connecter, clic droit pour les actions.");
                 });
@@ -525,6 +557,15 @@ impl RelaisApp {
         let mut changed = false;
         egui::Window::new("Réglages").open(&mut open).resizable(false).show(ctx, |ui| {
             let s = &mut self.db.settings;
+            ui.horizontal(|ui| {
+                ui.label("Thème :");
+                for (c, label) in [(ThemeChoice::System, "Comme Windows"), (ThemeChoice::Light, "Clair"), (ThemeChoice::Dark, "Sombre")] {
+                    if ui.selectable_value(&mut s.theme, c, label).changed() {
+                        theme::apply(ui.ctx(), c);
+                        changed = true;
+                    }
+                }
+            });
             changed |= ui
                 .checkbox(&mut s.use_windows_terminal, "Ouvrir SSH / PowerShell dans Windows Terminal")
                 .changed();
@@ -581,13 +622,16 @@ fn entry_row(ui: &mut egui::Ui, e: &Entry, selected: Option<Uuid>, action: &mut 
     });
 }
 
-impl eframe::App for RelaisApp {
+impl eframe::App for HublotApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.top_bar(ui);
         self.status_bar(ui);
         self.tree(ui);
         self.details(ui);
         let ctx = ui.ctx().clone();
+        if let Some(c) = self.capture.as_mut() {
+            c.tick(&ctx);
+        }
         self.vault_window(&ctx);
         self.settings_window(&ctx);
         if self.show_tools {

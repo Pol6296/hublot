@@ -10,11 +10,21 @@ use crate::model::Entry;
 
 pub const DB_VERSION: u32 = 1;
 
-/// Mode portable : les données vivent à côté de `relais.exe`, pour que le
+/// Mode portable : les données vivent à côté de `hublot.exe`, pour que le
 /// dossier puisse être copié tel quel (clé USB, autre poste).
 pub fn portable_dir() -> Result<PathBuf> {
     let exe = std::env::current_exe().context("chemin de l'exécutable introuvable")?;
     Ok(exe.parent().context("dossier de l'exécutable introuvable")?.to_path_buf())
+}
+
+/// Thème de l'interface.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ThemeChoice {
+    /// Suit le thème clair/sombre de Windows.
+    #[default]
+    System,
+    Light,
+    Dark,
 }
 
 /// Réglages globaux de l'application.
@@ -25,6 +35,7 @@ pub struct Settings {
     pub use_windows_terminal: bool,
     /// Chemin du client VNC (RealVNC, TightVNC, UltraVNC...).
     pub vnc_viewer: String,
+    pub theme: ThemeChoice,
 }
 
 impl Default for Settings {
@@ -32,6 +43,7 @@ impl Default for Settings {
         Self {
             use_windows_terminal: true,
             vnc_viewer: String::new(),
+            theme: ThemeChoice::System,
         }
     }
 }
@@ -58,7 +70,7 @@ impl Default for Database {
 }
 
 impl Database {
-    /// `data.json` à côté de `relais.exe`.
+    /// `data.json` à côté de `hublot.exe`.
     pub fn default_path() -> Result<PathBuf> {
         Ok(portable_dir()?.join("data.json"))
     }
@@ -111,7 +123,7 @@ impl Database {
         Ok(())
     }
 
-    /// Importe des entrées depuis un export Relais ; renvoie le nombre ajouté.
+    /// Importe des entrées depuis un export Hublot ou Relais ; renvoie le nombre ajouté.
     /// Les identifiants sont régénérés pour éviter toute collision.
     pub fn import(&mut self, path: &Path) -> Result<usize> {
         let raw = fs::read_to_string(path)?;
@@ -140,6 +152,12 @@ mod tests {
         db.upsert(e);
         db.save(&path).unwrap();
         assert_eq!(Database::load(&path).unwrap(), db);
+    }
+
+    #[test]
+    fn settings_theme_defaults_to_system() {
+        let db: Database = serde_json::from_str(r#"{"version":1,"settings":{"use_windows_terminal":true}}"#).unwrap();
+        assert_eq!(db.settings.theme, ThemeChoice::System);
     }
 
     #[test]

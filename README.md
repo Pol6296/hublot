@@ -1,7 +1,7 @@
-# Relais
+# Hublot
 
 Gestionnaire de connexions distantes pour Windows, écrit en Rust.
-Un seul `relais.exe` **portable** : rien à installer, la base `data.json` et le
+Un seul `hublot.exe` **portable** : rien à installer, la base `data.json` et le
 coffre `vault.bin` sont rangés à côté de l'exe. On copie le dossier, tout suit.
 
 ## Fonctions (v0.1)
@@ -24,8 +24,8 @@ coffre `vault.bin` sont rangés à côté de l'exe. On copie le dossier, tout su
 
 ```
 crates/
-  relais-core/   logique sans UI, testée : modèle, stockage, coffre, lanceurs, outils
-  relais-app/    interface egui/eframe, produit relais.exe
+  hublot-core/   logique sans UI, testée : modèle, stockage, coffre, lanceurs, outils
+  hublot/    interface egui/eframe, produit hublot.exe
 ```
 
 ## Compiler
@@ -40,8 +40,8 @@ Deux chaînes possibles :
 
 ```powershell
 cargo test
-cargo run -p relais-app
-cargo build --release   # -> target\release\relais.exe
+cargo run -p hublot
+cargo build --release   # -> target\release\hublot.exe
 ```
 
 Si le dossier du projet a un chemin très long, Windows (limite de 260 caractères)
@@ -55,3 +55,4 @@ Dans les deux cas l'exe n'importe que des DLL système Windows : il suffit de le
 - Import depuis Remote Desktop Manager (`.rdm`) et mRemoteNG
 - Identifiants partagés entre plusieurs entrées, sessions par passerelle / rebond SSH
 - Journal des connexions, macros / scripts par entrée
+
