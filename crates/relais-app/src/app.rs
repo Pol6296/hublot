@@ -1,0 +1,482 @@
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use eframe::egui::{self, RichText};
+use relais_core::{launch, secrets, Database, Entry, Protocol};
+use uuid::Uuid;
+
+use crate::tools_ui::ToolsState;
+
+/// Formulaire d'édition d'une entrée.
+struct Editor {
+    entry: Entry,
+    tags: String,
+    password: String,
+    password_touched: bool,
+    is_new: bool,
+}
+
+impl Editor {
+    fn new(entry: Entry, is_new: bool) -> Self {
+        Self {
+            tags: entry.tags.join(", "),
+            entry,
+            password: String::new(),
+            password_touched: false,
+            is_new,
+        }
+    }
+}
+
+pub struct RelaisApp {
+    db: Database,
+    db_path: PathBuf,
+    selected: Option<Uuid>,
+    search: String,
+    editor: Option<Editor>,
+    status: String,
+    tools: ToolsState,
+    show_tools: bool,
+    show_settings: bool,
+}
+
+impl RelaisApp {
+    pub fn load() -> Self {
+        let (db, db_path, status) = match Database::default_path() {
+            Ok(path) => match Database::load(&path) {
+                Ok(db) => (db, path, String::new()),
+                Err(e) => (Database::default(), path, format!("Erreur de chargement : {e:#}")),
+            },
+            Err(e) => (Database::default(), PathBuf::from("data.json"), format!("{e:#}")),
+        };
+        Self {
+            db,
+            db_path,
+            selected: None,
+            search: String::new(),
+            editor: None,
+            status,
+            tools: ToolsState::default(),
+            show_tools: false,
+            show_settings: false,
+        }
+    }
+
+    fn save(&mut self) {
+        if let Err(e) = self.db.save(&self.db_path) {
+            self.status = format!("Échec de la sauvegarde : {e:#}");
+        }
+    }
+
+    fn connect(&mut self, id: Uuid) {
+        let Some(entry) = self.db.get(id).cloned() else { return };
+        let password = secrets::get_password(id).ok().flatten();
+        self.status = match launch::launch(&entry, &self.db.settings, password.as_deref()) {
+            Ok(()) => format!("Connexion à {} lancée", entry.name),
+            Err(e) => format!("{} : {e:#}", entry.name),
+        };
+    }
+
+    fn delete(&mut self, id: Uuid) {
+        if let Some(e) = self.db.remove(id) {
+            let _ = secrets::delete_password(id);
+            self.status = format!("{} supprimée", e.name);
+            if self.selected == Some(id) {
+                self.selected = None;
+            }
+            self.save();
+        }
+    }
+
+    fn new_entry(&mut self, protocol: Protocol) {
+        let mut e = Entry::new("Nouvelle connexion", protocol);
+        if let Some(sel) = self.selected.and_then(|id| self.db.get(id)) {
+            e.folder = sel.folder.clone();
+        }
+        self.editor = Some(Editor::new(e, true));
+    }
+
+    // ---------- Panneaux ----------
+
+    fn top_bar(&mut self, ui: &mut egui::Ui) {
+        egui::Panel::top("top").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.menu_button("Fichier", |ui| {
+                    if ui.button("Importer (JSON)…").clicked() {
+                        ui.close();
+                        if let Some(p) = rfd::FileDialog::new().add_filter("JSON", &["json"]).pick_file() {
+                            match self.db.import(&p) {
+                                Ok(n) => {
+                                    self.status = format!("{n} entrée(s) importée(s)");
+                                    self.save();
+                                }
+                                Err(e) => self.status = format!("Import : {e:#}"),
+                            }
+                        }
+                    }
+                    if ui.button("Exporter (JSON, sans mots de passe)…").clicked() {
+                        ui.close();
+                        if let Some(p) = rfd::FileDialog::new()
+                            .set_file_name("relais-export.json")
+                            .save_file()
+                        {
+                            self.status = match self.db.export(&p) {
+                                Ok(()) => format!("Exporté vers {}", p.display()),
+                                Err(e) => format!("Export : {e:#}"),
+                            };
+                        }
+                    }
+                    ui.separator();
+                    if ui.button("Réglages…").clicked() {
+                        ui.close();
+                        self.show_settings = true;
+                    }
+                });
+                ui.menu_button("Nouvelle connexion", |ui| {
+                    for p in Protocol::ALL {
+                        if ui.button(p.label()).clicked() {
+                            ui.close();
+                            self.new_entry(p);
+                        }
+                    }
+                });
+                ui.toggle_value(&mut self.show_tools, "Outils");
+                ui.separator();
+                ui.label("Rechercher :");
+                ui.add(egui::TextEdit::singleline(&mut self.search).desired_width(220.0));
+            });
+        });
+    }
+
+    fn status_bar(&mut self, ui: &mut egui::Ui) {
+        egui::Panel::bottom("status").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(format!("{} connexion(s)", self.db.entries.len()));
+                ui.separator();
+                ui.label(&self.status);
+            });
+        });
+    }
+
+    fn tree(&mut self, ui: &mut egui::Ui) {
+        let mut action: Option<(Uuid, Action)> = None;
+        egui::Panel::left("tree")
+            .resizable(true)
+            .default_size(280.0)
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    let visible: Vec<&Entry> =
+                        self.db.entries.iter().filter(|e| e.matches(&self.search)).collect();
+
+                    let favs: Vec<&Entry> = visible.iter().copied().filter(|e| e.favorite).collect();
+                    if !favs.is_empty() {
+                        egui::CollapsingHeader::new(RichText::new("★ Favoris").strong())
+                            .default_open(true)
+                            .show(ui, |ui| {
+                                for e in favs {
+                                    entry_row(ui, e, self.selected, &mut action);
+                                }
+                            });
+                    }
+
+                    let mut by_folder: BTreeMap<&str, Vec<&Entry>> = BTreeMap::new();
+                    for e in &visible {
+                        by_folder.entry(e.folder.as_str()).or_default().push(e);
+                    }
+                    for (folder, mut entries) in by_folder {
+                        entries.sort_by_key(|e| e.name.to_lowercase());
+                        let title = if folder.is_empty() { "(racine)" } else { folder };
+                        egui::CollapsingHeader::new(title)
+                            .id_salt(("folder", folder))
+                            .default_open(true)
+                            .show(ui, |ui| {
+                                for e in entries {
+                                    entry_row(ui, e, self.selected, &mut action);
+                                }
+                            });
+                    }
+                });
+            });
+
+        if let Some((id, act)) = action {
+            match act {
+                Action::Select => self.selected = Some(id),
+                Action::Connect => self.connect(id),
+                Action::Edit => {
+                    if let Some(e) = self.db.get(id) {
+                        self.editor = Some(Editor::new(e.clone(), false));
+                    }
+                }
+                Action::Duplicate => {
+                    if let Some(e) = self.db.get(id) {
+                        let d = e.duplicate();
+                        self.selected = Some(d.id);
+                        self.db.upsert(d);
+                        self.save();
+                    }
+                }
+                Action::Delete => self.delete(id),
+            }
+        }
+    }
+
+    fn details(&mut self, ui: &mut egui::Ui) {
+        egui::CentralPanel::default().show(ui, |ui| {
+            if self.editor.is_some() {
+                self.editor_form(ui);
+                return;
+            }
+            let Some(e) = self.selected.and_then(|id| self.db.get(id)).cloned() else {
+                ui.vertical_centered(|ui| {
+                    ui.add_space(80.0);
+                    ui.heading("Relais");
+                    ui.label("Sélectionne une connexion, ou crée-en une avec « Nouvelle connexion ».");
+                    ui.label("Double-clic pour se connecter, clic droit pour les actions.");
+                });
+                return;
+            };
+            ui.heading(&e.name);
+            ui.label(format!("{} — {}:{}", e.protocol.label(), e.host, e.port));
+            ui.add_space(8.0);
+            egui::Grid::new("details").num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
+                ui.label("Dossier");
+                ui.label(if e.folder.is_empty() { "(racine)" } else { &e.folder });
+                ui.end_row();
+                ui.label("Utilisateur");
+                ui.label(e.full_username());
+                ui.end_row();
+                ui.label("Tags");
+                ui.label(e.tags.join(", "));
+                ui.end_row();
+            });
+            if !e.notes.is_empty() {
+                ui.add_space(8.0);
+                ui.label(RichText::new("Notes").strong());
+                ui.label(&e.notes);
+            }
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                if ui.button(RichText::new("Se connecter").strong()).clicked() {
+                    self.connect(e.id);
+                }
+                if ui.button("Modifier").clicked() {
+                    self.editor = Some(Editor::new(e.clone(), false));
+                }
+                if ui.button("Copier l'hôte").clicked() {
+                    ui.ctx().copy_text(e.host.clone());
+                }
+                if ui.button("Copier le mot de passe").clicked() {
+                    match secrets::get_password(e.id) {
+                        Ok(Some(p)) => {
+                            ui.ctx().copy_text(p);
+                            self.status = "Mot de passe copié".into();
+                        }
+                        Ok(None) => self.status = "Aucun mot de passe enregistré".into(),
+                        Err(err) => self.status = format!("Coffre : {err:#}"),
+                    }
+                }
+            });
+        });
+    }
+
+    fn editor_form(&mut self, ui: &mut egui::Ui) {
+        let folders = self.db.folders();
+        let ed = self.editor.as_mut().unwrap();
+        let mut save = false;
+        let mut cancel = false;
+        ui.heading(if ed.is_new { "Nouvelle connexion" } else { "Modifier la connexion" });
+        ui.add_space(8.0);
+        egui::Grid::new("editor").num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
+            let e = &mut ed.entry;
+            ui.label("Nom");
+            ui.text_edit_singleline(&mut e.name);
+            ui.end_row();
+
+            ui.label("Type");
+            let before = e.protocol;
+            egui::ComboBox::from_id_salt("proto")
+                .selected_text(e.protocol.label())
+                .show_ui(ui, |ui| {
+                    for p in Protocol::ALL {
+                        ui.selectable_value(&mut e.protocol, p, p.label());
+                    }
+                });
+            if before != e.protocol && e.port == before.default_port() {
+                e.port = e.protocol.default_port();
+            }
+            ui.end_row();
+
+            ui.label("Dossier");
+            ui.horizontal(|ui| {
+                ui.text_edit_singleline(&mut e.folder);
+                egui::ComboBox::from_id_salt("folders")
+                    .selected_text("▾")
+                    .width(30.0)
+                    .show_ui(ui, |ui| {
+                        for f in &folders {
+                            if ui.selectable_label(false, if f.is_empty() { "(racine)" } else { f }).clicked() {
+                                e.folder = f.clone();
+                            }
+                        }
+                    });
+            });
+            ui.end_row();
+
+            ui.label(if e.protocol == Protocol::Web { "URL / hôte" } else { "Hôte" });
+            ui.text_edit_singleline(&mut e.host);
+            ui.end_row();
+
+            ui.label("Port");
+            ui.add(egui::DragValue::new(&mut e.port).range(1..=65535));
+            ui.end_row();
+
+            ui.label("Utilisateur");
+            ui.text_edit_singleline(&mut e.username);
+            ui.end_row();
+
+            ui.label("Domaine");
+            ui.text_edit_singleline(&mut e.domain);
+            ui.end_row();
+
+            ui.label("Mot de passe");
+            let hint = if ed.is_new { "" } else { "(inchangé)" };
+            if ui
+                .add(egui::TextEdit::singleline(&mut ed.password).password(true).hint_text(hint))
+                .changed()
+            {
+                ed.password_touched = true;
+            }
+            ui.end_row();
+
+            ui.label("Tags");
+            ui.add(egui::TextEdit::singleline(&mut ed.tags).hint_text("prod, client, …"));
+            ui.end_row();
+
+            ui.label("Favori");
+            ui.checkbox(&mut e.favorite, "");
+            ui.end_row();
+        });
+
+        let e = &mut ed.entry;
+        if e.protocol == Protocol::Rdp {
+            ui.add_space(8.0);
+            ui.label(RichText::new("Options RDP").strong());
+            ui.checkbox(&mut e.rdp.fullscreen, "Plein écran");
+            ui.checkbox(&mut e.rdp.multimon, "Multi-écran");
+            ui.checkbox(&mut e.rdp.admin_session, "Session admin (/admin)");
+            ui.checkbox(&mut e.rdp.redirect_clipboard, "Presse-papiers");
+            ui.checkbox(&mut e.rdp.redirect_drives, "Lecteurs locaux");
+        }
+        ui.add_space(8.0);
+        ui.label(RichText::new("Notes").strong());
+        ui.add(egui::TextEdit::multiline(&mut e.notes).desired_rows(4));
+
+        ui.add_space(12.0);
+        ui.horizontal(|ui| {
+            save = ui.button(RichText::new("Enregistrer").strong()).clicked();
+            cancel = ui.button("Annuler").clicked();
+        });
+
+        if cancel {
+            self.editor = None;
+        } else if save {
+            let mut ed = self.editor.take().unwrap();
+            ed.entry.tags = ed
+                .tags
+                .split(',')
+                .map(|t| t.trim().to_string())
+                .filter(|t| !t.is_empty())
+                .collect();
+            ed.entry.folder = ed.entry.folder.trim().trim_matches('/').to_string();
+            let id = ed.entry.id;
+            if ed.password_touched {
+                let res = if ed.password.is_empty() {
+                    secrets::delete_password(id)
+                } else {
+                    secrets::set_password(id, &ed.password)
+                };
+                if let Err(err) = res {
+                    self.status = format!("Coffre : {err:#}");
+                }
+            }
+            self.status = format!("{} enregistrée", ed.entry.name);
+            self.db.upsert(ed.entry);
+            self.selected = Some(id);
+            self.save();
+        }
+    }
+
+    fn settings_window(&mut self, ctx: &egui::Context) {
+        let mut open = self.show_settings;
+        let mut changed = false;
+        egui::Window::new("Réglages").open(&mut open).resizable(false).show(ctx, |ui| {
+            let s = &mut self.db.settings;
+            changed |= ui
+                .checkbox(&mut s.use_windows_terminal, "Ouvrir SSH / PowerShell dans Windows Terminal")
+                .changed();
+            ui.horizontal(|ui| {
+                ui.label("Client VNC :");
+                changed |= ui.text_edit_singleline(&mut s.vnc_viewer).changed();
+                if ui.button("…").clicked() {
+                    if let Some(p) = rfd::FileDialog::new().add_filter("exe", &["exe"]).pick_file() {
+                        s.vnc_viewer = p.display().to_string();
+                        changed = true;
+                    }
+                }
+            });
+            ui.add_space(6.0);
+            ui.label(format!("Base : {}", self.db_path.display()));
+        });
+        self.show_settings = open;
+        if changed {
+            self.save();
+        }
+    }
+}
+
+enum Action {
+    Select,
+    Connect,
+    Edit,
+    Duplicate,
+    Delete,
+}
+
+fn entry_row(ui: &mut egui::Ui, e: &Entry, selected: Option<Uuid>, action: &mut Option<(Uuid, Action)>) {
+    let text = format!("[{}] {}", e.protocol.label(), e.name);
+    let resp = ui
+        .selectable_label(selected == Some(e.id), text)
+        .on_hover_text(format!("{}:{}", e.host, e.port));
+    if resp.double_clicked() {
+        *action = Some((e.id, Action::Connect));
+    } else if resp.clicked() {
+        *action = Some((e.id, Action::Select));
+    }
+    resp.context_menu(|ui| {
+        for (label, act) in [
+            ("Se connecter", Action::Connect),
+            ("Modifier", Action::Edit),
+            ("Dupliquer", Action::Duplicate),
+            ("Supprimer", Action::Delete),
+        ] {
+            if ui.button(label).clicked() {
+                *action = Some((e.id, act));
+                ui.close();
+            }
+        }
+    });
+}
+
+impl eframe::App for RelaisApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.top_bar(ui);
+        self.status_bar(ui);
+        self.tree(ui);
+        self.details(ui);
+        let ctx = ui.ctx().clone();
+        self.settings_window(&ctx);
+        if self.show_tools {
+            self.tools.window(&ctx, &mut self.show_tools);
+        }
+    }
+}

@@ -1,0 +1,295 @@
+//! Boîte à outils de l'admin : ping, test de ports, DNS, Wake-on-LAN,
+//! calculateur de sous-réseau, générateur de mots de passe.
+
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
+use std::process::Command;
+use std::time::Duration;
+
+use anyhow::{bail, Context, Result};
+use rand::seq::{IndexedRandom, SliceRandom};
+
+// ---------- Ping ----------
+
+/// Lance `ping.exe -n <count>` et renvoie sa sortie.
+pub fn ping(host: &str, count: u32) -> Result<String> {
+    let mut cmd = Command::new("ping");
+    cmd.args(["-n", &count.to_string(), host]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let out = cmd.output().context("ping indisponible")?;
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+// ---------- Ports ----------
+
+/// Résout l'hôte puis tente une connexion TCP sur chaque port.
+pub fn check_ports(host: &str, ports: &[u16], timeout: Duration) -> Result<Vec<(u16, bool)>> {
+    let ip = resolve(host)?
+        .into_iter()
+        .next()
+        .context("aucune adresse")?;
+    Ok(ports
+        .iter()
+        .map(|&p| (p, TcpStream::connect_timeout(&SocketAddr::new(ip, p), timeout).is_ok()))
+        .collect())
+}
+
+/// `"22, 80,443-445"` → `[22, 80, 443, 444, 445]`.
+pub fn parse_ports(s: &str) -> Result<Vec<u16>> {
+    let mut out = Vec::new();
+    for part in s.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        match part.split_once('-') {
+            Some((a, b)) => {
+                let (a, b): (u16, u16) = (a.trim().parse()?, b.trim().parse()?);
+                if a > b || b - a > 1024 {
+                    bail!("plage invalide : {part}");
+                }
+                out.extend(a..=b);
+            }
+            None => out.push(part.parse()?),
+        }
+    }
+    Ok(out)
+}
+
+// ---------- DNS ----------
+
+pub fn resolve(host: &str) -> Result<Vec<IpAddr>> {
+    let mut ips: Vec<IpAddr> = (host, 0)
+        .to_socket_addrs()
+        .with_context(|| format!("résolution de {host} impossible"))?
+        .map(|a| a.ip())
+        .collect();
+    ips.dedup();
+    Ok(ips)
+}
+
+// ---------- Wake-on-LAN ----------
+
+pub fn parse_mac(mac: &str) -> Result<[u8; 6]> {
+    let hex: String = mac.chars().filter(|c| c.is_ascii_hexdigit()).collect();
+    if hex.len() != 12 {
+        bail!("adresse MAC invalide : {mac}");
+    }
+    let mut out = [0u8; 6];
+    for (i, b) in out.iter_mut().enumerate() {
+        *b = u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16)?;
+    }
+    Ok(out)
+}
+
+/// Paquet magique : 6 × 0xFF puis 16 × la MAC.
+pub fn magic_packet(mac: [u8; 6]) -> [u8; 102] {
+    let mut p = [0xFFu8; 102];
+    for i in 0..16 {
+        p[6 + i * 6..12 + i * 6].copy_from_slice(&mac);
+    }
+    p
+}
+
+pub fn wake_on_lan(mac: &str, broadcast: Ipv4Addr) -> Result<()> {
+    let packet = magic_packet(parse_mac(mac)?);
+    let sock = UdpSocket::bind("0.0.0.0:0")?;
+    sock.set_broadcast(true)?;
+    sock.send_to(&packet, (broadcast, 9))?;
+    Ok(())
+}
+
+// ---------- Sous-réseau ----------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Subnet {
+    pub network: Ipv4Addr,
+    pub prefix: u8,
+    pub mask: Ipv4Addr,
+    pub broadcast: Ipv4Addr,
+    pub first: Ipv4Addr,
+    pub last: Ipv4Addr,
+    pub hosts: u64,
+}
+
+impl Subnet {
+    /// Accepte `192.168.1.10/24` ou `192.168.1.10 255.255.255.0`.
+    pub fn parse(s: &str) -> Result<Self> {
+        let s = s.trim();
+        let (ip, rest) = s
+            .split_once(['/', ' '])
+            .context("format attendu : 192.168.1.0/24")?;
+        let ip: Ipv4Addr = ip.trim().parse()?;
+        let rest = rest.trim();
+        let prefix: u8 = if rest.contains('.') {
+            let m = u32::from(rest.parse::<Ipv4Addr>()?);
+            if m.leading_ones() + m.trailing_zeros() != 32 {
+                bail!("masque non contigu");
+            }
+            m.leading_ones() as u8
+        } else {
+            rest.parse()?
+        };
+        if prefix > 32 {
+            bail!("préfixe > 32");
+        }
+        let mask = if prefix == 0 { 0 } else { u32::MAX << (32 - prefix) };
+        let net = u32::from(ip) & mask;
+        let bcast = net | !mask;
+        let (first, last, hosts) = match prefix {
+            32 => (net, net, 1),
+            31 => (net, bcast, 2),
+            _ => (net + 1, bcast - 1, (1u64 << (32 - prefix)) - 2),
+        };
+        Ok(Self {
+            network: net.into(),
+            prefix,
+            mask: mask.into(),
+            broadcast: bcast.into(),
+            first: first.into(),
+            last: last.into(),
+            hosts,
+        })
+    }
+}
+
+// ---------- Mots de passe ----------
+
+#[derive(Debug, Clone, Copy)]
+pub struct PasswordSpec {
+    pub length: usize,
+    pub upper: bool,
+    pub lower: bool,
+    pub digits: bool,
+    pub symbols: bool,
+    /// Exclut les caractères ambigus (0/O, 1/l/I).
+    pub no_ambiguous: bool,
+}
+
+impl Default for PasswordSpec {
+    fn default() -> Self {
+        Self {
+            length: 20,
+            upper: true,
+            lower: true,
+            digits: true,
+            symbols: true,
+            no_ambiguous: true,
+        }
+    }
+}
+
+/// Génère un mot de passe contenant au moins un caractère de chaque classe choisie.
+pub fn generate_password(spec: &PasswordSpec) -> Result<String> {
+    let classes: Vec<&str> = [
+        (spec.upper, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
+        (spec.lower, "abcdefghijklmnopqrstuvwxyz"),
+        (spec.digits, "0123456789"),
+        (spec.symbols, "!@#$%^&*()-_=+[]{};:,.?/"),
+    ]
+    .into_iter()
+    .filter_map(|(on, set)| on.then_some(set))
+    .collect();
+    if classes.is_empty() {
+        bail!("choisis au moins un type de caractère");
+    }
+    if spec.length < classes.len() {
+        bail!("longueur trop courte");
+    }
+    let clean = |set: &str| -> Vec<char> {
+        set.chars()
+            .filter(|c| !spec.no_ambiguous || !"0O1lI".contains(*c))
+            .collect()
+    };
+    let sets: Vec<Vec<char>> = classes.iter().map(|s| clean(s)).collect();
+    let all: Vec<char> = sets.concat();
+    let mut rng = rand::rng();
+    let mut out: Vec<char> = sets.iter().map(|s| *s.choose(&mut rng).unwrap()).collect();
+    while out.len() < spec.length {
+        out.push(*all.choose(&mut rng).unwrap());
+    }
+    out.shuffle(&mut rng);
+    Ok(out.into_iter().collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mac_parsing_accepts_common_formats() {
+        let want = [0xAA, 0xBB, 0xCC, 0x00, 0x11, 0x22];
+        assert_eq!(parse_mac("AA:BB:CC:00:11:22").unwrap(), want);
+        assert_eq!(parse_mac("aa-bb-cc-00-11-22").unwrap(), want);
+        assert_eq!(parse_mac("aabb.cc00.1122").unwrap(), want);
+        assert!(parse_mac("AA:BB").is_err());
+    }
+
+    #[test]
+    fn magic_packet_layout() {
+        let mac = [1, 2, 3, 4, 5, 6];
+        let p = magic_packet(mac);
+        assert_eq!(&p[..6], &[0xFF; 6]);
+        assert_eq!(&p[6..12], &mac);
+        assert_eq!(&p[96..102], &mac);
+    }
+
+    #[test]
+    fn subnet_24() {
+        let s = Subnet::parse("192.168.1.77/24").unwrap();
+        assert_eq!(s.network, Ipv4Addr::new(192, 168, 1, 0));
+        assert_eq!(s.broadcast, Ipv4Addr::new(192, 168, 1, 255));
+        assert_eq!(s.first, Ipv4Addr::new(192, 168, 1, 1));
+        assert_eq!(s.last, Ipv4Addr::new(192, 168, 1, 254));
+        assert_eq!(s.hosts, 254);
+    }
+
+    #[test]
+    fn subnet_with_dotted_mask_and_edges() {
+        let s = Subnet::parse("10.1.2.3 255.255.252.0").unwrap();
+        assert_eq!(s.prefix, 22);
+        assert_eq!(s.network, Ipv4Addr::new(10, 1, 0, 0));
+        assert_eq!(Subnet::parse("10.0.0.1/32").unwrap().hosts, 1);
+        assert_eq!(Subnet::parse("10.0.0.0/31").unwrap().hosts, 2);
+        assert!(Subnet::parse("10.0.0.0 255.0.255.0").is_err());
+        assert!(Subnet::parse("10.0.0.0/33").is_err());
+    }
+
+    #[test]
+    fn ports_parsing() {
+        assert_eq!(parse_ports("22, 80,443-445").unwrap(), [22, 80, 443, 444, 445]);
+        assert!(parse_ports("10-5").is_err());
+        assert!(parse_ports("abc").is_err());
+    }
+
+    #[test]
+    fn password_respects_spec() {
+        let spec = PasswordSpec {
+            length: 32,
+            symbols: false,
+            ..Default::default()
+        };
+        let p = generate_password(&spec).unwrap();
+        assert_eq!(p.chars().count(), 32);
+        assert!(p.chars().all(|c| c.is_ascii_alphanumeric()));
+        assert!(p.chars().any(|c| c.is_ascii_uppercase()));
+        assert!(p.chars().any(|c| c.is_ascii_digit()));
+        assert!(!p.contains(['0', 'O', '1', 'l', 'I']));
+    }
+
+    #[test]
+    fn password_rejects_empty_spec() {
+        let spec = PasswordSpec {
+            upper: false,
+            lower: false,
+            digits: false,
+            symbols: false,
+            ..Default::default()
+        };
+        assert!(generate_password(&spec).is_err());
+    }
+
+    #[test]
+    fn resolve_localhost() {
+        assert!(!resolve("localhost").unwrap().is_empty());
+    }
+}
