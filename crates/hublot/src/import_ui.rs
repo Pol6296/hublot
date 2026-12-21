@@ -61,9 +61,9 @@ fn stat(ui: &mut egui::Ui, p: &Palette, value: usize, label: &str, color: egui::
         .fill(p.surface)
         .stroke(Stroke::new(1.0, p.border))
         .corner_radius(CornerRadius::same(8))
-        .inner_margin(egui::Margin::symmetric(14, 10))
+        .inner_margin(egui::Margin::symmetric(12, 8))
         .show(ui, |ui| {
-            ui.set_min_width(118.0);
+            ui.set_min_width(96.0);
             ui.vertical(|ui| {
                 ui.label(RichText::new(value.to_string()).size(22.0).family(theme::semibold()).color(color));
                 ui.label(RichText::new(label).small().color(p.muted));
@@ -98,7 +98,7 @@ impl HublotApp {
         let mut close = false;
 
         ui.label(RichText::new("Importer des connexions").heading());
-        ui.label(RichText::new(st.path.display().to_string()).monospace().size(12.0).color(p.muted));
+        ui.label(RichText::new(st.file_name()).monospace().size(12.0).color(p.muted)).on_hover_text(st.path.display().to_string());
         ui.add_space(theme::SPACE_L);
 
         if let Some(e) = &st.error {

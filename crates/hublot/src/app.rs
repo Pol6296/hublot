@@ -117,7 +117,9 @@ impl HublotApp {
             let first = app.db.entries.first().map(|e| e.id);
             if let Some(id) = first {
                 app.selected = Some(id);
-                app.open_tab(Tab::Entry(id));
+                if app.tabs.is_empty() {
+                    app.open_tab(Tab::Entry(id));
+                }
             }
         }
         theme::apply(ctx, args.theme.unwrap_or(app.db.settings.theme));
