@@ -84,6 +84,7 @@ pub struct HublotApp {
     pub tool_paths: Vec<(ExtTool, Option<PathBuf>)>,
     /// Mot de passe copié : effacé du presse-papiers après ce délai.
     pub clipboard_clear: Option<Instant>,
+    pub bench: crate::bench_ui::BenchState,
     launch_tx: Sender<Launched>,
     launch_rx: Receiver<Launched>,
 }
@@ -111,6 +112,12 @@ impl HublotApp {
         app.capture = args.screenshot.map(capture::Capture::new);
         if let Some(path) = args.import {
             app.open_tab(Tab::Import(Box::new(crate::import_ui::ImportState::start(ctx, path))));
+        }
+        if args.bench {
+            // Captures du README : réglages ouverts, benchmark court lancé.
+            app.open_tab(Tab::Settings);
+            app.bench.reveal = true;
+            app.bench.start(ctx, hublot_core::bench::Sizes::QUICK);
         }
         if args.multiping {
             app.open_multiping();
@@ -170,6 +177,7 @@ impl HublotApp {
             read_only: false,
             tool_paths: Vec::new(),
             clipboard_clear: None,
+            bench: Default::default(),
             launch_tx,
             launch_rx,
         }
@@ -523,6 +531,7 @@ impl eframe::App for HublotApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.poll_launches();
+        self.poll_bench();
         if self.clipboard_clear.is_some_and(|t| Instant::now() >= t) {
             self.clipboard_clear = None;
             ctx.copy_text(String::new());
@@ -539,7 +548,7 @@ impl eframe::App for HublotApp {
         self.confirm_delete_modal(&ctx);
         self.toasts.show(&ctx);
         if let Some(c) = self.capture.as_mut() {
-            c.tick(&ctx);
+            c.tick(&ctx, !self.bench.running());
         }
     }
 }

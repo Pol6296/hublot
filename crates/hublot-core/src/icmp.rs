@@ -120,6 +120,7 @@ mod sys {
         fn IcmpCreateFile() -> HANDLE;
         fn Icmp6CreateFile() -> HANDLE;
         fn IcmpCloseHandle(h: HANDLE) -> i32;
+        fn GetBestRoute(dest: u32, source: u32, row: *mut [u32; 14]) -> u32;
         fn IcmpSendEcho(
             h: HANDLE,
             dest: u32,
@@ -235,6 +236,13 @@ mod sys {
     }
 
     pub fn send_arp(ip: Ipv4Addr) -> Option<[u8; 6]> {
+        // Hors du sous-réseau local, SendARP renverrait l'adresse MAC du routeur.
+        // MIB_IPFORWARDROW : 14 DWORD, le 6e (dwForwardType) vaut 4 pour une route indirecte.
+        let mut row = [0u32; 14];
+        let dest = u32::from_ne_bytes(ip.octets());
+        if unsafe { GetBestRoute(dest, 0, &mut row) } != 0 || row[5] == 4 {
+            return None;
+        }
         let mut mac = [0u32; 2];
         let mut len: u32 = 6;
         let rc = unsafe { SendARP(u32::from_ne_bytes(ip.octets()), 0, mac.as_mut_ptr().cast(), &mut len) };

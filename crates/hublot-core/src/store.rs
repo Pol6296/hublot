@@ -57,6 +57,8 @@ pub struct Settings {
     pub theme: ThemeChoice,
     /// Chemins des outils externes, indexés par `ExtTool::key()`.
     pub tool_paths: BTreeMap<String, String>,
+    /// Dernier résultat du benchmark (Réglages › Performances).
+    pub last_bench: Option<crate::bench::BenchReport>,
 }
 
 impl Default for Settings {
@@ -66,6 +68,7 @@ impl Default for Settings {
             vnc_viewer: String::new(),
             theme: ThemeChoice::System,
             tool_paths: BTreeMap::new(),
+            last_bench: None,
         }
     }
 }

@@ -189,9 +189,15 @@ pub fn ping_target(host: &str) -> String {
 }
 
 /// Liste d'hôtes saisie : une par ligne (virgules acceptées), sans doublon.
+/// Nombre maximal d'hôtes surveillés (un fil par hôte).
+pub const MAX_HOSTS: usize = 256;
+
 pub fn parse_hosts(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for h in text.lines().flat_map(|l| l.split([',', ';'])).map(str::trim).filter(|h| !h.is_empty() && !h.starts_with('#')) {
+        if out.len() >= MAX_HOSTS {
+            break;
+        }
         if !out.iter().any(|o| o.eq_ignore_ascii_case(h)) {
             out.push(h.to_string());
         }
@@ -435,5 +441,11 @@ mod tests {
         m.reset();
         std::thread::sleep(Duration::from_millis(300));
         assert_eq!(m.snapshot()[0].sent, 0);
+    }
+
+    #[test]
+    fn host_list_is_capped() {
+        let text: String = (0..1000).map(|i| format!("10.0.{}.{}\n", i / 250, i % 250)).collect();
+        assert_eq!(parse_hosts(&text).len(), MAX_HOSTS);
     }
 }

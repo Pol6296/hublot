@@ -32,6 +32,9 @@ côté de l'exe.
 | **Reprendre RDM** | Import des exports Remote Desktop Manager (`.rdm`/XML, CSV) avec aperçu, gestion des doublons et mots de passe envoyés au coffre. |
 | **Outiller** | Ping, ports TCP, DNS, Wake-on-LAN, sous-réseau, générateur de mots de passe ; WinSCP, PuTTY, MobaXterm, Wireshark, Angry IP Scanner, Advanced Port Scanner lancés sur l'hôte de la fiche. |
 | **Surveiller le poste** | Barre du bas : CPU (et température quand Windows la fournit), RAM, disque système, débit réseau entrant et sortant. |
+| **Régler chaque fiche comme dans RDM** | Toutes les options RDP en sous-onglets : affichage, ressources locales, programmes (shell alternatif, RemoteApp), expérience, authentification (NLA, Remote Credential Guard, admin restreint), RD Gateway, avancé (agitateur de souris). Statut, expiration, couleur et priorité des fiches. |
+| **Surveiller le réseau** | Multi-ping façon PingInfoView (intervalle réglable, statistiques, courbes) et scanner de plages : équipements, nom, MAC, fabricant, ports ouverts, création de fiche en un clic. |
+| **Mesurer** | Benchmark intégré aux réglages : six épreuves, score global (1000 = poste de référence). |
 | **Choisir son ambiance** | Thème clair, sombre ou calqué sur Windows. |
 
 ## Installation portable
@@ -67,6 +70,41 @@ système de Windows.
 
 <p align="center">
   <img src="docs/assets/palette.png" alt="La palette Ctrl+K : la recherche « prox » trouve les hyperviseurs Proxmox" width="80%">
+</p>
+
+## Outils réseau
+
+**Multi-ping** : colle une liste d'adresses (ou ajoute un dossier du carnet),
+choisis l'intervalle et le délai d'attente, puis **Démarrer**. Chaque hôte est
+pingé dans son propre fil, sans droits administrateur, avec temps, TTL,
+compteurs, pourcentage d'échec, derniers succès et échec, et une courbe.
+Export CSV.
+
+<p align="center">
+  <img src="docs/assets/multiping.png" alt="Multi-ping : tableau des hôtes avec état, temps de réponse, compteurs et courbes" width="80%">
+</p>
+
+**Scanner réseau** : une plage par ligne (`192.168.1.0/24`, `10.0.0.1-10.0.0.50`,
+`10.0.0.1-50`), une liste de ports (préréglages Courants, Web, Windows). Le
+scanner sonde 64 adresses à la fois et liste chaque équipement trouvé avec son
+nom, son adresse MAC et son fabricant (sous-réseau local), son temps de réponse
+et ses ports ouverts. Un clic crée la fiche (RDP, SSH, Web ou VNC selon les
+ports) ou ajoute l'équipement au multi-ping.
+
+<p align="center">
+  <img src="docs/assets/scanner.png" alt="Scanner réseau : équipements découverts avec nom, MAC, fabricant et ports ouverts" width="80%">
+</p>
+
+## Benchmark
+
+**Réglages › Performances › Lancer le benchmark** : recherche floue, JSON,
+arbre des dossiers, génération de fichiers `.rdp`, coffre chiffré (Argon2id
+réel) et analyse d'un export RDM, sur des données fictives. Chaque épreuve
+donne un score (1000 = poste de référence, plus c'est haut plus c'est rapide),
+le score global est leur moyenne géométrique. Le dernier résultat est gardé.
+
+<p align="center">
+  <img src="docs/assets/benchmark.png" alt="Benchmark : score global et score de chaque épreuve" width="80%">
 </p>
 
 ## Importer ses connexions Remote Desktop Manager
