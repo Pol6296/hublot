@@ -85,22 +85,16 @@ pub fn parse_file(path: &Path) -> Result<ImportResult> {
             path.display()
         );
     }
+    const MAX: u64 = 50 * 1024 * 1024;
+    let size = std::fs::metadata(path).with_context(|| format!("lecture de {}", path.display()))?.len();
+    if size > MAX {
+        bail!("fichier trop volumineux ({} Mo, maximum 50 Mo)", size / (1024 * 1024));
+    }
     let bytes = std::fs::read(path).with_context(|| format!("lecture de {}", path.display()))?;
     let text = decode(&bytes).with_context(|| format!("encodage illisible dans {}", path.display()))?;
     match ext.as_str() {
         "csv" => parse_csv(&text),
-        "json" => {
-            let entries: Vec<Entry> = serde_json::from_str(&text)
-                .with_context(|| format!("export Hublot invalide dans {}", path.display()))?;
-            let items = entries
-                .into_iter()
-                .map(|mut entry| {
-                    entry.id = Uuid::new_v4();
-                    Imported { entry, password: None, encrypted_password: false }
-                })
-                .collect();
-            Ok(ImportResult { items, unsupported: Vec::new() })
-        }
+        "json" => parse_json(&text).with_context(|| format!("export Hublot invalide dans {}", path.display())),
         _ => parse_rdm_xml(&text),
     }
 }
@@ -203,12 +197,35 @@ pub(crate) fn map_type(t: &str) -> std::result::Result<Option<Protocol>, ()> {
     }))
 }
 
-/// `A\B\C` (ou `A/B/C`) → `A/B/C`, segments rognés, vides retirés.
-pub(crate) fn folder_path(group: &str) -> String {
+/// Export JSON Hublot/Relais : mêmes normalisations que les autres formats
+/// (nom, hôte, dossier, port 0), nouveaux identifiants.
+pub fn parse_json(text: &str) -> Result<ImportResult> {
+    let entries: Vec<Entry> = serde_json::from_str(text)?;
+    let items = entries
+        .into_iter()
+        .map(|mut entry| {
+            entry.id = Uuid::new_v4();
+            entry.name = entry.name.trim().to_string();
+            entry.host = entry.host.trim().to_string();
+            entry.username = entry.username.trim().to_string();
+            entry.domain = entry.domain.trim().to_string();
+            entry.folder = folder_path(&entry.folder);
+            if entry.port == 0 {
+                entry.port = entry.protocol.default_port();
+            }
+            entry.last_used = None;
+            Imported { entry, password: None, encrypted_password: false }
+        })
+        .collect();
+    Ok(ImportResult { items, unsupported: Vec::new() })
+}
+
+/// `A\B\C` (ou `A/B/C`) → `A/B/C`, segments rognés ; vides, `.` et `..` retirés.
+pub fn folder_path(group: &str) -> String {
     group
         .split(['\\', '/'])
         .map(str::trim)
-        .filter(|s| !s.is_empty())
+        .filter(|s| !s.is_empty() && *s != "." && *s != "..")
         .collect::<Vec<_>>()
         .join("/")
 }

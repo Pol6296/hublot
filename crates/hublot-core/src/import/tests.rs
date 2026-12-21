@@ -21,6 +21,26 @@ fn item(name: &str, protocol: Protocol, host: &str, user: &str) -> Imported {
 }
 
 #[test]
+fn json_import_is_normalized() {
+    let mut e = Entry::new("  srv  ", Protocol::Rdp);
+    e.host = " h ".into();
+    e.port = 0;
+    e.folder = "A\\B//C/".into();
+    let json = serde_json::to_string(&vec![e]).unwrap();
+    let r = parse_json(&json).unwrap();
+    let got = &r.items[0].entry;
+    assert_eq!((got.name.as_str(), got.host.as_str(), got.port, got.folder.as_str()), ("srv", "h", 3389, "A/B/C"));
+}
+
+#[test]
+fn passwords_keep_their_spaces_and_dot_segments_are_dropped() {
+    let csv = "Name,Host,Password,Group\nsrv,h, motdepasse ,A/../B/./C\n";
+    let r = parse_csv(csv).unwrap();
+    assert_eq!(r.items[0].password.as_deref(), Some(" motdepasse "));
+    assert_eq!(r.items[0].entry.folder, "A/B/C");
+}
+
+#[test]
 fn rdp_entry_parsed() {
     let r = parse_rdm_xml(RDM).unwrap();
     let ad = find(&r, "Contrôleur AD");

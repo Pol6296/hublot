@@ -22,7 +22,7 @@ pub fn parse_rdm_xml(text: &str) -> Result<ImportResult> {
     let mut out = ImportResult::default();
     for c in connections {
         let f = |names: &[&str]| field(c, names).unwrap_or_default();
-        let password = field(c, &["Password"]);
+        let password = field_with(c, &["Password"], false);
         let encrypted_password = password.is_none() && field(c, &["SafePassword"]).is_some();
         // Sans `ConnectionType`, RDM considère l'entrée comme du RDP (valeur
         // par défaut omise à l'export).
@@ -51,8 +51,14 @@ pub fn parse_rdm_xml(text: &str) -> Result<ImportResult> {
 /// de la connexion, puis dans ses sous-éléments (`RDP`, `Terminal`, `VNC`…),
 /// sans jamais descendre dans une autre `Connection`.
 fn field(conn: Node, names: &[&str]) -> Option<String> {
+    field_with(conn, names, true)
+}
+
+/// Recherche d'un champ ; `trim = false` pour les mots de passe, dont les
+/// espaces en bordure comptent.
+fn field_with(conn: Node, names: &[&str], trim: bool) -> Option<String> {
     let is_named = |n: &Node| n.is_element() && names.iter().any(|w| n.tag_name().name().eq_ignore_ascii_case(w));
-    let text = |n: Node| n.text().map(str::trim).filter(|t| !t.is_empty()).map(str::to_owned);
+    let text = |n: Node| n.text().map(|t| if trim { t.trim() } else { t }).filter(|t| !t.is_empty()).map(str::to_owned);
     for name in names {
         if let Some(v) = conn
             .children()

@@ -273,7 +273,7 @@ impl HublotApp {
     fn run_import(&mut self, tab_index: usize) {
         let Some(Tab::Import(st)) = self.tabs.get_mut(tab_index) else { return };
         let Some(res) = st.result.as_ref() else { return };
-        let prefix = st.prefix.trim().trim_matches('/').to_string();
+        let prefix = import::folder_path(&st.prefix);
         let items: Vec<_> = res
             .items
             .iter()
