@@ -1,11 +1,16 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use eframe::egui::{self, RichText};
-use relais_core::{launch, secrets, Database, Entry, Protocol};
+use relais_core::{launch, Database, Entry, Protocol, Vault};
 use uuid::Uuid;
 
 use crate::tools_ui::ToolsState;
+use crate::vault_ui::{Mode, Outcome, VaultDialog};
+
+/// Verrouillage automatique du coffre après cette durée sans activité.
+const AUTO_LOCK: Duration = Duration::from_secs(15 * 60);
 
 /// Formulaire d'édition d'une entrée.
 struct Editor {
@@ -38,6 +43,12 @@ pub struct RelaisApp {
     tools: ToolsState,
     show_tools: bool,
     show_settings: bool,
+    vault: Option<Vault>,
+    vault_path: PathBuf,
+    vault_dialog: Option<VaultDialog>,
+    /// Connexion demandée pendant que le coffre était verrouillé.
+    pending_connect: Option<Uuid>,
+    last_activity: Instant,
 }
 
 impl RelaisApp {
@@ -49,6 +60,8 @@ impl RelaisApp {
             },
             Err(e) => (Database::default(), PathBuf::from("data.json"), format!("{e:#}")),
         };
+        let vault_path = Vault::default_path().unwrap_or_else(|_| PathBuf::from("vault.bin"));
+        let vault_dialog = Vault::exists(&vault_path).then(|| VaultDialog::new(Mode::Unlock));
         Self {
             db,
             db_path,
@@ -59,6 +72,11 @@ impl RelaisApp {
             tools: ToolsState::default(),
             show_tools: false,
             show_settings: false,
+            vault: None,
+            vault_path,
+            vault_dialog,
+            pending_connect: None,
+            last_activity: Instant::now(),
         }
     }
 
@@ -68,10 +86,28 @@ impl RelaisApp {
         }
     }
 
+    /// Ouvre la fenêtre adaptée : déverrouiller si le coffre existe, sinon le créer.
+    fn ask_vault(&mut self) {
+        let mode = if Vault::exists(&self.vault_path) { Mode::Unlock } else { Mode::Create };
+        self.vault_dialog = Some(VaultDialog::new(mode));
+    }
+
+    fn lock(&mut self) {
+        if self.vault.take().is_some() {
+            self.status = "Coffre verrouillé".into();
+        }
+    }
+
     fn connect(&mut self, id: Uuid) {
         let Some(entry) = self.db.get(id).cloned() else { return };
-        let password = secrets::get_password(id).ok().flatten();
-        self.status = match launch::launch(&entry, &self.db.settings, password.as_deref()) {
+        // Coffre existant mais verrouillé : on le déverrouille d'abord.
+        if self.vault.is_none() && Vault::exists(&self.vault_path) {
+            self.pending_connect = Some(id);
+            self.ask_vault();
+            return;
+        }
+        let password = self.vault.as_ref().and_then(|v| v.get(id));
+        self.status = match launch::launch(&entry, &self.db.settings, password) {
             Ok(()) => format!("Connexion à {} lancée", entry.name),
             Err(e) => format!("{} : {e:#}", entry.name),
         };
@@ -79,7 +115,10 @@ impl RelaisApp {
 
     fn delete(&mut self, id: Uuid) {
         if let Some(e) = self.db.remove(id) {
-            let _ = secrets::delete_password(id);
+            // Coffre verrouillé : le mot de passe orphelin sera purgé au prochain déverrouillage.
+            if let Some(v) = self.vault.as_mut() {
+                let _ = v.remove(id);
+            }
             self.status = format!("{} supprimée", e.name);
             if self.selected == Some(id) {
                 self.selected = None;
@@ -132,6 +171,27 @@ impl RelaisApp {
                         self.show_settings = true;
                     }
                 });
+                ui.menu_button("Coffre", |ui| {
+                    let exists = Vault::exists(&self.vault_path);
+                    if self.vault.is_some() {
+                        if ui.button("Verrouiller").clicked() {
+                            ui.close();
+                            self.lock();
+                        }
+                        if ui.button("Changer le mot de passe maître…").clicked() {
+                            ui.close();
+                            self.vault_dialog = Some(VaultDialog::new(Mode::ChangeMaster));
+                        }
+                    } else if exists {
+                        if ui.button("Déverrouiller…").clicked() {
+                            ui.close();
+                            self.ask_vault();
+                        }
+                    } else if ui.button("Créer le coffre…").clicked() {
+                        ui.close();
+                        self.ask_vault();
+                    }
+                });
                 ui.menu_button("Nouvelle connexion", |ui| {
                     for p in Protocol::ALL {
                         if ui.button(p.label()).clicked() {
@@ -152,6 +212,15 @@ impl RelaisApp {
         egui::Panel::bottom("status").show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(format!("{} connexion(s)", self.db.entries.len()));
+                ui.separator();
+                let vault_state = match &self.vault {
+                    Some(v) => format!("Coffre ouvert ({} mot(s) de passe)", v.len()),
+                    None if Vault::exists(&self.vault_path) => "Coffre verrouillé".into(),
+                    None => "Pas de coffre".into(),
+                };
+                if ui.link(vault_state).clicked() && self.vault.is_none() {
+                    self.ask_vault();
+                }
                 ui.separator();
                 ui.label(&self.status);
             });
@@ -266,13 +335,13 @@ impl RelaisApp {
                     ui.ctx().copy_text(e.host.clone());
                 }
                 if ui.button("Copier le mot de passe").clicked() {
-                    match secrets::get_password(e.id) {
-                        Ok(Some(p)) => {
-                            ui.ctx().copy_text(p);
+                    match self.vault.as_ref().map(|v| v.get(e.id)) {
+                        Some(Some(p)) => {
+                            ui.ctx().copy_text(p.to_string());
                             self.status = "Mot de passe copié".into();
                         }
-                        Ok(None) => self.status = "Aucun mot de passe enregistré".into(),
-                        Err(err) => self.status = format!("Coffre : {err:#}"),
+                        Some(None) => self.status = "Aucun mot de passe enregistré".into(),
+                        None => self.ask_vault(),
                     }
                 }
             });
@@ -380,6 +449,12 @@ impl RelaisApp {
         if cancel {
             self.editor = None;
         } else if save {
+            // Un mot de passe saisi exige un coffre ouvert : on garde le formulaire.
+            if ed.password_touched && self.vault.is_none() {
+                self.status = "Ouvre ou crée le coffre pour enregistrer le mot de passe".into();
+                self.ask_vault();
+                return;
+            }
             let mut ed = self.editor.take().unwrap();
             ed.entry.tags = ed
                 .tags
@@ -389,20 +464,59 @@ impl RelaisApp {
                 .collect();
             ed.entry.folder = ed.entry.folder.trim().trim_matches('/').to_string();
             let id = ed.entry.id;
+            self.status = format!("{} enregistrée", ed.entry.name);
             if ed.password_touched {
-                let res = if ed.password.is_empty() {
-                    secrets::delete_password(id)
-                } else {
-                    secrets::set_password(id, &ed.password)
-                };
-                if let Err(err) = res {
-                    self.status = format!("Coffre : {err:#}");
+                if let Some(v) = self.vault.as_mut() {
+                    if let Err(err) = v.set(id, &ed.password) {
+                        self.status = format!("{} enregistrée, mais coffre : {err:#}", ed.entry.name);
+                    }
                 }
             }
-            self.status = format!("{} enregistrée", ed.entry.name);
             self.db.upsert(ed.entry);
             self.selected = Some(id);
             self.save();
+        }
+    }
+
+    fn vault_window(&mut self, ctx: &egui::Context) {
+        // Verrouillage automatique après inactivité.
+        if ctx.input(|i| !i.events.is_empty() || i.pointer.is_moving()) {
+            self.last_activity = Instant::now();
+        }
+        if self.vault.is_some() {
+            if self.last_activity.elapsed() >= AUTO_LOCK {
+                self.lock();
+                self.status = "Coffre verrouillé après 15 min d'inactivité".into();
+            } else {
+                ctx.request_repaint_after(Duration::from_secs(30));
+            }
+        }
+
+        let Some(dialog) = self.vault_dialog.as_mut() else { return };
+        match dialog.show(ctx, &self.vault_path, self.vault.as_mut()) {
+            None => {}
+            Some(Outcome::Closed) => {
+                self.vault_dialog = None;
+                self.pending_connect = None;
+            }
+            Some(Outcome::Changed) => {
+                self.vault_dialog = None;
+                self.status = "Mot de passe maître changé".into();
+            }
+            Some(Outcome::Opened(mut vault)) => {
+                self.vault_dialog = None;
+                self.last_activity = Instant::now();
+                let db = &self.db;
+                let purged = vault.retain(|id| db.get(id).is_some()).unwrap_or(0);
+                self.status = match purged {
+                    0 => "Coffre ouvert".into(),
+                    n => format!("Coffre ouvert ({n} mot(s) de passe orphelin(s) supprimé(s))"),
+                };
+                self.vault = Some(vault);
+                if let Some(id) = self.pending_connect.take() {
+                    self.connect(id);
+                }
+            }
         }
     }
 
@@ -474,6 +588,7 @@ impl eframe::App for RelaisApp {
         self.tree(ui);
         self.details(ui);
         let ctx = ui.ctx().clone();
+        self.vault_window(&ctx);
         self.settings_window(&ctx);
         if self.show_tools {
             self.tools.window(&ctx, &mut self.show_tools);

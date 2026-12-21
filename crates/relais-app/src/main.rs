@@ -3,6 +3,7 @@
 
 mod app;
 mod tools_ui;
+mod vault_ui;
 
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
