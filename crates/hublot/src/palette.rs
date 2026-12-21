@@ -19,6 +19,8 @@ enum Cmd {
     Import,
     Export,
     Tools,
+    MultiPing,
+    Scanner,
     Settings,
     Theme,
     Vault,
@@ -40,6 +42,8 @@ impl HublotApp {
         v.push((Cmd::Import, "Importer des connexions (Remote Desktop Manager, CSV, JSON)".into(), ic::IMPORT));
         v.push((Cmd::Export, "Exporter le carnet (JSON, sans mots de passe)".into(), ic::EXPORT));
         v.push((Cmd::Tools, "Outils réseau : ping, ports, DNS, Wake-on-LAN".into(), ic::NETWORK));
+        v.push((Cmd::MultiPing, "Multi-ping : surveiller plusieurs hôtes (façon PingInfoView)".into(), ic::NETWORK));
+        v.push((Cmd::Scanner, "Scanner réseau : équipements et ports ouverts d'une plage".into(), ic::SEARCH));
         v.push((Cmd::Settings, "Réglages".into(), ic::SETTINGS));
         v.push((Cmd::Theme, "Basculer thème clair / sombre".into(), ic::SUN));
         let vault = if self.vault.is_some() { "Verrouiller le coffre" } else if self.vault_exists() { "Déverrouiller le coffre" } else { "Créer le coffre" };
@@ -174,6 +178,8 @@ impl HublotApp {
             Cmd::Import => self.start_import(),
             Cmd::Export => self.export_json(),
             Cmd::Tools => self.open_tab(Tab::Tools),
+            Cmd::MultiPing => self.open_multiping(),
+            Cmd::Scanner => self.open_scanner(),
             Cmd::Settings => self.open_tab(Tab::Settings),
             Cmd::Theme => self.toggle_theme(ctx),
             Cmd::Vault => {

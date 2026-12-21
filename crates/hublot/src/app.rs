@@ -27,6 +27,8 @@ pub enum Tab {
     Tools,
     Settings,
     Import(Box<crate::import_ui::ImportState>),
+    MultiPing(Box<crate::netui::MultiPingState>),
+    Scanner(Box<crate::netui::ScannerState>),
 }
 
 impl Tab {
@@ -35,6 +37,7 @@ impl Tab {
             (Tab::Entry(a), Tab::Entry(b)) => a == b,
             (Tab::Editor(a), Tab::Editor(b)) => a.entry.id == b.entry.id,
             (Tab::Tools, Tab::Tools) | (Tab::Settings, Tab::Settings) => true,
+            (Tab::MultiPing(_), Tab::MultiPing(_)) | (Tab::Scanner(_), Tab::Scanner(_)) => true,
             _ => false,
         }
     }
@@ -108,6 +111,12 @@ impl HublotApp {
         app.capture = args.screenshot.map(capture::Capture::new);
         if let Some(path) = args.import {
             app.open_tab(Tab::Import(Box::new(crate::import_ui::ImportState::start(ctx, path))));
+        }
+        if args.multiping {
+            app.open_multiping();
+        }
+        if args.scanner {
+            app.open_scanner();
         }
         if let Some(q) = args.palette {
             app.palette = Some(crate::palette::PaletteState { query: q, sel: 0 });

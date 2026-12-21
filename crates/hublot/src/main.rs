@@ -8,6 +8,7 @@ mod demo;
 mod editor;
 mod editor_rdp;
 mod import_ui;
+mod netui;
 mod jiggler;
 mod palette;
 mod sidebar;
