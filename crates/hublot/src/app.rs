@@ -1,524 +1,388 @@
-use std::collections::BTreeMap;
+//! État de l'application et actions ; l'affichage vit dans les modules voisins
+//! (sidebar, tabs, palette, statusbar…), chacun en `impl HublotApp`.
 use std::path::PathBuf;
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self, RichText};
-use hublot_core::{launch, Database, Entry, Protocol, ThemeChoice, Vault};
-
-use crate::theme;
+use eframe::egui;
+use hublot_core::{launch, Database, Entry, ExtTool, Protocol, Vault};
 use uuid::Uuid;
+use zeroize::Zeroizing;
 
+use crate::editor::Editor;
+use crate::sysmon::SysMon;
+use crate::toast::Toasts;
 use crate::tools_ui::ToolsState;
 use crate::vault_ui::{Mode, Outcome, VaultDialog};
+use crate::{capture, demo, theme};
 
 /// Verrouillage automatique du coffre après cette durée sans activité.
 const AUTO_LOCK: Duration = Duration::from_secs(15 * 60);
 
-/// Formulaire d'édition d'une entrée.
-struct Editor {
-    entry: Entry,
-    tags: String,
-    password: String,
-    password_touched: bool,
-    is_new: bool,
+/// Un onglet de la zone centrale.
+pub enum Tab {
+    Entry(Uuid),
+    Editor(Box<Editor>),
+    Tools,
+    Settings,
 }
 
-impl Editor {
-    fn new(entry: Entry, is_new: bool) -> Self {
-        Self {
-            tags: entry.tags.join(", "),
-            entry,
-            password: String::new(),
-            password_touched: false,
-            is_new,
+impl Tab {
+    pub fn same_kind(&self, other: &Tab) -> bool {
+        match (self, other) {
+            (Tab::Entry(a), Tab::Entry(b)) => a == b,
+            (Tab::Editor(a), Tab::Editor(b)) => a.entry.id == b.entry.id,
+            (Tab::Tools, Tab::Tools) | (Tab::Settings, Tab::Settings) => true,
+            _ => false,
         }
     }
+}
+
+/// Résultat d'un lancement fait dans un thread.
+pub struct Launched {
+    pub name: String,
+    pub result: Result<(), String>,
 }
 
 pub struct HublotApp {
-    db: Database,
-    db_path: PathBuf,
-    selected: Option<Uuid>,
-    search: String,
-    editor: Option<Editor>,
-    status: String,
-    tools: ToolsState,
-    show_tools: bool,
-    show_settings: bool,
-    vault: Option<Vault>,
-    vault_path: PathBuf,
-    vault_dialog: Option<VaultDialog>,
+    pub db: Database,
+    pub db_path: PathBuf,
+    pub vault: Option<Vault>,
+    pub vault_path: PathBuf,
+    pub vault_dialog: Option<VaultDialog>,
     /// Connexion demandée pendant que le coffre était verrouillé.
-    pending_connect: Option<Uuid>,
-    last_activity: Instant,
-    /// Mode démo : rien n'est enregistré sur disque.
-    demo: bool,
-    capture: Option<crate::capture::Capture>,
+    pub pending_connect: Option<Uuid>,
+    /// Mot de passe à copier une fois le coffre ouvert.
+    pub pending_copy: Option<Uuid>,
+    pub last_activity: Instant,
+    /// Mode démo : rien n'est écrit sur disque ni lancé.
+    pub demo: bool,
+    pub capture: Option<capture::Capture>,
+
+    pub tabs: Vec<Tab>,
+    pub active: usize,
+    pub selected: Option<Uuid>,
+    pub filter: String,
+    pub focus_filter: bool,
+    pub palette: Option<crate::palette::PaletteState>,
+    pub renaming: Option<(Uuid, String)>,
+    pub folder_rename: Option<(String, String)>,
+    pub confirm_delete: Option<Uuid>,
+    pub toasts: Toasts,
+    pub tools: ToolsState,
+    pub sysmon: SysMon,
+    pub logo: Option<egui::TextureHandle>,
+    launch_tx: Sender<Launched>,
+    launch_rx: Receiver<Launched>,
 }
 
 impl HublotApp {
-    pub fn load(ctx: &egui::Context, args: crate::capture::Args) -> Self {
-        let mut app = if args.demo { Self::open(crate::demo::database(), PathBuf::new(), String::new(), PathBuf::new()) } else { Self::from_disk() };
+    pub fn load(ctx: &egui::Context, args: capture::Args) -> Self {
+        let mut app = if args.demo {
+            Self::open(ctx, demo::database(), PathBuf::new(), None, PathBuf::new())
+        } else {
+            let (db, db_path, error) = match Database::default_path() {
+                Ok(path) => match Database::load(&path) {
+                    Ok(db) => (db, path, None),
+                    Err(e) => (Database::default(), path, Some(format!("Base illisible : {e:#}"))),
+                },
+                Err(e) => (Database::default(), PathBuf::from("data.json"), Some(format!("{e:#}"))),
+            };
+            let vault_path = Vault::default_path().unwrap_or_else(|_| PathBuf::from("vault.bin"));
+            Self::open(ctx, db, db_path, error, vault_path)
+        };
         app.demo = args.demo;
-        if app.demo {
-            app.selected = app.db.entries.first().map(|e| e.id);
+        app.capture = args.screenshot.map(capture::Capture::new);
+        if let Some(q) = args.palette {
+            app.palette = Some(crate::palette::PaletteState { query: q, sel: 0 });
         }
-        app.capture = args.screenshot.map(crate::capture::Capture::new);
-        crate::theme::apply(ctx, args.theme.unwrap_or(app.db.settings.theme));
+        if app.demo {
+            app.vault_dialog = None;
+            let first = app.db.entries.first().map(|e| e.id);
+            if let Some(id) = first {
+                app.selected = Some(id);
+                app.open_tab(Tab::Entry(id));
+            }
+        }
+        theme::apply(ctx, args.theme.unwrap_or(app.db.settings.theme));
         app
     }
 
-    fn from_disk() -> Self {
-        let (db, db_path, status) = match Database::default_path() {
-            Ok(path) => match Database::load(&path) {
-                Ok(db) => (db, path, String::new()),
-                Err(e) => (Database::default(), path, format!("Erreur de chargement : {e:#}")),
-            },
-            Err(e) => (Database::default(), PathBuf::from("data.json"), format!("{e:#}")),
-        };
-        let vault_path = Vault::default_path().unwrap_or_else(|_| PathBuf::from("vault.bin"));
-        Self::open(db, db_path, status, vault_path)
-    }
-
-    fn open(db: Database, db_path: PathBuf, status: String, vault_path: PathBuf) -> Self {
+    fn open(ctx: &egui::Context, db: Database, db_path: PathBuf, error: Option<String>, vault_path: PathBuf) -> Self {
         let vault_dialog = Vault::exists(&vault_path).then(|| VaultDialog::new(Mode::Unlock));
+        let (launch_tx, launch_rx) = channel();
+        let mut toasts = Toasts::default();
+        if let Some(e) = error {
+            toasts.error(e);
+        }
         Self {
-            demo: false,
-            capture: None,
             db,
             db_path,
-            selected: None,
-            search: String::new(),
-            editor: None,
-            status,
-            tools: ToolsState::default(),
-            show_tools: false,
-            show_settings: false,
             vault: None,
             vault_path,
             vault_dialog,
             pending_connect: None,
+            pending_copy: None,
             last_activity: Instant::now(),
+            demo: false,
+            capture: None,
+            tabs: Vec::new(),
+            active: 0,
+            selected: None,
+            filter: String::new(),
+            focus_filter: false,
+            palette: None,
+            renaming: None,
+            folder_rename: None,
+            confirm_delete: None,
+            toasts,
+            tools: ToolsState::default(),
+            sysmon: SysMon::start(ctx),
+            logo: None,
+            launch_tx,
+            launch_rx,
         }
     }
 
-    fn save(&mut self) {
+    // ---------- Données ----------
+
+    pub fn save(&mut self) {
         if self.demo {
             return;
         }
         if let Err(e) = self.db.save(&self.db_path) {
-            self.status = format!("Échec de la sauvegarde : {e:#}");
+            self.toasts.error(format!("Échec de l'enregistrement : {e:#}"));
         }
     }
 
+    pub fn vault_exists(&self) -> bool {
+        !self.demo && Vault::exists(&self.vault_path)
+    }
+
     /// Ouvre la fenêtre adaptée : déverrouiller si le coffre existe, sinon le créer.
-    fn ask_vault(&mut self) {
+    pub fn ask_vault(&mut self) {
+        if self.demo {
+            self.toasts.info("Coffre indisponible en mode démo");
+            return;
+        }
         let mode = if Vault::exists(&self.vault_path) { Mode::Unlock } else { Mode::Create };
         self.vault_dialog = Some(VaultDialog::new(mode));
     }
 
-    fn lock(&mut self) {
+    pub fn lock(&mut self) {
         if self.vault.take().is_some() {
-            self.status = "Coffre verrouillé".into();
+            self.toasts.info("Coffre verrouillé");
         }
     }
 
-    fn connect(&mut self, id: Uuid) {
+    // ---------- Onglets ----------
+
+    pub fn open_tab(&mut self, tab: Tab) {
+        if let Some(i) = self.tabs.iter().position(|t| t.same_kind(&tab)) {
+            self.active = i;
+        } else {
+            self.tabs.push(tab);
+            self.active = self.tabs.len() - 1;
+        }
+    }
+
+    pub fn close_tab(&mut self, i: usize) {
+        if i < self.tabs.len() {
+            self.tabs.remove(i);
+            if self.active >= self.tabs.len() {
+                self.active = self.tabs.len().saturating_sub(1);
+            } else if self.active > i {
+                self.active -= 1;
+            }
+        }
+    }
+
+    /// Ouvre (ou ramène au premier plan) la fiche d'une entrée.
+    pub fn show_entry(&mut self, id: Uuid) {
+        self.selected = Some(id);
+        self.open_tab(Tab::Entry(id));
+    }
+
+    // ---------- Actions sur les entrées ----------
+
+    pub fn connect(&mut self, id: Uuid) {
         let Some(entry) = self.db.get(id).cloned() else { return };
-        // Coffre existant mais verrouillé : on le déverrouille d'abord.
+        if self.demo {
+            self.toasts.info(format!("Démo : connexion à {} simulée", entry.name));
+            return;
+        }
         if self.vault.is_none() && Vault::exists(&self.vault_path) {
             self.pending_connect = Some(id);
             self.ask_vault();
             return;
         }
-        let password = self.vault.as_ref().and_then(|v| v.get(id));
-        self.status = match launch::launch(&entry, &self.db.settings, password) {
-            Ok(()) => format!("Connexion à {} lancée", entry.name),
-            Err(e) => format!("{} : {e:#}", entry.name),
-        };
+        let password: Option<Zeroizing<String>> =
+            self.vault.as_ref().and_then(|v| v.get(id)).map(|p| Zeroizing::new(p.to_string()));
+        let settings = self.db.settings.clone();
+        let tx = self.launch_tx.clone();
+        std::thread::spawn(move || {
+            let result = launch::launch(&entry, &settings, password.as_deref().map(|s| s.as_str()))
+                .map_err(|e| format!("{e:#}"));
+            let _ = tx.send(Launched { name: entry.name, result });
+        });
+        self.db.touch(id);
+        self.save();
+        self.toasts.info(format!("Ouverture de {}…", self.db.get(id).map(|e| e.name.as_str()).unwrap_or("")));
     }
 
-    fn delete(&mut self, id: Uuid) {
+    pub fn launch_tool(&mut self, tool: ExtTool, id: Option<Uuid>) {
+        if self.demo {
+            self.toasts.info(format!("Démo : {} non lancé", tool.label()));
+            return;
+        }
+        let Some(exe) = tool.detect(&self.db.settings) else {
+            self.toasts.error(format!("{} introuvable : indique son chemin dans les réglages", tool.label()));
+            return;
+        };
+        let entry = id.and_then(|id| self.db.get(id)).cloned().unwrap_or_else(|| Entry::new("", Protocol::Ssh));
+        let plan = tool.plan(&entry, &exe);
+        let mut cmd = std::process::Command::new(&plan.program);
+        cmd.args(&plan.args);
+        match cmd.spawn() {
+            Ok(_) => self.toasts.ok(format!("{} ouvert", tool.label())),
+            Err(e) => self.toasts.error(format!("{} : {e}", tool.label())),
+        }
+    }
+
+    pub fn copy_password(&mut self, ctx: &egui::Context, id: Uuid) {
+        match self.vault.as_ref().map(|v| v.get(id)) {
+            Some(Some(p)) => {
+                ctx.copy_text(p.to_string());
+                self.toasts.ok("Mot de passe copié");
+            }
+            Some(None) => self.toasts.info("Aucun mot de passe enregistré pour cette connexion"),
+            None => {
+                self.pending_copy = Some(id);
+                self.ask_vault();
+            }
+        }
+    }
+
+    pub fn edit(&mut self, id: Uuid) {
+        if let Some(e) = self.db.get(id).cloned() {
+            self.open_tab(Tab::Editor(Box::new(Editor::new(e, false))));
+        }
+    }
+
+    pub fn new_entry(&mut self, protocol: Protocol, folder: Option<String>) {
+        let mut e = Entry::new("Nouvelle connexion", protocol);
+        e.folder = folder.unwrap_or_else(|| {
+            self.selected.and_then(|id| self.db.get(id)).map(|s| s.folder.clone()).unwrap_or_default()
+        });
+        self.open_tab(Tab::Editor(Box::new(Editor::new(e, true))));
+    }
+
+    pub fn duplicate(&mut self, id: Uuid) {
+        if let Some(e) = self.db.get(id) {
+            let d = e.duplicate();
+            let (did, name) = (d.id, d.name.clone());
+            self.db.upsert(d);
+            self.save();
+            self.show_entry(did);
+            self.toasts.ok(format!("{name} créée"));
+        }
+    }
+
+    pub fn toggle_favorite(&mut self, id: Uuid) {
+        let Some(e) = self.db.entries.iter_mut().find(|e| e.id == id) else { return };
+        e.favorite = !e.favorite;
+        let msg = if e.favorite { format!("{} ajoutée aux favoris", e.name) } else { format!("{} retirée des favoris", e.name) };
+        self.save();
+        self.toasts.ok(msg);
+    }
+
+    pub fn delete(&mut self, id: Uuid) {
         if let Some(e) = self.db.remove(id) {
             // Coffre verrouillé : le mot de passe orphelin sera purgé au prochain déverrouillage.
             if let Some(v) = self.vault.as_mut() {
                 let _ = v.remove(id);
             }
-            self.status = format!("{} supprimée", e.name);
             if self.selected == Some(id) {
                 self.selected = None;
             }
+            while let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::Entry(x) if *x == id) || matches!(t, Tab::Editor(ed) if ed.entry.id == id)) {
+                self.close_tab(i);
+            }
             self.save();
+            self.toasts.ok(format!("{} supprimée", e.name));
         }
     }
 
-    fn new_entry(&mut self, protocol: Protocol) {
-        let mut e = Entry::new("Nouvelle connexion", protocol);
-        if let Some(sel) = self.selected.and_then(|id| self.db.get(id)) {
-            e.folder = sel.folder.clone();
-        }
-        self.editor = Some(Editor::new(e, true));
-    }
-
-    // ---------- Panneaux ----------
-
-    fn top_bar(&mut self, ui: &mut egui::Ui) {
-        egui::Panel::top("top").show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.menu_button("Fichier", |ui| {
-                    if ui.button("Importer (JSON)…").clicked() {
-                        ui.close();
-                        if let Some(p) = rfd::FileDialog::new().add_filter("JSON", &["json"]).pick_file() {
-                            match self.db.import(&p) {
-                                Ok(n) => {
-                                    self.status = format!("{n} entrée(s) importée(s)");
-                                    self.save();
-                                }
-                                Err(e) => self.status = format!("Import : {e:#}"),
-                            }
-                        }
-                    }
-                    if ui.button("Exporter (JSON, sans mots de passe)…").clicked() {
-                        ui.close();
-                        if let Some(p) = rfd::FileDialog::new()
-                            .set_file_name("hublot-export.json")
-                            .save_file()
-                        {
-                            self.status = match self.db.export(&p) {
-                                Ok(()) => format!("Exporté vers {}", p.display()),
-                                Err(e) => format!("Export : {e:#}"),
-                            };
-                        }
-                    }
-                    ui.separator();
-                    if ui.button("Réglages…").clicked() {
-                        ui.close();
-                        self.show_settings = true;
-                    }
-                });
-                ui.menu_button("Coffre", |ui| {
-                    let exists = Vault::exists(&self.vault_path);
-                    if self.vault.is_some() {
-                        if ui.button("Verrouiller").clicked() {
-                            ui.close();
-                            self.lock();
-                        }
-                        if ui.button("Changer le mot de passe maître…").clicked() {
-                            ui.close();
-                            self.vault_dialog = Some(VaultDialog::new(Mode::ChangeMaster));
-                        }
-                    } else if exists {
-                        if ui.button("Déverrouiller…").clicked() {
-                            ui.close();
-                            self.ask_vault();
-                        }
-                    } else if ui.button("Créer le coffre…").clicked() {
-                        ui.close();
-                        self.ask_vault();
-                    }
-                });
-                ui.menu_button("Nouvelle connexion", |ui| {
-                    for p in Protocol::ALL {
-                        if ui.button(p.label()).clicked() {
-                            ui.close();
-                            self.new_entry(p);
-                        }
-                    }
-                });
-                ui.toggle_value(&mut self.show_tools, "Outils");
-                let dark = ui.ctx().theme() == egui::Theme::Dark;
-                let (glyph, tip) = if dark { (theme::ic::SUN, "Passer en thème clair") } else { (theme::ic::MOON, "Passer en thème sombre") };
-                if theme::ghost_icon(ui, glyph, tip).clicked() {
-                    self.db.settings.theme = if dark { ThemeChoice::Light } else { ThemeChoice::Dark };
-                    theme::apply(ui.ctx(), self.db.settings.theme);
-                    self.save();
-                }
-                ui.separator();
-                ui.label("Rechercher :");
-                ui.add(egui::TextEdit::singleline(&mut self.search).desired_width(220.0));
-            });
-        });
-    }
-
-    fn status_bar(&mut self, ui: &mut egui::Ui) {
-        egui::Panel::bottom("status").show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(format!("{} connexion(s)", self.db.entries.len()));
-                ui.separator();
-                let vault_state = match &self.vault {
-                    Some(v) => format!("Coffre ouvert ({} mot(s) de passe)", v.len()),
-                    None if Vault::exists(&self.vault_path) => "Coffre verrouillé".into(),
-                    None => "Pas de coffre".into(),
-                };
-                if ui.link(vault_state).clicked() && self.vault.is_none() {
-                    self.ask_vault();
-                }
-                ui.separator();
-                ui.label(&self.status);
-            });
-        });
-    }
-
-    fn tree(&mut self, ui: &mut egui::Ui) {
-        let mut action: Option<(Uuid, Action)> = None;
-        egui::Panel::left("tree")
-            .resizable(true)
-            .default_size(280.0)
-            .show(ui, |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    let visible: Vec<&Entry> =
-                        self.db.entries.iter().filter(|e| e.matches(&self.search)).collect();
-
-                    let favs: Vec<&Entry> = visible.iter().copied().filter(|e| e.favorite).collect();
-                    if !favs.is_empty() {
-                        egui::CollapsingHeader::new(RichText::new("★ Favoris").strong())
-                            .default_open(true)
-                            .show(ui, |ui| {
-                                for e in favs {
-                                    entry_row(ui, e, self.selected, &mut action);
-                                }
-                            });
-                    }
-
-                    let mut by_folder: BTreeMap<&str, Vec<&Entry>> = BTreeMap::new();
-                    for e in &visible {
-                        by_folder.entry(e.folder.as_str()).or_default().push(e);
-                    }
-                    for (folder, mut entries) in by_folder {
-                        entries.sort_by_key(|e| e.name.to_lowercase());
-                        let title = if folder.is_empty() { "(racine)" } else { folder };
-                        egui::CollapsingHeader::new(title)
-                            .id_salt(("folder", folder))
-                            .default_open(true)
-                            .show(ui, |ui| {
-                                for e in entries {
-                                    entry_row(ui, e, self.selected, &mut action);
-                                }
-                            });
-                    }
-                });
-            });
-
-        if let Some((id, act)) = action {
-            match act {
-                Action::Select => self.selected = Some(id),
-                Action::Connect => self.connect(id),
-                Action::Edit => {
-                    if let Some(e) = self.db.get(id) {
-                        self.editor = Some(Editor::new(e.clone(), false));
-                    }
-                }
-                Action::Duplicate => {
-                    if let Some(e) = self.db.get(id) {
-                        let d = e.duplicate();
-                        self.selected = Some(d.id);
-                        self.db.upsert(d);
-                        self.save();
-                    }
-                }
-                Action::Delete => self.delete(id),
-            }
-        }
-    }
-
-    fn details(&mut self, ui: &mut egui::Ui) {
-        egui::CentralPanel::default().show(ui, |ui| {
-            if self.editor.is_some() {
-                self.editor_form(ui);
-                return;
-            }
-            let Some(e) = self.selected.and_then(|id| self.db.get(id)).cloned() else {
-                ui.vertical_centered(|ui| {
-                    ui.add_space(80.0);
-                    ui.heading("Hublot");
-                    ui.label("Sélectionne une connexion, ou crée-en une avec « Nouvelle connexion ».");
-                    ui.label("Double-clic pour se connecter, clic droit pour les actions.");
-                });
-                return;
-            };
-            ui.heading(&e.name);
-            ui.label(format!("{} — {}:{}", e.protocol.label(), e.host, e.port));
-            ui.add_space(8.0);
-            egui::Grid::new("details").num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
-                ui.label("Dossier");
-                ui.label(if e.folder.is_empty() { "(racine)" } else { &e.folder });
-                ui.end_row();
-                ui.label("Utilisateur");
-                ui.label(e.full_username());
-                ui.end_row();
-                ui.label("Tags");
-                ui.label(e.tags.join(", "));
-                ui.end_row();
-            });
-            if !e.notes.is_empty() {
-                ui.add_space(8.0);
-                ui.label(RichText::new("Notes").strong());
-                ui.label(&e.notes);
-            }
-            ui.add_space(12.0);
-            ui.horizontal(|ui| {
-                if ui.button(RichText::new("Se connecter").strong()).clicked() {
-                    self.connect(e.id);
-                }
-                if ui.button("Modifier").clicked() {
-                    self.editor = Some(Editor::new(e.clone(), false));
-                }
-                if ui.button("Copier l'hôte").clicked() {
-                    ui.ctx().copy_text(e.host.clone());
-                }
-                if ui.button("Copier le mot de passe").clicked() {
-                    match self.vault.as_ref().map(|v| v.get(e.id)) {
-                        Some(Some(p)) => {
-                            ui.ctx().copy_text(p.to_string());
-                            self.status = "Mot de passe copié".into();
-                        }
-                        Some(None) => self.status = "Aucun mot de passe enregistré".into(),
-                        None => self.ask_vault(),
-                    }
-                }
-            });
-        });
-    }
-
-    fn editor_form(&mut self, ui: &mut egui::Ui) {
-        let folders = self.db.folders();
-        let ed = self.editor.as_mut().unwrap();
-        let mut save = false;
-        let mut cancel = false;
-        ui.heading(if ed.is_new { "Nouvelle connexion" } else { "Modifier la connexion" });
-        ui.add_space(8.0);
-        egui::Grid::new("editor").num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
-            let e = &mut ed.entry;
-            ui.label("Nom");
-            ui.text_edit_singleline(&mut e.name);
-            ui.end_row();
-
-            ui.label("Type");
-            let before = e.protocol;
-            egui::ComboBox::from_id_salt("proto")
-                .selected_text(e.protocol.label())
-                .show_ui(ui, |ui| {
-                    for p in Protocol::ALL {
-                        ui.selectable_value(&mut e.protocol, p, p.label());
-                    }
-                });
-            if before != e.protocol && e.port == before.default_port() {
-                e.port = e.protocol.default_port();
-            }
-            ui.end_row();
-
-            ui.label("Dossier");
-            ui.horizontal(|ui| {
-                ui.text_edit_singleline(&mut e.folder);
-                egui::ComboBox::from_id_salt("folders")
-                    .selected_text("▾")
-                    .width(30.0)
-                    .show_ui(ui, |ui| {
-                        for f in &folders {
-                            if ui.selectable_label(false, if f.is_empty() { "(racine)" } else { f }).clicked() {
-                                e.folder = f.clone();
-                            }
-                        }
-                    });
-            });
-            ui.end_row();
-
-            ui.label(if e.protocol == Protocol::Web { "URL / hôte" } else { "Hôte" });
-            ui.text_edit_singleline(&mut e.host);
-            ui.end_row();
-
-            ui.label("Port");
-            ui.add(egui::DragValue::new(&mut e.port).range(1..=65535));
-            ui.end_row();
-
-            ui.label("Utilisateur");
-            ui.text_edit_singleline(&mut e.username);
-            ui.end_row();
-
-            ui.label("Domaine");
-            ui.text_edit_singleline(&mut e.domain);
-            ui.end_row();
-
-            ui.label("Mot de passe");
-            let hint = if ed.is_new { "" } else { "(inchangé)" };
-            if ui
-                .add(egui::TextEdit::singleline(&mut ed.password).password(true).hint_text(hint))
-                .changed()
-            {
-                ed.password_touched = true;
-            }
-            ui.end_row();
-
-            ui.label("Tags");
-            ui.add(egui::TextEdit::singleline(&mut ed.tags).hint_text("prod, client, …"));
-            ui.end_row();
-
-            ui.label("Favori");
-            ui.checkbox(&mut e.favorite, "");
-            ui.end_row();
-        });
-
-        let e = &mut ed.entry;
-        if e.protocol == Protocol::Rdp {
-            ui.add_space(8.0);
-            ui.label(RichText::new("Options RDP").strong());
-            ui.checkbox(&mut e.rdp.fullscreen, "Plein écran");
-            ui.checkbox(&mut e.rdp.multimon, "Multi-écran");
-            ui.checkbox(&mut e.rdp.admin_session, "Session admin (/admin)");
-            ui.checkbox(&mut e.rdp.redirect_clipboard, "Presse-papiers");
-            ui.checkbox(&mut e.rdp.redirect_drives, "Lecteurs locaux");
-        }
-        ui.add_space(8.0);
-        ui.label(RichText::new("Notes").strong());
-        ui.add(egui::TextEdit::multiline(&mut e.notes).desired_rows(4));
-
-        ui.add_space(12.0);
-        ui.horizontal(|ui| {
-            save = ui.button(RichText::new("Enregistrer").strong()).clicked();
-            cancel = ui.button("Annuler").clicked();
-        });
-
-        if cancel {
-            self.editor = None;
-        } else if save {
-            // Un mot de passe saisi exige un coffre ouvert : on garde le formulaire.
-            if ed.password_touched && self.vault.is_none() {
-                self.status = "Ouvre ou crée le coffre pour enregistrer le mot de passe".into();
-                self.ask_vault();
-                return;
-            }
-            let mut ed = self.editor.take().unwrap();
-            ed.entry.tags = ed
-                .tags
-                .split(',')
-                .map(|t| t.trim().to_string())
-                .filter(|t| !t.is_empty())
-                .collect();
-            ed.entry.folder = ed.entry.folder.trim().trim_matches('/').to_string();
-            let id = ed.entry.id;
-            self.status = format!("{} enregistrée", ed.entry.name);
-            if ed.password_touched {
-                if let Some(v) = self.vault.as_mut() {
-                    if let Err(err) = v.set(id, &ed.password) {
-                        self.status = format!("{} enregistrée, mais coffre : {err:#}", ed.entry.name);
-                    }
-                }
-            }
-            self.db.upsert(ed.entry);
-            self.selected = Some(id);
+    pub fn move_entry(&mut self, id: Uuid, folder: &str) {
+        let same = self.db.get(id).is_some_and(|e| e.folder == folder);
+        if !same && self.db.move_to_folder(id, folder) {
             self.save();
+            let shown = if folder.is_empty() { "la racine".to_string() } else { format!("« {folder} »") };
+            self.toasts.ok(format!("Déplacée vers {shown}"));
+        }
+    }
+
+    pub fn commit_rename(&mut self) {
+        if let Some((id, name)) = self.renaming.take() {
+            if self.db.rename(id, &name) {
+                self.save();
+                self.toasts.ok("Renommée");
+            } else {
+                self.toasts.error("Le nom ne peut pas être vide");
+            }
+        }
+    }
+
+    pub fn toggle_theme(&mut self, ctx: &egui::Context) {
+        use hublot_core::ThemeChoice;
+        let dark = ctx.theme() == egui::Theme::Dark;
+        self.db.settings.theme = if dark { ThemeChoice::Light } else { ThemeChoice::Dark };
+        theme::apply(ctx, self.db.settings.theme);
+        self.save();
+    }
+
+    pub fn import_json(&mut self) {
+        if self.demo {
+            self.toasts.info("Import désactivé en mode démo");
+            return;
+        }
+        let Some(p) = rfd::FileDialog::new().add_filter("Export Hublot (JSON)", &["json"]).pick_file() else { return };
+        match self.db.import(&p) {
+            Ok(n) => {
+                self.save();
+                self.toasts.ok(format!("{n} connexion(s) importée(s)"));
+            }
+            Err(e) => self.toasts.error(format!("Import impossible : {e:#}")),
+        }
+    }
+
+    pub fn export_json(&mut self) {
+        let Some(p) = rfd::FileDialog::new().set_file_name("hublot-export.json").save_file() else { return };
+        match self.db.export(&p) {
+            Ok(()) => self.toasts.ok(format!("Exporté vers {}", p.display())),
+            Err(e) => self.toasts.error(format!("Export impossible : {e:#}")),
+        }
+    }
+
+    // ---------- Boucle ----------
+
+    fn poll_launches(&mut self) {
+        while let Ok(l) = self.launch_rx.try_recv() {
+            match l.result {
+                Ok(()) => self.toasts.ok(format!("{} lancée", l.name)),
+                Err(e) => self.toasts.error(format!("{} : {e}", l.name)),
+            }
         }
     }
 
     fn vault_window(&mut self, ctx: &egui::Context) {
-        // Verrouillage automatique après inactivité.
         if ctx.input(|i| !i.events.is_empty() || i.pointer.is_moving()) {
             self.last_activity = Instant::now();
         }
         if self.vault.is_some() {
             if self.last_activity.elapsed() >= AUTO_LOCK {
-                self.lock();
-                self.status = "Coffre verrouillé après 15 min d'inactivité".into();
+                self.vault = None;
+                self.toasts.info("Coffre verrouillé après 15 min d'inactivité");
             } else {
                 ctx.request_repaint_after(Duration::from_secs(30));
             }
@@ -530,112 +394,85 @@ impl HublotApp {
             Some(Outcome::Closed) => {
                 self.vault_dialog = None;
                 self.pending_connect = None;
+                self.pending_copy = None;
             }
             Some(Outcome::Changed) => {
                 self.vault_dialog = None;
-                self.status = "Mot de passe maître changé".into();
+                self.toasts.ok("Mot de passe maître changé");
             }
             Some(Outcome::Opened(mut vault)) => {
                 self.vault_dialog = None;
                 self.last_activity = Instant::now();
                 let db = &self.db;
                 let purged = vault.retain(|id| db.get(id).is_some()).unwrap_or(0);
-                self.status = match purged {
-                    0 => "Coffre ouvert".into(),
-                    n => format!("Coffre ouvert ({n} mot(s) de passe orphelin(s) supprimé(s))"),
-                };
                 self.vault = Some(vault);
+                match purged {
+                    0 => self.toasts.ok("Coffre ouvert"),
+                    n => self.toasts.ok(format!("Coffre ouvert, {n} mot(s) de passe orphelin(s) supprimé(s)")),
+                }
                 if let Some(id) = self.pending_connect.take() {
                     self.connect(id);
                 }
+                if let Some(id) = self.pending_copy.take() {
+                    self.copy_password(ctx, id);
+                }
             }
         }
     }
 
-    fn settings_window(&mut self, ctx: &egui::Context) {
-        let mut open = self.show_settings;
-        let mut changed = false;
-        egui::Window::new("Réglages").open(&mut open).resizable(false).show(ctx, |ui| {
-            let s = &mut self.db.settings;
+    fn confirm_delete_modal(&mut self, ctx: &egui::Context) {
+        let Some(id) = self.confirm_delete else { return };
+        let Some(name) = self.db.get(id).map(|e| e.name.clone()) else {
+            self.confirm_delete = None;
+            return;
+        };
+        let p = theme::palette(ctx);
+        let mut decision = None;
+        let resp = egui::Modal::new(egui::Id::unique("confirm-delete")).show(ctx, |ui| {
+            ui.set_width(360.0);
+            ui.label(egui::RichText::new(format!("Supprimer « {name} » ?")).heading());
+            ui.add_space(4.0);
+            ui.label(egui::RichText::new("La fiche et son mot de passe enregistré seront effacés. Cette action est définitive.").color(p.muted));
+            ui.add_space(12.0);
             ui.horizontal(|ui| {
-                ui.label("Thème :");
-                for (c, label) in [(ThemeChoice::System, "Comme Windows"), (ThemeChoice::Light, "Clair"), (ThemeChoice::Dark, "Sombre")] {
-                    if ui.selectable_value(&mut s.theme, c, label).changed() {
-                        theme::apply(ui.ctx(), c);
-                        changed = true;
-                    }
+                let del = ui.add(egui::Button::new(egui::RichText::new("Supprimer").color(p.on_accent)).fill(p.danger).min_size(egui::vec2(0.0, 30.0)));
+                if del.clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    decision = Some(true);
+                }
+                if ui.button("Annuler").clicked() {
+                    decision = Some(false);
                 }
             });
-            changed |= ui
-                .checkbox(&mut s.use_windows_terminal, "Ouvrir SSH / PowerShell dans Windows Terminal")
-                .changed();
-            ui.horizontal(|ui| {
-                ui.label("Client VNC :");
-                changed |= ui.text_edit_singleline(&mut s.vnc_viewer).changed();
-                if ui.button("…").clicked() {
-                    if let Some(p) = rfd::FileDialog::new().add_filter("exe", &["exe"]).pick_file() {
-                        s.vnc_viewer = p.display().to_string();
-                        changed = true;
-                    }
-                }
-            });
-            ui.add_space(6.0);
-            ui.label(format!("Base : {}", self.db_path.display()));
         });
-        self.show_settings = open;
-        if changed {
-            self.save();
+        if resp.should_close() {
+            decision.get_or_insert(false);
         }
-    }
-}
-
-enum Action {
-    Select,
-    Connect,
-    Edit,
-    Duplicate,
-    Delete,
-}
-
-fn entry_row(ui: &mut egui::Ui, e: &Entry, selected: Option<Uuid>, action: &mut Option<(Uuid, Action)>) {
-    let text = format!("[{}] {}", e.protocol.label(), e.name);
-    let resp = ui
-        .selectable_label(selected == Some(e.id), text)
-        .on_hover_text(format!("{}:{}", e.host, e.port));
-    if resp.double_clicked() {
-        *action = Some((e.id, Action::Connect));
-    } else if resp.clicked() {
-        *action = Some((e.id, Action::Select));
-    }
-    resp.context_menu(|ui| {
-        for (label, act) in [
-            ("Se connecter", Action::Connect),
-            ("Modifier", Action::Edit),
-            ("Dupliquer", Action::Duplicate),
-            ("Supprimer", Action::Delete),
-        ] {
-            if ui.button(label).clicked() {
-                *action = Some((e.id, act));
-                ui.close();
+        match decision {
+            Some(true) => {
+                self.confirm_delete = None;
+                self.delete(id);
             }
+            Some(false) => self.confirm_delete = None,
+            None => {}
         }
-    });
+    }
 }
 
 impl eframe::App for HublotApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.poll_launches();
+        self.shortcuts(&ctx);
         self.top_bar(ui);
         self.status_bar(ui);
-        self.tree(ui);
-        self.details(ui);
-        let ctx = ui.ctx().clone();
+        self.sidebar(ui);
+        self.center(ui);
+        self.palette_ui(&ctx);
+        self.vault_window(&ctx);
+        self.confirm_delete_modal(&ctx);
+        self.toasts.show(&ctx);
         if let Some(c) = self.capture.as_mut() {
             c.tick(&ctx);
-        }
-        self.vault_window(&ctx);
-        self.settings_window(&ctx);
-        if self.show_tools {
-            self.tools.window(&ctx, &mut self.show_tools);
         }
     }
 }

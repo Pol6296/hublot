@@ -1,0 +1,197 @@
+//! Palette de commandes (Ctrl+K) : chercher une connexion ou une action et la
+//! lancer au clavier. Recherche floue, ↑/↓, Entrée, Ctrl+Entrée, Échap.
+use eframe::egui::{self, Align2, CornerRadius, FontId, Key, RichText, Sense};
+use hublot_core::{fuzzy, ExtTool, Protocol};
+use uuid::Uuid;
+
+use crate::app::{HublotApp, Tab};
+use crate::theme::{self, ic};
+
+#[derive(Default)]
+pub struct PaletteState {
+    pub query: String,
+    pub sel: usize,
+}
+
+#[derive(Clone, Copy)]
+enum Cmd {
+    New(Protocol),
+    Import,
+    Export,
+    Tools,
+    Settings,
+    Theme,
+    Vault,
+    Tool(ExtTool),
+}
+
+#[derive(Clone, Copy)]
+enum Item {
+    Entry(Uuid),
+    Cmd(Cmd),
+}
+
+impl HublotApp {
+    fn commands(&self) -> Vec<(Cmd, String, &'static str)> {
+        let mut v: Vec<(Cmd, String, &'static str)> = Protocol::ALL
+            .iter()
+            .map(|p| (Cmd::New(*p), format!("Nouvelle connexion {}", p.label()), ic::ADD))
+            .collect();
+        v.push((Cmd::Import, "Importer des connexions (Remote Desktop Manager, CSV, JSON)".into(), ic::IMPORT));
+        v.push((Cmd::Export, "Exporter le carnet (JSON, sans mots de passe)".into(), ic::EXPORT));
+        v.push((Cmd::Tools, "Outils réseau : ping, ports, DNS, Wake-on-LAN".into(), ic::NETWORK));
+        v.push((Cmd::Settings, "Réglages".into(), ic::SETTINGS));
+        v.push((Cmd::Theme, "Basculer thème clair / sombre".into(), ic::SUN));
+        let vault = if self.vault.is_some() { "Verrouiller le coffre" } else if self.vault_exists() { "Déverrouiller le coffre" } else { "Créer le coffre" };
+        v.push((Cmd::Vault, vault.into(), ic::LOCK));
+        for t in ExtTool::ALL.into_iter().filter(|t| !t.per_entry()) {
+            if t.detect(&self.db.settings).is_some() {
+                v.push((Cmd::Tool(t), format!("Ouvrir {}", t.label()), ic::TOOLS));
+            }
+        }
+        v
+    }
+
+    pub fn palette_ui(&mut self, ctx: &egui::Context) {
+        let Some(state) = self.palette.as_mut() else { return };
+        let p = theme::palette(ctx);
+        let query = state.query.clone();
+        let commands = self.commands();
+
+        // Résultats : connexions d'abord, puis actions.
+        let mut items: Vec<Item> = Vec::new();
+        if query.trim().is_empty() {
+            let mut seen = Vec::new();
+            for e in self.db.recent(5).into_iter().chain(self.db.entries.iter().filter(|e| e.favorite)) {
+                if !seen.contains(&e.id) {
+                    seen.push(e.id);
+                    items.push(Item::Entry(e.id));
+                }
+            }
+            items.extend(commands.iter().take(8).map(|(c, _, _)| Item::Cmd(*c)));
+        } else {
+            items.extend(fuzzy::rank(&query, &self.db.entries, |e| e.search_key()).into_iter().take(8).map(|(e, _)| Item::Entry(e.id)));
+            items.extend(fuzzy::rank(&query, &commands, |c| c.1.clone()).into_iter().take(5).map(|(c, _)| Item::Cmd(c.0)));
+        }
+
+        let state = self.palette.as_mut().unwrap();
+        let mut run: Option<(Item, bool)> = None;
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::ArrowDown)) && !items.is_empty() {
+            state.sel = (state.sel + 1).min(items.len() - 1);
+        }
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::ArrowUp)) {
+            state.sel = state.sel.saturating_sub(1);
+        }
+        state.sel = state.sel.min(items.len().saturating_sub(1));
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, Key::Enter)) {
+            run = items.get(state.sel).map(|it| (*it, true));
+        } else if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Enter)) {
+            run = items.get(state.sel).map(|it| (*it, false));
+        }
+
+        let resp = egui::Modal::new(egui::Id::unique("palette")).frame(egui::Frame::popup(&ctx.style_of(ctx.theme())).inner_margin(egui::Margin::same(10)).fill(p.surface)).show(ctx, |ui| {
+            ui.set_width(600.0);
+            ui.horizontal(|ui| {
+                ui.label(theme::icon(ic::SEARCH, 16.0).color(p.accent));
+                let r = ui.add(
+                    egui::TextEdit::singleline(&mut state.query)
+                        .hint_text("Chercher une connexion ou une action…")
+                        .font(FontId::proportional(17.0))
+                        .frame(egui::Frame::NONE)
+                        .desired_width(f32::INFINITY),
+                );
+                r.request_focus();
+                if r.changed() {
+                    state.sel = 0;
+                }
+            });
+            ui.add_space(6.0);
+            ui.separator();
+            if items.is_empty() {
+                ui.add_space(12.0);
+                ui.vertical_centered(|ui| ui.label(RichText::new("Rien ne correspond. Essaie le nom, l'IP ou le dossier.").color(p.muted)));
+                ui.add_space(12.0);
+            }
+            let icons = egui::FontFamily::Name("icons".into());
+            for (i, it) in items.iter().enumerate() {
+                let (glyph, title, sub, color) = match it {
+                    Item::Entry(id) => {
+                        let e = self.db.get(*id).unwrap();
+                        let sub = if e.folder.is_empty() { e.host.clone() } else { format!("{}  ·  {}", e.host, e.folder) };
+                        (theme::protocol_icon(e.protocol), e.name.clone(), sub, theme::protocol_color(&p, e.protocol))
+                    }
+                    Item::Cmd(c) => {
+                        let (_, label, g) = commands.iter().find(|(x, _, _)| std::mem::discriminant(x) == std::mem::discriminant(c) && matches_cmd(x, c)).unwrap();
+                        (*g, label.clone(), String::new(), p.muted)
+                    }
+                };
+                let h = if sub.is_empty() { 34.0 } else { 46.0 };
+                let (rect, r) = ui.allocate_exact_size(egui::vec2(ui.available_width(), h), Sense::click());
+                let selected = i == state.sel;
+                if r.hovered() && ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO) {
+                    state.sel = i;
+                }
+                let painter = ui.painter();
+                if selected {
+                    painter.rect_filled(rect, CornerRadius::same(6), p.accent_soft);
+                }
+                painter.text(egui::pos2(rect.left() + 14.0, rect.center().y), Align2::LEFT_CENTER, glyph, FontId::new(15.0, icons.clone()), color);
+                if sub.is_empty() {
+                    painter.text(egui::pos2(rect.left() + 42.0, rect.center().y), Align2::LEFT_CENTER, &title, FontId::proportional(14.5), p.text);
+                } else {
+                    painter.text(egui::pos2(rect.left() + 42.0, rect.top() + 15.0), Align2::LEFT_CENTER, &title, FontId::new(14.5, theme::semibold()), p.text);
+                    painter.text(egui::pos2(rect.left() + 42.0, rect.top() + 33.0), Align2::LEFT_CENTER, &sub, FontId::monospace(12.0), p.muted);
+                }
+                if selected {
+                    let hint = if matches!(it, Item::Entry(_)) { "Entrée  connecter    Ctrl+Entrée  fiche" } else { "Entrée" };
+                    painter.text(egui::pos2(rect.right() - 12.0, rect.center().y), Align2::RIGHT_CENTER, hint, FontId::proportional(11.5), p.muted);
+                }
+                if r.clicked() {
+                    run = Some((*it, false));
+                }
+            }
+        });
+        if resp.should_close() && run.is_none() {
+            self.palette = None;
+            return;
+        }
+        if let Some((item, alt)) = run {
+            self.palette = None;
+            match item {
+                Item::Entry(id) if alt => self.show_entry(id),
+                Item::Entry(id) => {
+                    self.selected = Some(id);
+                    self.connect(id);
+                }
+                Item::Cmd(c) => self.run_cmd(ctx, c),
+            }
+        }
+    }
+
+    fn run_cmd(&mut self, ctx: &egui::Context, c: Cmd) {
+        match c {
+            Cmd::New(p) => self.new_entry(p, None),
+            Cmd::Import => self.start_import(),
+            Cmd::Export => self.export_json(),
+            Cmd::Tools => self.open_tab(Tab::Tools),
+            Cmd::Settings => self.open_tab(Tab::Settings),
+            Cmd::Theme => self.toggle_theme(ctx),
+            Cmd::Vault => {
+                if self.vault.is_some() {
+                    self.lock();
+                } else {
+                    self.ask_vault();
+                }
+            }
+            Cmd::Tool(t) => self.launch_tool(t, None),
+        }
+    }
+}
+
+fn matches_cmd(a: &Cmd, b: &Cmd) -> bool {
+    match (a, b) {
+        (Cmd::New(x), Cmd::New(y)) => x == y,
+        (Cmd::Tool(x), Cmd::Tool(y)) => x == y,
+        _ => true,
+    }
+}
