@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Export fictif au format Remote Desktop Manager, pour les tests de Hublot. -->
+<RDMExport>
+  <Connections>
+    <Connection>
+      <ConnectionType>Group</ConnectionType>
+      <Group>Clients</Group>
+      <ID>00000000-0000-4000-8000-000000000001</ID>
+      <Name>Clients</Name>
+    </Connection>
+    <Connection>
+      <ConnectionType>Group</ConnectionType>
+      <Group>Clients\École</Group>
+      <ID>00000000-0000-4000-8000-000000000002</ID>
+      <Name>École</Name>
+    </Connection>
+    <Connection>
+      <ConnectionType>RDPConfigured</ConnectionType>
+      <Group>Clients\École</Group>
+      <ID>00000000-0000-4000-8000-000000000003</ID>
+      <Name>Contrôleur AD</Name>
+      <Url>srv-ad01.exemple.lan</Url>
+      <IsFavorite>true</IsFavorite>
+      <Description>Contrôleur de domaine principal</Description>
+      <RDP>
+        <UserName>admin.exemple</UserName>
+        <Domain>EXEMPLE</Domain>
+        <Password>Exemple-123</Password>
+      </RDP>
+    </Connection>
+    <Connection>
+      <ConnectionType>RDPConfigured</ConnectionType>
+      <Group> Clients \ École \ Serveurs </Group>
+      <ID>00000000-0000-4000-8000-000000000004</ID>
+      <Name>Serveur TS</Name>
+      <Url>srv-ts.exemple.lan:3390</Url>
+      <RDP>
+        <UserName>admin.exemple</UserName>
+        <SafePassword>QUJDREVGR0hJSktMTU5PUA==</SafePassword>
+      </RDP>
+    </Connection>
+    <Connection>
+      <ConnectionType>RDPConfigured</ConnectionType>
+      <Group>Labo</Group>
+      <ID>00000000-0000-4000-8000-000000000005</ID>
+      <Name>Poste IPv6</Name>
+      <Url>[fd00::10]:3389</Url>
+    </Connection>
+    <Connection>
+      <ConnectionType>SSHShell</ConnectionType>
+      <Group>Labo\Linux</Group>
+      <ID>00000000-0000-4000-8000-000000000006</ID>
+      <Name>Routeur</Name>
+      <Terminal>
+        <Host>10.0.0.1</Host>
+        <HostPort>2222</HostPort>
+        <Username>root</Username>
+        <Password>Exemple-456</Password>
+      </Terminal>
+      <Port>2222</Port>
+    </Connection>
+    <Connection>
+      <ConnectionType>VNC</ConnectionType>
+      <Group>Labo</Group>
+      <ID>00000000-0000-4000-8000-000000000007</ID>
+      <Name>Écran atelier</Name>
+      <VNC>
+        <Host>10.0.0.20</Host>
+      </VNC>
+    </Connection>
+    <Connection>
+      <ConnectionType>WebBrowser</ConnectionType>
+      <Group>Labo</Group>
+      <ID>00000000-0000-4000-8000-000000000008</ID>
+      <Name>Interface pare-feu</Name>
+      <WebBrowserUrl>https://fw.exemple.lan:8443/login</WebBrowserUrl>
+      <Notes>Console d'administration</Notes>
+    </Connection>
+    <Connection>
+      <ConnectionType>PowerShellRemoteConsole</ConnectionType>
+      <ID>00000000-0000-4000-8000-000000000009</ID>
+      <Name>Hyper-V</Name>
+      <Url>hv01.exemple.lan</Url>
+    </Connection>
+    <Connection>
+      <ConnectionType>Credential</ConnectionType>
+      <Group>Clients</Group>
+      <ID>00000000-0000-4000-8000-000000000010</ID>
+      <Name>Compte de service</Name>
+    </Connection>
+  </Connections>
+</RDMExport>
