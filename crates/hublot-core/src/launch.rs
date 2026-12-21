@@ -2,11 +2,12 @@
 //! (mstsc, OpenSSH, Windows Terminal, navigateur, client VNC).
 
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Child, Command};
 
 use anyhow::{bail, Context, Result};
 
-use crate::model::{Entry, Protocol};
+use crate::model::{CredentialMode, Entry, Protocol};
+use crate::rdp_options::{RdpType, HYPERV_PORT};
 use crate::store::Settings;
 
 #[cfg(windows)]
@@ -59,25 +60,95 @@ pub fn safe_title(name: &str) -> String {
 
 /// Retire les caractères de contrôle (retours à la ligne compris) : une valeur
 /// ne doit jamais pouvoir ajouter une ligne au fichier `.rdp`.
-fn one_line(s: &str) -> String {
+pub(crate) fn one_line(s: &str) -> String {
     s.chars().filter(|c| !c.is_control()).collect()
+}
+
+/// Options de ligne de commande de mstsc propres à la fiche.
+pub fn mstsc_flags(e: &Entry) -> Vec<&'static str> {
+    let r = &e.rdp;
+    [
+        (r.admin_session, "/admin"),
+        (r.remote_guard, "/remoteGuard"),
+        (r.restricted_admin, "/restrictedAdmin"),
+        (r.public_mode, "/public"),
+    ]
+    .into_iter()
+    .filter_map(|(on, f)| on.then_some(f))
+    .collect()
+}
+
+/// Découpe des arguments façon Windows simplifiée : espaces séparateurs,
+/// guillemets doubles pour grouper. Aucun shell n'est impliqué.
+pub fn split_args(s: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let (mut quoted, mut started) = (false, false);
+    for c in s.chars() {
+        match c {
+            '"' => {
+                quoted = !quoted;
+                started = true;
+            }
+            c if c.is_whitespace() && !quoted => {
+                if started {
+                    out.push(std::mem::take(&mut cur));
+                    started = false;
+                }
+            }
+            c => {
+                cur.push(c);
+                started = true;
+            }
+        }
+    }
+    if started {
+        out.push(cur);
+    }
+    out
+}
+
+/// Programme local à lancer après la connexion, validé.
+/// Seul un `.exe` existant est accepté : un script `.bat`/`.cmd` passerait
+/// par `cmd.exe`.
+pub fn post_launch_plan(e: &Entry) -> Result<Option<Plan>> {
+    let program = one_line(&e.rdp.post_program);
+    let program = program.trim();
+    if program.is_empty() {
+        return Ok(None);
+    }
+    let path = std::path::Path::new(program);
+    let is_exe = path.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe"));
+    if !is_exe || !path.is_absolute() {
+        bail!("programme local refusé : indique le chemin complet d'un .exe ({program})");
+    }
+    if !path.is_file() {
+        bail!("programme local introuvable : {program}");
+    }
+    Ok(Some(Plan {
+        program: program.to_string(),
+        args: split_args(&one_line(&e.rdp.post_args)),
+    }))
 }
 
 /// Contenu du fichier `.rdp` passé à mstsc.
 pub fn rdp_file(e: &Entry) -> String {
     let b = |v: bool| if v { 1 } else { 0 };
+    let port = if e.rdp.rdp_type == RdpType::HyperV { HYPERV_PORT } else { e.port };
+    let ask = e.credentials == CredentialMode::AskEachTime;
     let mut lines = vec![
-        format!("full address:s:{}:{}", bracket_ipv6(&one_line(&e.host)), e.port),
+        format!("full address:s:{}:{}", bracket_ipv6(&one_line(&e.host)), port),
         format!("screen mode id:i:{}", if e.rdp.fullscreen { 2 } else { 1 }),
         format!("use multimon:i:{}", b(e.rdp.multimon)),
         format!("administrative session:i:{}", b(e.rdp.admin_session)),
         format!("redirectdrives:i:{}", b(e.rdp.redirect_drives)),
         format!("redirectclipboard:i:{}", b(e.rdp.redirect_clipboard)),
-        "prompt for credentials:i:0".to_string(),
+        format!("prompt for credentials:i:{}", b(ask)),
     ];
     if !e.username.is_empty() {
         lines.push(format!("username:s:{}", one_line(&e.full_username())));
     }
+    lines.extend(e.rdp.extra_lines());
     lines.join("\r\n") + "\r\n"
 }
 
@@ -109,7 +180,7 @@ pub fn plan(e: &Entry, settings: &Settings) -> Result<Plan> {
             } else {
                 format!("{}@{}", e.username, e.host)
             };
-            terminal(&e.name, &["ssh", "-p", &port, &target], settings)
+            terminal(e.title(), &["ssh", "-p", &port, &target], settings)
         }
         Protocol::PowerShell => {
             let mut cmd = format!("Enter-PSSession -ComputerName {} -Port {}", e.host, e.port);
@@ -117,7 +188,7 @@ pub fn plan(e: &Entry, settings: &Settings) -> Result<Plan> {
                 cmd.push_str(&format!(" -Credential '{}'", e.full_username()));
             }
             terminal(
-                &e.name,
+                e.title(),
                 &["powershell.exe", "-NoExit", "-Command", &cmd],
                 settings,
             )
@@ -146,15 +217,21 @@ pub fn web_url(e: &Entry) -> String {
 }
 
 /// Ouvre la connexion. Le mot de passe RDP est confié à Windows (cmdkey,
-/// cible `TERMSRV/<hôte>`) pour que mstsc se connecte sans le redemander.
-pub fn launch(e: &Entry, settings: &Settings, password: Option<&str>) -> Result<()> {
+/// cible `TERMSRV/<hôte>`) pour que mstsc se connecte sans le redemander,
+/// sauf si la fiche demande les identifiants à chaque fois.
+/// Renvoie le processus mstsc (pour l'agitateur de souris), `None` sinon.
+pub fn launch(e: &Entry, settings: &Settings, password: Option<&str>) -> Result<Option<Child>> {
     if e.protocol != Protocol::Rdp {
-        return plan(e, settings)?.spawn();
+        plan(e, settings)?.spawn()?;
+        return Ok(None);
     }
     if e.host.trim().is_empty() {
         bail!("aucun hôte renseigné");
     }
-    if let (Some(pw), false) = (password, e.username.is_empty()) {
+    // Validé avant d'ouvrir mstsc : une erreur de chemin ne laisse rien à moitié lancé.
+    let post = post_launch_plan(e)?;
+    let stored = e.credentials == CredentialMode::Stored;
+    if let (Some(pw), false, true) = (password, e.username.is_empty(), stored) {
         let mut cmd = Command::new("cmdkey.exe");
         cmd.args([
             format!("/generic:TERMSRV/{}", e.host),
@@ -170,11 +247,19 @@ pub fn launch(e: &Entry, settings: &Settings, password: Option<&str>) -> Result<
     }
     let path = std::env::temp_dir().join(format!("hublot-{}.rdp", e.id));
     std::fs::write(&path, rdp_file(e))?;
-    Command::new("mstsc.exe")
+    let child = Command::new("mstsc.exe")
+        .args(mstsc_flags(e))
         .arg(&path)
         .spawn()
         .context("impossible de lancer mstsc")?;
-    Ok(())
+    if let Some(post) = post {
+        let delay = std::time::Duration::from_millis(u64::from(e.rdp.post_delay_ms));
+        std::thread::spawn(move || {
+            std::thread::sleep(delay);
+            let _ = post.spawn();
+        });
+    }
+    Ok(Some(child))
 }
 
 /// Cherche un exécutable dans le PATH.

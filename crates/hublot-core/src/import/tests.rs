@@ -65,7 +65,7 @@ fn rdp_entry_parsed() {
     let ps = find(&r, "Hyper-V");
     assert_eq!((ps.entry.protocol, ps.entry.folder.as_str()), (Protocol::PowerShell, ""));
     // Les groupes ne donnent pas d'entrée.
-    assert_eq!(r.items.len(), 7);
+    assert_eq!(r.items.len(), 8);
     assert!(!r.items.iter().any(|i| i.entry.name == "École"));
 }
 
@@ -209,7 +209,7 @@ fn passwords_go_to_vault_not_db() {
     let mut db = Database::default();
     let items = parse_rdm_xml(RDM).unwrap().items;
     let report = apply(&mut db, Some(&mut vault), items, DupPolicy::Skip).unwrap();
-    assert_eq!((report.added, report.passwords, report.passwords_skipped), (7, 2, 0));
+    assert_eq!((report.added, report.passwords, report.passwords_skipped), (8, 2, 0));
     let ad = db.entries.iter().find(|e| e.name == "Contrôleur AD").unwrap();
     assert_eq!(vault.get(ad.id), Some("Exemple-123"));
     let json = serde_json::to_string(&db).unwrap();
@@ -223,7 +223,7 @@ fn passwords_go_to_vault_not_db() {
     let mut db = Database::default();
     let items = parse_rdm_xml(RDM).unwrap().items;
     let report = apply(&mut db, None, items, DupPolicy::Skip).unwrap();
-    assert_eq!((report.added, report.passwords, report.passwords_skipped), (7, 0, 2));
+    assert_eq!((report.added, report.passwords, report.passwords_skipped), (8, 0, 2));
 }
 
 #[test]
@@ -244,7 +244,7 @@ fn json_export_roundtrip() {
 
     let rdm = dir.path().join("export.rdm");
     std::fs::write(&rdm, RDM).unwrap();
-    assert_eq!(parse_file(&rdm).unwrap().items.len(), 7);
+    assert_eq!(parse_file(&rdm).unwrap().items.len(), 8);
     let csv = dir.path().join("export.CSV");
     std::fs::write(&csv, CSV).unwrap();
     assert_eq!(parse_file(&csv).unwrap().items.len(), 4);
@@ -255,6 +255,46 @@ fn json_export_roundtrip() {
         .collect();
     let xml = dir.path().join("export16.xml");
     std::fs::write(&xml, utf16).unwrap();
-    assert_eq!(parse_file(&xml).unwrap().items.len(), 7);
+    assert_eq!(parse_file(&xml).unwrap().items.len(), 8);
     assert!(parse_file(&dir.path().join("x.txt")).is_err());
+}
+
+#[test]
+fn rdm_rdp_options_imported() {
+    use crate::rdp_options::*;
+    let r = parse_rdm_xml(RDM).unwrap();
+    let app = find(&r, "Serveur RemoteApp");
+    let o = &app.entry.rdp;
+    assert_eq!(app.entry.notes, "Applications métier");
+    assert_eq!((o.desktop_size, o.desktop_width, o.desktop_height), (DesktopSize::Custom, 1920, 1080));
+    assert_eq!(o.color_depth, ColorDepth::Bpp24);
+    assert_eq!(o.audio_mode, AudioMode::Remote);
+    assert_eq!(o.keyboard_hook, KeyboardHook::FullScreen);
+    assert!(!o.redirect_clipboard);
+    assert_eq!((o.redirect_printers, o.redirect_com_ports, o.redirect_smartcards), (Tri::On, Tri::Off, Tri::On));
+    assert!(o.redirect_drives);
+    assert_eq!(o.wallpaper, Tri::Off);
+    assert_eq!(o.alternate_shell, "C:\\outils\\menu.exe");
+    assert_eq!(o.shell_working_dir, "C:\\outils");
+    assert!(o.remote_app);
+    assert_eq!((o.remote_app_program.as_str(), o.remote_app_cmdline.as_str()), ("||gestion", "/lecture"));
+    assert_eq!(o.gateway_host, "gw.exemple.lan");
+    assert_eq!(o.gateway_usage, GatewayUsage::Use);
+
+    // Sans balise : options par défaut (presse-papiers activé comme une fiche neuve).
+    let ad = find(&r, "Contrôleur AD");
+    assert_eq!(ad.entry.rdp, Entry::new("x", Protocol::Rdp).rdp);
+}
+
+#[test]
+fn rdm_unknown_option_values_are_ignored() {
+    let xml = "<Connections><Connection><Name>a</Name><Url>h</Url><RDP>\
+        <ScreenColor>bizarre</ScreenColor><SoundHook>???</SoundHook><DesktopWidth>abc</DesktopWidth>\
+        <usesclipboard>TRUE</usesclipboard></RDP></Connection></Connections>";
+    let r = parse_rdm_xml(xml).unwrap();
+    let o = &r.items[0].entry.rdp;
+    assert_eq!(o.color_depth, crate::rdp_options::ColorDepth::Default);
+    assert_eq!(o.audio_mode, crate::rdp_options::AudioMode::Default);
+    assert_eq!(o.desktop_size, crate::rdp_options::DesktopSize::Default);
+    assert!(o.redirect_clipboard);
 }

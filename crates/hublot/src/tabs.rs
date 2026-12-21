@@ -1,6 +1,6 @@
 //! Zone centrale : barre d'onglets, fiche de connexion, état vide, réglages.
 use eframe::egui::{self, Align2, CornerRadius, FontId, RichText, Sense, Stroke};
-use hublot_core::{ExtTool, ThemeChoice};
+use hublot_core::{CredentialMode, EntryStatus, ExtTool, ThemeChoice};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
@@ -10,7 +10,7 @@ fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
     match t {
         Tab::Entry(id) => (
             app.db.get(*id).map(|e| theme::protocol_icon(e.protocol)).unwrap_or(ic::DESKTOP),
-            app.db.get(*id).map(|e| e.name.clone()).unwrap_or_else(|| "(supprimée)".into()),
+            app.db.get(*id).map(|e| e.title().to_string()).unwrap_or_else(|| "(supprimée)".into()),
         ),
         Tab::Editor(ed) => (ic::EDIT, if ed.is_new { "Nouvelle connexion".into() } else { format!("Modifier {}", ed.entry.name) }),
         Tab::Tools => (ic::TOOLS, "Outils réseau".into()),
@@ -75,7 +75,18 @@ impl HublotApp {
                         let active = i == self.active;
                         let title: String = if title.chars().count() > 26 { title.chars().take(25).collect::<String>() + "…" } else { title };
                         let font = FontId::proportional(13.5);
-                        let galley = ui.painter().layout_no_wrap(title, font, if active { p.text } else { p.muted });
+                        // Couleur personnalisée de la fiche, atténuée si l'onglet est inactif.
+                        let custom = match t {
+                            Tab::Entry(id) => self.db.get(*id).filter(|e| e.color_rgb().is_some()).map(|e| theme::entry_color(p, e)),
+                            _ => None,
+                        };
+                        let text_color = match (custom, active) {
+                            (Some(c), true) => c,
+                            (Some(c), false) => c.gamma_multiply(0.75),
+                            (None, true) => p.text,
+                            (None, false) => p.muted,
+                        };
+                        let galley = ui.painter().layout_no_wrap(title, font, text_color);
                         let w = galley.size().x + 64.0;
                         let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, 34.0), Sense::click());
                         let painter = ui.painter();
@@ -185,7 +196,8 @@ impl HublotApp {
             ui.add_space(6.0);
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(&e.name).size(24.0).family(theme::semibold()));
+                    ui.label(RichText::new(&e.name).size(24.0).family(theme::semibold()).color(theme::entry_color(p, &e)));
+                    theme::status_pill(ui, e.status);
                     let star = if e.favorite { ic::STAR_FILLED } else { ic::STAR };
                     if ui.add(egui::Button::new(theme::icon(star, 15.0).color(if e.favorite { p.warn } else { p.muted })).frame_when_inactive(false))
                         .on_hover_text(if e.favorite { "Retirer des favoris" } else { "Ajouter aux favoris" })
@@ -251,6 +263,17 @@ impl HublotApp {
                     line(ui, "Mot de passe", pw, false);
                     line(ui, "Tags", e.tags.join(", "), false);
                     line(ui, "Dernière connexion", e.last_used.map(fmt_when).unwrap_or_default(), false);
+                    if e.status != EntryStatus::Normal {
+                        line(ui, "Statut", format!("{}{}", e.status.label(), if e.status_message.is_empty() { String::new() } else { format!(" — {}", e.status_message) }), false);
+                    }
+                    if let Some(d) = &e.expires {
+                        let expired = e.is_expired(&hublot_core::model::today());
+                        let msg = if e.expire_message.is_empty() { String::new() } else { format!(" — {}", e.expire_message) };
+                        line(ui, "Expiration", format!("{d}{}{msg}", if expired { " (expirée)" } else { "" }), false);
+                    }
+                    if e.credentials != CredentialMode::Stored {
+                        line(ui, "Identifiants", e.credentials.label().to_string(), false);
+                    }
                     if e.protocol == hublot_core::Protocol::Rdp {
                         let mut opts = Vec::new();
                         if e.rdp.fullscreen { opts.push("plein écran"); }
@@ -258,6 +281,10 @@ impl HublotApp {
                         if e.rdp.admin_session { opts.push("session admin"); }
                         if e.rdp.redirect_clipboard { opts.push("presse-papiers"); }
                         if e.rdp.redirect_drives { opts.push("lecteurs"); }
+                        if e.rdp.rdp_type == hublot_core::rdp_options::RdpType::HyperV { opts.push("console Hyper-V"); }
+                        if e.rdp.remote_app { opts.push("RemoteApp"); }
+                        if !e.rdp.gateway_host.is_empty() { opts.push("passerelle RD"); }
+                        if e.rdp.jiggler { opts.push("agitateur de souris"); }
                         line(ui, "Options", opts.join(", "), false);
                     }
                 });

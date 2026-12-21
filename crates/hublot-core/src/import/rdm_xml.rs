@@ -6,6 +6,8 @@ use anyhow::{bail, Result};
 use roxmltree::{Document, Node};
 
 use super::{ImportResult, Raw};
+use crate::model::{Entry, Protocol};
+use crate::rdp_options::{AudioMode, ColorDepth, DesktopSize, GatewayUsage, KeyboardHook, RdpOptions, Tri};
 
 pub fn parse_rdm_xml(text: &str) -> Result<ImportResult> {
     let doc = match Document::parse(text.trim_start_matches('\u{feff}')) {
@@ -41,10 +43,76 @@ pub fn parse_rdm_xml(text: &str) -> Result<ImportResult> {
                 .any(|n| field(c, &[n]).is_some_and(|v| v.eq_ignore_ascii_case("true"))),
             password,
             encrypted_password,
+            rdp: Some(rdp_options(c)),
         }
         .push_into(&mut out);
     }
     Ok(out)
+}
+
+/// Options RDP présentes dans la connexion ; une balise absente ou une
+/// valeur inconnue laisse l'option d'une fiche neuve.
+fn rdp_options(c: Node) -> RdpOptions {
+    let mut o = Entry::new("", Protocol::Rdp).rdp;
+    let get = |name: &str| field(c, &[name]);
+    let lower = |name: &str| get(name).map(|v| v.to_ascii_lowercase());
+    let boolean = |name: &str| match lower(name).as_deref() {
+        Some("true") => Some(true),
+        Some("false") => Some(false),
+        _ => None,
+    };
+    let tri = |name: &str| boolean(name).map_or(Tri::Default, |b| if b { Tri::On } else { Tri::Off });
+    let number = |name: &str| get(name).and_then(|v| v.parse::<u32>().ok()).filter(|v| *v > 0);
+
+    if let (Some(w), Some(h)) = (number("DesktopWidth"), number("DesktopHeight")) {
+        o.desktop_size = DesktopSize::Custom;
+        o.desktop_width = w;
+        o.desktop_height = h;
+    }
+    // `C24Bits`, `24`… : on garde les chiffres.
+    let bits: String = get("ScreenColor").unwrap_or_default().chars().filter(char::is_ascii_digit).collect();
+    o.color_depth = match bits.as_str() {
+        "15" => ColorDepth::Bpp15,
+        "16" => ColorDepth::Bpp16,
+        "24" => ColorDepth::Bpp24,
+        "32" => ColorDepth::Bpp32,
+        _ => ColorDepth::Default,
+    };
+    o.audio_mode = match lower("SoundHook").as_deref() {
+        Some("bringtothiscomputer") => AudioMode::Local,
+        Some("leaveatremotecomputer") => AudioMode::Remote,
+        Some("donotplay") => AudioMode::Off,
+        _ => AudioMode::Default,
+    };
+    o.keyboard_hook = match lower("KeyboardHook").as_deref() {
+        Some("onthelocalcomputer") => KeyboardHook::Local,
+        Some("ontheremotecomputer") => KeyboardHook::Remote,
+        Some("infullscreenmode") => KeyboardHook::FullScreen,
+        _ => KeyboardHook::Default,
+    };
+    if let Some(b) = boolean("UsesClipboard") {
+        o.redirect_clipboard = b;
+    }
+    if let Some(b) = boolean("UsesHardDrives") {
+        o.redirect_drives = b;
+    }
+    o.redirect_printers = tri("UsesPrinters");
+    o.redirect_com_ports = tri("UsesSerialPorts");
+    o.redirect_smartcards = tri("UsesSmartDevices");
+    // `DisableWallpaper=true` = fond d'écran masqué.
+    o.wallpaper = boolean("DisableWallpaper").map_or(Tri::Default, |b| if b { Tri::Off } else { Tri::On });
+    o.alternate_shell = get("AlternateShell").unwrap_or_default();
+    o.shell_working_dir = get("ShellWorkingDirectory").unwrap_or_default();
+    if let Some(program) = get("RemoteApplicationProgram") {
+        o.remote_app = true;
+        o.remote_app_program = program;
+        o.remote_app_cmdline = get("RemoteApplicationCmdLine").unwrap_or_default();
+    }
+    if let Some(gw) = get("GatewayHostname") {
+        o.gateway_usage = GatewayUsage::Use;
+        o.gateway_host = gw;
+    }
+    o
 }
 
 /// Première valeur non vide parmi `names` : d'abord dans les enfants directs

@@ -27,7 +27,7 @@ côté de l'exe.
 |---|---|
 | **Trouver vite** | Palette **Ctrl+K** avec recherche floue (`srvad` trouve `SRV-AD01`), filtre de l'arbre, favoris et récents. |
 | **Ranger** | Dossiers imbriqués, glisser-déposer d'une fiche vers un dossier, renommage sur place avec **F2**, tags et notes. |
-| **Se connecter** | `mstsc` pour RDP (plein écran, multi-écran, session admin, redirections), OpenSSH et PowerShell dans Windows Terminal, navigateur par défaut, client VNC au choix. |
+| **Se connecter** | `mstsc` pour RDP, toujours en fenêtre externe, avec les options d'une fiche RDM (affichage, ressources locales, RemoteApp, expérience, authentification, RD Gateway, console Hyper-V, agitateur de souris…), OpenSSH et PowerShell dans Windows Terminal, navigateur par défaut, client VNC au choix. |
 | **Garder ses secrets** | Coffre `vault.bin` chiffré par mot de passe maître (Argon2id + XChaCha20-Poly1305), verrouillage auto après 15 min, mot de passe copié effacé du presse-papiers après 30 s. |
 | **Reprendre RDM** | Import des exports Remote Desktop Manager (`.rdm`/XML, CSV) avec aperçu, gestion des doublons et mots de passe envoyés au coffre. |
 | **Outiller** | Ping, ports TCP, DNS, Wake-on-LAN, sous-réseau, générateur de mots de passe ; WinSCP, PuTTY, MobaXterm, Wireshark, Angry IP Scanner, Advanced Port Scanner lancés sur l'hôte de la fiche. |
