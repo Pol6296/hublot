@@ -36,11 +36,20 @@ impl Plan {
     }
 }
 
+/// `fd00::10` → `[fd00::10]` pour pouvoir y accoler `:port`.
+fn bracket_ipv6(host: &str) -> String {
+    if host.contains(':') && !host.starts_with('[') {
+        format!("[{host}]")
+    } else {
+        host.to_string()
+    }
+}
+
 /// Contenu du fichier `.rdp` passé à mstsc.
 pub fn rdp_file(e: &Entry) -> String {
     let b = |v: bool| if v { 1 } else { 0 };
     let mut lines = vec![
-        format!("full address:s:{}:{}", e.host, e.port),
+        format!("full address:s:{}:{}", bracket_ipv6(&e.host), e.port),
         format!("screen mode id:i:{}", if e.rdp.fullscreen { 2 } else { 1 }),
         format!("use multimon:i:{}", b(e.rdp.multimon)),
         format!("administrative session:i:{}", b(e.rdp.admin_session)),
@@ -166,6 +175,15 @@ mod tests {
             use_windows_terminal: false,
             ..Settings::default()
         }
+    }
+
+    #[test]
+    fn ipv6_host_is_bracketed() {
+        let mut e = Entry::new("v6", Protocol::Rdp);
+        e.host = "fd00::10".into();
+        assert!(rdp_file(&e).contains("full address:s:[fd00::10]:3389\r\n"));
+        e.host = "[fd00::10]".into();
+        assert!(rdp_file(&e).contains("full address:s:[fd00::10]:3389\r\n"));
     }
 
     #[test]

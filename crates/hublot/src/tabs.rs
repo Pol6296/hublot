@@ -15,6 +15,7 @@ fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
         Tab::Editor(ed) => (ic::EDIT, if ed.is_new { "Nouvelle connexion".into() } else { format!("Modifier {}", ed.entry.name) }),
         Tab::Tools => (ic::TOOLS, "Outils réseau".into()),
         Tab::Settings => (ic::SETTINGS, "Réglages".into()),
+        Tab::Import(st) => (ic::IMPORT, format!("Import {}", st.file_name())),
     }
 }
 
@@ -54,6 +55,7 @@ impl HublotApp {
                             Tab::Editor(_) => self.editor_ui(ui, i),
                             Tab::Tools => self.tools.ui(ui),
                             Tab::Settings => self.settings_ui(ui, &p),
+                            Tab::Import(_) => self.import_ui(ui, &p, i),
                         }
                     });
                 });
