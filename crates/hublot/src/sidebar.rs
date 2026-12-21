@@ -146,7 +146,7 @@ impl HublotApp {
         let p = theme::palette(ui.ctx());
         let mut act: Option<Act> = None;
         let folders = self.db.folder_tree();
-        let tools: Vec<(ExtTool, bool)> = ExtTool::ALL.iter().filter(|t| t.per_entry()).map(|t| (*t, t.detect(&self.db.settings).is_some())).collect();
+        let tools: Vec<(ExtTool, bool)> = ExtTool::ALL.iter().filter(|t| t.per_entry()).map(|t| (*t, self.tool_path(*t).is_some())).collect();
         let selected = self.selected;
 
         egui::Panel::left("sidebar")
@@ -223,14 +223,15 @@ impl HublotApp {
                     if !favs.is_empty() {
                         section(ui, &p, ic::STAR, "Favoris");
                         for e in favs {
-                            row(ui, e, 0.0, &mut self.renaming, &mut act);
+                            // Le renommage sur place ne s'affiche que dans l'arbre (une seule ligne éditable).
+                            row(ui, e, 0.0, &mut None, &mut act);
                         }
                     }
                     let recent: Vec<&Entry> = self.db.recent(5);
                     if !recent.is_empty() {
                         section(ui, &p, ic::RECENT, "Récents");
                         for e in recent {
-                            row(ui, e, 0.0, &mut self.renaming, &mut act);
+                            row(ui, e, 0.0, &mut None, &mut act);
                         }
                     }
 

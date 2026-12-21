@@ -281,7 +281,7 @@ impl HublotApp {
                 self.open_tab(Tab::Tools);
             }
             for t in ExtTool::ALL.into_iter().filter(|t| t.per_entry() && t.applies_to(e.protocol)) {
-                if t.detect(&self.db.settings).is_some() && theme::icon_button(ui, ic::TOOLS, t.label()).clicked() {
+                if self.tool_path(t).is_some() && theme::icon_button(ui, ic::TOOLS, t.label()).clicked() {
                     self.launch_tool(t, Some(id));
                 }
             }
@@ -322,7 +322,7 @@ impl HublotApp {
         egui::Grid::new("tools-paths").num_columns(3).spacing([12.0, 8.0]).show(ui, |ui| {
             for t in ExtTool::ALL {
                 ui.label(t.label());
-                let found = t.detect(s);
+                let found = self.tool_paths.iter().find(|(x, _)| *x == t).and_then(|(_, p)| p.clone());
                 let entry = s.tool_paths.entry(t.key().to_string()).or_default();
                 let hint = found.as_ref().map(|f| f.display().to_string()).unwrap_or_else(|| "introuvable".into());
                 changed |= ui.add(egui::TextEdit::singleline(entry).desired_width(380.0).hint_text(hint)).changed();
@@ -341,6 +341,7 @@ impl HublotApp {
         ui.label(RichText::new(format!("Coffre : {}", self.vault_path.display())).monospace().size(12.0).color(p.muted));
         if changed {
             self.save();
+            self.refresh_tools();
         }
     }
 }
