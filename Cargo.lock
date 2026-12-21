@@ -1559,6 +1559,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
+name = "hublot"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "eframe",
+ "hublot-core",
+ "rfd",
+ "uuid",
+ "zeroize",
+]
+
+[[package]]
+name = "hublot-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "argon2",
+ "chacha20poly1305",
+ "getrandom",
+ "rand",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "uuid",
+ "zeroize",
+]
+
+[[package]]
 name = "hybrid-array"
 version = "0.4.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2870,34 +2898,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "580c875845b41ecb1564ad1ae4703044cef774145e3d7a94dc2b3fa7c97868fd"
 dependencies = [
  "bitflags 2.13.2",
-]
-
-[[package]]
-name = "relais-app"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "eframe",
- "relais-core",
- "rfd",
- "uuid",
- "zeroize",
-]
-
-[[package]]
-name = "relais-core"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "argon2",
- "chacha20poly1305",
- "getrandom",
- "rand",
- "serde",
- "serde_json",
- "tempfile",
- "uuid",
- "zeroize",
 ]
 
 [[package]]

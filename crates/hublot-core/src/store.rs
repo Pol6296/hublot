@@ -10,7 +10,7 @@ use crate::model::Entry;
 
 pub const DB_VERSION: u32 = 1;
 
-/// Mode portable : les données vivent à côté de `relais.exe`, pour que le
+/// Mode portable : les données vivent à côté de `hublot.exe`, pour que le
 /// dossier puisse être copié tel quel (clé USB, autre poste).
 pub fn portable_dir() -> Result<PathBuf> {
     let exe = std::env::current_exe().context("chemin de l'exécutable introuvable")?;
@@ -58,7 +58,7 @@ impl Default for Database {
 }
 
 impl Database {
-    /// `data.json` à côté de `relais.exe`.
+    /// `data.json` à côté de `hublot.exe`.
     pub fn default_path() -> Result<PathBuf> {
         Ok(portable_dir()?.join("data.json"))
     }
@@ -111,7 +111,7 @@ impl Database {
         Ok(())
     }
 
-    /// Importe des entrées depuis un export Relais ; renvoie le nombre ajouté.
+    /// Importe des entrées depuis un export Hublot ou Relais ; renvoie le nombre ajouté.
     /// Les identifiants sont régénérés pour éviter toute collision.
     pub fn import(&mut self, path: &Path) -> Result<usize> {
         let raw = fs::read_to_string(path)?;

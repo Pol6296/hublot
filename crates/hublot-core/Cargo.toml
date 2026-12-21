@@ -1,5 +1,5 @@
 [package]
-name = "relais-core"
+name = "hublot-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

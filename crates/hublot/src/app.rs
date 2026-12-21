@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, RichText};
-use relais_core::{launch, Database, Entry, Protocol, Vault};
+use hublot_core::{launch, Database, Entry, Protocol, Vault};
 use uuid::Uuid;
 
 use crate::tools_ui::ToolsState;
@@ -33,7 +33,7 @@ impl Editor {
     }
 }
 
-pub struct RelaisApp {
+pub struct HublotApp {
     db: Database,
     db_path: PathBuf,
     selected: Option<Uuid>,
@@ -51,7 +51,7 @@ pub struct RelaisApp {
     last_activity: Instant,
 }
 
-impl RelaisApp {
+impl HublotApp {
     pub fn load() -> Self {
         let (db, db_path, status) = match Database::default_path() {
             Ok(path) => match Database::load(&path) {
@@ -156,7 +156,7 @@ impl RelaisApp {
                     if ui.button("Exporter (JSON, sans mots de passe)…").clicked() {
                         ui.close();
                         if let Some(p) = rfd::FileDialog::new()
-                            .set_file_name("relais-export.json")
+                            .set_file_name("hublot-export.json")
                             .save_file()
                         {
                             self.status = match self.db.export(&p) {
@@ -298,7 +298,7 @@ impl RelaisApp {
             let Some(e) = self.selected.and_then(|id| self.db.get(id)).cloned() else {
                 ui.vertical_centered(|ui| {
                     ui.add_space(80.0);
-                    ui.heading("Relais");
+                    ui.heading("Hublot");
                     ui.label("Sélectionne une connexion, ou crée-en une avec « Nouvelle connexion ».");
                     ui.label("Double-clic pour se connecter, clic droit pour les actions.");
                 });
@@ -581,7 +581,7 @@ fn entry_row(ui: &mut egui::Ui, e: &Entry, selected: Option<Uuid>, action: &mut 
     });
 }
 
-impl eframe::App for RelaisApp {
+impl eframe::App for HublotApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.top_bar(ui);
         self.status_bar(ui);

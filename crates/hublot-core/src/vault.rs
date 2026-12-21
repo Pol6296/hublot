@@ -74,7 +74,7 @@ fn derive(master: &str, salt: &[u8], p: KdfParams) -> Result<Zeroizing<[u8; 32]>
 }
 
 impl Vault {
-    /// `vault.bin` à côté de `relais.exe`.
+    /// `vault.bin` à côté de `hublot.exe`.
     pub fn default_path() -> Result<PathBuf> {
         Ok(crate::store::portable_dir()?.join("vault.bin"))
     }
@@ -112,7 +112,7 @@ impl Vault {
     pub fn open(path: &Path, master: &str) -> Result<Self> {
         let raw = fs::read(path).with_context(|| format!("lecture de {}", path.display()))?;
         if raw.len() < HEADER_LEN + NONCE_LEN || &raw[..4] != MAGIC {
-            bail!("ce fichier n'est pas un coffre Relais");
+            bail!("ce fichier n'est pas un coffre Hublot");
         }
         if raw[4] != VERSION {
             bail!("version de coffre non gérée : {}", raw[4]);

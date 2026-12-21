@@ -1,3 +1,3 @@
-# Lie la CRT en statique : relais.exe tourne sans le redistribuable Visual C++.
+# Lie la CRT en statique : hublot.exe tourne sans le redistribuable Visual C++.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]

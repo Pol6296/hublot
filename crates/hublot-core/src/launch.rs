@@ -139,7 +139,7 @@ pub fn launch(e: &Entry, settings: &Settings, password: Option<&str>) -> Result<
         }
         cmd.status().context("cmdkey a échoué")?;
     }
-    let path = std::env::temp_dir().join(format!("relais-{}.rdp", e.id));
+    let path = std::env::temp_dir().join(format!("hublot-{}.rdp", e.id));
     std::fs::write(&path, rdp_file(e))?;
     Command::new("mstsc.exe")
         .arg(&path)

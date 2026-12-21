@@ -1,4 +1,4 @@
-//! Cœur de Relais : modèle de données, stockage, coffre chiffré,
+//! Cœur de Hublot : modèle de données, stockage, coffre chiffré,
 //! lancement des connexions et outils réseau. Aucune dépendance à l'UI.
 
 pub mod launch;

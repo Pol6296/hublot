@@ -1,17 +1,17 @@
 [package]
-name = "relais-app"
+name = "hublot"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "relais"
+name = "hublot"
 path = "src/main.rs"
 
 [dependencies]
 anyhow = "1.0.105"
 eframe = "0.38.1"
-relais-core = { path = "../relais-core" }
+hublot-core = { path = "../hublot-core" }
 rfd = "0.18.0"
 uuid = "1.29.3"
 zeroize = "1.9.2"

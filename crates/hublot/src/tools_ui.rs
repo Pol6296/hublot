@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use eframe::egui;
-use relais_core::tools::{self, PasswordSpec, Subnet};
+use hublot_core::tools::{self, PasswordSpec, Subnet};
 
 #[derive(Default, PartialEq, Clone, Copy)]
 enum Tab {
