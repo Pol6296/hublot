@@ -341,6 +341,8 @@ impl HublotApp {
         ui.label(RichText::new("Fichiers").strong());
         ui.label(RichText::new(format!("Carnet : {}", self.db_path.display())).monospace().size(12.0).color(p.muted));
         ui.label(RichText::new(format!("Coffre : {}", self.vault_path.display())).monospace().size(12.0).color(p.muted));
+        ui.add_space(theme::SPACE_L);
+        self.bench_section(ui, p);
         if changed {
             self.save();
             self.refresh_tools();

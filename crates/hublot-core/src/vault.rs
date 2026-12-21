@@ -183,6 +183,16 @@ impl Vault {
         self.save()
     }
 
+    /// Enregistre plusieurs mots de passe (vides ignorés) avec une seule sauvegarde.
+    pub fn set_many<'a>(&mut self, items: impl IntoIterator<Item = (Uuid, &'a str)>) -> Result<()> {
+        for (id, password) in items.into_iter().filter(|(_, p)| !p.is_empty()) {
+            if let Some(mut old) = self.secrets.insert(id, password.to_string()) {
+                old.zeroize();
+            }
+        }
+        self.save()
+    }
+
     pub fn remove(&mut self, id: Uuid) -> Result<()> {
         if let Some(mut old) = self.secrets.remove(&id) {
             old.zeroize();

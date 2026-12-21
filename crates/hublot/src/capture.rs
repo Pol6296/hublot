@@ -18,6 +18,8 @@ pub struct Args {
     pub palette: Option<String>,
     /// Ouvre directement l'aperçu d'import de ce fichier (captures du README).
     pub import: Option<PathBuf>,
+    /// Ouvre les réglages et lance un benchmark court ; capture une fois fini.
+    pub bench: bool,
 }
 
 impl Args {
@@ -27,6 +29,7 @@ impl Args {
         while let Some(arg) = it.next() {
             match arg.as_str() {
                 "--demo" => a.demo = true,
+                "--bench" => a.bench = true,
                 "--theme" => {
                     a.theme = match it.next().as_deref() {
                         Some("light") => Some(ThemeChoice::Light),
@@ -44,24 +47,31 @@ impl Args {
     }
 }
 
-/// Prend une capture de la fenêtre après 2,5 s (barre système mesurée), puis ferme l'app.
+/// Prend une capture de la fenêtre 2,5 s après le démarrage (barre système mesurée)
+/// et au moins 1 s après que l'app est prête (benchmark fini), puis ferme l'app.
 pub struct Capture {
     path: PathBuf,
     started: Instant,
     requested: bool,
+    ready_since: Option<Instant>,
     done: Arc<AtomicBool>,
 }
 
 impl Capture {
     pub fn new(path: PathBuf) -> Self {
-        Self { path, started: Instant::now(), requested: false, done: Arc::new(AtomicBool::new(false)) }
+        Self { path, started: Instant::now(), requested: false, ready_since: None, done: Arc::new(AtomicBool::new(false)) }
     }
 
-    pub fn tick(&mut self, ctx: &egui::Context) {
+    pub fn tick(&mut self, ctx: &egui::Context, ready: bool) {
         ctx.request_repaint_after(Duration::from_millis(100));
+        let ready_since = if ready { *self.ready_since.get_or_insert_with(Instant::now) } else { Instant::now() };
         if self.done.load(Ordering::SeqCst) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-        } else if self.started.elapsed() >= Duration::from_millis(2500) && !self.requested {
+        } else if self.started.elapsed() >= Duration::from_millis(2500)
+            && ready
+            && ready_since.elapsed() >= Duration::from_secs(1)
+            && !self.requested
+        {
             self.requested = true;
             let path = self.path.clone();
             let done = self.done.clone();
