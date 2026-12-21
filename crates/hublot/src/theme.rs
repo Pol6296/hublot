@@ -324,3 +324,33 @@ pub fn protocol_icon(proto: hublot_core::Protocol) -> &'static str {
         Web => ic::GLOBE,
     }
 }
+
+/// Couleur du nom d'une fiche : sa couleur personnalisée, sinon le texte.
+pub fn entry_color(p: &Palette, e: &hublot_core::Entry) -> Color32 {
+    e.color_rgb().map_or(p.text, |[r, g, b]| Color32::from_rgb(r, g, b))
+}
+
+/// Couleur de la pastille de statut ; `None` pour un statut normal.
+pub fn status_color(p: &Palette, s: hublot_core::EntryStatus) -> Option<Color32> {
+    use hublot_core::EntryStatus::*;
+    match s {
+        Normal => None,
+        Maintenance => Some(p.warn),
+        OutOfService => Some(p.muted),
+        Locked => Some(p.danger),
+    }
+}
+
+/// Pastille de statut (point coloré + libellé), rien pour un statut normal.
+pub fn status_pill(ui: &mut egui::Ui, s: hublot_core::EntryStatus) {
+    let p = palette(ui.ctx());
+    let Some(c) = status_color(&p, s) else { return };
+    egui::Frame::new()
+        .fill(c.gamma_multiply(0.16))
+        .stroke(Stroke::new(1.0, c))
+        .corner_radius(CornerRadius::same(10))
+        .inner_margin(egui::Margin::symmetric(8, 2))
+        .show(ui, |ui| {
+            ui.label(egui::RichText::new(s.label()).small().color(c));
+        });
+}
