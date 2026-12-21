@@ -135,6 +135,17 @@ impl ExtTool {
     }
 }
 
+/// Vrai si l'hôte et l'utilisateur de la fiche peuvent être passés en
+/// arguments à un programme externe sans risque d'injection : lettres,
+/// chiffres et `. : _ - [ ] %` seulement, et jamais de `-` en tête.
+pub fn safe_target(e: &Entry) -> bool {
+    let ok = |s: &str| {
+        !s.starts_with('-')
+            && s.chars().all(|c| c.is_ascii_alphanumeric() || ".:_-[]%".contains(c))
+    };
+    ok(&e.host) && ok(&e.username)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -145,6 +156,21 @@ mod tests {
         e.username = "root".into();
         e.port = 2222;
         e
+    }
+
+    #[test]
+    fn unsafe_targets_are_rejected() {
+        let mut e = ssh_entry();
+        assert!(safe_target(&e));
+        e.host = "fd00::10".into();
+        assert!(safe_target(&e));
+        e.host = "a; calc".into();
+        assert!(!safe_target(&e));
+        e.host = "-oProxyCommand=calc".into();
+        assert!(!safe_target(&e));
+        e.host = "web01.lan".into();
+        e.username = "root&calc".into();
+        assert!(!safe_target(&e));
     }
 
     #[test]

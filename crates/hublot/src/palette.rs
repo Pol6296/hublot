@@ -45,7 +45,7 @@ impl HublotApp {
         let vault = if self.vault.is_some() { "Verrouiller le coffre" } else if self.vault_exists() { "Déverrouiller le coffre" } else { "Créer le coffre" };
         v.push((Cmd::Vault, vault.into(), ic::LOCK));
         for t in ExtTool::ALL.into_iter().filter(|t| !t.per_entry()) {
-            if t.detect(&self.db.settings).is_some() {
+            if self.tool_path(t).is_some() {
                 v.push((Cmd::Tool(t), format!("Ouvrir {}", t.label()), ic::TOOLS));
             }
         }

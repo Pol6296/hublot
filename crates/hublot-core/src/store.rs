@@ -221,7 +221,9 @@ impl Database {
             }
         }
         let mut v: Vec<String> = set.into_iter().collect();
-        v.sort_by_cached_key(|s| s.to_lowercase());
+        // Tri segment par segment : un enfant suit toujours son parent
+        // (« Clients/Acme » avant « Clients 2024 »).
+        v.sort_by_cached_key(|s| s.split('/').map(str::to_lowercase).collect::<Vec<_>>());
         v
     }
 
@@ -376,6 +378,15 @@ mod tests {
         let tree = db.folder_tree();
         assert_eq!(tree, ["A", "b", "b/C", "b/C/d"]);
         assert!(Database::default().folder_tree().is_empty());
+    }
+
+    #[test]
+    fn folder_tree_keeps_children_under_their_parent() {
+        let mut db = db_with(&["a", "b", "c"]);
+        db.entries[0].folder = "Clients/Acme".into();
+        db.entries[1].folder = "Clients 2024".into();
+        db.entries[2].folder = "Clients-old".into();
+        assert_eq!(db.folder_tree(), ["Clients", "Clients/Acme", "Clients 2024", "Clients-old"]);
     }
 
     #[test]

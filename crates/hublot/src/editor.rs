@@ -12,6 +12,7 @@ pub struct Editor {
     pub password: Zeroizing<String>,
     pub password_touched: bool,
     pub is_new: bool,
+    focus_done: bool,
 }
 
 impl Editor {
@@ -22,6 +23,7 @@ impl Editor {
             password: Zeroizing::new(String::new()),
             password_touched: false,
             is_new,
+            focus_done: false,
         }
     }
 }
@@ -43,8 +45,11 @@ impl HublotApp {
             let e = &mut ed.entry;
             ui.label("Nom");
             let r = ui.add(egui::TextEdit::singleline(&mut e.name).desired_width(320.0));
-            if ed.is_new && e.name == "Nouvelle connexion" && !r.has_focus() {
-                r.request_focus();
+            if !ed.focus_done {
+                ed.focus_done = true;
+                if ed.is_new {
+                    r.request_focus();
+                }
             }
             ui.end_row();
 
@@ -169,6 +174,10 @@ impl HublotApp {
         ed.entry.folder = ed.entry.folder.trim().replace('\\', "/").trim_matches('/').to_string();
         let id = ed.entry.id;
         let name = ed.entry.name.clone();
+        // Ce que l'éditeur ne gère pas reste celui de la base (connexion récente…).
+        if let Some(cur) = self.db.get(id) {
+            ed.entry.last_used = cur.last_used;
+        }
         let mut vault_err = None;
         if ed.password_touched {
             if let Some(v) = self.vault.as_mut() {

@@ -150,27 +150,34 @@ impl HublotApp {
         let modal = self.palette.is_some() || self.vault_dialog.is_some() || self.confirm_delete.is_some() || self.folder_rename.is_some();
         let pressed = |m: Modifiers, k: Key| ctx.input_mut(|i| i.consume_key(m, k));
 
-        if pressed(Modifiers::CTRL, Key::K) || pressed(Modifiers::CTRL, Key::P) {
+        let dialog = self.vault_dialog.is_some() || self.confirm_delete.is_some() || self.folder_rename.is_some();
+        if !dialog && (pressed(Modifiers::CTRL, Key::K) || pressed(Modifiers::CTRL, Key::P)) {
             self.palette = if self.palette.is_some() { None } else { Some(PaletteState::default()) };
             return;
         }
         if modal {
             return;
         }
-        if pressed(Modifiers::CTRL, Key::N) {
-            self.new_entry(Protocol::Rdp, None);
-        }
+        // Raccourcis sûrs même pendant la saisie.
         if pressed(Modifiers::CTRL, Key::F) {
             self.focus_filter = true;
         }
-        if pressed(Modifiers::CTRL, Key::W) && !self.tabs.is_empty() {
+        if pressed(Modifiers::CTRL, Key::L) {
+            self.lock();
+        }
+        if typing {
+            return;
+        }
+        if pressed(Modifiers::CTRL, Key::N) {
+            self.new_entry(Protocol::Rdp, None);
+        }
+        // Ctrl+W ne ferme pas un éditeur : on ne jette pas une saisie en cours.
+        let editing = matches!(self.tabs.get(self.active), Some(Tab::Editor(_)));
+        if pressed(Modifiers::CTRL, Key::W) && !self.tabs.is_empty() && !editing {
             self.close_tab(self.active);
         }
         if pressed(Modifiers::CTRL, Key::Tab) && !self.tabs.is_empty() {
             self.active = (self.active + 1) % self.tabs.len();
-        }
-        if pressed(Modifiers::CTRL, Key::L) {
-            self.lock();
         }
         if pressed(Modifiers::CTRL, Key::Comma) {
             self.open_tab(Tab::Settings);
@@ -182,7 +189,7 @@ impl HublotApp {
         if pressed(Modifiers::CTRL, Key::D) {
             self.duplicate(id);
         }
-        if typing || self.renaming.is_some() {
+        if self.renaming.is_some() {
             return;
         }
         if pressed(Modifiers::NONE, Key::Enter) {

@@ -5,6 +5,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
+use hublot_core::external::safe_target;
 use hublot_core::{launch, Database, Entry, ExtTool, Protocol, Vault};
 use uuid::Uuid;
 use zeroize::Zeroizing;
@@ -74,6 +75,12 @@ pub struct HublotApp {
     pub sysmon: SysMon,
     pub logo: Option<egui::TextureHandle>,
     pub ctx: egui::Context,
+    /// Base illisible au démarrage : on n'écrit rien pour ne pas l'écraser.
+    pub read_only: bool,
+    /// Emplacements des outils externes, détectés au démarrage et à chaque réglage.
+    pub tool_paths: Vec<(ExtTool, Option<PathBuf>)>,
+    /// Mot de passe copié : effacé du presse-papiers après ce délai.
+    pub clipboard_clear: Option<Instant>,
     launch_tx: Sender<Launched>,
     launch_rx: Receiver<Launched>,
 }
@@ -91,8 +98,12 @@ impl HublotApp {
                 Err(e) => (Database::default(), PathBuf::from("data.json"), Some(format!("{e:#}"))),
             };
             let vault_path = Vault::default_path().unwrap_or_else(|_| PathBuf::from("vault.bin"));
-            Self::open(ctx, db, db_path, error, vault_path)
+            let read_only = error.is_some();
+            let mut app = Self::open(ctx, db, db_path, error, vault_path);
+            app.read_only = read_only;
+            app
         };
+        app.refresh_tools();
         app.demo = args.demo;
         app.capture = args.screenshot.map(capture::Capture::new);
         if let Some(path) = args.import {
@@ -145,6 +156,9 @@ impl HublotApp {
             sysmon: SysMon::start(ctx),
             logo: None,
             ctx: ctx.clone(),
+            read_only: false,
+            tool_paths: Vec::new(),
+            clipboard_clear: None,
             launch_tx,
             launch_rx,
         }
@@ -152,8 +166,20 @@ impl HublotApp {
 
     // ---------- Données ----------
 
+    pub fn refresh_tools(&mut self) {
+        self.tool_paths = ExtTool::ALL.iter().map(|t| (*t, t.detect(&self.db.settings))).collect();
+    }
+
+    pub fn tool_path(&self, t: ExtTool) -> Option<PathBuf> {
+        self.tool_paths.iter().find(|(x, _)| *x == t).and_then(|(_, p)| p.clone())
+    }
+
     pub fn save(&mut self) {
         if self.demo {
+            return;
+        }
+        if self.read_only {
+            self.toasts.error("Carnet illisible au démarrage : modifications non enregistrées pour ne pas l'écraser");
             return;
         }
         if let Err(e) = self.db.save(&self.db_path) {
@@ -217,6 +243,10 @@ impl HublotApp {
             self.toasts.info(format!("Démo : connexion à {} simulée", entry.name));
             return;
         }
+        if entry.protocol != Protocol::Web && !safe_target(&entry) {
+            self.toasts.error(format!("{} : hôte ou utilisateur contenant des caractères interdits", entry.name));
+            return;
+        }
         if self.vault.is_none() && Vault::exists(&self.vault_path) {
             self.pending_connect = Some(id);
             self.ask_vault();
@@ -241,11 +271,15 @@ impl HublotApp {
             self.toasts.info(format!("Démo : {} non lancé", tool.label()));
             return;
         }
-        let Some(exe) = tool.detect(&self.db.settings) else {
+        let Some(exe) = self.tool_path(tool) else {
             self.toasts.error(format!("{} introuvable : indique son chemin dans les réglages", tool.label()));
             return;
         };
         let entry = id.and_then(|id| self.db.get(id)).cloned().unwrap_or_else(|| Entry::new("", Protocol::Ssh));
+        if !safe_target(&entry) {
+            self.toasts.error(format!("{} : hôte ou utilisateur contenant des caractères interdits", entry.name));
+            return;
+        }
         let plan = tool.plan(&entry, &exe);
         let mut cmd = std::process::Command::new(&plan.program);
         cmd.args(&plan.args);
@@ -259,7 +293,8 @@ impl HublotApp {
         match self.vault.as_ref().map(|v| v.get(id)) {
             Some(Some(p)) => {
                 ctx.copy_text(p.to_string());
-                self.toasts.ok("Mot de passe copié");
+                self.clipboard_clear = Some(Instant::now() + Duration::from_secs(30));
+                self.toasts.ok("Mot de passe copié, effacé du presse-papiers dans 30 s");
             }
             Some(None) => self.toasts.info("Aucun mot de passe enregistré pour cette connexion"),
             None => {
@@ -395,7 +430,8 @@ impl HublotApp {
                 self.vault_dialog = None;
                 self.last_activity = Instant::now();
                 let db = &self.db;
-                let purged = vault.retain(|id| db.get(id).is_some()).unwrap_or(0);
+                // Base illisible : ne surtout pas purger les mots de passe « orphelins ».
+                let purged = if self.read_only { 0 } else { vault.retain(|id| db.get(id).is_some()).unwrap_or(0) };
                 self.vault = Some(vault);
                 match purged {
                     0 => self.toasts.ok("Coffre ouvert"),
@@ -453,6 +489,12 @@ impl eframe::App for HublotApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.poll_launches();
+        if self.clipboard_clear.is_some_and(|t| Instant::now() >= t) {
+            self.clipboard_clear = None;
+            ctx.copy_text(String::new());
+        } else if self.clipboard_clear.is_some() {
+            ctx.request_repaint_after(Duration::from_secs(1));
+        }
         self.shortcuts(&ctx);
         self.top_bar(ui);
         self.status_bar(ui);
