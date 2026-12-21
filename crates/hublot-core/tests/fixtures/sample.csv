@@ -1,0 +1,6 @@
+Nom,Dossier,Type,Hôte,Port,Utilisateur,Domain,Password,Description
+Contrôleur AD,Clients\École,RDPConfigured,srv-ad01.exemple.lan,,admin.exemple,EXEMPLE,Exemple-123,Contrôleur principal
+Routeur,Labo/Linux,SSH,10.0.0.1,2222,root,,,
+Interface pare-feu,Labo,Web,https://fw.exemple.lan:8443/login,,,,,
+Serveur TS,Clients,RDP,srv-ts.exemple.lan:3390,,,,,
+Coffre,Clients,Credential,,,,,,
