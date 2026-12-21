@@ -1,0 +1,756 @@
+//! Onglets « Multi-ping » (façon PingInfoView) et « Scanner réseau ».
+//! Tout le réseau tourne dans des fils ; l'interface ne fait que lire.
+use std::cmp::Ordering;
+use std::net::Ipv4Addr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use eframe::egui::{self, Color32, CornerRadius, RichText, Sense, Stroke};
+use hublot_core::icmp::{fmt_mac, Echo};
+use hublot_core::multiping::{self, now_unix, HostStats, Monitor};
+use hublot_core::netscan::{self, Device, Notify, Scan};
+use hublot_core::tools;
+
+use crate::app::{HublotApp, Tab};
+use crate::theme::{self, ic, Palette};
+
+const PAUSE: &str = "\u{E769}";
+const STOP: &str = "\u{E71A}";
+const REFRESH: &str = "\u{E72C}";
+const SAVE: &str = "\u{E74E}";
+
+/// Dossier des fiches créées depuis le scanner.
+const SCANNER_FOLDER: &str = "Scanner";
+
+// ---------- Tableau triable ----------
+
+/// En-tête cliquable : trie par cette colonne, ou inverse le sens.
+fn header(ui: &mut egui::Ui, p: &Palette, label: &str, col: usize, sort: &mut (usize, bool)) {
+    let arrow = if sort.0 == col { if sort.1 { "  ▲" } else { "  ▼" } } else { "" };
+    let color = if sort.0 == col { p.text } else { p.muted };
+    let r = ui
+        .add(egui::Label::new(RichText::new(format!("{label}{arrow}")).size(12.5).strong().color(color)).sense(Sense::click()))
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    if r.clicked() {
+        *sort = if sort.0 == col { (col, !sort.1) } else { (col, true) };
+    }
+}
+
+/// Valeurs absentes toujours en fin de liste, quel que soit le sens.
+fn cmp_opt<T: PartialOrd>(a: Option<T>, b: Option<T>, asc: bool) -> Ordering {
+    match (a, b) {
+        (Some(a), Some(b)) => {
+            let o = a.partial_cmp(&b).unwrap_or(Ordering::Equal);
+            if asc { o } else { o.reverse() }
+        }
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => Ordering::Equal,
+    }
+}
+
+fn pill(ui: &mut egui::Ui, color: Color32, tip: &str) {
+    let (rect, r) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), Sense::hover());
+    ui.painter().circle_filled(rect.center(), 5.0, color);
+    r.on_hover_text(tip);
+}
+
+fn mono(ui: &mut egui::Ui, p: &Palette, v: Option<String>) {
+    match v {
+        Some(v) => ui.label(RichText::new(v).monospace().size(12.0)),
+        None => ui.label(RichText::new("—").color(p.muted)),
+    };
+}
+
+/// Mini-courbe des derniers temps ; les échecs sont des traits rouges.
+fn sparkline(ui: &mut egui::Ui, p: &Palette, history: &std::collections::VecDeque<Option<u32>>) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(84.0, 18.0), Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect, CornerRadius::same(3), p.raised);
+    let max = history.iter().flatten().copied().max().unwrap_or(1).max(1) as f32;
+    let step = rect.width() / (multiping::HISTORY as f32 - 1.0);
+    let x0 = rect.right() - step * (history.len() as f32 - 1.0).max(0.0);
+    let mut line: Vec<egui::Pos2> = Vec::new();
+    for (k, h) in history.iter().enumerate() {
+        let x = x0 + k as f32 * step;
+        match h {
+            Some(v) => line.push(egui::pos2(x, rect.bottom() - 3.0 - (rect.height() - 6.0) * (*v as f32 / max))),
+            None => {
+                if line.len() > 1 {
+                    painter.add(egui::Shape::line(std::mem::take(&mut line), Stroke::new(1.3, p.ok)));
+                }
+                line.clear();
+                painter.line_segment([egui::pos2(x, rect.top() + 3.0), egui::pos2(x, rect.bottom() - 3.0)], Stroke::new(1.5, p.danger));
+            }
+        }
+    }
+    if line.len() > 1 {
+        painter.add(egui::Shape::line(line, Stroke::new(1.3, p.ok)));
+    } else if let Some(pt) = line.first() {
+        painter.circle_filled(*pt, 1.5, p.ok);
+    }
+}
+
+fn notifier(ctx: &egui::Context) -> Notify {
+    let ctx = ctx.clone();
+    Arc::new(move || ctx.request_repaint())
+}
+
+fn save_csv(name: &str, content: anyhow::Result<String>) -> Option<Result<String, String>> {
+    let content = match content {
+        Ok(c) => c,
+        Err(e) => return Some(Err(format!("Export impossible : {e:#}"))),
+    };
+    let path = rfd::FileDialog::new().set_file_name(name).add_filter("CSV", &["csv"]).save_file()?;
+    // BOM UTF-8 : Excel lit alors correctement les accents.
+    Some(match std::fs::write(&path, format!("\u{FEFF}{content}")) {
+        Ok(()) => Ok(format!("Exporté vers {}", path.display())),
+        Err(e) => Err(format!("Export impossible : {e}")),
+    })
+}
+
+// ---------- Multi-ping ----------
+
+pub struct MultiPingState {
+    pub hosts_text: String,
+    interval_s: u32,
+    timeout_ms: u32,
+    monitor: Monitor,
+    sort: (usize, bool),
+}
+
+impl MultiPingState {
+    pub fn new(demo: bool) -> Self {
+        let (hosts_text, monitor) = if demo { demo_multiping() } else { (String::new(), Monitor::idle(Vec::new())) };
+        Self { hosts_text, interval_s: 5, timeout_ms: 1000, monitor, sort: (1, true) }
+    }
+
+    /// Ajoute des hôtes à la liste (sans doublon) ; relance si la surveillance tourne.
+    pub fn add_hosts(&mut self, hosts: &[String], notify: Notify) -> usize {
+        let mut list = multiping::parse_hosts(&self.hosts_text);
+        let before = list.len();
+        for h in hosts {
+            if !h.is_empty() && !list.iter().any(|x| x.eq_ignore_ascii_case(h)) {
+                list.push(h.clone());
+            }
+        }
+        let added = list.len() - before;
+        self.hosts_text = list.join("\n");
+        if added > 0 && self.monitor.is_running() {
+            self.start(notify);
+        }
+        added
+    }
+
+    fn start(&mut self, notify: Notify) {
+        let hosts = multiping::parse_hosts(&self.hosts_text);
+        let previous = self.monitor.snapshot();
+        let paused = self.monitor.is_paused() && self.monitor.is_running();
+        self.monitor = Monitor::start(
+            &hosts,
+            previous,
+            Duration::from_secs(self.interval_s as u64),
+            Duration::from_millis(self.timeout_ms as u64),
+            notify,
+        );
+        self.monitor.set_paused(paused);
+    }
+
+    fn sorted(&self) -> Vec<HostStats> {
+        let mut rows = self.monitor.snapshot();
+        let (col, asc) = self.sort;
+        rows.sort_by(|a, b| {
+            let o = match col {
+                0 => cmp_opt(Some(state_rank(a)), Some(state_rank(b)), asc),
+                1 => cmp_opt(Some(a.host.to_lowercase()), Some(b.host.to_lowercase()), asc),
+                2 => cmp_opt(a.ip, b.ip, asc),
+                3 => cmp_opt(a.last_rtt, b.last_rtt, asc),
+                4 => cmp_opt(a.ttl, b.ttl, asc),
+                5 => cmp_opt(Some(a.sent), Some(b.sent), asc),
+                6 => cmp_opt(Some(a.ok), Some(b.ok), asc),
+                7 => cmp_opt(Some(a.failed), Some(b.failed), asc),
+                8 => cmp_opt(Some(a.fail_pct()), Some(b.fail_pct()), asc),
+                9 => cmp_opt(a.last_ok, b.last_ok, asc),
+                10 => cmp_opt(a.last_fail, b.last_fail, asc),
+                _ => cmp_opt(a.avg(), b.avg(), asc),
+            };
+            o.then_with(|| a.host.cmp(&b.host))
+        });
+        rows
+    }
+}
+
+/// 0 = joignable, 1 = instable, 2 = injoignable, 3 = pas encore pingé.
+fn state_rank(s: &HostStats) -> u8 {
+    match s.last_success {
+        Some(true) if s.recent_failure(10) => 1,
+        Some(true) => 0,
+        Some(false) => 2,
+        None => 3,
+    }
+}
+
+fn demo_multiping() -> (String, Monitor) {
+    // Hôtes fictifs du carnet de démo, historiques générés de façon déterministe.
+    let hosts: [(&str, &str, u32, u32); 10] = [
+        ("srv-ad01.armateur.lan", "10.20.0.10", 2, 0),
+        ("10.20.0.12", "10.20.0.12", 3, 0),
+        ("10.20.0.1", "10.20.0.1", 1, 0),
+        ("nas.chantier.lan", "10.30.0.20", 14, 7),
+        ("srv-fic.chantier.lan", "10.30.0.21", 12, 0),
+        ("192.168.10.5", "192.168.10.5", 1, 0),
+        ("192.168.10.6", "192.168.10.6", 1, 0),
+        ("exch01.interne.lan", "10.40.0.8", 38, 0),
+        ("192.168.50.20", "192.168.50.20", 0, 1),
+        ("192.168.50.1", "192.168.50.1", 1, 0),
+    ];
+    let now = now_unix();
+    let mut seed: u32 = 7;
+    let stats = hosts
+        .iter()
+        .map(|(host, ip, base, fail_every)| {
+            let mut s = HostStats::new(*host);
+            s.ip = ip.parse().ok();
+            for k in 0..72u64 {
+                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                let jitter = (seed >> 16) % (base / 2 + 2);
+                let down = match fail_every {
+                    0 => false,
+                    1 => k >= 52, // tombé il y a peu
+                    n => (seed >> 8).is_multiple_of(*n),
+                };
+                let reply = (!down).then_some(Echo { rtt_ms: base + jitter, ttl: Some(if ip.starts_with("192.168.") { 64 } else { 127 }) });
+                s.record(reply, now - (72 - k) * 5);
+            }
+            s
+        })
+        .collect();
+    (hosts.iter().map(|h| h.0).collect::<Vec<_>>().join("\n"), Monitor::idle(stats))
+}
+
+// ---------- Scanner ----------
+
+pub struct ScannerState {
+    ranges: String,
+    ports: String,
+    timeout_ms: u32,
+    scan: Option<Scan>,
+    devices: Vec<Device>,
+    error: Option<String>,
+    sort: (usize, bool),
+    /// Bilan du dernier scan terminé.
+    summary: Option<String>,
+    demo: bool,
+}
+
+impl ScannerState {
+    pub fn new(demo: bool) -> Self {
+        let ranges = if demo { "192.168.10.0/24".to_string() } else { local_subnet().unwrap_or_else(|| "192.168.1.0/24".into()) };
+        let mut s = Self {
+            ranges,
+            ports: netscan::default_ports().into(),
+            timeout_ms: 300,
+            scan: None,
+            devices: Vec::new(),
+            error: None,
+            sort: (0, true),
+            summary: None,
+            demo,
+        };
+        if demo {
+            s.devices = demo_devices();
+            s.summary = Some(format!("254 adresses sondées en 18 s · {} équipements trouvés", s.devices.len()));
+        }
+        s
+    }
+
+    fn poll(&mut self) {
+        let Some(scan) = &self.scan else { return };
+        self.devices.extend(scan.rx.try_iter());
+        if scan.is_finished() {
+            let secs = scan.started.elapsed().as_secs();
+            let verb = if scan.is_cancelled() { "Scan annulé" } else { "Scan terminé" };
+            self.summary = Some(format!("{verb} : {} adresses sondées en {secs} s · {} équipements trouvés", scan.done(), self.devices.len()));
+            self.scan = None;
+        }
+    }
+
+    fn launch(&mut self, notify: Notify) {
+        self.error = None;
+        let targets = match netscan::parse_ranges(&self.ranges) {
+            Ok(t) => t,
+            Err(e) => return self.error = Some(format!("{e:#}")),
+        };
+        let ports = match tools::parse_ports(&self.ports) {
+            Ok(p) => p,
+            Err(e) => return self.error = Some(format!("Ports : {e:#}")),
+        };
+        self.devices.clear();
+        self.summary = None;
+        if self.demo {
+            self.devices = demo_devices();
+            self.summary = Some(format!("Démo : résultats fictifs, aucun paquet envoyé · {} équipements", self.devices.len()));
+            return;
+        }
+        self.scan = Some(Scan::start(targets, ports, Duration::from_millis(self.timeout_ms as u64), notify));
+    }
+
+    fn sorted(&self) -> Vec<Device> {
+        let mut rows = self.devices.clone();
+        let (col, asc) = self.sort;
+        rows.sort_by(|a, b| {
+            match col {
+                1 => cmp_opt(a.name.as_ref().map(|n| n.to_lowercase()), b.name.as_ref().map(|n| n.to_lowercase()), asc),
+                2 => cmp_opt(a.mac, b.mac, asc),
+                3 => cmp_opt(a.vendor, b.vendor, asc),
+                4 => cmp_opt(a.rtt, b.rtt, asc),
+                5 => cmp_opt(Some(a.open_ports.len()), Some(b.open_ports.len()), asc),
+                _ => Ordering::Equal,
+            }
+            .then_with(|| {
+                let o = u32::from(a.ip).cmp(&u32::from(b.ip));
+                if col == 0 && !asc { o.reverse() } else { o }
+            })
+        });
+        rows
+    }
+}
+
+/// `a.b.c.0/24` de l'interface qui porte la route par défaut (aucun paquet envoyé).
+fn local_subnet() -> Option<String> {
+    let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    s.connect("192.0.2.1:9").ok()?;
+    match s.local_addr().ok()?.ip() {
+        std::net::IpAddr::V4(ip) if !ip.is_unspecified() && !ip.is_loopback() => {
+            let o = ip.octets();
+            Some(format!("{}.{}.{}.0/24", o[0], o[1], o[2]))
+        }
+        _ => None,
+    }
+}
+
+fn demo_devices() -> Vec<Device> {
+    let d = |last: u8, name: Option<&str>, mac: Option<[u8; 6]>, rtt: u32, ports: &[u16]| Device {
+        ip: Ipv4Addr::new(192, 168, 10, last),
+        name: name.map(String::from),
+        vendor: mac.as_ref().and_then(netscan::vendor),
+        mac,
+        rtt: Some(rtt),
+        open_ports: ports.to_vec(),
+    };
+    vec![
+        d(1, Some("passerelle.lab.lan"), Some([0x4C, 0x5E, 0x0C, 0x12, 0x34, 0x01]), 1, &[22, 53, 80, 443]),
+        d(5, Some("proxmox-01.lab.lan"), Some([0xAC, 0x1F, 0x6B, 0x20, 0x00, 0x05]), 1, &[22, 8006]),
+        d(6, Some("proxmox-02.lab.lan"), Some([0xAC, 0x1F, 0x6B, 0x20, 0x00, 0x06]), 1, &[22, 8006]),
+        d(10, Some("srv-ad-lab.lab.lan"), Some([0x00, 0x15, 0x5D, 0x0A, 0x10, 0x0A]), 1, &[53, 135, 139, 445, 3389]),
+        d(12, Some("srv-web.lab.lan"), Some([0x00, 0x50, 0x56, 0x9A, 0x01, 0x0C]), 2, &[22, 80, 443]),
+        d(20, Some("nas-lab.lab.lan"), Some([0x00, 0x11, 0x32, 0xAB, 0xCD, 0x14]), 2, &[80, 139, 443, 445, 5000]),
+        d(31, None, Some([0x00, 0x80, 0x77, 0x55, 0x10, 0x1F]), 4, &[80, 443, 9100]),
+        d(42, Some("poste-labo.lab.lan"), Some([0x00, 0x14, 0x22, 0x77, 0x01, 0x2A]), 1, &[135, 139, 445, 5900]),
+        d(50, None, Some([0xB8, 0x27, 0xEB, 0x3E, 0x21, 0x32]), 3, &[22]),
+        d(77, None, Some([0x12, 0x9F, 0x00, 0x40, 0x41, 0x4D]), 6, &[]),
+    ]
+}
+
+// ---------- Onglets ----------
+
+enum Act {
+    Entry(Device),
+    MultiPing(Vec<String>),
+}
+
+impl HublotApp {
+    pub fn open_multiping(&mut self) {
+        let demo = self.demo;
+        self.open_tab(Tab::MultiPing(Box::new(MultiPingState::new(demo))));
+    }
+
+    pub fn open_scanner(&mut self) {
+        let demo = self.demo;
+        self.open_tab(Tab::Scanner(Box::new(ScannerState::new(demo))));
+    }
+
+    /// Ajoute des hôtes au multi-ping (onglet créé au besoin, sans le montrer).
+    pub fn add_to_multiping(&mut self, hosts: Vec<String>, show: bool) {
+        let notify = notifier(&self.ctx);
+        let i = match self.tabs.iter().position(|t| matches!(t, Tab::MultiPing(_))) {
+            Some(i) => i,
+            None => {
+                self.tabs.push(Tab::MultiPing(Box::new(MultiPingState::new(false))));
+                self.tabs.len() - 1
+            }
+        };
+        if show {
+            self.active = i;
+        }
+        let Some(Tab::MultiPing(st)) = self.tabs.get_mut(i) else { return };
+        match st.add_hosts(&hosts, notify) {
+            0 => self.toasts.info("Déjà dans le multi-ping"),
+            1 => self.toasts.ok(format!("{} ajouté au multi-ping", hosts.first().map(String::as_str).unwrap_or(""))),
+            n => self.toasts.ok(format!("{n} hôtes ajoutés au multi-ping")),
+        }
+    }
+
+    fn entry_from_device(&mut self, d: &Device) {
+        let e = d.to_entry(SCANNER_FOLDER);
+        if self.db.entries.iter().any(|x| x.folder == SCANNER_FOLDER && x.host == e.host) {
+            self.toasts.info(format!("Une fiche existe déjà pour {} dans « {SCANNER_FOLDER} »", d.ip));
+            return;
+        }
+        let msg = format!("Fiche {} {} créée dans « {SCANNER_FOLDER} »", e.protocol.label(), e.name);
+        self.db.upsert(e);
+        self.save();
+        self.toasts.ok(msg);
+    }
+
+    fn apply(&mut self, acts: Vec<Act>) {
+        for a in acts {
+            match a {
+                Act::Entry(d) => self.entry_from_device(&d),
+                Act::MultiPing(h) => self.add_to_multiping(h, false),
+            }
+        }
+    }
+
+    /// Raccourcis vers les deux outils, en tête de l'onglet « Outils réseau ».
+    pub fn net_tool_cards(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|ui| {
+            if theme::icon_button(ui, ic::NETWORK, "Multi-ping").on_hover_text("Surveiller plusieurs hôtes à intervalle régulier").clicked() {
+                self.open_multiping();
+            }
+            if theme::icon_button(ui, ic::SEARCH, "Scanner réseau").on_hover_text("Découvrir les équipements d'une plage et leurs ports ouverts").clicked() {
+                self.open_scanner();
+            }
+        });
+        ui.add_space(theme::SPACE_M);
+    }
+
+    pub fn multiping_ui(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize) {
+        let notify = notifier(ui.ctx());
+        let selected = self.selected.and_then(|id| self.db.get(id)).cloned();
+        let folder_hosts: Vec<String> = selected
+            .as_ref()
+            .map(|s| {
+                let sub = format!("{}/", s.folder);
+                self.db
+                    .entries
+                    .iter()
+                    .filter(|e| e.folder == s.folder || (!s.folder.is_empty() && e.folder.starts_with(&sub)))
+                    .map(|e| multiping::ping_target(&e.host))
+                    .filter(|h| !h.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let demo = self.demo;
+        let Some(Tab::MultiPing(st)) = self.tabs.get_mut(i) else { return };
+        let toasts = &mut self.toasts;
+
+        ui.label(RichText::new("Multi-ping").heading());
+        ui.label(RichText::new("Ping ICMP de chaque hôte dans son propre fil, à intervalle régulier.").color(p.muted));
+        ui.add_space(theme::SPACE_L);
+
+        let mut add: Vec<String> = Vec::new();
+        ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
+                ui.label(RichText::new("Hôtes (un par ligne : IP ou nom)").strong());
+                ui.add(egui::TextEdit::multiline(&mut st.hosts_text).desired_rows(5).desired_width(330.0).font(egui::TextStyle::Monospace).hint_text("192.168.1.1\nsrv-fichiers.lan"));
+            });
+            ui.add_space(theme::SPACE_L);
+            ui.vertical(|ui| {
+                ui.label(RichText::new("Réglages").strong());
+                egui::Grid::new("mp-settings").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
+                    ui.label("Intervalle");
+                    if ui.add(egui::DragValue::new(&mut st.interval_s).range(1..=3600).suffix(" s")).changed() {
+                        st.monitor.set_interval(Duration::from_secs(st.interval_s as u64));
+                    }
+                    ui.end_row();
+                    ui.label("Délai d'attente");
+                    if ui.add(egui::DragValue::new(&mut st.timeout_ms).range(100..=10_000).speed(10).suffix(" ms")).changed() {
+                        st.monitor.set_timeout(Duration::from_millis(st.timeout_ms as u64));
+                    }
+                    ui.end_row();
+                });
+                ui.add_space(theme::SPACE_M);
+                ui.label(RichText::new("Depuis le carnet").strong());
+                ui.horizontal_wrapped(|ui| {
+                    let host = selected.as_ref().map(|e| multiping::ping_target(&e.host)).unwrap_or_default();
+                    let name = selected.as_ref().map(|e| e.name.clone()).unwrap_or_default();
+                    if ui.add_enabled(!host.is_empty(), egui::Button::new(format!("+ {}", if name.is_empty() { "Fiche sélectionnée".into() } else { name })))
+                        .on_hover_text("Ajouter l'hôte de la fiche sélectionnée")
+                        .clicked()
+                    {
+                        add.push(host);
+                    }
+                    let folder = selected.as_ref().map(|e| if e.folder.is_empty() { "racine".to_string() } else { e.folder.replace('/', " › ") }).unwrap_or_default();
+                    if ui.add_enabled(!folder_hosts.is_empty(), egui::Button::new(format!("+ Dossier {folder} ({})", folder_hosts.len())))
+                        .on_hover_text("Ajouter toutes les fiches du dossier de la sélection (sous-dossiers compris)")
+                        .clicked()
+                    {
+                        add.extend(folder_hosts.iter().cloned());
+                    }
+                });
+            });
+        });
+        if !add.is_empty() {
+            match st.add_hosts(&add, notify.clone()) {
+                0 => toasts.info("Déjà dans la liste"),
+                n => toasts.ok(format!("{n} hôte(s) ajouté(s)")),
+            }
+        }
+
+        ui.add_space(theme::SPACE_M);
+        let running = st.monitor.is_running();
+        let paused = st.monitor.is_paused();
+        ui.horizontal_wrapped(|ui| {
+            let label = if running { "Appliquer la liste" } else { "Démarrer" };
+            if theme::primary_button(ui, ic::PLAY, label).clicked() {
+                if demo {
+                    toasts.info("Démo : aucun ping réel n'est envoyé");
+                } else if multiping::parse_hosts(&st.hosts_text).is_empty() {
+                    toasts.error("Ajoute au moins un hôte");
+                } else {
+                    st.start(notify.clone());
+                }
+            }
+            if running {
+                let (g, l) = if paused { (ic::PLAY, "Reprendre") } else { (PAUSE, "Pause") };
+                if theme::icon_button(ui, g, l).clicked() {
+                    st.monitor.set_paused(!paused);
+                }
+                if theme::icon_button(ui, STOP, "Arrêter").clicked() {
+                    st.monitor.stop();
+                }
+            }
+            if theme::icon_button(ui, REFRESH, "Réinitialiser les compteurs").clicked() {
+                st.monitor.reset();
+            }
+            if theme::icon_button(ui, SAVE, "Exporter (CSV)").clicked() {
+                match save_csv("multi-ping.csv", multiping::stats_csv(&st.sorted())) {
+                    Some(Ok(m)) => toasts.ok(m),
+                    Some(Err(m)) => toasts.error(m),
+                    None => {}
+                }
+            }
+        });
+
+        let rows = st.sorted();
+        ui.add_space(theme::SPACE_M);
+        let up = rows.iter().filter(|r| r.last_success == Some(true)).count();
+        let down = rows.iter().filter(|r| r.last_success == Some(false)).count();
+        let state = if running && paused { "en pause" } else if running { "en cours" } else { "arrêté" };
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(format!("{} hôtes", rows.len())).color(p.muted));
+            ui.label(RichText::new(format!("· {up} joignables")).color(p.ok));
+            ui.label(RichText::new(format!("· {down} injoignables")).color(if down > 0 { p.danger } else { p.muted }));
+            ui.label(RichText::new(format!("· surveillance {state}")).color(p.muted));
+        });
+        ui.add_space(4.0);
+        if rows.is_empty() {
+            ui.label(RichText::new("Saisis des hôtes ci-dessus puis « Démarrer ».").color(p.muted));
+            return;
+        }
+        if running && !paused {
+            ui.ctx().request_repaint_after(Duration::from_secs(1));
+        }
+
+        egui::ScrollArea::horizontal().id_salt("mp-table").show(ui, |ui| {
+            egui::Grid::new("mp-grid").striped(true).spacing([10.0, 6.0]).min_row_height(24.0).show(ui, |ui| {
+                for (col, label) in ["", "Hôte", "IP", "Temps", "TTL", "Env.", "OK", "Éch.", "% éch.", "Dern. succès", "Dern. échec", "Moy."].iter().enumerate() {
+                    header(ui, p, if col == 0 { "État" } else { label }, col, &mut st.sort);
+                }
+                ui.label(RichText::new("Courbe").size(12.5).strong().color(p.muted));
+                ui.end_row();
+                for r in &rows {
+                    let (color, tip) = match state_rank(r) {
+                        0 => (p.ok, "Joignable"),
+                        1 => (p.warn, "Instable : échecs récents"),
+                        2 => (p.danger, "Injoignable"),
+                        _ => (p.muted, "Pas encore pingé"),
+                    };
+                    pill(ui, color, r.error.as_deref().unwrap_or(tip));
+                    ui.label(RichText::new(&r.host).strong());
+                    mono(ui, p, r.ip.map(|i| i.to_string()));
+                    mono(ui, p, r.last_rtt.map(|v| format!("{v} ms")));
+                    mono(ui, p, r.ttl.map(|v| v.to_string()));
+                    mono(ui, p, Some(r.sent.to_string()));
+                    mono(ui, p, Some(r.ok.to_string()));
+                    if r.failed > 0 {
+                        ui.label(RichText::new(r.failed.to_string()).monospace().size(12.0).color(p.danger));
+                    } else {
+                        mono(ui, p, Some("0".into()));
+                    }
+                    let pct = r.fail_pct();
+                    let pct_color = if pct >= 50.0 { p.danger } else if pct > 0.0 { p.warn } else { p.text };
+                    ui.label(RichText::new(format!("{pct:.1} %")).monospace().size(12.0).color(pct_color));
+                    mono(ui, p, r.last_ok.map(multiping::fmt_local_time));
+                    mono(ui, p, r.last_fail.map(multiping::fmt_local_time));
+                    mono(ui, p, r.avg().map(|a| format!("{a:.0} ms")));
+                    sparkline(ui, p, &r.history);
+                    ui.end_row();
+                }
+            });
+        });
+    }
+
+    pub fn scanner_ui(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize) {
+        let notify = notifier(ui.ctx());
+        let Some(Tab::Scanner(st)) = self.tabs.get_mut(i) else { return };
+        st.poll();
+        let mut acts: Vec<Act> = Vec::new();
+        let toasts = &mut self.toasts;
+
+        ui.label(RichText::new("Scanner réseau").heading());
+        ui.label(RichText::new("Ping ICMP puis connexion TCP sur chaque port ; un équipement est trouvé s'il répond à l'un ou l'autre.").color(p.muted));
+        ui.add_space(theme::SPACE_L);
+
+        let scanning = st.scan.is_some();
+        ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
+                ui.label(RichText::new("Plages (une par ligne)").strong());
+                ui.add_enabled(
+                    !scanning,
+                    egui::TextEdit::multiline(&mut st.ranges).desired_rows(4).desired_width(280.0).font(egui::TextStyle::Monospace).hint_text("192.168.1.0/24\n10.0.0.1-10.0.0.50\n10.0.0.1-50"),
+                );
+                let count = netscan::parse_ranges(&st.ranges).map(|v| format!("{} adresses", v.len())).unwrap_or_default();
+                ui.label(RichText::new(format!("{count}  ·  65 536 adresses au plus")).small().color(p.muted));
+            });
+            ui.add_space(theme::SPACE_L);
+            ui.vertical(|ui| {
+                ui.label(RichText::new("Ports TCP").strong());
+                ui.add_enabled(!scanning, egui::TextEdit::singleline(&mut st.ports).desired_width(520.0).font(egui::TextStyle::Monospace));
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Préréglages").color(p.muted));
+                    for (name, list) in netscan::PRESETS {
+                        if ui.add_enabled(!scanning, egui::Button::new(name).small()).on_hover_text(list).clicked() {
+                            st.ports = list.to_string();
+                        }
+                    }
+                });
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.label("Délai par port");
+                    ui.add_enabled(!scanning, egui::DragValue::new(&mut st.timeout_ms).range(50..=5000).speed(10).suffix(" ms"));
+                    ui.label(RichText::new(format!("· {} fils en parallèle", netscan::THREADS)).color(p.muted));
+                });
+            });
+        });
+
+        ui.add_space(theme::SPACE_M);
+        ui.horizontal_wrapped(|ui| {
+            if scanning {
+                if theme::icon_button(ui, STOP, "Annuler").clicked() {
+                    if let Some(s) = &st.scan {
+                        s.cancel();
+                    }
+                }
+            } else if theme::primary_button(ui, ic::SEARCH, "Lancer le scan").clicked() {
+                st.launch(notify.clone());
+            }
+            if ui.add_enabled(!st.devices.is_empty(), egui::Button::new(theme::icon(SAVE, 13.0)).min_size(egui::vec2(32.0, 32.0))).on_hover_text("Exporter (CSV)").clicked() {
+                match save_csv("scan-reseau.csv", netscan::devices_csv(&st.sorted())) {
+                    Some(Ok(m)) => toasts.ok(m),
+                    Some(Err(m)) => toasts.error(m),
+                    None => {}
+                }
+            }
+            if ui.add_enabled(!st.devices.is_empty(), egui::Button::new("Tout ajouter au multi-ping").min_size(egui::vec2(0.0, 32.0))).clicked() {
+                acts.push(Act::MultiPing(st.sorted().iter().map(|d| d.ip.to_string()).collect()));
+            }
+        });
+        if let Some(e) = &st.error {
+            ui.add_space(4.0);
+            ui.label(RichText::new(e).color(p.danger));
+        }
+
+        ui.add_space(theme::SPACE_M);
+        if let Some(scan) = &st.scan {
+            let done = scan.done();
+            let frac = if scan.total == 0 { 1.0 } else { done as f32 / scan.total as f32 };
+            ui.add(
+                egui::ProgressBar::new(frac)
+                    .desired_width(ui.available_width().min(720.0))
+                    .text(format!("{done} / {} adresses · {} trouvé(s) · {} s", scan.total, st.devices.len(), scan.started.elapsed().as_secs())),
+            );
+            ui.ctx().request_repaint_after(Duration::from_millis(500));
+        } else if let Some(s) = &st.summary {
+            ui.label(RichText::new(s).color(p.muted));
+        }
+        ui.add_space(4.0);
+        if st.devices.is_empty() {
+            if !scanning {
+                ui.label(RichText::new("Indique une plage et lance le scan.").color(p.muted));
+            }
+            return;
+        }
+
+        let rows = st.sorted();
+        egui::ScrollArea::horizontal().id_salt("scan-table").show(ui, |ui| {
+            egui::Grid::new("scan-grid").striped(true).spacing([12.0, 6.0]).min_row_height(28.0).show(ui, |ui| {
+                for (col, label) in ["IP", "Nom", "MAC", "Fabricant", "Temps", "Ports ouverts"].iter().enumerate() {
+                    header(ui, p, label, col, &mut st.sort);
+                }
+                ui.label(RichText::new("Actions").size(12.5).strong().color(p.muted));
+                ui.end_row();
+                for d in &rows {
+                    ui.label(RichText::new(d.ip.to_string()).monospace().strong());
+                    match &d.name {
+                        Some(n) => ui.label(n),
+                        None => ui.label(RichText::new("—").color(p.muted)),
+                    };
+                    mono(ui, p, d.mac.as_ref().map(fmt_mac));
+                    match d.vendor {
+                        Some(v) => ui.label(v),
+                        None => ui.label(RichText::new("—").color(p.muted)),
+                    };
+                    mono(ui, p, d.rtt.map(|r| if r == 0 { "< 1 ms".into() } else { format!("{r} ms") }));
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        if d.open_ports.is_empty() {
+                            ui.label(RichText::new("aucun").color(p.muted));
+                        }
+                        for &port in &d.open_ports {
+                            port_pill(ui, p, port);
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 2.0;
+                        let proto = netscan::suggest_protocol(&d.open_ports).unwrap_or(hublot_core::Protocol::Rdp);
+                        if theme::ghost_icon(ui, ic::ADD, &format!("Créer une fiche {} dans « {SCANNER_FOLDER} »", proto.label())).clicked() {
+                            acts.push(Act::Entry(d.clone()));
+                        }
+                        if theme::ghost_icon(ui, ic::NETWORK, "Ajouter au multi-ping").clicked() {
+                            acts.push(Act::MultiPing(vec![d.ip.to_string()]));
+                        }
+                    });
+                    ui.end_row();
+                }
+            });
+        });
+        self.apply(acts);
+    }
+}
+
+/// Pastille d'un port ouvert, colorée selon le protocole de connexion.
+fn port_pill(ui: &mut egui::Ui, p: &Palette, port: u16) {
+    use hublot_core::Protocol as P;
+    let color = match port {
+        3389 => theme::protocol_color(p, P::Rdp),
+        22 => theme::protocol_color(p, P::Ssh),
+        80 | 443 | 8080 | 8443 => theme::protocol_color(p, P::Web),
+        5900 => theme::protocol_color(p, P::Vnc),
+        5985 | 5986 => theme::protocol_color(p, P::PowerShell),
+        _ => p.muted,
+    };
+    let r = egui::Frame::new()
+        .fill(color.gamma_multiply(0.16))
+        .stroke(Stroke::new(1.0, color.gamma_multiply(0.6)))
+        .corner_radius(CornerRadius::same(9))
+        .inner_margin(egui::Margin::symmetric(7, 1))
+        .show(ui, |ui| {
+            ui.label(RichText::new(port.to_string()).monospace().size(12.0).color(if color == p.muted { p.text } else { color }));
+        })
+        .response;
+    if let Some(s) = netscan::service(port) {
+        r.on_hover_text(s);
+    }
+}

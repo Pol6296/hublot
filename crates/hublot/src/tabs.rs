@@ -16,6 +16,8 @@ fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
         Tab::Tools => (ic::TOOLS, "Outils réseau".into()),
         Tab::Settings => (ic::SETTINGS, "Réglages".into()),
         Tab::Import(st) => (ic::IMPORT, format!("Import {}", st.file_name())),
+        Tab::MultiPing(_) => (ic::NETWORK, "Multi-ping".into()),
+        Tab::Scanner(_) => (ic::SEARCH, "Scanner réseau".into()),
     }
 }
 
@@ -53,9 +55,14 @@ impl HublotApp {
                                 self.card(ui, &p, id);
                             }
                             Tab::Editor(_) => self.editor_ui(ui, i),
-                            Tab::Tools => self.tools.ui(ui),
+                            Tab::Tools => {
+                                self.net_tool_cards(ui);
+                                self.tools.ui(ui);
+                            }
                             Tab::Settings => self.settings_ui(ui, &p),
                             Tab::Import(_) => self.import_ui(ui, &p, i),
+                            Tab::MultiPing(_) => self.multiping_ui(ui, &p, i),
+                            Tab::Scanner(_) => self.scanner_ui(ui, &p, i),
                         }
                     });
                 });
@@ -281,6 +288,9 @@ impl HublotApp {
             if theme::icon_button(ui, ic::NETWORK, "Ping et ports").clicked() {
                 self.tools.prefill_host(&e.host);
                 self.open_tab(Tab::Tools);
+            }
+            if theme::icon_button(ui, ic::NETWORK, "Multi-ping").on_hover_text("Ajouter cet hôte au multi-ping").clicked() {
+                self.add_to_multiping(vec![hublot_core::multiping::ping_target(&e.host)], true);
             }
             for t in ExtTool::ALL.into_iter().filter(|t| t.per_entry() && t.applies_to(e.protocol)) {
                 if self.tool_path(t).is_some() && theme::icon_button(ui, ic::TOOLS, t.label()).clicked() {

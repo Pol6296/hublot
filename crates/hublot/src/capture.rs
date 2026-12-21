@@ -18,6 +18,10 @@ pub struct Args {
     pub palette: Option<String>,
     /// Ouvre directement l'aperçu d'import de ce fichier (captures du README).
     pub import: Option<PathBuf>,
+    /// Ouvre l'onglet Multi-ping au démarrage.
+    pub multiping: bool,
+    /// Ouvre l'onglet Scanner réseau au démarrage.
+    pub scanner: bool,
 }
 
 impl Args {
@@ -36,6 +40,8 @@ impl Args {
                 }
                 "--screenshot" => a.screenshot = it.next().map(PathBuf::from),
                 "--import" => a.import = it.next().map(PathBuf::from),
+                "--multiping" => a.multiping = true,
+                "--scanner" => a.scanner = true,
                 "--palette" => a.palette = Some(it.next().unwrap_or_default()),
                 _ => {}
             }

@@ -43,6 +43,15 @@ impl HublotApp {
                                 self.export_json();
                             }
                             ui.separator();
+                            if ui.button("Multi-ping").clicked() {
+                                ui.close();
+                                self.open_multiping();
+                            }
+                            if ui.button("Scanner réseau").clicked() {
+                                ui.close();
+                                self.open_scanner();
+                            }
+                            ui.separator();
                             if self.vault.is_some() && ui.button("Changer le mot de passe maître…").clicked() {
                                 ui.close();
                                 self.vault_dialog = Some(VaultDialog::new(Mode::ChangeMaster));

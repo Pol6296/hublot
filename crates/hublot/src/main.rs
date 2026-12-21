@@ -7,6 +7,7 @@ mod chrome;
 mod demo;
 mod editor;
 mod import_ui;
+mod netui;
 mod palette;
 mod sidebar;
 mod sysmon;

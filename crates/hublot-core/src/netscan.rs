@@ -1,0 +1,517 @@
+//! Scanner réseau : plages d'adresses, découverte (ping ICMP puis TCP),
+//! nom, MAC, fabricant, ports ouverts. Tourne en tâche de fond avec un
+//! parallélisme borné, annulable, résultats envoyés au fil de l'eau.
+
+use std::collections::HashSet;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::{channel, Receiver};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use anyhow::{bail, Context, Result};
+
+use crate::icmp;
+use crate::model::Protocol;
+use crate::tools::Subnet;
+
+/// Nombre maximal d'adresses par scan.
+pub const MAX_ADDRESSES: usize = 65_536;
+/// Fils de découverte simultanés.
+pub const THREADS: usize = 64;
+
+/// Préréglages de ports (libellé, liste).
+pub const PRESETS: [(&str, &str); 3] = [
+    ("Courants", "21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443"),
+    ("Web", "80, 443, 8000, 8008, 8080, 8443, 8888, 9443"),
+    ("Windows", "135, 139, 445, 3389, 5985, 5986"),
+];
+
+/// Liste de ports par défaut.
+pub fn default_ports() -> &'static str {
+    PRESETS[0].1
+}
+
+// ---------- Plages ----------
+
+fn parse_ip(s: &str, line: usize) -> Result<Ipv4Addr> {
+    s.trim().parse().with_context(|| format!("ligne {line} : adresse IPv4 invalide « {} »", s.trim()))
+}
+
+/// Lit les plages, une par ligne (virgules et points-virgules acceptés aussi) :
+/// `192.168.1.0/24`, `10.0.0.1-10.0.0.50`, `10.0.0.1-50`, adresse seule.
+/// Les doublons sont retirés, l'ordre est conservé.
+pub fn parse_ranges(text: &str) -> Result<Vec<Ipv4Addr>> {
+    let mut spans: Vec<(u32, u32)> = Vec::new();
+    let mut total: u64 = 0;
+    for (n, raw) in text.lines().enumerate() {
+        let line = n + 1;
+        for part in raw.split([',', ';']).map(str::trim).filter(|p| !p.is_empty() && !p.starts_with('#')) {
+            let (a, b) = if part.contains('/') {
+                let s = Subnet::parse(part).map_err(|e| anyhow::anyhow!("ligne {line} : {e}"))?;
+                (u32::from(s.first), u32::from(s.last))
+            } else if let Some((a, b)) = part.split_once('-') {
+                let start = parse_ip(a, line)?;
+                let b = b.trim();
+                let end = if b.contains('.') {
+                    parse_ip(b, line)?
+                } else {
+                    let last: u8 = b.parse().with_context(|| format!("ligne {line} : fin de plage invalide « {b} »"))?;
+                    let o = start.octets();
+                    Ipv4Addr::new(o[0], o[1], o[2], last)
+                };
+                let (a, b) = (u32::from(start), u32::from(end));
+                if b < a {
+                    bail!("ligne {line} : plage inversée « {part} »");
+                }
+                (a, b)
+            } else {
+                let ip = u32::from(parse_ip(part, line)?);
+                (ip, ip)
+            };
+            total += (b - a) as u64 + 1;
+            if total > MAX_ADDRESSES as u64 {
+                bail!("plage trop grande : plus de {MAX_ADDRESSES} adresses (ligne {line})");
+            }
+            spans.push((a, b));
+        }
+    }
+    if spans.is_empty() {
+        bail!("aucune plage à scanner");
+    }
+    let mut seen = HashSet::new();
+    Ok(spans
+        .into_iter()
+        .flat_map(|(a, b)| a..=b)
+        .filter(|ip| seen.insert(*ip))
+        .map(Ipv4Addr::from)
+        .collect())
+}
+
+// ---------- Fabricants ----------
+
+/// Petite table OUI (3 premiers octets de la MAC) des fabricants courants.
+const OUI: &[([u8; 3], &str)] = &[
+    ([0x00, 0x00, 0x0C], "Cisco"),
+    ([0x00, 0x40, 0x96], "Cisco"),
+    ([0x00, 0x00, 0x48], "Epson"),
+    ([0x00, 0x00, 0x74], "Ricoh"),
+    ([0x00, 0x00, 0x85], "Canon"),
+    ([0x00, 0x00, 0xAA], "Xerox"),
+    ([0x00, 0x03, 0x93], "Apple"),
+    ([0x00, 0x0A, 0x95], "Apple"),
+    ([0x00, 0x05, 0x69], "VMware"),
+    ([0x00, 0x0C, 0x29], "VMware"),
+    ([0x00, 0x50, 0x56], "VMware"),
+    ([0x00, 0x05, 0x85], "Juniper"),
+    ([0x00, 0x05, 0x5D], "D-Link"),
+    ([0x00, 0x09, 0x0F], "Fortinet"),
+    ([0x00, 0x09, 0x5B], "Netgear"),
+    ([0x00, 0x0B, 0x86], "Aruba"),
+    ([0x00, 0x0C, 0x42], "MikroTik"),
+    ([0x4C, 0x5E, 0x0C], "MikroTik"),
+    ([0x00, 0x0D, 0xB9], "PC Engines"),
+    ([0x00, 0x0E, 0x58], "Sonos"),
+    ([0x00, 0x0E, 0x8C], "Siemens"),
+    ([0x00, 0x11, 0x32], "Synology"),
+    ([0x00, 0x08, 0x9B], "QNAP"),
+    ([0x24, 0x5E, 0xBE], "QNAP"),
+    ([0x00, 0x14, 0x22], "Dell"),
+    ([0xB8, 0xAC, 0x6F], "Dell"),
+    ([0x00, 0x15, 0x5D], "Microsoft Hyper-V"),
+    ([0x00, 0x15, 0x6D], "Ubiquiti"),
+    ([0x04, 0x18, 0xD6], "Ubiquiti"),
+    ([0x24, 0xA4, 0x3C], "Ubiquiti"),
+    ([0xF0, 0x9F, 0xC2], "Ubiquiti"),
+    ([0x00, 0x17, 0x88], "Philips Hue"),
+    ([0x00, 0x1A, 0x8C], "Sophos"),
+    ([0x00, 0x1B, 0x17], "Palo Alto Networks"),
+    ([0x00, 0x1B, 0x21], "Intel"),
+    ([0x00, 0x1C, 0x42], "Parallels"),
+    ([0x00, 0x1F, 0x29], "HP"),
+    ([0x3C, 0xD9, 0x2B], "HP"),
+    ([0x00, 0x20, 0x00], "Lexmark"),
+    ([0x00, 0x24, 0xD4], "Freebox"),
+    ([0x00, 0x07, 0xCB], "Freebox"),
+    ([0x00, 0x25, 0x90], "Supermicro"),
+    ([0xAC, 0x1F, 0x6B], "Supermicro"),
+    ([0x00, 0x40, 0x8C], "Axis"),
+    ([0xAC, 0xCC, 0x8E], "Axis"),
+    ([0x00, 0x80, 0x77], "Brother"),
+    ([0x00, 0x80, 0xF4], "Schneider Electric"),
+    ([0x00, 0xA0, 0xC5], "Zyxel"),
+    ([0x00, 0xC0, 0xEE], "Kyocera"),
+    ([0x00, 0xE0, 0xFC], "Huawei"),
+    ([0x08, 0x00, 0x27], "VirtualBox"),
+    ([0x14, 0xCC, 0x20], "TP-Link"),
+    ([0x50, 0xC7, 0xBF], "TP-Link"),
+    ([0xF4, 0xF2, 0x6D], "TP-Link"),
+    ([0x44, 0x19, 0xB6], "Hikvision"),
+    ([0x52, 0x54, 0x00], "QEMU / KVM"),
+    ([0xB8, 0x27, 0xEB], "Raspberry Pi"),
+    ([0xDC, 0xA6, 0x32], "Raspberry Pi"),
+    ([0xE4, 0x5F, 0x01], "Raspberry Pi"),
+    ([0xF4, 0xF5, 0xD8], "Google"),
+];
+
+/// Fabricant d'après la MAC, s'il est dans la table intégrée.
+pub fn vendor(mac: &[u8; 6]) -> Option<&'static str> {
+    OUI.iter().find(|(p, _)| p[..] == mac[..3]).map(|(_, v)| *v)
+}
+
+// ---------- Équipements ----------
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Device {
+    pub ip: Ipv4Addr,
+    pub name: Option<String>,
+    pub mac: Option<[u8; 6]>,
+    pub vendor: Option<&'static str>,
+    /// Temps de réponse (ping, sinon connexion TCP), en ms.
+    pub rtt: Option<u32>,
+    pub open_ports: Vec<u16>,
+}
+
+/// Nom du service habituel d'un port.
+pub fn service(port: u16) -> Option<&'static str> {
+    Some(match port {
+        21 => "FTP",
+        22 => "SSH",
+        23 => "Telnet",
+        25 => "SMTP",
+        53 => "DNS",
+        80 => "HTTP",
+        135 => "RPC",
+        139 => "NetBIOS",
+        443 => "HTTPS",
+        445 => "SMB",
+        3389 => "RDP",
+        5900 => "VNC",
+        5985 => "WinRM",
+        5986 => "WinRM (TLS)",
+        8080 | 8000 | 8008 | 8888 => "HTTP (alt.)",
+        8443 | 9443 => "HTTPS (alt.)",
+        _ => return None,
+    })
+}
+
+/// Protocole de fiche suggéré : RDP si 3389, SSH si 22, Web si 443/80,
+/// VNC si 5900, PowerShell si 5985.
+pub fn suggest_protocol(open_ports: &[u16]) -> Option<Protocol> {
+    let has = |p: u16| open_ports.contains(&p);
+    if has(3389) {
+        Some(Protocol::Rdp)
+    } else if has(22) {
+        Some(Protocol::Ssh)
+    } else if has(443) || has(80) {
+        Some(Protocol::Web)
+    } else if has(5900) {
+        Some(Protocol::Vnc)
+    } else if has(5985) {
+        Some(Protocol::PowerShell)
+    } else {
+        None
+    }
+}
+
+impl Device {
+    /// Fiche prête à enregistrer (protocole suggéré, RDP par défaut).
+    pub fn to_entry(&self, folder: &str) -> crate::Entry {
+        let proto = suggest_protocol(&self.open_ports).unwrap_or(Protocol::Rdp);
+        let name = self.name.clone().unwrap_or_else(|| self.ip.to_string());
+        let mut e = crate::Entry::new(name, proto);
+        e.folder = folder.to_string();
+        e.host = match proto {
+            Protocol::Web if self.open_ports.contains(&443) => format!("https://{}", self.ip),
+            Protocol::Web => format!("http://{}", self.ip),
+            _ => self.ip.to_string(),
+        };
+        let mut notes = format!("Découvert par le scanner réseau. Ports ouverts : {}.", fmt_ports(&self.open_ports));
+        if let Some(mac) = &self.mac {
+            notes.push_str(&format!(" MAC : {}", icmp::fmt_mac(mac)));
+            if let Some(v) = self.vendor {
+                notes.push_str(&format!(" ({v})"));
+            }
+            notes.push('.');
+        }
+        e.notes = notes;
+        e
+    }
+}
+
+pub fn fmt_ports(ports: &[u16]) -> String {
+    if ports.is_empty() {
+        return "aucun".into();
+    }
+    ports.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(", ")
+}
+
+/// Export CSV (séparateur `;` pour Excel en français).
+pub fn devices_csv(devices: &[Device]) -> Result<String> {
+    let mut w = csv::WriterBuilder::new().delimiter(b';').from_writer(Vec::new());
+    w.write_record(["IP", "Nom", "MAC", "Fabricant", "Temps (ms)", "Ports ouverts"])?;
+    for d in devices {
+        w.write_record([
+            d.ip.to_string(),
+            d.name.clone().unwrap_or_default(),
+            d.mac.as_ref().map(icmp::fmt_mac).unwrap_or_default(),
+            d.vendor.unwrap_or_default().to_string(),
+            d.rtt.map(|r| r.to_string()).unwrap_or_default(),
+            d.open_ports.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(" "),
+        ])?;
+    }
+    Ok(String::from_utf8(w.into_inner()?)?)
+}
+
+/// Sonde une adresse : ping puis ports TCP. `None` si rien ne répond.
+pub fn probe(ip: Ipv4Addr, ports: &[u16], timeout: Duration, cancel: &AtomicBool) -> Option<Device> {
+    let echo = icmp::ping(IpAddr::V4(ip), timeout).ok().flatten();
+    let mut rtt = echo.map(|e| e.rtt_ms);
+    let mut open_ports = Vec::new();
+    for &port in ports {
+        if cancel.load(Ordering::Relaxed) {
+            return None;
+        }
+        let t = Instant::now();
+        if TcpStream::connect_timeout(&SocketAddr::new(IpAddr::V4(ip), port), timeout).is_ok() {
+            open_ports.push(port);
+            rtt.get_or_insert(t.elapsed().as_millis() as u32);
+        }
+    }
+    if echo.is_none() && open_ports.is_empty() {
+        return None;
+    }
+    open_ports.sort_unstable();
+    open_ports.dedup();
+    let mac = icmp::mac_address(ip);
+    Some(Device {
+        ip,
+        name: icmp::reverse_dns(IpAddr::V4(ip)),
+        vendor: mac.as_ref().and_then(vendor),
+        mac,
+        rtt,
+        open_ports,
+    })
+}
+
+/// Rappel appelé à chaque progrès (ex. : redessiner l'interface).
+pub type Notify = Arc<dyn Fn() + Send + Sync>;
+
+/// Un scan en cours ; les équipements trouvés arrivent sur `rx`.
+pub struct Scan {
+    pub rx: Receiver<Device>,
+    pub total: usize,
+    pub started: Instant,
+    done: Arc<AtomicUsize>,
+    cancel: Arc<AtomicBool>,
+    finished: Arc<AtomicBool>,
+}
+
+impl Scan {
+    pub fn start(targets: Vec<Ipv4Addr>, ports: Vec<u16>, timeout: Duration, notify: Notify) -> Self {
+        let (tx, rx) = channel();
+        let total = targets.len();
+        let done = Arc::new(AtomicUsize::new(0));
+        let cancel = Arc::new(AtomicBool::new(false));
+        let finished = Arc::new(AtomicBool::new(false));
+        let targets = Arc::new(targets);
+        let ports = Arc::new(ports);
+        let next = Arc::new(AtomicUsize::new(0));
+        let (d, c, f) = (done.clone(), cancel.clone(), finished.clone());
+        std::thread::spawn(move || {
+            let workers: Vec<_> = (0..THREADS.min(total.max(1)))
+                .map(|_| {
+                    let (targets, ports, next, done, cancel, tx, notify) =
+                        (targets.clone(), ports.clone(), next.clone(), d.clone(), c.clone(), tx.clone(), notify.clone());
+                    std::thread::spawn(move || loop {
+                        if cancel.load(Ordering::Relaxed) {
+                            break;
+                        }
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(&ip) = targets.get(i) else { break };
+                        if let Some(dev) = probe(ip, &ports, timeout, &cancel) {
+                            let _ = tx.send(dev);
+                        }
+                        done.fetch_add(1, Ordering::Relaxed);
+                        notify();
+                    })
+                })
+                .collect();
+            for w in workers {
+                let _ = w.join();
+            }
+            f.store(true, Ordering::SeqCst);
+            notify();
+        });
+        Self { rx, total, started: Instant::now(), done, cancel, finished }
+    }
+
+    /// Adresses déjà sondées.
+    pub fn done(&self) -> usize {
+        self.done.load(Ordering::Relaxed).min(self.total)
+    }
+
+    pub fn cancel(&self) {
+        self.cancel.store(true, Ordering::SeqCst);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.cancel.load(Ordering::SeqCst)
+    }
+
+    pub fn is_finished(&self) -> bool {
+        self.finished.load(Ordering::SeqCst)
+    }
+}
+
+impl Drop for Scan {
+    fn drop(&mut self) {
+        self.cancel();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    fn ip(s: &str) -> Ipv4Addr {
+        s.parse().unwrap()
+    }
+
+    #[test]
+    fn ranges_cidr_excludes_network_and_broadcast() {
+        let v = parse_ranges("192.168.1.0/24").unwrap();
+        assert_eq!(v.len(), 254);
+        assert_eq!(v[0], ip("192.168.1.1"));
+        assert_eq!(v[253], ip("192.168.1.254"));
+        assert_eq!(parse_ranges("10.0.0.7/32").unwrap(), [ip("10.0.0.7")]);
+    }
+
+    #[test]
+    fn ranges_all_formats_and_dedup() {
+        let v = parse_ranges("10.0.0.1-10.0.0.3\n10.0.0.2-5\n\n 172.16.0.9 ; 10.0.0.1").unwrap();
+        assert_eq!(
+            v,
+            ["10.0.0.1", "10.0.0.2", "10.0.0.3", "10.0.0.4", "10.0.0.5", "172.16.0.9"].map(ip)
+        );
+        // Plage à cheval sur un octet.
+        let v = parse_ranges("10.0.0.254-10.0.1.1").unwrap();
+        assert_eq!(v.len(), 4);
+        assert_eq!(v[2], ip("10.0.1.0"));
+    }
+
+    #[test]
+    fn ranges_limits() {
+        assert_eq!(parse_ranges("10.0.0.0/16").unwrap().len(), 65_534);
+        assert_eq!(parse_ranges("10.0.0.0-10.0.255.255").unwrap().len(), MAX_ADDRESSES);
+        let e = parse_ranges("10.0.0.0/15").unwrap_err().to_string();
+        assert!(e.contains("trop grande"), "{e}");
+        assert!(parse_ranges("10.0.0.0/16\n10.1.0.0/24").is_err());
+        assert!(parse_ranges("10.0.0.0/8").is_err());
+    }
+
+    #[test]
+    fn ranges_errors_are_french_with_line() {
+        let e = parse_ranges("10.0.0.1\n10.0.0.9-3").unwrap_err().to_string();
+        assert!(e.contains("ligne 2") && e.contains("inversée"), "{e}");
+        let e = parse_ranges("serveur").unwrap_err().to_string();
+        assert!(e.contains("adresse IPv4 invalide"), "{e}");
+        assert!(parse_ranges("10.0.0.1-300").unwrap_err().to_string().contains("fin de plage"));
+        assert!(parse_ranges("  \n").unwrap_err().to_string().contains("aucune plage"));
+        assert!(parse_ranges("10.0.0.0/40").unwrap_err().to_string().contains("ligne 1"));
+    }
+
+    #[test]
+    fn presets_parse() {
+        for (_, list) in PRESETS {
+            assert!(!crate::tools::parse_ports(list).unwrap().is_empty());
+        }
+        assert_eq!(crate::tools::parse_ports(default_ports()).unwrap().len(), 14);
+    }
+
+    #[test]
+    fn oui_lookup() {
+        assert_eq!(vendor(&[0x00, 0x50, 0x56, 1, 2, 3]), Some("VMware"));
+        assert_eq!(vendor(&[0xB8, 0x27, 0xEB, 9, 9, 9]), Some("Raspberry Pi"));
+        assert_eq!(vendor(&[0x12, 0x34, 0x56, 0, 0, 0]), None);
+        // Pas de doublon de préfixe dans la table.
+        let mut seen = HashSet::new();
+        assert!(OUI.iter().all(|(p, _)| seen.insert(*p)));
+    }
+
+    #[test]
+    fn protocol_suggestion() {
+        assert_eq!(suggest_protocol(&[22, 80, 3389]), Some(Protocol::Rdp));
+        assert_eq!(suggest_protocol(&[22, 443]), Some(Protocol::Ssh));
+        assert_eq!(suggest_protocol(&[80]), Some(Protocol::Web));
+        assert_eq!(suggest_protocol(&[5900]), Some(Protocol::Vnc));
+        assert_eq!(suggest_protocol(&[5985]), Some(Protocol::PowerShell));
+        assert_eq!(suggest_protocol(&[53]), None);
+    }
+
+    #[test]
+    fn device_to_entry() {
+        let d = Device { ip: ip("192.168.50.8"), name: None, mac: Some([0x00, 0x11, 0x32, 1, 2, 3]), vendor: Some("Synology"), rtt: Some(1), open_ports: vec![80, 443] };
+        let e = d.to_entry("Scanner");
+        assert_eq!(e.protocol, Protocol::Web);
+        assert_eq!(e.host, "https://192.168.50.8");
+        assert_eq!(e.name, "192.168.50.8");
+        assert_eq!(e.folder, "Scanner");
+        assert!(e.notes.contains("Synology") && e.notes.contains("80, 443"));
+        let d = Device { name: Some("srv".into()), open_ports: vec![3389], ..d };
+        let e = d.to_entry("Scanner");
+        assert_eq!((e.protocol, e.host.as_str(), e.name.as_str(), e.port), (Protocol::Rdp, "192.168.50.8", "srv", 3389));
+    }
+
+    #[test]
+    fn csv_escapes_fields() {
+        let d = Device { ip: ip("10.0.0.1"), name: Some("nas; \"cave\"".into()), mac: Some([0xAA, 0xBB, 0xCC, 0, 1, 2]), vendor: None, rtt: Some(3), open_ports: vec![22, 445] };
+        let csv = devices_csv(&[d]).unwrap();
+        let mut lines = csv.lines();
+        assert_eq!(lines.next().unwrap(), "IP;Nom;MAC;Fabricant;Temps (ms);Ports ouverts");
+        assert_eq!(lines.next().unwrap(), "10.0.0.1;\"nas; \"\"cave\"\"\";AA-BB-CC-00-01-02;;3;22 445");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn probe_finds_listener_on_localhost() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        // Port voisin très probablement fermé.
+        let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let cancel = AtomicBool::new(false);
+        let d = probe(Ipv4Addr::LOCALHOST, &[closed, port], Duration::from_millis(300), &cancel).expect("localhost trouvé");
+        assert_eq!(d.open_ports, [port]);
+        assert!(d.rtt.is_some());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn scan_streams_results_and_finishes() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let scan = Scan::start(parse_ranges("127.0.0.1-2").unwrap(), vec![port], Duration::from_millis(300), Arc::new(|| {}));
+        let t = Instant::now();
+        while !scan.is_finished() && t.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(scan.is_finished());
+        assert_eq!(scan.done(), 2);
+        let found: Vec<Device> = scan.rx.try_iter().collect();
+        let me = found.iter().find(|d| d.ip == Ipv4Addr::LOCALHOST).expect("127.0.0.1");
+        assert_eq!(me.open_ports, [port]);
+    }
+
+    #[test]
+    fn cancelled_scan_stops() {
+        let scan = Scan::start(parse_ranges("192.0.2.0/24").unwrap(), vec![9], Duration::from_millis(200), Arc::new(|| {}));
+        scan.cancel();
+        let t = Instant::now();
+        while !scan.is_finished() && t.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(scan.is_finished() && scan.is_cancelled());
+        assert!(scan.done() < 254);
+    }
+}

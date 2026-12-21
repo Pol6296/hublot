@@ -3,9 +3,12 @@
 
 pub mod external;
 pub mod fuzzy;
+pub mod icmp;
 pub mod import;
 pub mod launch;
 pub mod model;
+pub mod multiping;
+pub mod netscan;
 pub mod store;
 pub mod tools;
 pub mod vault;
