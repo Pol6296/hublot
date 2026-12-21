@@ -29,10 +29,7 @@ impl SysMon {
         let latest = Arc::new(Mutex::new(None));
         let out = latest.clone();
         let ctx = ctx.clone();
-        std::thread::Builder::new()
-            .name("sysmon".into())
-            .spawn(move || run(out, ctx))
-            .ok();
+        std::thread::Builder::new().name("sysmon".into()).spawn(move || run(out, ctx)).ok();
         Self { latest }
     }
 
@@ -42,11 +39,7 @@ impl SysMon {
 }
 
 fn cpu_temperature(components: &Components) -> Option<f32> {
-    let temps: Vec<f32> = components
-        .iter()
-        .filter_map(|c| c.temperature())
-        .filter(|t| t.is_finite() && *t > 0.0 && *t < 125.0)
-        .collect();
+    let temps: Vec<f32> = components.iter().filter_map(|c| c.temperature()).filter(|t| t.is_finite() && *t > 0.0 && *t < 125.0).collect();
     temps.iter().copied().reduce(f32::max)
 }
 

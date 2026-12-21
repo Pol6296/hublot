@@ -26,7 +26,15 @@ const SCANNER_FOLDER: &str = "Scanner";
 
 /// En-tête cliquable : trie par cette colonne, ou inverse le sens.
 fn header(ui: &mut egui::Ui, p: &Palette, label: &str, col: usize, sort: &mut (usize, bool)) {
-    let arrow = if sort.0 == col { if sort.1 { "  ▲" } else { "  ▼" } } else { "" };
+    let arrow = if sort.0 == col {
+        if sort.1 {
+            "  ▲"
+        } else {
+            "  ▼"
+        }
+    } else {
+        ""
+    };
     let color = if sort.0 == col { p.text } else { p.muted };
     let r = ui
         .add(egui::Label::new(RichText::new(format!("{label}{arrow}")).size(12.5).strong().color(color)).sense(Sense::click()))
@@ -41,7 +49,11 @@ fn cmp_opt<T: PartialOrd>(a: Option<T>, b: Option<T>, asc: bool) -> Ordering {
     match (a, b) {
         (Some(a), Some(b)) => {
             let o = a.partial_cmp(&b).unwrap_or(Ordering::Equal);
-            if asc { o } else { o.reverse() }
+            if asc {
+                o
+            } else {
+                o.reverse()
+            }
         }
         (Some(_), None) => Ordering::Less,
         (None, Some(_)) => Ordering::Greater,
@@ -273,7 +285,8 @@ impl ScannerState {
         if scan.is_finished() {
             let secs = scan.started.elapsed().as_secs();
             let verb = if scan.is_cancelled() { "Scan annulé" } else { "Scan terminé" };
-            self.summary = Some(format!("{verb} : {} adresses sondées en {secs} s · {} équipements trouvés", scan.done(), self.devices.len()));
+            self.summary =
+                Some(format!("{verb} : {} adresses sondées en {secs} s · {} équipements trouvés", scan.done(), self.devices.len()));
             self.scan = None;
         }
     }
@@ -312,7 +325,11 @@ impl ScannerState {
             }
             .then_with(|| {
                 let o = u32::from(a.ip).cmp(&u32::from(b.ip));
-                if col == 0 && !asc { o.reverse() } else { o }
+                if col == 0 && !asc {
+                    o.reverse()
+                } else {
+                    o
+                }
             })
         });
         rows
@@ -418,10 +435,14 @@ impl HublotApp {
     /// Raccourcis vers les deux outils, en tête de l'onglet « Outils réseau ».
     pub fn net_tool_cards(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
-            if theme::icon_button(ui, ic::NETWORK, "Multi-ping").on_hover_text("Surveiller plusieurs hôtes à intervalle régulier").clicked() {
+            if theme::icon_button(ui, ic::NETWORK, "Multi-ping").on_hover_text("Surveiller plusieurs hôtes à intervalle régulier").clicked()
+            {
                 self.open_multiping();
             }
-            if theme::icon_button(ui, ic::SEARCH, "Scanner réseau").on_hover_text("Découvrir les équipements d'une plage et leurs ports ouverts").clicked() {
+            if theme::icon_button(ui, ic::SEARCH, "Scanner réseau")
+                .on_hover_text("Découvrir les équipements d'une plage et leurs ports ouverts")
+                .clicked()
+            {
                 self.open_scanner();
             }
         });
@@ -456,7 +477,13 @@ impl HublotApp {
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.label(RichText::new("Hôtes (un par ligne : IP ou nom)").strong());
-                ui.add(egui::TextEdit::multiline(&mut st.hosts_text).desired_rows(5).desired_width(330.0).font(egui::TextStyle::Monospace).hint_text("192.168.1.1\nsrv-fichiers.lan"));
+                ui.add(
+                    egui::TextEdit::multiline(&mut st.hosts_text)
+                        .desired_rows(5)
+                        .desired_width(330.0)
+                        .font(egui::TextStyle::Monospace)
+                        .hint_text("192.168.1.1\nsrv-fichiers.lan"),
+                );
             });
             ui.add_space(theme::SPACE_L);
             ui.vertical(|ui| {
@@ -478,14 +505,22 @@ impl HublotApp {
                 ui.horizontal_wrapped(|ui| {
                     let host = selected.as_ref().map(|e| multiping::ping_target(&e.host)).unwrap_or_default();
                     let name = selected.as_ref().map(|e| e.name.clone()).unwrap_or_default();
-                    if ui.add_enabled(!host.is_empty(), egui::Button::new(format!("+ {}", if name.is_empty() { "Fiche sélectionnée".into() } else { name })))
+                    if ui
+                        .add_enabled(
+                            !host.is_empty(),
+                            egui::Button::new(format!("+ {}", if name.is_empty() { "Fiche sélectionnée".into() } else { name })),
+                        )
                         .on_hover_text("Ajouter l'hôte de la fiche sélectionnée")
                         .clicked()
                     {
                         add.push(host);
                     }
-                    let folder = selected.as_ref().map(|e| if e.folder.is_empty() { "racine".to_string() } else { e.folder.replace('/', " › ") }).unwrap_or_default();
-                    if ui.add_enabled(!folder_hosts.is_empty(), egui::Button::new(format!("+ Dossier {folder} ({})", folder_hosts.len())))
+                    let folder = selected
+                        .as_ref()
+                        .map(|e| if e.folder.is_empty() { "racine".to_string() } else { e.folder.replace('/', " › ") })
+                        .unwrap_or_default();
+                    if ui
+                        .add_enabled(!folder_hosts.is_empty(), egui::Button::new(format!("+ Dossier {folder} ({})", folder_hosts.len())))
                         .on_hover_text("Ajouter toutes les fiches du dossier de la sélection (sous-dossiers compris)")
                         .clicked()
                     {
@@ -540,7 +575,13 @@ impl HublotApp {
         ui.add_space(theme::SPACE_M);
         let up = rows.iter().filter(|r| r.last_success == Some(true)).count();
         let down = rows.iter().filter(|r| r.last_success == Some(false)).count();
-        let state = if running && paused { "en pause" } else if running { "en cours" } else { "arrêté" };
+        let state = if running && paused {
+            "en pause"
+        } else if running {
+            "en cours"
+        } else {
+            "arrêté"
+        };
         ui.horizontal(|ui| {
             ui.label(RichText::new(format!("{} hôtes", rows.len())).color(p.muted));
             ui.label(RichText::new(format!("· {up} joignables")).color(p.ok));
@@ -558,7 +599,11 @@ impl HublotApp {
 
         egui::ScrollArea::horizontal().id_salt("mp-table").show(ui, |ui| {
             egui::Grid::new("mp-grid").striped(true).spacing([10.0, 6.0]).min_row_height(24.0).show(ui, |ui| {
-                for (col, label) in ["", "Hôte", "IP", "Temps", "TTL", "Env.", "OK", "Éch.", "% éch.", "Dern. succès", "Dern. échec", "Moy."].iter().enumerate() {
+                for (col, label) in
+                    ["", "Hôte", "IP", "Temps", "TTL", "Env.", "OK", "Éch.", "% éch.", "Dern. succès", "Dern. échec", "Moy."]
+                        .iter()
+                        .enumerate()
+                {
                     header(ui, p, if col == 0 { "État" } else { label }, col, &mut st.sort);
                 }
                 ui.label(RichText::new("Courbe").size(12.5).strong().color(p.muted));
@@ -583,7 +628,13 @@ impl HublotApp {
                         mono(ui, p, Some("0".into()));
                     }
                     let pct = r.fail_pct();
-                    let pct_color = if pct >= 50.0 { p.danger } else if pct > 0.0 { p.warn } else { p.text };
+                    let pct_color = if pct >= 50.0 {
+                        p.danger
+                    } else if pct > 0.0 {
+                        p.warn
+                    } else {
+                        p.text
+                    };
                     ui.label(RichText::new(format!("{pct:.1} %")).monospace().size(12.0).color(pct_color));
                     mono(ui, p, r.last_ok.map(multiping::fmt_local_time));
                     mono(ui, p, r.last_fail.map(multiping::fmt_local_time));
@@ -603,7 +654,10 @@ impl HublotApp {
         let toasts = &mut self.toasts;
 
         ui.label(RichText::new("Scanner réseau").heading());
-        ui.label(RichText::new("Ping ICMP puis connexion TCP sur chaque port ; un équipement est trouvé s'il répond à l'un ou l'autre.").color(p.muted));
+        ui.label(
+            RichText::new("Ping ICMP puis connexion TCP sur chaque port ; un équipement est trouvé s'il répond à l'un ou l'autre.")
+                .color(p.muted),
+        );
         ui.add_space(theme::SPACE_L);
 
         let scanning = st.scan.is_some();
@@ -612,7 +666,11 @@ impl HublotApp {
                 ui.label(RichText::new("Plages (une par ligne)").strong());
                 ui.add_enabled(
                     !scanning,
-                    egui::TextEdit::multiline(&mut st.ranges).desired_rows(4).desired_width(280.0).font(egui::TextStyle::Monospace).hint_text("192.168.1.0/24\n10.0.0.1-10.0.0.50\n10.0.0.1-50"),
+                    egui::TextEdit::multiline(&mut st.ranges)
+                        .desired_rows(4)
+                        .desired_width(280.0)
+                        .font(egui::TextStyle::Monospace)
+                        .hint_text("192.168.1.0/24\n10.0.0.1-10.0.0.50\n10.0.0.1-50"),
                 );
                 if st.range_count.0 != st.ranges {
                     let n = netscan::parse_ranges(&st.ranges).map(|v| format!("{} adresses", v.len())).unwrap_or_default();
@@ -653,14 +711,21 @@ impl HublotApp {
             } else if theme::primary_button(ui, ic::SEARCH, "Lancer le scan").clicked() {
                 st.launch(notify.clone());
             }
-            if ui.add_enabled(!st.devices.is_empty(), egui::Button::new(theme::icon(SAVE, 13.0)).min_size(egui::vec2(32.0, 32.0))).on_hover_text("Exporter (CSV)").clicked() {
+            if ui
+                .add_enabled(!st.devices.is_empty(), egui::Button::new(theme::icon(SAVE, 13.0)).min_size(egui::vec2(32.0, 32.0)))
+                .on_hover_text("Exporter (CSV)")
+                .clicked()
+            {
                 match save_csv("scan-reseau.csv", netscan::devices_csv(&st.sorted())) {
                     Some(Ok(m)) => toasts.ok(m),
                     Some(Err(m)) => toasts.error(m),
                     None => {}
                 }
             }
-            if ui.add_enabled(!st.devices.is_empty(), egui::Button::new("Tout ajouter au multi-ping").min_size(egui::vec2(0.0, 32.0))).clicked() {
+            if ui
+                .add_enabled(!st.devices.is_empty(), egui::Button::new("Tout ajouter au multi-ping").min_size(egui::vec2(0.0, 32.0)))
+                .clicked()
+            {
                 acts.push(Act::MultiPing(st.sorted().iter().map(|d| d.ip.to_string()).collect()));
             }
         });
@@ -673,11 +738,12 @@ impl HublotApp {
         if let Some(scan) = &st.scan {
             let done = scan.done();
             let frac = if scan.total == 0 { 1.0 } else { done as f32 / scan.total as f32 };
-            ui.add(
-                egui::ProgressBar::new(frac)
-                    .desired_width(ui.available_width().min(720.0))
-                    .text(format!("{done} / {} adresses · {} trouvé(s) · {} s", scan.total, st.devices.len(), scan.started.elapsed().as_secs())),
-            );
+            ui.add(egui::ProgressBar::new(frac).desired_width(ui.available_width().min(720.0)).text(format!(
+                "{done} / {} adresses · {} trouvé(s) · {} s",
+                scan.total,
+                st.devices.len(),
+                scan.started.elapsed().as_secs()
+            )));
             ui.ctx().request_repaint_after(Duration::from_millis(500));
         } else if let Some(s) = &st.summary {
             ui.label(RichText::new(s).color(p.muted));
@@ -722,7 +788,8 @@ impl HublotApp {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 2.0;
                         let proto = netscan::suggest_protocol(&d.open_ports).unwrap_or(hublot_core::Protocol::Rdp);
-                        if theme::ghost_icon(ui, ic::ADD, &format!("Créer une fiche {} dans « {SCANNER_FOLDER} »", proto.label())).clicked() {
+                        if theme::ghost_icon(ui, ic::ADD, &format!("Créer une fiche {} dans « {SCANNER_FOLDER} »", proto.label())).clicked()
+                        {
                             acts.push(Act::Entry(d.clone()));
                         }
                         if theme::ghost_icon(ui, ic::NETWORK, "Ajouter au multi-ping").clicked() {

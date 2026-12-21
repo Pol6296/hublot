@@ -7,10 +7,7 @@ const CSV: &str = include_str!("../../tests/fixtures/sample.csv");
 const FAST: KdfParams = KdfParams { m_cost: 64, t_cost: 1, p_cost: 1 };
 
 fn find<'a>(r: &'a ImportResult, name: &str) -> &'a Imported {
-    r.items
-        .iter()
-        .find(|i| i.entry.name == name)
-        .unwrap_or_else(|| panic!("entrée {name} absente"))
+    r.items.iter().find(|i| i.entry.name == name).unwrap_or_else(|| panic!("entrée {name} absente"))
 }
 
 fn item(name: &str, protocol: Protocol, host: &str, user: &str) -> Imported {
@@ -249,10 +246,7 @@ fn json_export_roundtrip() {
     std::fs::write(&csv, CSV).unwrap();
     assert_eq!(parse_file(&csv).unwrap().items.len(), 4);
     // Export enregistré en UTF-16 LE avec BOM.
-    let utf16: Vec<u8> = [0xFF, 0xFE]
-        .into_iter()
-        .chain(RDM.replace("utf-8", "utf-16").encode_utf16().flat_map(u16::to_le_bytes))
-        .collect();
+    let utf16: Vec<u8> = [0xFF, 0xFE].into_iter().chain(RDM.replace("utf-8", "utf-16").encode_utf16().flat_map(u16::to_le_bytes)).collect();
     let xml = dir.path().join("export16.xml");
     std::fs::write(&xml, utf16).unwrap();
     assert_eq!(parse_file(&xml).unwrap().items.len(), 8);

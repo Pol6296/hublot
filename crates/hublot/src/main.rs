@@ -9,8 +9,8 @@ mod demo;
 mod editor;
 mod editor_rdp;
 mod import_ui;
-mod netui;
 mod jiggler;
+mod netui;
 mod palette;
 mod sidebar;
 mod sysmon;
@@ -22,8 +22,7 @@ mod vault_ui;
 
 fn main() -> eframe::Result<()> {
     let args = capture::Args::parse();
-    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon-256.png"))
-        .expect("icône PNG valide");
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon-256.png")).expect("icône PNG valide");
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("Hublot")

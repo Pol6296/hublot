@@ -111,9 +111,11 @@ impl HublotApp {
     pub fn bench_section(&mut self, ui: &mut egui::Ui, p: &Palette) {
         ui.label(RichText::new("Performances").strong());
         ui.label(
-            RichText::new("Six épreuves sur des données fictives, quelques secondes. 1000 = poste de référence ; plus c'est haut, plus c'est rapide.")
-                .small()
-                .color(p.muted),
+            RichText::new(
+                "Six épreuves sur des données fictives, quelques secondes. 1000 = poste de référence ; plus c'est haut, plus c'est rapide.",
+            )
+            .small()
+            .color(p.muted),
         );
         ui.add_space(theme::SPACE_M);
 
@@ -205,13 +207,35 @@ fn stage_row(ui: &mut egui::Ui, p: &Palette, s: &bench::Stage, max: f32) {
         let painter = ui.painter();
         painter.rect_filled(track, CornerRadius::same(5), p.raised);
         let frac = (s.score as f32 / max).clamp(0.02, 1.0);
-        let fill = if s.score >= 1000 { p.ok } else if s.score >= 500 { p.warn } else { p.danger };
-        painter.rect_filled(egui::Rect::from_min_size(track.min, egui::vec2(track.width() * frac, track.height())), CornerRadius::same(5), fill);
+        let fill = if s.score >= 1000 {
+            p.ok
+        } else if s.score >= 500 {
+            p.warn
+        } else {
+            p.danger
+        };
+        painter.rect_filled(
+            egui::Rect::from_min_size(track.min, egui::vec2(track.width() * frac, track.height())),
+            CornerRadius::same(5),
+            fill,
+        );
         let x = track.left() + track.width() * 1000.0 / max;
         painter.line_segment([egui::pos2(x, rect.top() + 3.0), egui::pos2(x, rect.bottom() - 3.0)], Stroke::new(1.5, p.muted));
         let (rect, _) = ui.allocate_exact_size(egui::vec2(140.0, 22.0), Sense::hover());
         let painter = ui.painter();
-        painter.text(egui::pos2(rect.left() + 46.0, rect.center().y), Align2::RIGHT_CENTER, s.score.to_string(), FontId::new(14.0, theme::semibold()), p.text);
-        painter.text(egui::pos2(rect.right(), rect.center().y), Align2::RIGHT_CENTER, bench::fmt_duration(s.elapsed), FontId::monospace(12.0), p.muted);
+        painter.text(
+            egui::pos2(rect.left() + 46.0, rect.center().y),
+            Align2::RIGHT_CENTER,
+            s.score.to_string(),
+            FontId::new(14.0, theme::semibold()),
+            p.text,
+        );
+        painter.text(
+            egui::pos2(rect.right(), rect.center().y),
+            Align2::RIGHT_CENTER,
+            bench::fmt_duration(s.elapsed),
+            FontId::monospace(12.0),
+            p.muted,
+        );
     });
 }

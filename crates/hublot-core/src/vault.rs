@@ -64,8 +64,7 @@ fn random<const N: usize>() -> Result<[u8; N]> {
 }
 
 fn derive(master: &str, salt: &[u8], p: KdfParams) -> Result<Zeroizing<[u8; 32]>> {
-    let params = Params::new(p.m_cost, p.t_cost, p.p_cost, Some(32))
-        .map_err(|e| anyhow::anyhow!("paramètres Argon2 invalides : {e}"))?;
+    let params = Params::new(p.m_cost, p.t_cost, p.p_cost, Some(32)).map_err(|e| anyhow::anyhow!("paramètres Argon2 invalides : {e}"))?;
     let mut key = Zeroizing::new([0u8; 32]);
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
         .hash_password_into(master.as_bytes(), salt, key.as_mut())
@@ -96,13 +95,7 @@ impl Vault {
             bail!("le mot de passe maître doit faire au moins 8 caractères");
         }
         let salt = random::<SALT_LEN>()?;
-        let vault = Self {
-            path: path.to_path_buf(),
-            params,
-            salt,
-            key: derive(master, &salt, params)?,
-            secrets: BTreeMap::new(),
-        };
+        let vault = Self { path: path.to_path_buf(), params, salt, key: derive(master, &salt, params)?, secrets: BTreeMap::new() };
         vault.save()?;
         Ok(vault)
     }
@@ -126,10 +119,7 @@ impl Vault {
         let cipher = XChaCha20Poly1305::new(&Key::from(*key));
         let plain = Zeroizing::new(
             cipher
-                .decrypt(
-                    &XNonce::from(nonce),
-                    Payload { msg: &raw[HEADER_LEN + NONCE_LEN..], aad: &raw[..HEADER_LEN] },
-                )
+                .decrypt(&XNonce::from(nonce), Payload { msg: &raw[HEADER_LEN + NONCE_LEN..], aad: &raw[..HEADER_LEN] })
                 .map_err(|_| anyhow::anyhow!("mot de passe maître incorrect (ou coffre altéré)"))?,
         );
         let secrets = serde_json::from_slice(&plain).context("contenu du coffre illisible")?;

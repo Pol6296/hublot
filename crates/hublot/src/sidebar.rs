@@ -49,7 +49,11 @@ fn entry_row(ui: &mut egui::Ui, p: &Palette, e: &Entry, selected: bool, indent: 
         let hovered = resp.hovered();
         if selected {
             painter.rect_filled(rect, CornerRadius::same(5), p.accent_soft);
-            painter.rect_filled(Rect::from_min_size(rect.min + egui::vec2(0.0, 6.0), egui::vec2(3.0, ROW_H - 12.0)), CornerRadius::same(2), p.accent);
+            painter.rect_filled(
+                Rect::from_min_size(rect.min + egui::vec2(0.0, 6.0), egui::vec2(3.0, ROW_H - 12.0)),
+                CornerRadius::same(2),
+                p.accent,
+            );
         } else if hovered {
             painter.rect_filled(rect, CornerRadius::same(5), p.raised);
         }
@@ -66,7 +70,13 @@ fn entry_row(ui: &mut egui::Ui, p: &Palette, e: &Entry, selected: bool, indent: 
         let mut end = x + 22.0 + name_galley.size().x;
         painter.galley(egui::pos2(x + 22.0, rect.center().y - name_galley.size().y / 2.0), name_galley, name_color);
         if e.favorite {
-            let r = painter.text(egui::pos2(end + 6.0, rect.center().y), Align2::LEFT_CENTER, ic::STAR_FILLED, FontId::new(10.0, egui::FontFamily::Name("icons".into())), p.warn);
+            let r = painter.text(
+                egui::pos2(end + 6.0, rect.center().y),
+                Align2::LEFT_CENTER,
+                ic::STAR_FILLED,
+                FontId::new(10.0, egui::FontFamily::Name("icons".into())),
+                p.warn,
+            );
             end = r.right();
         }
         if let Some(c) = theme::status_color(p, e.status) {
@@ -88,10 +98,28 @@ fn folder_row(ui: &mut egui::Ui, p: &Palette, name: &str, count: usize, open: bo
         }
         let icons = egui::FontFamily::Name("icons".into());
         let x = rect.left() + 6.0 + indent;
-        painter.text(egui::pos2(x, rect.center().y), Align2::LEFT_CENTER, if open { ic::CHEVRON_DOWN } else { ic::CHEVRON_RIGHT }, FontId::new(9.0, icons.clone()), p.muted);
-        painter.text(egui::pos2(x + 14.0, rect.center().y), Align2::LEFT_CENTER, if open { ic::FOLDER_OPEN } else { ic::FOLDER }, FontId::new(13.0, icons), p.warn);
+        painter.text(
+            egui::pos2(x, rect.center().y),
+            Align2::LEFT_CENTER,
+            if open { ic::CHEVRON_DOWN } else { ic::CHEVRON_RIGHT },
+            FontId::new(9.0, icons.clone()),
+            p.muted,
+        );
+        painter.text(
+            egui::pos2(x + 14.0, rect.center().y),
+            Align2::LEFT_CENTER,
+            if open { ic::FOLDER_OPEN } else { ic::FOLDER },
+            FontId::new(13.0, icons),
+            p.warn,
+        );
         painter.text(egui::pos2(x + 36.0, rect.center().y), Align2::LEFT_CENTER, name, FontId::new(14.0, theme::semibold()), p.text);
-        painter.text(egui::pos2(rect.right() - 10.0, rect.center().y), Align2::RIGHT_CENTER, count.to_string(), FontId::proportional(11.5), p.muted);
+        painter.text(
+            egui::pos2(rect.right() - 10.0, rect.center().y),
+            Align2::RIGHT_CENTER,
+            count.to_string(),
+            FontId::proportional(11.5),
+            p.muted,
+        );
     }
     resp
 }
@@ -99,8 +127,26 @@ fn folder_row(ui: &mut egui::Ui, p: &Palette, name: &str, count: usize, open: bo
 fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], tools: &[(ExtTool, bool)], act: &mut Option<Act>) {
     let mut item = |ui: &mut egui::Ui, glyph: &str, label: &str, hint: &str, a: Act| {
         let mut job = egui::text::LayoutJob::default();
-        job.append(glyph, 0.0, egui::TextFormat { font_id: FontId::new(12.0, egui::FontFamily::Name("icons".into())), color: ui.visuals().weak_text_color(), valign: egui::Align::Center, ..Default::default() });
-        job.append(label, 8.0, egui::TextFormat { font_id: FontId::proportional(14.0), color: ui.visuals().text_color(), valign: egui::Align::Center, ..Default::default() });
+        job.append(
+            glyph,
+            0.0,
+            egui::TextFormat {
+                font_id: FontId::new(12.0, egui::FontFamily::Name("icons".into())),
+                color: ui.visuals().weak_text_color(),
+                valign: egui::Align::Center,
+                ..Default::default()
+            },
+        );
+        job.append(
+            label,
+            8.0,
+            egui::TextFormat {
+                font_id: FontId::proportional(14.0),
+                color: ui.visuals().text_color(),
+                valign: egui::Align::Center,
+                ..Default::default()
+            },
+        );
         if ui.add(egui::Button::new(job).shortcut_text(hint).frame_when_inactive(false)).clicked() {
             *act = Some(a);
             ui.close();
@@ -111,7 +157,13 @@ fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], tools: &[(ExtToo
     item(ui, ic::EDIT, "Modifier", "Ctrl+E", Act::Edit(e.id));
     item(ui, ic::RENAME, "Renommer", "F2", Act::Rename(e.id));
     item(ui, ic::DUPLICATE, "Dupliquer", "Ctrl+D", Act::Duplicate(e.id));
-    item(ui, if e.favorite { ic::STAR } else { ic::STAR_FILLED }, if e.favorite { "Retirer des favoris" } else { "Ajouter aux favoris" }, "", Act::Favorite(e.id));
+    item(
+        ui,
+        if e.favorite { ic::STAR } else { ic::STAR_FILLED },
+        if e.favorite { "Retirer des favoris" } else { "Ajouter aux favoris" },
+        "",
+        Act::Favorite(e.id),
+    );
     ui.separator();
     item(ui, ic::COPY, "Copier l'hôte", "", Act::CopyHost(e.id));
     item(ui, ic::KEY, "Copier le mot de passe", "", Act::CopyPassword(e.id));
@@ -153,7 +205,8 @@ impl HublotApp {
         let p = theme::palette(ui.ctx());
         let mut act: Option<Act> = None;
         let folders = self.db.folder_tree();
-        let tools: Vec<(ExtTool, bool)> = ExtTool::ALL.iter().filter(|t| t.per_entry()).map(|t| (*t, self.tool_path(*t).is_some())).collect();
+        let tools: Vec<(ExtTool, bool)> =
+            ExtTool::ALL.iter().filter(|t| t.per_entry()).map(|t| (*t, self.tool_path(*t).is_some())).collect();
         let selected = self.selected;
 
         egui::Panel::left("sidebar")
@@ -165,7 +218,8 @@ impl HublotApp {
                 // Filtre
                 ui.horizontal(|ui| {
                     ui.label(theme::icon(ic::SEARCH, 13.0).color(p.muted));
-                    let r = ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Filtrer  (Ctrl+F)").desired_width(f32::INFINITY));
+                    let r =
+                        ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Filtrer  (Ctrl+F)").desired_width(f32::INFINITY));
                     if self.focus_filter {
                         r.request_focus();
                         self.focus_filter = false;
@@ -272,7 +326,12 @@ impl HublotApp {
                         let resp = folder_row(ui, &p, name, count, open, depth * 14.0, false);
                         let hovering = drop_target && resp.dnd_hover_payload::<Uuid>().is_some();
                         if hovering {
-                            ui.painter().rect_stroke(resp.rect, CornerRadius::same(5), Stroke::new(1.5, p.accent), egui::StrokeKind::Inside);
+                            ui.painter().rect_stroke(
+                                resp.rect,
+                                CornerRadius::same(5),
+                                Stroke::new(1.5, p.accent),
+                                egui::StrokeKind::Inside,
+                            );
                         }
                         if let Some(id) = resp.dnd_release_payload::<Uuid>() {
                             act = Some(Act::Move(*id, f.clone()));

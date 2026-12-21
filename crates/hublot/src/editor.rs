@@ -75,7 +75,12 @@ impl HublotApp {
 
             ui.label(if e.protocol == Protocol::Web { "URL" } else { "Hôte" });
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut e.host).font(egui::TextStyle::Monospace).desired_width(260.0).hint_text("srv01.domaine.lan ou 10.0.0.5"));
+                ui.add(
+                    egui::TextEdit::singleline(&mut e.host)
+                        .font(egui::TextStyle::Monospace)
+                        .desired_width(260.0)
+                        .hint_text("srv01.domaine.lan ou 10.0.0.5"),
+                );
                 if e.protocol != Protocol::Web {
                     ui.label("Port");
                     ui.add(egui::DragValue::new(&mut e.port).range(1..=65535));
@@ -116,14 +121,16 @@ impl HublotApp {
             ui.end_row();
 
             ui.label("Mot de passe");
-            ui.add_enabled_ui(e.credentials == CredentialMode::Stored, |ui| ui.horizontal(|ui| {
-                let hint = if ed.is_new { "" } else { "inchangé" };
-                if ui.add(egui::TextEdit::singleline(&mut *ed.password).password(true).hint_text(hint).desired_width(200.0)).changed() {
-                    ed.password_touched = true;
-                }
-                ui.label(theme::icon(ic::LOCK, 12.0).color(p.muted));
-                ui.label(RichText::new("chiffré dans le coffre").small().color(p.muted));
-            }));
+            ui.add_enabled_ui(e.credentials == CredentialMode::Stored, |ui| {
+                ui.horizontal(|ui| {
+                    let hint = if ed.is_new { "" } else { "inchangé" };
+                    if ui.add(egui::TextEdit::singleline(&mut *ed.password).password(true).hint_text(hint).desired_width(200.0)).changed() {
+                        ed.password_touched = true;
+                    }
+                    ui.label(theme::icon(ic::LOCK, 12.0).color(p.muted));
+                    ui.label(RichText::new("chiffré dans le coffre").small().color(p.muted));
+                })
+            });
             ui.end_row();
 
             ui.label("Favori");
@@ -153,7 +160,9 @@ impl HublotApp {
         let e = &mut ed.entry;
         match ed.page {
             Page::Description => {
-                ui.add(egui::TextEdit::multiline(&mut e.notes).hint_text("Description, notes…").desired_rows(6).desired_width(f32::INFINITY));
+                ui.add(
+                    egui::TextEdit::multiline(&mut e.notes).hint_text("Description, notes…").desired_rows(6).desired_width(f32::INFINITY),
+                );
             }
             Page::Tags => editor_rdp::grid(ui, "common-tags", |ui| {
                 ui.label("Étiquettes");
@@ -205,7 +214,8 @@ impl HublotApp {
                 });
                 ui.end_row();
                 ui.label("Priorité");
-                ui.add(egui::DragValue::new(&mut e.priority).range(-1000..=1000)).on_hover_text("Les plus grandes en premier dans leur dossier");
+                ui.add(egui::DragValue::new(&mut e.priority).range(-1000..=1000))
+                    .on_hover_text("Les plus grandes en premier dans leur dossier");
                 ui.end_row();
                 ui.label("Titre de l'onglet");
                 ui.add(egui::TextEdit::singleline(&mut e.tab_title).hint_text(e.name.clone()).desired_width(320.0));
@@ -216,7 +226,9 @@ impl HublotApp {
 
         ui.add_space(theme::SPACE_L);
         ui.horizontal(|ui| {
-            if theme::primary_button(ui, ic::CHECK, "Enregistrer").clicked() || ui.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::S)) {
+            if theme::primary_button(ui, ic::CHECK, "Enregistrer").clicked()
+                || ui.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::S))
+            {
                 done = Some(Done::Save);
             }
             if ui.add(egui::Button::new("Annuler").min_size(egui::vec2(0.0, 32.0))).clicked() {

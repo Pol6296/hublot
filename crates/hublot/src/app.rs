@@ -282,17 +282,12 @@ impl HublotApp {
             self.ask_vault();
             return;
         }
-        let password: Option<Zeroizing<String>> = self
-            .vault
-            .as_ref()
-            .filter(|_| wants_password)
-            .and_then(|v| v.get(id))
-            .map(|p| Zeroizing::new(p.to_string()));
+        let password: Option<Zeroizing<String>> =
+            self.vault.as_ref().filter(|_| wants_password).and_then(|v| v.get(id)).map(|p| Zeroizing::new(p.to_string()));
         let settings = self.db.settings.clone();
         let tx = self.launch_tx.clone();
         std::thread::spawn(move || {
-            let result = launch::launch(&entry, &settings, password.as_deref().map(|s| s.as_str()))
-                .map_err(|e| format!("{e:#}"));
+            let result = launch::launch(&entry, &settings, password.as_deref().map(|s| s.as_str())).map_err(|e| format!("{e:#}"));
             let (result, child) = match result {
                 Ok(child) => (Ok(()), child),
                 Err(e) => (Err(e), None),
@@ -354,9 +349,7 @@ impl HublotApp {
 
     pub fn new_entry(&mut self, protocol: Protocol, folder: Option<String>) {
         let mut e = Entry::new("Nouvelle connexion", protocol);
-        e.folder = folder.unwrap_or_else(|| {
-            self.selected.and_then(|id| self.db.get(id)).map(|s| s.folder.clone()).unwrap_or_default()
-        });
+        e.folder = folder.unwrap_or_else(|| self.selected.and_then(|id| self.db.get(id)).map(|s| s.folder.clone()).unwrap_or_default());
         self.open_tab(Tab::Editor(Box::new(Editor::new(e, true))));
     }
 
@@ -388,7 +381,9 @@ impl HublotApp {
             if self.selected == Some(id) {
                 self.selected = None;
             }
-            while let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::Entry(x) if *x == id) || matches!(t, Tab::Editor(ed) if ed.entry.id == id)) {
+            while let Some(i) =
+                self.tabs.iter().position(|t| matches!(t, Tab::Entry(x) if *x == id) || matches!(t, Tab::Editor(ed) if ed.entry.id == id))
+            {
                 self.close_tab(i);
             }
             self.save();
@@ -501,10 +496,14 @@ impl HublotApp {
             ui.set_width(360.0);
             ui.label(egui::RichText::new(format!("Supprimer « {name} » ?")).heading());
             ui.add_space(4.0);
-            ui.label(egui::RichText::new("La fiche et son mot de passe enregistré seront effacés. Cette action est définitive.").color(p.muted));
+            ui.label(
+                egui::RichText::new("La fiche et son mot de passe enregistré seront effacés. Cette action est définitive.").color(p.muted),
+            );
             ui.add_space(12.0);
             ui.horizontal(|ui| {
-                let del = ui.add(egui::Button::new(egui::RichText::new("Supprimer").color(p.on_accent)).fill(p.danger).min_size(egui::vec2(0.0, 30.0)));
+                let del = ui.add(
+                    egui::Button::new(egui::RichText::new("Supprimer").color(p.on_accent)).fill(p.danger).min_size(egui::vec2(0.0, 30.0)),
+                );
                 if del.clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     decision = Some(true);
                 }

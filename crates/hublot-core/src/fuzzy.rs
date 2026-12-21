@@ -65,11 +65,8 @@ pub fn score(query: &str, text: &str) -> Option<i32> {
     }
 
     // best[j] : meilleur score avec le caractère courant de la requête placé en j.
-    let mut best: Vec<Option<i32>> = t
-        .iter()
-        .enumerate()
-        .map(|(j, &c)| (c == q[0]).then(|| MATCH + bonus[j] - (j as i32).min(LEADING_GAP_MAX)))
-        .collect();
+    let mut best: Vec<Option<i32>> =
+        t.iter().enumerate().map(|(j, &c)| (c == q[0]).then(|| MATCH + bonus[j] - (j as i32).min(LEADING_GAP_MAX))).collect();
     for &qc in &q[1..] {
         let mut next = vec![None; t.len()];
         // max sur k < j - 1 de best[k] + k (pénalité de trou = j - k - 1).
@@ -100,10 +97,7 @@ pub fn score(query: &str, text: &str) -> Option<i32> {
 /// Garde les éléments qui correspondent, triés par score décroissant ;
 /// à score égal, l'ordre d'origine est conservé.
 pub fn rank<'a, T>(query: &str, items: &'a [T], key: impl Fn(&T) -> String) -> Vec<(&'a T, i32)> {
-    let mut out: Vec<(&'a T, i32)> = items
-        .iter()
-        .filter_map(|it| score(query, &key(it)).map(|s| (it, s)))
-        .collect();
+    let mut out: Vec<(&'a T, i32)> = items.iter().filter_map(|it| score(query, &key(it)).map(|s| (it, s))).collect();
     out.sort_by_key(|x| std::cmp::Reverse(x.1));
     out
 }

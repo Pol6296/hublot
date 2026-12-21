@@ -27,14 +27,8 @@ pub fn ping(host: &str, count: u32) -> Result<String> {
 
 /// Résout l'hôte puis tente une connexion TCP sur chaque port.
 pub fn check_ports(host: &str, ports: &[u16], timeout: Duration) -> Result<Vec<(u16, bool)>> {
-    let ip = resolve(host)?
-        .into_iter()
-        .next()
-        .context("aucune adresse")?;
-    Ok(ports
-        .iter()
-        .map(|&p| (p, TcpStream::connect_timeout(&SocketAddr::new(ip, p), timeout).is_ok()))
-        .collect())
+    let ip = resolve(host)?.into_iter().next().context("aucune adresse")?;
+    Ok(ports.iter().map(|&p| (p, TcpStream::connect_timeout(&SocketAddr::new(ip, p), timeout).is_ok())).collect())
 }
 
 /// `"22, 80,443-445"` → `[22, 80, 443, 444, 445]`.
@@ -58,11 +52,8 @@ pub fn parse_ports(s: &str) -> Result<Vec<u16>> {
 // ---------- DNS ----------
 
 pub fn resolve(host: &str) -> Result<Vec<IpAddr>> {
-    let mut ips: Vec<IpAddr> = (host, 0)
-        .to_socket_addrs()
-        .with_context(|| format!("résolution de {host} impossible"))?
-        .map(|a| a.ip())
-        .collect();
+    let mut ips: Vec<IpAddr> =
+        (host, 0).to_socket_addrs().with_context(|| format!("résolution de {host} impossible"))?.map(|a| a.ip()).collect();
     ips.dedup();
     Ok(ips)
 }
@@ -115,9 +106,7 @@ impl Subnet {
     /// Accepte `192.168.1.10/24` ou `192.168.1.10 255.255.255.0`.
     pub fn parse(s: &str) -> Result<Self> {
         let s = s.trim();
-        let (ip, rest) = s
-            .split_once(['/', ' '])
-            .context("format attendu : 192.168.1.0/24")?;
+        let (ip, rest) = s.split_once(['/', ' ']).context("format attendu : 192.168.1.0/24")?;
         let ip: Ipv4Addr = ip.trim().parse()?;
         let rest = rest.trim();
         let prefix: u8 = if rest.contains('.') {
@@ -140,15 +129,7 @@ impl Subnet {
             31 => (net, bcast, 2),
             _ => (net + 1, bcast - 1, (1u64 << (32 - prefix)) - 2),
         };
-        Ok(Self {
-            network: net.into(),
-            prefix,
-            mask: mask.into(),
-            broadcast: bcast.into(),
-            first: first.into(),
-            last: last.into(),
-            hosts,
-        })
+        Ok(Self { network: net.into(), prefix, mask: mask.into(), broadcast: bcast.into(), first: first.into(), last: last.into(), hosts })
     }
 }
 
@@ -167,14 +148,7 @@ pub struct PasswordSpec {
 
 impl Default for PasswordSpec {
     fn default() -> Self {
-        Self {
-            length: 20,
-            upper: true,
-            lower: true,
-            digits: true,
-            symbols: true,
-            no_ambiguous: true,
-        }
+        Self { length: 20, upper: true, lower: true, digits: true, symbols: true, no_ambiguous: true }
     }
 }
 
@@ -195,11 +169,7 @@ pub fn generate_password(spec: &PasswordSpec) -> Result<String> {
     if spec.length < classes.len() {
         bail!("longueur trop courte");
     }
-    let clean = |set: &str| -> Vec<char> {
-        set.chars()
-            .filter(|c| !spec.no_ambiguous || !"0O1lI".contains(*c))
-            .collect()
-    };
+    let clean = |set: &str| -> Vec<char> { set.chars().filter(|c| !spec.no_ambiguous || !"0O1lI".contains(*c)).collect() };
     let sets: Vec<Vec<char>> = classes.iter().map(|s| clean(s)).collect();
     let all: Vec<char> = sets.concat();
     let mut rng = rand::rng();
@@ -263,11 +233,7 @@ mod tests {
 
     #[test]
     fn password_respects_spec() {
-        let spec = PasswordSpec {
-            length: 32,
-            symbols: false,
-            ..Default::default()
-        };
+        let spec = PasswordSpec { length: 32, symbols: false, ..Default::default() };
         let p = generate_password(&spec).unwrap();
         assert_eq!(p.chars().count(), 32);
         assert!(p.chars().all(|c| c.is_ascii_alphanumeric()));
@@ -278,13 +244,7 @@ mod tests {
 
     #[test]
     fn password_rejects_empty_spec() {
-        let spec = PasswordSpec {
-            upper: false,
-            lower: false,
-            digits: false,
-            symbols: false,
-            ..Default::default()
-        };
+        let spec = PasswordSpec { upper: false, lower: false, digits: false, symbols: false, ..Default::default() };
         assert!(generate_password(&spec).is_err());
     }
 

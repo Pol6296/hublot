@@ -74,10 +74,8 @@ mod win {
 
     /// Déplacement relatif +1 px puis −1 px : le pointeur revient à sa place.
     pub fn nudge() {
-        let mv = |dx| Input {
-            kind: INPUT_MOUSE,
-            mi: MouseInput { dx, dy: 0, mouse_data: 0, flags: MOUSEEVENTF_MOVE, time: 0, extra_info: 0 },
-        };
+        let mv =
+            |dx| Input { kind: INPUT_MOUSE, mi: MouseInput { dx, dy: 0, mouse_data: 0, flags: MOUSEEVENTF_MOVE, time: 0, extra_info: 0 } };
         let inputs = [mv(1), mv(-1)];
         // SAFETY : tableau local de 2 `Input` au format attendu par SendInput.
         unsafe {

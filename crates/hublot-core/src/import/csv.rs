@@ -18,16 +18,8 @@ pub fn parse_csv(text: &str) -> Result<ImportResult> {
     let text = text.trim_start_matches('\u{feff}');
     let first = text.lines().next().unwrap_or_default();
     let delimiter = if first.matches(';').count() > first.matches(',').count() { b';' } else { b',' };
-    let mut reader = ::csv::ReaderBuilder::new()
-        .delimiter(delimiter)
-        .flexible(true)
-        .from_reader(text.as_bytes());
-    let headers: Vec<String> = reader
-        .headers()
-        .context("CSV illisible")?
-        .iter()
-        .map(|h| h.trim().to_lowercase())
-        .collect();
+    let mut reader = ::csv::ReaderBuilder::new().delimiter(delimiter).flexible(true).from_reader(text.as_bytes());
+    let headers: Vec<String> = reader.headers().context("CSV illisible")?.iter().map(|h| h.trim().to_lowercase()).collect();
     let col = |aliases: &[&str]| headers.iter().position(|h| aliases.contains(&h.as_str()));
     let (Some(name), Some(host)) = (col(NAME), col(HOST)) else {
         bail!("CSV non reconnu : il faut au moins les colonnes « Name » (ou « Nom ») et « Host » (ou « Url »)");

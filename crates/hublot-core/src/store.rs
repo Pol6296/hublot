@@ -13,20 +13,11 @@ pub const DB_VERSION: u32 = 1;
 /// Normalise un chemin de dossier : `\` → `/`, segments vides et espaces
 /// en bord retirés. `""` = racine.
 pub fn normalize_folder(folder: &str) -> String {
-    folder
-        .replace('\\', "/")
-        .split('/')
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .join("/")
+    folder.replace('\\', "/").split('/').map(str::trim).filter(|s| !s.is_empty()).collect::<Vec<_>>().join("/")
 }
 
 fn now_secs() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 /// Mode portable : les données vivent à côté de `hublot.exe`, pour que le
@@ -86,11 +77,7 @@ pub struct Database {
 
 impl Default for Database {
     fn default() -> Self {
-        Self {
-            version: DB_VERSION,
-            entries: Vec::new(),
-            settings: Settings::default(),
-        }
+        Self { version: DB_VERSION, entries: Vec::new(), settings: Settings::default() }
     }
 }
 
@@ -105,8 +92,7 @@ impl Database {
         if !path.exists() {
             return Ok(Self::default());
         }
-        let raw = fs::read_to_string(path)
-            .with_context(|| format!("lecture de {}", path.display()))?;
+        let raw = fs::read_to_string(path).with_context(|| format!("lecture de {}", path.display()))?;
         serde_json::from_str(&raw).with_context(|| format!("JSON invalide dans {}", path.display()))
     }
 

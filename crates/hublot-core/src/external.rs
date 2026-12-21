@@ -113,11 +113,7 @@ impl ExtTool {
 
     /// Commande d'ouverture de l'outil pour la fiche `e`.
     pub fn plan(self, e: &Entry, exe: &Path) -> Plan {
-        let user_host = if e.username.is_empty() {
-            e.host.clone()
-        } else {
-            format!("{}@{}", e.username, e.host)
-        };
+        let user_host = if e.username.is_empty() { e.host.clone() } else { format!("{}@{}", e.username, e.host) };
         let args: Vec<String> = match self {
             ExtTool::WinScp => vec![format!("sftp://{user_host}:{}/", e.port)],
             ExtTool::Putty => vec!["-ssh".into(), user_host, "-P".into(), e.port.to_string()],
@@ -128,10 +124,7 @@ impl ExtTool {
             ExtTool::AngryIp => vec![e.host.clone()],
             ExtTool::AdvancedPortScanner | ExtTool::KeePassXc | ExtTool::Tailscale => Vec::new(),
         };
-        Plan {
-            program: exe.to_string_lossy().into_owned(),
-            args,
-        }
+        Plan { program: exe.to_string_lossy().into_owned(), args }
     }
 }
 
@@ -140,10 +133,7 @@ impl ExtTool {
 /// chiffres et `. : _ - [ ] %` seulement, et jamais de `-` en tête. Le
 /// domaine suit la même règle (il finit dans le `.rdp` et la commande PowerShell).
 pub fn safe_target(e: &Entry) -> bool {
-    let ok = |s: &str| {
-        !s.starts_with('-')
-            && s.chars().all(|c| c.is_ascii_alphanumeric() || ".:_-[]%".contains(c))
-    };
+    let ok = |s: &str| !s.starts_with('-') && s.chars().all(|c| c.is_ascii_alphanumeric() || ".:_-[]%".contains(c));
     ok(&e.host) && ok(&e.username) && ok(&e.domain)
 }
 
@@ -194,10 +184,7 @@ mod tests {
     fn putty_plan_has_port() {
         let exe = Path::new("putty.exe");
         let mut e = ssh_entry();
-        assert_eq!(
-            ExtTool::Putty.plan(&e, exe).args,
-            ["-ssh", "root@web01.lan", "-P", "2222"]
-        );
+        assert_eq!(ExtTool::Putty.plan(&e, exe).args, ["-ssh", "root@web01.lan", "-P", "2222"]);
         e.username.clear();
         assert_eq!(ExtTool::Putty.plan(&e, exe).args, ["-ssh", "web01.lan", "-P", "2222"]);
     }
@@ -206,10 +193,7 @@ mod tests {
     fn other_plans() {
         let exe = Path::new("x.exe");
         let e = ssh_entry();
-        assert_eq!(
-            ExtTool::MobaXterm.plan(&e, exe).args,
-            ["-newtab", "ssh root@web01.lan -p 2222"]
-        );
+        assert_eq!(ExtTool::MobaXterm.plan(&e, exe).args, ["-newtab", "ssh root@web01.lan -p 2222"]);
         assert_eq!(ExtTool::Wireshark.plan(&e, exe).args, ["-k", "-f", "host web01.lan"]);
         assert_eq!(ExtTool::AngryIp.plan(&e, exe).args, ["web01.lan"]);
         assert!(ExtTool::AdvancedPortScanner.plan(&e, exe).args.is_empty());
@@ -245,8 +229,7 @@ mod tests {
         let exe = dir.path().join("my-winscp.exe");
         std::fs::write(&exe, b"").unwrap();
         let mut s = Settings::default();
-        s.tool_paths
-            .insert(ExtTool::WinScp.key().into(), exe.to_string_lossy().into_owned());
+        s.tool_paths.insert(ExtTool::WinScp.key().into(), exe.to_string_lossy().into_owned());
         assert_eq!(ExtTool::WinScp.detect(&s), Some(exe));
     }
 }

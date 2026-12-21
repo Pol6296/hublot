@@ -35,13 +35,7 @@ pub enum Outcome {
 
 impl VaultDialog {
     pub fn new(mode: Mode) -> Self {
-        Self {
-            mode,
-            pw1: Zeroizing::new(String::new()),
-            pw2: Zeroizing::new(String::new()),
-            error: String::new(),
-            pending: None,
-        }
+        Self { mode, pw1: Zeroizing::new(String::new()), pw2: Zeroizing::new(String::new()), error: String::new(), pending: None }
     }
 
     /// Affiche la fenêtre ; `vault` est le coffre ouvert (pour ChangeMaster).
@@ -68,12 +62,9 @@ impl VaultDialog {
             Mode::Create => "Créer le coffre",
             Mode::ChangeMaster => "Changer le mot de passe maître",
         };
-        egui::Window::new(title)
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .show(ctx, |ui| {
+        egui::Window::new(title).open(&mut open).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(
+            ctx,
+            |ui| {
                 match self.mode {
                     Mode::Unlock => {
                         ui.label("Les mots de passe sont chiffrés dans vault.bin, à côté de hublot.exe.");
@@ -114,7 +105,8 @@ impl VaultDialog {
                         outcome = self.submit(ui.ctx(), path, vault);
                     }
                 }
-            });
+            },
+        );
         if !open {
             return Some(Outcome::Closed);
         }

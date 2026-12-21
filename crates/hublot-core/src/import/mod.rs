@@ -74,16 +74,9 @@ pub struct Report {
 
 /// Lit un fichier d'import selon son extension.
 pub fn parse_file(path: &Path) -> Result<ImportResult> {
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
     if !matches!(ext.as_str(), "rdm" | "xml" | "csv" | "json") {
-        bail!(
-            "format non reconnu pour {} (attendu : .rdm, .xml, .csv ou .json)",
-            path.display()
-        );
+        bail!("format non reconnu pour {} (attendu : .rdm, .xml, .csv ou .json)", path.display());
     }
     const MAX: u64 = 50 * 1024 * 1024;
     let size = std::fs::metadata(path).with_context(|| format!("lecture de {}", path.display()))?.len();
@@ -102,12 +95,8 @@ pub fn parse_file(path: &Path) -> Result<ImportResult> {
 /// Texte UTF-8 (BOM toléré) ou UTF-16 avec BOM.
 fn decode(bytes: &[u8]) -> Result<String> {
     let utf16 = |le: bool| -> Result<String> {
-        let units: Vec<u16> = bytes[2..]
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|&c| if le { u16::from_le_bytes(c) } else { u16::from_be_bytes(c) })
-            .collect();
+        let units: Vec<u16> =
+            bytes[2..].as_chunks::<2>().0.iter().map(|&c| if le { u16::from_le_bytes(c) } else { u16::from_be_bytes(c) }).collect();
         Ok(String::from_utf16(&units)?)
     };
     match bytes {
@@ -128,12 +117,7 @@ pub fn find_duplicate(db: &Database, e: &Entry) -> Option<Uuid> {
 
 /// Ajoute les entrées à la base ; les mots de passe vont uniquement dans le
 /// coffre (écrit par [`Vault::set`]). La base n'est pas enregistrée ici.
-pub fn apply(
-    db: &mut Database,
-    mut vault: Option<&mut Vault>,
-    items: Vec<Imported>,
-    policy: DupPolicy,
-) -> Result<Report> {
+pub fn apply(db: &mut Database, mut vault: Option<&mut Vault>, items: Vec<Imported>, policy: DupPolicy) -> Result<Report> {
     let mut report = Report::default();
     for Imported { mut entry, password, .. } in items {
         let target = match (find_duplicate(db, &entry), policy) {
@@ -222,12 +206,7 @@ pub fn parse_json(text: &str) -> Result<ImportResult> {
 
 /// `A\B\C` (ou `A/B/C`) → `A/B/C`, segments rognés ; vides, `.` et `..` retirés.
 pub fn folder_path(group: &str) -> String {
-    group
-        .split(['\\', '/'])
-        .map(str::trim)
-        .filter(|s| !s.is_empty() && *s != "." && *s != "..")
-        .collect::<Vec<_>>()
-        .join("/")
+    group.split(['\\', '/']).map(str::trim).filter(|s| !s.is_empty() && *s != "." && *s != "..").collect::<Vec<_>>().join("/")
 }
 
 /// Sépare `hote:port` et `[v6]:port`. Une IPv6 nue n'est pas coupée.
@@ -279,20 +258,9 @@ impl Raw {
         };
         let mut entry = Entry::new(self.name.trim(), protocol);
         entry.folder = folder_path(&self.folder);
-        let (host, url_port) = if protocol == Protocol::Web {
-            (self.host.trim().to_string(), None)
-        } else {
-            split_host_port(&self.host)
-        };
+        let (host, url_port) = if protocol == Protocol::Web { (self.host.trim().to_string(), None) } else { split_host_port(&self.host) };
         entry.host = host;
-        entry.port = self
-            .port
-            .trim()
-            .parse::<u16>()
-            .ok()
-            .filter(|p| *p != 0)
-            .or(url_port)
-            .unwrap_or(protocol.default_port());
+        entry.port = self.port.trim().parse::<u16>().ok().filter(|p| *p != 0).or(url_port).unwrap_or(protocol.default_port());
         entry.username = self.username.trim().to_string();
         entry.domain = self.domain.trim().to_string();
         entry.notes = self.notes.trim().to_string();
@@ -300,11 +268,7 @@ impl Raw {
         if let (Protocol::Rdp, Some(rdp)) = (protocol, self.rdp) {
             entry.rdp = rdp;
         }
-        out.items.push(Imported {
-            entry,
-            password: self.password.filter(|p| !p.is_empty()),
-            encrypted_password: self.encrypted_password,
-        });
+        out.items.push(Imported { entry, password: self.password.filter(|p| !p.is_empty()), encrypted_password: self.encrypted_password });
     }
 }
 

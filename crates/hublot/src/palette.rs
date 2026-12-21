@@ -35,10 +35,8 @@ enum Item {
 
 impl HublotApp {
     fn commands(&self) -> Vec<(Cmd, String, &'static str)> {
-        let mut v: Vec<(Cmd, String, &'static str)> = Protocol::ALL
-            .iter()
-            .map(|p| (Cmd::New(*p), format!("Nouvelle connexion {}", p.label()), ic::ADD))
-            .collect();
+        let mut v: Vec<(Cmd, String, &'static str)> =
+            Protocol::ALL.iter().map(|p| (Cmd::New(*p), format!("Nouvelle connexion {}", p.label()), ic::ADD)).collect();
         v.push((Cmd::Import, "Importer des connexions (Remote Desktop Manager, CSV, JSON)".into(), ic::IMPORT));
         v.push((Cmd::Export, "Exporter le carnet (JSON, sans mots de passe)".into(), ic::EXPORT));
         v.push((Cmd::Tools, "Outils réseau : ping, ports, DNS, Wake-on-LAN".into(), ic::NETWORK));
@@ -46,7 +44,13 @@ impl HublotApp {
         v.push((Cmd::Scanner, "Scanner réseau : équipements et ports ouverts d'une plage".into(), ic::SEARCH));
         v.push((Cmd::Settings, "Réglages".into(), ic::SETTINGS));
         v.push((Cmd::Theme, "Basculer thème clair / sombre".into(), ic::SUN));
-        let vault = if self.vault.is_some() { "Verrouiller le coffre" } else if self.vault_exists() { "Déverrouiller le coffre" } else { "Créer le coffre" };
+        let vault = if self.vault.is_some() {
+            "Verrouiller le coffre"
+        } else if self.vault_exists() {
+            "Déverrouiller le coffre"
+        } else {
+            "Créer le coffre"
+        };
         v.push((Cmd::Vault, vault.into(), ic::LOCK));
         for t in ExtTool::ALL.into_iter().filter(|t| !t.per_entry()) {
             if self.tool_path(t).is_some() {
@@ -93,68 +97,105 @@ impl HublotApp {
             run = items.get(state.sel).map(|it| (*it, false));
         }
 
-        let resp = egui::Modal::new(egui::Id::unique("palette")).frame(egui::Frame::popup(&ctx.style_of(ctx.theme())).inner_margin(egui::Margin::same(10)).fill(p.surface)).show(ctx, |ui| {
-            ui.set_width(600.0);
-            ui.horizontal(|ui| {
-                ui.label(theme::icon(ic::SEARCH, 16.0).color(p.accent));
-                let r = ui.add(
-                    egui::TextEdit::singleline(&mut state.query)
-                        .hint_text("Chercher une connexion ou une action…")
-                        .font(FontId::proportional(17.0))
-                        .frame(egui::Frame::NONE)
-                        .desired_width(f32::INFINITY),
-                );
-                r.request_focus();
-                if r.changed() {
-                    state.sel = 0;
+        let resp = egui::Modal::new(egui::Id::unique("palette"))
+            .frame(egui::Frame::popup(&ctx.style_of(ctx.theme())).inner_margin(egui::Margin::same(10)).fill(p.surface))
+            .show(ctx, |ui| {
+                ui.set_width(600.0);
+                ui.horizontal(|ui| {
+                    ui.label(theme::icon(ic::SEARCH, 16.0).color(p.accent));
+                    let r = ui.add(
+                        egui::TextEdit::singleline(&mut state.query)
+                            .hint_text("Chercher une connexion ou une action…")
+                            .font(FontId::proportional(17.0))
+                            .frame(egui::Frame::NONE)
+                            .desired_width(f32::INFINITY),
+                    );
+                    r.request_focus();
+                    if r.changed() {
+                        state.sel = 0;
+                    }
+                });
+                ui.add_space(6.0);
+                ui.separator();
+                if items.is_empty() {
+                    ui.add_space(12.0);
+                    ui.vertical_centered(|ui| {
+                        ui.label(RichText::new("Rien ne correspond. Essaie le nom, l'IP ou le dossier.").color(p.muted))
+                    });
+                    ui.add_space(12.0);
+                }
+                let icons = egui::FontFamily::Name("icons".into());
+                for (i, it) in items.iter().enumerate() {
+                    let (glyph, title, sub, color) = match it {
+                        Item::Entry(id) => {
+                            let e = self.db.get(*id).unwrap();
+                            let sub = if e.folder.is_empty() { e.host.clone() } else { format!("{}  ·  {}", e.host, e.folder) };
+                            (theme::protocol_icon(e.protocol), e.name.clone(), sub, theme::protocol_color(&p, e.protocol))
+                        }
+                        Item::Cmd(c) => {
+                            let (_, label, g) = commands
+                                .iter()
+                                .find(|(x, _, _)| std::mem::discriminant(x) == std::mem::discriminant(c) && matches_cmd(x, c))
+                                .unwrap();
+                            (*g, label.clone(), String::new(), p.muted)
+                        }
+                    };
+                    let h = if sub.is_empty() { 34.0 } else { 46.0 };
+                    let (rect, r) = ui.allocate_exact_size(egui::vec2(ui.available_width(), h), Sense::click());
+                    let selected = i == state.sel;
+                    if r.hovered() && ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO) {
+                        state.sel = i;
+                    }
+                    let painter = ui.painter();
+                    if selected {
+                        painter.rect_filled(rect, CornerRadius::same(6), p.accent_soft);
+                    }
+                    painter.text(
+                        egui::pos2(rect.left() + 14.0, rect.center().y),
+                        Align2::LEFT_CENTER,
+                        glyph,
+                        FontId::new(15.0, icons.clone()),
+                        color,
+                    );
+                    if sub.is_empty() {
+                        painter.text(
+                            egui::pos2(rect.left() + 42.0, rect.center().y),
+                            Align2::LEFT_CENTER,
+                            &title,
+                            FontId::proportional(14.5),
+                            p.text,
+                        );
+                    } else {
+                        painter.text(
+                            egui::pos2(rect.left() + 42.0, rect.top() + 15.0),
+                            Align2::LEFT_CENTER,
+                            &title,
+                            FontId::new(14.5, theme::semibold()),
+                            p.text,
+                        );
+                        painter.text(
+                            egui::pos2(rect.left() + 42.0, rect.top() + 33.0),
+                            Align2::LEFT_CENTER,
+                            &sub,
+                            FontId::monospace(12.0),
+                            p.muted,
+                        );
+                    }
+                    if selected {
+                        let hint = if matches!(it, Item::Entry(_)) { "Entrée  connecter    Ctrl+Entrée  fiche" } else { "Entrée" };
+                        painter.text(
+                            egui::pos2(rect.right() - 12.0, rect.center().y),
+                            Align2::RIGHT_CENTER,
+                            hint,
+                            FontId::proportional(11.5),
+                            p.muted,
+                        );
+                    }
+                    if r.clicked() {
+                        run = Some((*it, false));
+                    }
                 }
             });
-            ui.add_space(6.0);
-            ui.separator();
-            if items.is_empty() {
-                ui.add_space(12.0);
-                ui.vertical_centered(|ui| ui.label(RichText::new("Rien ne correspond. Essaie le nom, l'IP ou le dossier.").color(p.muted)));
-                ui.add_space(12.0);
-            }
-            let icons = egui::FontFamily::Name("icons".into());
-            for (i, it) in items.iter().enumerate() {
-                let (glyph, title, sub, color) = match it {
-                    Item::Entry(id) => {
-                        let e = self.db.get(*id).unwrap();
-                        let sub = if e.folder.is_empty() { e.host.clone() } else { format!("{}  ·  {}", e.host, e.folder) };
-                        (theme::protocol_icon(e.protocol), e.name.clone(), sub, theme::protocol_color(&p, e.protocol))
-                    }
-                    Item::Cmd(c) => {
-                        let (_, label, g) = commands.iter().find(|(x, _, _)| std::mem::discriminant(x) == std::mem::discriminant(c) && matches_cmd(x, c)).unwrap();
-                        (*g, label.clone(), String::new(), p.muted)
-                    }
-                };
-                let h = if sub.is_empty() { 34.0 } else { 46.0 };
-                let (rect, r) = ui.allocate_exact_size(egui::vec2(ui.available_width(), h), Sense::click());
-                let selected = i == state.sel;
-                if r.hovered() && ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO) {
-                    state.sel = i;
-                }
-                let painter = ui.painter();
-                if selected {
-                    painter.rect_filled(rect, CornerRadius::same(6), p.accent_soft);
-                }
-                painter.text(egui::pos2(rect.left() + 14.0, rect.center().y), Align2::LEFT_CENTER, glyph, FontId::new(15.0, icons.clone()), color);
-                if sub.is_empty() {
-                    painter.text(egui::pos2(rect.left() + 42.0, rect.center().y), Align2::LEFT_CENTER, &title, FontId::proportional(14.5), p.text);
-                } else {
-                    painter.text(egui::pos2(rect.left() + 42.0, rect.top() + 15.0), Align2::LEFT_CENTER, &title, FontId::new(14.5, theme::semibold()), p.text);
-                    painter.text(egui::pos2(rect.left() + 42.0, rect.top() + 33.0), Align2::LEFT_CENTER, &sub, FontId::monospace(12.0), p.muted);
-                }
-                if selected {
-                    let hint = if matches!(it, Item::Entry(_)) { "Entrée  connecter    Ctrl+Entrée  fiche" } else { "Entrée" };
-                    painter.text(egui::pos2(rect.right() - 12.0, rect.center().y), Align2::RIGHT_CENTER, hint, FontId::proportional(11.5), p.muted);
-                }
-                if r.clicked() {
-                    run = Some((*it, false));
-                }
-            }
-        });
         if resp.should_close() && run.is_none() {
             self.palette = None;
             return;
