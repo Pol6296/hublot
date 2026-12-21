@@ -9,11 +9,12 @@ pub mod launch;
 pub mod model;
 pub mod multiping;
 pub mod netscan;
+pub mod rdp_options;
 pub mod store;
 pub mod tools;
 pub mod vault;
 
 pub use external::ExtTool;
-pub use model::{Entry, Protocol, RdpOptions};
+pub use model::{CredentialMode, Entry, EntryStatus, Protocol, RdpOptions};
 pub use store::{Database, Settings, ThemeChoice};
 pub use vault::Vault;

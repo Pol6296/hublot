@@ -1,9 +1,11 @@
 //! Onglet d'édition d'une connexion.
 use eframe::egui::{self, RichText};
-use hublot_core::{Entry, Protocol};
+use hublot_core::model::valid_date;
+use hublot_core::{CredentialMode, Entry, EntryStatus, Protocol};
 use zeroize::Zeroizing;
 
 use crate::app::{HublotApp, Tab};
+use crate::editor_rdp::{self, Page};
 use crate::theme::{self, ic};
 
 pub struct Editor {
@@ -13,12 +15,18 @@ pub struct Editor {
     pub password_touched: bool,
     pub is_new: bool,
     focus_done: bool,
+    /// Sous-onglet affiché sous la fiche.
+    page: Page,
+    /// Date d'expiration en cours de saisie (`AAAA-MM-JJ`, vide = aucune).
+    expires: String,
 }
 
 impl Editor {
     pub fn new(entry: Entry, is_new: bool) -> Self {
         Self {
             tags: entry.tags.join(", "),
+            page: if entry.protocol == Protocol::Rdp { Page::General } else { Page::Description },
+            expires: entry.expires.clone().unwrap_or_default(),
             entry,
             password: Zeroizing::new(String::new()),
             password_touched: false,
@@ -99,19 +107,23 @@ impl HublotApp {
             ui.add(egui::TextEdit::singleline(&mut e.domain).desired_width(200.0));
             ui.end_row();
 
+            ui.label("Identifiants");
+            egui::ComboBox::from_id_salt("credentials").selected_text(e.credentials.label()).width(260.0).show_ui(ui, |ui| {
+                for c in CredentialMode::ALL {
+                    ui.selectable_value(&mut e.credentials, c, c.label());
+                }
+            });
+            ui.end_row();
+
             ui.label("Mot de passe");
-            ui.horizontal(|ui| {
+            ui.add_enabled_ui(e.credentials == CredentialMode::Stored, |ui| ui.horizontal(|ui| {
                 let hint = if ed.is_new { "" } else { "inchangé" };
                 if ui.add(egui::TextEdit::singleline(&mut *ed.password).password(true).hint_text(hint).desired_width(200.0)).changed() {
                     ed.password_touched = true;
                 }
                 ui.label(theme::icon(ic::LOCK, 12.0).color(p.muted));
                 ui.label(RichText::new("chiffré dans le coffre").small().color(p.muted));
-            });
-            ui.end_row();
-
-            ui.label("Tags");
-            ui.add(egui::TextEdit::singleline(&mut ed.tags).hint_text("prod, client…").desired_width(320.0));
+            }));
             ui.end_row();
 
             ui.label("Favori");
@@ -119,21 +131,88 @@ impl HublotApp {
             ui.end_row();
         });
 
-        let e = &mut ed.entry;
-        if e.protocol == Protocol::Rdp {
-            ui.add_space(theme::SPACE_L);
-            ui.label(RichText::new("Options Bureau à distance").strong());
-            ui.horizontal_wrapped(|ui| {
-                ui.checkbox(&mut e.rdp.fullscreen, "Plein écran");
-                ui.checkbox(&mut e.rdp.multimon, "Multi-écran");
-                ui.checkbox(&mut e.rdp.admin_session, "Session admin");
-                ui.checkbox(&mut e.rdp.redirect_clipboard, "Presse-papiers");
-                ui.checkbox(&mut e.rdp.redirect_drives, "Lecteurs locaux");
-            });
+        // Sous-onglets : options RDP (comme RDM), puis sections communes.
+        let is_rdp = ed.entry.protocol == Protocol::Rdp;
+        if ed.page.is_rdp() && !is_rdp {
+            ed.page = Page::Description;
         }
         ui.add_space(theme::SPACE_L);
-        ui.label(RichText::new("Notes").strong());
-        ui.add(egui::TextEdit::multiline(&mut e.notes).desired_rows(4).desired_width(f32::INFINITY));
+        ui.horizontal_wrapped(|ui| {
+            if is_rdp {
+                for pg in Page::RDP {
+                    ui.selectable_value(&mut ed.page, pg, pg.label());
+                }
+                ui.separator();
+            }
+            for pg in Page::COMMON {
+                ui.selectable_value(&mut ed.page, pg, pg.label());
+            }
+        });
+        ui.separator();
+        ui.add_space(theme::SPACE_M);
+        let e = &mut ed.entry;
+        match ed.page {
+            Page::Description => {
+                ui.add(egui::TextEdit::multiline(&mut e.notes).hint_text("Description, notes…").desired_rows(6).desired_width(f32::INFINITY));
+            }
+            Page::Tags => editor_rdp::grid(ui, "common-tags", |ui| {
+                ui.label("Étiquettes");
+                ui.add(egui::TextEdit::singleline(&mut ed.tags).hint_text("prod, client…").desired_width(320.0));
+                ui.end_row();
+                ui.label("Favori");
+                ui.checkbox(&mut e.favorite, "Afficher dans les favoris");
+                ui.end_row();
+            }),
+            Page::Status => {
+                editor_rdp::grid(ui, "common-status", |ui| {
+                    ui.label("Statut");
+                    egui::ComboBox::from_id_salt("status").selected_text(e.status.label()).width(220.0).show_ui(ui, |ui| {
+                        for st in EntryStatus::ALL {
+                            ui.selectable_value(&mut e.status, st, st.label());
+                        }
+                    });
+                    ui.end_row();
+                    ui.label("Message");
+                    ui.add(egui::TextEdit::singleline(&mut e.status_message).desired_width(320.0));
+                    ui.end_row();
+                });
+                ui.label(RichText::new("« Verrouillé » empêche la connexion.").small().color(p.muted));
+            }
+            Page::Expiry => {
+                editor_rdp::grid(ui, "common-expiry", |ui| {
+                    ui.label("Date d'expiration");
+                    ui.add(egui::TextEdit::singleline(&mut ed.expires).hint_text("AAAA-MM-JJ").desired_width(120.0));
+                    ui.end_row();
+                    ui.label("Message");
+                    ui.add(egui::TextEdit::singleline(&mut e.expire_message).desired_width(320.0));
+                    ui.end_row();
+                });
+                ui.label(RichText::new("Une fiche expirée affiche un avertissement avant la connexion.").small().color(p.muted));
+            }
+            Page::Interface => editor_rdp::grid(ui, "common-ui", |ui| {
+                ui.label("Couleur du texte de l'arbre");
+                ui.horizontal(|ui| {
+                    let mut custom = e.color.is_some();
+                    if ui.checkbox(&mut custom, "Personnalisée").changed() {
+                        e.color = custom.then(|| "#D2643A".to_string());
+                    }
+                    if custom {
+                        let mut rgb = e.color_rgb().unwrap_or([0xD2, 0x64, 0x3A]);
+                        if egui::color_picker::color_edit_button_srgb(ui, &mut rgb).changed() {
+                            e.color = Some(format!("#{:02X}{:02X}{:02X}", rgb[0], rgb[1], rgb[2]));
+                        }
+                    }
+                });
+                ui.end_row();
+                ui.label("Priorité");
+                ui.add(egui::DragValue::new(&mut e.priority).range(-1000..=1000)).on_hover_text("Les plus grandes en premier dans leur dossier");
+                ui.end_row();
+                ui.label("Titre de l'onglet");
+                ui.add(egui::TextEdit::singleline(&mut e.tab_title).hint_text(e.name.clone()).desired_width(320.0));
+                ui.end_row();
+            }),
+            page => editor_rdp::page_ui(ui, page, e),
+        }
 
         ui.add_space(theme::SPACE_L);
         ui.horizontal(|ui| {
@@ -160,6 +239,11 @@ impl HublotApp {
             return;
         }
         // Un mot de passe saisi exige un coffre ouvert : on garde l'onglet.
+        let expires = ed.expires.trim().to_string();
+        if !expires.is_empty() && !valid_date(&expires) {
+            self.toasts.error("Date d'expiration invalide : format AAAA-MM-JJ");
+            return;
+        }
         if ed.password_touched && self.vault.is_none() {
             self.toasts.info("Ouvre ou crée le coffre pour enregistrer le mot de passe");
             self.ask_vault();
@@ -172,6 +256,8 @@ impl HublotApp {
         ed.entry.name = ed.entry.name.trim().to_string();
         ed.entry.tags = ed.tags.split(',').map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
         ed.entry.folder = ed.entry.folder.trim().replace('\\', "/").trim_matches('/').to_string();
+        ed.entry.expires = (!expires.is_empty()).then_some(expires);
+        ed.entry.tab_title = ed.entry.tab_title.trim().to_string();
         let id = ed.entry.id;
         let name = ed.entry.name.clone();
         // Ce que l'éditeur ne gère pas reste celui de la base (connexion récente…).

@@ -9,6 +9,7 @@ use crate::theme::{self, ic};
 pub enum Kind {
     Ok,
     Info,
+    Warn,
     Error,
 }
 
@@ -42,12 +43,16 @@ impl Toasts {
         self.push(Kind::Info, text);
     }
 
+    pub fn warn(&mut self, text: impl Into<String>) {
+        self.push(Kind::Warn, text);
+    }
+
     pub fn error(&mut self, text: impl Into<String>) {
         self.push(Kind::Error, text);
     }
 
     pub fn show(&mut self, ctx: &egui::Context) {
-        self.items.retain(|t| t.born.elapsed() < if t.kind == Kind::Error { LIFE_ERROR } else { LIFE });
+        self.items.retain(|t| t.born.elapsed() < if matches!(t.kind, Kind::Error | Kind::Warn) { LIFE_ERROR } else { LIFE });
         if self.items.is_empty() {
             return;
         }
@@ -62,6 +67,7 @@ impl Toasts {
                     let (glyph, color) = match t.kind {
                         Kind::Ok => (ic::CHECK, p.ok),
                         Kind::Info => (ic::INFO, p.muted),
+                        Kind::Warn => (ic::WARNING, p.warn),
                         Kind::Error => (ic::WARNING, p.danger),
                     };
                     egui::Frame::new()

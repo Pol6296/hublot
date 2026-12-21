@@ -41,15 +41,92 @@ impl Protocol {
     }
 }
 
-/// Options propres aux sessions RDP.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct RdpOptions {
-    pub fullscreen: bool,
-    pub multimon: bool,
-    pub admin_session: bool,
-    pub redirect_drives: bool,
-    pub redirect_clipboard: bool,
+pub use crate::rdp_options::RdpOptions;
+
+/// Source des identifiants à l'ouverture.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CredentialMode {
+    /// Mot de passe du coffre (cmdkey).
+    #[default]
+    Stored,
+    /// Toujours demander le mot de passe : pas de cmdkey, mstsc le demande.
+    AskEachTime,
+    /// Aucun identifiant fourni par Hublot.
+    None,
+}
+
+impl CredentialMode {
+    pub const ALL: [CredentialMode; 3] = [CredentialMode::Stored, CredentialMode::AskEachTime, CredentialMode::None];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            CredentialMode::Stored => "Mot de passe enregistré",
+            CredentialMode::AskEachTime => "Toujours demander le mot de passe",
+            CredentialMode::None => "Aucun",
+        }
+    }
+}
+
+/// Statut d'une fiche.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EntryStatus {
+    #[default]
+    Normal,
+    Maintenance,
+    OutOfService,
+    /// Bloque la connexion.
+    Locked,
+}
+
+impl EntryStatus {
+    pub const ALL: [EntryStatus; 4] = [EntryStatus::Normal, EntryStatus::Maintenance, EntryStatus::OutOfService, EntryStatus::Locked];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            EntryStatus::Normal => "Normal",
+            EntryStatus::Maintenance => "En maintenance",
+            EntryStatus::OutOfService => "Hors service",
+            EntryStatus::Locked => "Verrouillé",
+        }
+    }
+}
+
+/// `AAAA-MM-JJ` valide (mois 1–12, jour 1–31).
+pub fn valid_date(s: &str) -> bool {
+    let b = s.as_bytes();
+    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
+        return false;
+    }
+    let num = |r: std::ops::Range<usize>| s[r].parse::<u32>().ok().filter(|_| b.iter().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit()));
+    matches!((num(0..4), num(5..7), num(8..10)), (Some(_), Some(1..=12), Some(1..=31)))
+}
+
+/// Date du jour (UTC) au format `AAAA-MM-JJ`.
+pub fn today() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    date_from_days((secs / 86_400) as i64)
+}
+
+/// Jours depuis le 1970-01-01 → `AAAA-MM-JJ` (algorithme de H. Hinnant).
+fn date_from_days(days: i64) -> String {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// Ordre des fiches dans un dossier : priorité décroissante, puis nom sans casse.
+pub fn tree_cmp(a: &Entry, b: &Entry) -> std::cmp::Ordering {
+    b.priority.cmp(&a.priority).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
 }
 
 /// Une entrée du carnet de connexions.
@@ -78,6 +155,26 @@ pub struct Entry {
     /// Dernière ouverture (secondes depuis l'epoch Unix).
     #[serde(default)]
     pub last_used: Option<u64>,
+    #[serde(default)]
+    pub credentials: CredentialMode,
+    #[serde(default)]
+    pub status: EntryStatus,
+    #[serde(default)]
+    pub status_message: String,
+    /// Date d'expiration `AAAA-MM-JJ`.
+    #[serde(default)]
+    pub expires: Option<String>,
+    #[serde(default)]
+    pub expire_message: String,
+    /// Couleur du nom dans l'arbre et l'onglet (`#RRGGBB`).
+    #[serde(default)]
+    pub color: Option<String>,
+    /// Plus grande d'abord dans son dossier.
+    #[serde(default)]
+    pub priority: i32,
+    /// Titre de l'onglet et de la fenêtre de terminal ; vide = nom.
+    #[serde(default)]
+    pub tab_title: String,
 }
 
 impl Entry {
@@ -99,7 +196,36 @@ impl Entry {
                 ..Default::default()
             },
             last_used: None,
+            credentials: CredentialMode::Stored,
+            status: EntryStatus::Normal,
+            status_message: String::new(),
+            expires: None,
+            expire_message: String::new(),
+            color: None,
+            priority: 0,
+            tab_title: String::new(),
         }
+    }
+
+    /// Titre d'onglet : `tab_title` s'il est renseigné, sinon le nom.
+    pub fn title(&self) -> &str {
+        let t = self.tab_title.trim();
+        if t.is_empty() { &self.name } else { t }
+    }
+
+    /// Couleur personnalisée `#RRGGBB` (ou `RRGGBB`) décodée.
+    pub fn color_rgb(&self) -> Option<[u8; 3]> {
+        let h = self.color.as_deref()?.trim().trim_start_matches('#');
+        if h.len() != 6 || !h.chars().all(|c| c.is_ascii_hexdigit()) {
+            return None;
+        }
+        let v = u32::from_str_radix(h, 16).ok()?;
+        Some([(v >> 16) as u8, (v >> 8) as u8, v as u8])
+    }
+
+    /// La fiche est expirée à la date `today` (`AAAA-MM-JJ`) : date atteinte ou dépassée.
+    pub fn is_expired(&self, today: &str) -> bool {
+        self.expires.as_deref().is_some_and(|d| valid_date(d) && d <= today)
     }
 
     /// Copie avec un nouvel identifiant (le mot de passe n'est pas copié).
@@ -201,5 +327,61 @@ mod tests {
         e.username = "admin".into();
         e.tags = vec!["prod".into(), "ad".into()];
         assert_eq!(e.search_key(), "Serveur AD dc01 Clients/Acme admin prod ad");
+    }
+
+    #[test]
+    fn old_entry_json_without_new_fields_loads() {
+        let raw = r#"{"id":"6f9619ff-8b86-4d01-b42d-00cf4fc964ff","name":"srv","protocol":"Rdp","host":"h","port":3389,
+            "rdp":{"fullscreen":true,"multimon":false,"admin_session":false,"redirect_drives":false,"redirect_clipboard":true}}"#;
+        let e: Entry = serde_json::from_str(raw).unwrap();
+        assert!(e.rdp.fullscreen && e.rdp.redirect_clipboard);
+        assert_eq!(e.credentials, CredentialMode::Stored);
+        assert_eq!(e.status, EntryStatus::Normal);
+        assert_eq!((e.expires.as_deref(), e.color.as_deref(), e.priority), (None, None, 0));
+        assert_eq!(e.rdp.rdp_type, crate::rdp_options::RdpType::Normal);
+        assert_eq!(e.rdp.desktop_size, crate::rdp_options::DesktopSize::Default);
+        assert!(!e.rdp.jiggler);
+        assert_eq!(e.title(), "srv");
+    }
+
+    #[test]
+    fn priority_sorts_before_name() {
+        let mk = |n: &str, p: i32| {
+            let mut e = Entry::new(n, Protocol::Rdp);
+            e.priority = p;
+            e
+        };
+        let mut v = [mk("b", 0), mk("Z", 5), mk("a", 0), mk("c", -1), mk("y", 5)];
+        v.sort_by(tree_cmp);
+        let names: Vec<_> = v.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["y", "Z", "a", "b", "c"]);
+    }
+
+    #[test]
+    fn title_color_and_expiry() {
+        let mut e = Entry::new("srv", Protocol::Rdp);
+        e.tab_title = "  Prod  ".into();
+        assert_eq!(e.title(), "Prod");
+        e.color = Some("#FF8000".into());
+        assert_eq!(e.color_rgb(), Some([255, 128, 0]));
+        e.color = Some("zzz".into());
+        assert_eq!(e.color_rgb(), None);
+        assert!(!e.is_expired("2026-12-21"));
+        e.expires = Some("2026-12-21".into());
+        assert!(e.is_expired("2026-12-21"));
+        assert!(!e.is_expired("2026-12-20"));
+        e.expires = Some("bientôt".into());
+        assert!(!e.is_expired("2030-01-01"));
+    }
+
+    #[test]
+    fn dates() {
+        assert!(valid_date("2026-02-28"));
+        assert!(!valid_date("2026-13-01"));
+        assert!(!valid_date("2026-1-01"));
+        assert!(!valid_date("+026-01-01"));
+        assert_eq!(date_from_days(0), "1970-01-01");
+        assert_eq!(date_from_days(20_808), "2026-12-21");
+        assert!(valid_date(&today()));
     }
 }
