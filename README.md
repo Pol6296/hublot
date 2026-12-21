@@ -1,58 +1,211 @@
-# Hublot
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="Hublot : toutes tes machines, à un Ctrl+K" width="100%">
+</p>
 
-Gestionnaire de connexions distantes pour Windows, écrit en Rust.
-Un seul `hublot.exe` **portable** : rien à installer, la base `data.json` et le
-coffre `vault.bin` sont rangés à côté de l'exe. On copie le dossier, tout suit.
+<p align="center">
+  <a href="../../actions/workflows/ci.yml"><img src="../../actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/plateforme-Windows%2010%20%7C%2011-1A2633?logo=windows" alt="Windows 10 et 11">
+  <img src="https://img.shields.io/badge/Rust-egui-B4492A?logo=rust" alt="Rust et egui">
+  <img src="https://img.shields.io/badge/installation-aucune-2E8B78" alt="Aucune installation">
+  <img src="https://img.shields.io/badge/licence-MIT-5B6B7A" alt="Licence MIT">
+</p>
 
-## Fonctions (v0.1)
+**Hublot** est un gestionnaire de connexions distantes pour Windows : RDP, SSH,
+VNC, interfaces web et PowerShell à distance, rangés dans un arbre, retrouvés
+au clavier, lancés en un geste. C'est un seul `hublot.exe` **portable** : rien
+à installer, pas de droits administrateur, le carnet et le coffre voyagent à
+côté de l'exe.
 
-- **Carnet de connexions** : RDP, SSH, VNC, Web, PowerShell Remoting ;
-  dossiers (`Clients/Acme`), tags, favoris, notes, recherche instantanée.
-- **Lancement natif** : `mstsc` (fichier .rdp généré, options plein écran,
-  multi-écran, /admin, presse-papiers, lecteurs), OpenSSH et PowerShell dans
-  Windows Terminal, navigateur par défaut, client VNC au choix.
-- **Coffre portable chiffré** (`vault.bin`) : mot de passe maître dérivé par
-  Argon2id (64 Mio, 3 passes), chiffrement XChaCha20-Poly1305 ; verrouillage
-  manuel ou après 15 min d'inactivité ; changement du mot de passe maître.
-  Les mots de passe ne sont jamais écrits dans `data.json`. Sans le mot de passe
-  maître, ils sont irrécupérables.
-- **Outils** : ping, test de ports TCP, DNS, Wake-on-LAN, calculateur de
-  sous-réseau, générateur de mots de passe.
-- **Import / export** JSON (sans mots de passe).
+<p align="center">
+  <img src="docs/assets/screenshot-dark.png" alt="Hublot en thème sombre : arbre des connexions, fiche d'un serveur et barre système" width="49%">
+  <img src="docs/assets/screenshot-light.png" alt="Hublot en thème clair" width="49%">
+</p>
 
-## Structure
+## Ce que fait Hublot
 
+| | |
+|---|---|
+| **Trouver vite** | Palette **Ctrl+K** avec recherche floue (`srvad` trouve `SRV-AD01`), filtre de l'arbre, favoris et récents. |
+| **Ranger** | Dossiers imbriqués, glisser-déposer d'une fiche vers un dossier, renommage sur place avec **F2**, tags et notes. |
+| **Se connecter** | `mstsc` pour RDP (plein écran, multi-écran, session admin, redirections), OpenSSH et PowerShell dans Windows Terminal, navigateur par défaut, client VNC au choix. |
+| **Garder ses secrets** | Coffre `vault.bin` chiffré par mot de passe maître (Argon2id + XChaCha20-Poly1305), verrouillage auto après 15 min, mot de passe copié effacé du presse-papiers après 30 s. |
+| **Reprendre RDM** | Import des exports Remote Desktop Manager (`.rdm`/XML, CSV) avec aperçu, gestion des doublons et mots de passe envoyés au coffre. |
+| **Outiller** | Ping, ports TCP, DNS, Wake-on-LAN, sous-réseau, générateur de mots de passe ; WinSCP, PuTTY, MobaXterm, Wireshark, Angry IP Scanner, Advanced Port Scanner lancés sur l'hôte de la fiche. |
+| **Surveiller le poste** | Barre du bas : CPU (et température quand Windows la fournit), RAM, disque système, débit réseau entrant et sortant. |
+| **Choisir son ambiance** | Thème clair, sombre ou calqué sur Windows. |
+
+## Installation portable
+
+1. Télécharge `hublot.exe` depuis la page **Releases** du dépôt.
+2. Range-le où tu veux : un dossier perso, une clé USB, un partage.
+3. Lance-le. C'est tout.
+
+`data.json` (le carnet) et `vault.bin` (le coffre) sont créés **à côté de
+l'exe**. Copier le dossier suffit à tout emporter. L'exe n'utilise que des DLL
+système de Windows.
+
+> Tu viens de Relais (l'ancien nom) ? Place `hublot.exe` dans le même dossier
+> que `relais.exe` : il reprend `data.json` et `vault.bin` tels quels.
+
+## Raccourcis
+
+| Touches | Action |
+|---|---|
+| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Palette : chercher et lancer une connexion ou une action |
+| <kbd>Entrée</kbd> | Se connecter à la connexion sélectionnée |
+| <kbd>Ctrl</kbd>+<kbd>Entrée</kbd> | Dans la palette : ouvrir la fiche au lieu de se connecter |
+| <kbd>Ctrl</kbd>+<kbd>N</kbd> | Nouvelle connexion |
+| <kbd>Ctrl</kbd>+<kbd>E</kbd> / <kbd>F2</kbd> | Modifier / renommer |
+| <kbd>Ctrl</kbd>+<kbd>D</kbd> | Dupliquer |
+| <kbd>Suppr</kbd> | Supprimer (avec confirmation) |
+| <kbd>Ctrl</kbd>+<kbd>F</kbd> | Filtrer l'arbre |
+| <kbd>Ctrl</kbd>+<kbd>W</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | Fermer l'onglet / onglet suivant |
+| <kbd>Ctrl</kbd>+<kbd>L</kbd> | Verrouiller le coffre |
+| <kbd>Ctrl</kbd>+<kbd>S</kbd> | Enregistrer dans l'éditeur |
+| Double-clic | Se connecter depuis l'arbre |
+| <kbd>Ctrl</kbd>+clic ou clic molette | Ouvrir la fiche dans un nouvel onglet |
+
+<p align="center">
+  <img src="docs/assets/palette.png" alt="La palette Ctrl+K : la recherche « prox » trouve les hyperviseurs Proxmox" width="80%">
+</p>
+
+## Importer ses connexions Remote Desktop Manager
+
+1. Dans RDM : **Fichier › Exporter › Exporter toutes les entrées**, format
+   `.rdm` (XML) ou CSV. Pour reprendre les mots de passe, coche l'option qui
+   les exporte **en clair** et garde ce fichier en lieu sûr.
+2. Dans Hublot : **≡ › Importer des connexions…** (ou <kbd>Ctrl</kbd>+<kbd>K</kbd> « importer »).
+3. Vérifie l'aperçu : arborescence, doublons, mots de passe, entrées non reconnues.
+   Choisis quoi faire des doublons et, si tu veux, un dossier où tout ranger.
+4. Ouvre le coffre si l'export contient des mots de passe, puis **Importer**.
+5. Supprime l'export en clair une fois l'import vérifié.
+
+<p align="center">
+  <img src="docs/assets/import.png" alt="Aperçu d'import d'un export RDM : synthèse, options de doublons et arborescence" width="80%">
+</p>
+
+```mermaid
+flowchart LR
+    A[Export RDM<br/>.rdm · .xml · .csv] --> B[Lecture tolérante<br/>en tâche de fond]
+    B --> C{Aperçu}
+    C -->|types reconnus| D[RDP · SSH · VNC<br/>Web · PowerShell]
+    C -->|identifiants, documents…| E[Non reconnues<br/>listées, ignorées]
+    D --> F{Doublon ?}
+    F -->|Ignorer| G[Rien ne change]
+    F -->|Compléter| H[Champs vides<br/>de la fiche existante]
+    F -->|Nouvelle| I[Fiche ajoutée<br/>dans data.json]
+    D -->|mot de passe en clair| J[(Coffre chiffré<br/>vault.bin)]
+    D -.->|SafePassword RDM| K[Signalé :<br/>non lisible]
 ```
-crates/
-  hublot-core/   logique sans UI, testée : modèle, stockage, coffre, lanceurs, outils
-  hublot/    interface egui/eframe, produit hublot.exe
+
+| RDM | Hublot |
+|---|---|
+| `RDPConfigured` | RDP |
+| `SSHShell`, `Putty`, `SSHTunnel` | SSH |
+| `VNC` | VNC |
+| `WebBrowser` | Web |
+| `PowerShellRemoteConsole` | PowerShell |
+| `Group` | Dossier |
+
+## Sécurité
+
+```mermaid
+flowchart LR
+    M[Mot de passe maître] -->|Argon2id<br/>64 Mio · 3 passes| K[Clé 256 bits<br/>en mémoire seulement]
+    K -->|XChaCha20-Poly1305<br/>nonce neuf à chaque écriture| V[(vault.bin)]
+    V -->|déverrouillage| S[Mots de passe<br/>effacés de la mémoire<br/>au verrouillage]
+```
+
+- Les mots de passe ne sont **jamais** écrits dans `data.json`, dans un journal
+  ou dans le fichier `.rdp` : pour RDP, ils sont confiés à Windows par `cmdkey`.
+- Sans le mot de passe maître, le coffre est irrécupérable. Pas de porte dérobée.
+- Le coffre se verrouille seul après 15 minutes d'inactivité (<kbd>Ctrl</kbd>+<kbd>L</kbd> pour le faire tout de suite).
+- Hôte, utilisateur et domaine sont validés avant tout lancement : une fiche
+  importée ne peut pas injecter de commande dans `mstsc`, `ssh`, PowerShell ou
+  un outil externe.
+
+## Comment ça marche
+
+```mermaid
+flowchart TB
+    subgraph app [hublot : l'interface]
+        UI[Arbre · onglets · palette<br/>barre système · import]
+    end
+    subgraph core [hublot-core : la logique, sans interface, testée]
+        MOD[Modèle et carnet<br/>data.json]
+        VAULT[Coffre chiffré<br/>vault.bin]
+        IMP[Import RDM<br/>XML · CSV · JSON]
+        FUZ[Recherche floue]
+        LAU[Lanceurs<br/>RDP · SSH · VNC · Web · PowerShell]
+        EXT[Outils externes]
+        NET[Outils réseau]
+    end
+    UI --> MOD & VAULT & IMP & FUZ & LAU & EXT & NET
+```
+
+Parcours d'une connexion :
+
+```mermaid
+sequenceDiagram
+    actor Toi
+    participant H as Hublot
+    participant C as Coffre
+    participant W as Windows
+    Toi->>H: Entrée sur SRV-AD01
+    H->>H: Valide hôte, utilisateur, domaine
+    alt coffre verrouillé
+        H->>Toi: Mot de passe maître ?
+        Toi->>H: ••••••••
+        H->>C: Déverrouille (en tâche de fond)
+    end
+    C-->>H: Mot de passe de la fiche
+    H->>W: cmdkey TERMSRV/hôte + fichier .rdp sans secret
+    H->>W: mstsc
+    W-->>Toi: Bureau à distance
 ```
 
 ## Compiler
 
-Deux chaînes possibles :
-
-- **MSVC** (Rust + Build Tools C++ de Visual Studio, demande les droits admin).
-  La CRT est liée en statique (`.cargo/config.toml`).
-- **GNU, sans droits admin** : `rustup toolchain install stable-x86_64-pc-windows-gnu`,
-  `rustup override set stable-x86_64-pc-windows-gnu`, et un MinGW portable dans le
-  PATH (`winget install BrechtSanders.WinLibs.POSIX.UCRT`, fournit `dlltool`).
-
 ```powershell
-cargo test
-cargo run -p hublot
-cargo build --release   # -> target\release\hublot.exe
+cargo test --workspace
+cargo run -p hublot -- --demo          # carnet fictif, rien n'est écrit
+cargo build --release                  # -> target\release\hublot.exe
 ```
 
-Si le dossier du projet a un chemin très long, Windows (limite de 260 caractères)
-fait échouer la compilation : définir `CARGO_TARGET_DIR` vers un dossier court.
+Deux chaînes possibles :
 
-Dans les deux cas l'exe n'importe que des DLL système Windows : il suffit de le copier.
+- **MSVC** (Build Tools C++ de Visual Studio, demande les droits admin). La CRT
+  est liée en statique (`.cargo/config.toml`).
+- **GNU, sans droits admin** : `rustup override set stable-x86_64-pc-windows-gnu`
+  et un MinGW portable dans le PATH (`winget install BrechtSanders.WinLibs.POSIX.UCRT`,
+  qui fournit `dlltool` et `windres` pour l'icône de l'exe).
+
+Si le chemin du projet est très long, Windows (limite de 260 caractères) fait
+échouer la compilation : définis `CARGO_TARGET_DIR` vers un dossier court.
+
+Outils de développement :
+
+- `cargo run -p icongen` régénère `assets/hublot.ico` et les PNG à partir des SVG du logo.
+- `hublot.exe --demo --theme dark|light --screenshot fichier.png` produit les
+  captures de ce README (`--palette "texte"` et `--import fichier` pour les
+  autres écrans).
+
+```
+crates/
+  hublot-core/   logique sans interface : modèle, carnet, coffre, import, recherche, lanceurs, outils
+  hublot/        interface egui/eframe, produit hublot.exe
+assets/          logo (SVG), icône .ico
+docs/            captures, bannière, spécification et plan de la refonte
+tools/icongen/   rendu des icônes
+```
 
 ## Feuille de route
 
-- Sessions RDP/SSH **intégrées en onglets** (IronRDP, terminal embarqué)
-- Import depuis Remote Desktop Manager (`.rdm`) et mRemoteNG
-- Identifiants partagés entre plusieurs entrées, sessions par passerelle / rebond SSH
-- Journal des connexions, macros / scripts par entrée
+- Sessions RDP intégrées dans un onglet (IronRDP) et terminal SSH embarqué
+- Import mRemoteNG et KeePass
+- Identifiants partagés entre plusieurs fiches, rebond SSH et passerelle RD
+- Journal des connexions, scripts par fiche
 
+## Licence
+
+MIT. Voir [LICENSE](LICENSE).
