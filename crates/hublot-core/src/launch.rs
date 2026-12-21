@@ -244,6 +244,16 @@ pub fn launch(e: &Entry, settings: &Settings, password: Option<&str>) -> Result<
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
         cmd.status().context("cmdkey a échoué")?;
+    } else if !stored {
+        // Ancien identifiant enregistré : sinon mstsc l'utiliserait sans rien demander.
+        let mut cmd = Command::new("cmdkey.exe");
+        cmd.arg(format!("/delete:TERMSRV/{}", e.host));
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        let _ = cmd.status();
     }
     let path = std::env::temp_dir().join(format!("hublot-{}.rdp", e.id));
     std::fs::write(&path, rdp_file(e))?;

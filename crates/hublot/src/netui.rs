@@ -241,6 +241,8 @@ pub struct ScannerState {
     /// Bilan du dernier scan terminé.
     summary: Option<String>,
     demo: bool,
+    /// Nombre d'adresses des plages, recalculé seulement quand le texte change.
+    range_count: (String, String),
 }
 
 impl ScannerState {
@@ -256,6 +258,7 @@ impl ScannerState {
             sort: (0, true),
             summary: None,
             demo,
+            range_count: (String::new(), String::new()),
         };
         if demo {
             s.devices = demo_devices();
@@ -611,7 +614,11 @@ impl HublotApp {
                     !scanning,
                     egui::TextEdit::multiline(&mut st.ranges).desired_rows(4).desired_width(280.0).font(egui::TextStyle::Monospace).hint_text("192.168.1.0/24\n10.0.0.1-10.0.0.50\n10.0.0.1-50"),
                 );
-                let count = netscan::parse_ranges(&st.ranges).map(|v| format!("{} adresses", v.len())).unwrap_or_default();
+                if st.range_count.0 != st.ranges {
+                    let n = netscan::parse_ranges(&st.ranges).map(|v| format!("{} adresses", v.len())).unwrap_or_default();
+                    st.range_count = (st.ranges.clone(), n);
+                }
+                let count = st.range_count.1.clone();
                 ui.label(RichText::new(format!("{count}  ·  65 536 adresses au plus")).small().color(p.muted));
             });
             ui.add_space(theme::SPACE_L);

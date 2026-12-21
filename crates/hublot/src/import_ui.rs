@@ -146,6 +146,15 @@ impl HublotApp {
         let n_dup = selected.iter().filter(|i| dups[**i]).count();
         let n_pw = selected.iter().filter(|i| res.items[**i].password.is_some()).count();
         let n_enc = selected.iter().filter(|i| res.items[**i].encrypted_password).count();
+        // Fiches qui lancent un programme sur le serveur ou passent par une passerelle :
+        // à vérifier si l'export ne vient pas de toi.
+        let n_remote = selected
+            .iter()
+            .filter(|i| {
+                let r = &res.items[**i].entry.rdp;
+                !r.alternate_shell.trim().is_empty() || r.remote_app || !r.gateway_host.trim().is_empty()
+            })
+            .count();
         let mut folders: BTreeMap<String, Vec<usize>> = BTreeMap::new();
         for (i, it) in res.items.iter().enumerate() {
             folders.entry(it.entry.folder.clone()).or_default().push(i);
@@ -157,6 +166,9 @@ impl HublotApp {
             stat(ui, p, n_dup, "déjà présentes", if n_dup > 0 { p.warn } else { p.muted });
             if n_enc > 0 {
                 stat(ui, p, n_enc, "mots de passe chiffrés RDM", p.warn);
+            }
+            if n_remote > 0 {
+                stat(ui, p, n_remote, "avec programme distant ou passerelle", p.warn);
             }
             if !res.unsupported.is_empty() {
                 stat(ui, p, res.unsupported.len(), "non reconnues", p.muted);

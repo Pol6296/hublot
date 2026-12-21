@@ -1,7 +1,7 @@
 //! Réglages › Performances : benchmark lancé dans un thread, barre de
 //! progression, puis sous-scores par épreuve et score global.
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
 
 use eframe::egui::{self, Align2, CornerRadius, FontId, RichText, Sense, Stroke};
@@ -75,11 +75,23 @@ impl HublotApp {
     pub fn poll_bench(&mut self) {
         let Some(rx) = self.bench.rx.as_ref() else { return };
         let mut done = None;
-        while let Ok(msg) = rx.try_recv() {
-            match msg {
-                Msg::Stage(i, label) => self.bench.stage = (i, label),
-                Msg::Done(r) => done = Some(r),
+        let mut crashed = false;
+        loop {
+            match rx.try_recv() {
+                Ok(Msg::Stage(i, label)) => self.bench.stage = (i, label),
+                Ok(Msg::Done(r)) => done = Some(r),
+                Err(TryRecvError::Empty) => break,
+                // Le fil s'est arrêté sans rendre de résultat (panique) : on débloque l'écran.
+                Err(TryRecvError::Disconnected) => {
+                    crashed = done.is_none();
+                    break;
+                }
             }
+        }
+        if crashed {
+            self.bench.rx = None;
+            self.toasts.error("Le benchmark s'est arrêté sur une erreur");
+            return;
         }
         match done {
             Some(Some(report)) => {
