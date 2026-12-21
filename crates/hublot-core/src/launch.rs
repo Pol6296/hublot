@@ -36,11 +36,38 @@ impl Plan {
     }
 }
 
+/// `fd00::10` → `[fd00::10]` pour pouvoir y accoler `:port`.
+fn bracket_ipv6(host: &str) -> String {
+    if host.contains(':') && !host.starts_with('[') {
+        format!("[{host}]")
+    } else {
+        host.to_string()
+    }
+}
+
+/// Titre d'onglet de terminal sans risque : `wt.exe` coupe sur `;` et
+/// `cmd /C start` interprète `" & | ^ < >`. On ne garde que lettres,
+/// chiffres, espaces et `. _ - ( ) [ ]`.
+pub fn safe_title(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| if c.is_alphanumeric() || " ._-()[]".contains(c) { c } else { ' ' })
+        .collect();
+    let t = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+    if t.chars().any(char::is_alphanumeric) { t } else { "Hublot".into() }
+}
+
+/// Retire les caractères de contrôle (retours à la ligne compris) : une valeur
+/// ne doit jamais pouvoir ajouter une ligne au fichier `.rdp`.
+fn one_line(s: &str) -> String {
+    s.chars().filter(|c| !c.is_control()).collect()
+}
+
 /// Contenu du fichier `.rdp` passé à mstsc.
 pub fn rdp_file(e: &Entry) -> String {
     let b = |v: bool| if v { 1 } else { 0 };
     let mut lines = vec![
-        format!("full address:s:{}:{}", e.host, e.port),
+        format!("full address:s:{}:{}", bracket_ipv6(&one_line(&e.host)), e.port),
         format!("screen mode id:i:{}", if e.rdp.fullscreen { 2 } else { 1 }),
         format!("use multimon:i:{}", b(e.rdp.multimon)),
         format!("administrative session:i:{}", b(e.rdp.admin_session)),
@@ -49,12 +76,14 @@ pub fn rdp_file(e: &Entry) -> String {
         "prompt for credentials:i:0".to_string(),
     ];
     if !e.username.is_empty() {
-        lines.push(format!("username:s:{}", e.full_username()));
+        lines.push(format!("username:s:{}", one_line(&e.full_username())));
     }
     lines.join("\r\n") + "\r\n"
 }
 
 fn terminal(title: &str, cmd: &[&str], settings: &Settings) -> Plan {
+    let title = safe_title(title);
+    let title = title.as_str();
     if settings.use_windows_terminal && which("wt.exe").is_some() {
         let mut args = vec!["new-tab", "--title", title];
         args.extend_from_slice(cmd);
@@ -166,6 +195,33 @@ mod tests {
             use_windows_terminal: false,
             ..Settings::default()
         }
+    }
+
+    #[test]
+    fn terminal_title_cannot_break_out() {
+        assert_eq!(safe_title("a ; new-tab cmd /c calc"), "a new-tab cmd c calc");
+        assert_eq!(safe_title("a\" & calc & \""), "a calc");
+        assert_eq!(safe_title("Serveur École (prod)"), "Serveur École (prod)");
+        assert_eq!(safe_title(";;"), "Hublot");
+    }
+
+    #[test]
+    fn rdp_file_drops_control_characters() {
+        let mut e = Entry::new("x", Protocol::Rdp);
+        e.host = "h".into();
+        e.username = "u".into();
+        e.domain = "X\r\nalternate shell:s:calc.exe".into();
+        let f = rdp_file(&e);
+        assert!(!f.lines().any(|l| l.starts_with("alternate shell")));
+    }
+
+    #[test]
+    fn ipv6_host_is_bracketed() {
+        let mut e = Entry::new("v6", Protocol::Rdp);
+        e.host = "fd00::10".into();
+        assert!(rdp_file(&e).contains("full address:s:[fd00::10]:3389\r\n"));
+        e.host = "[fd00::10]".into();
+        assert!(rdp_file(&e).contains("full address:s:[fd00::10]:3389\r\n"));
     }
 
     #[test]

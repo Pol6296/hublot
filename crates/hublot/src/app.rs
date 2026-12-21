@@ -26,6 +26,7 @@ pub enum Tab {
     Editor(Box<Editor>),
     Tools,
     Settings,
+    Import(Box<crate::import_ui::ImportState>),
 }
 
 impl Tab {
@@ -73,6 +74,7 @@ pub struct HublotApp {
     pub tools: ToolsState,
     pub sysmon: SysMon,
     pub logo: Option<egui::TextureHandle>,
+    pub ctx: egui::Context,
     /// Base illisible au démarrage : on n'écrit rien pour ne pas l'écraser.
     pub read_only: bool,
     /// Emplacements des outils externes, détectés au démarrage et à chaque réglage.
@@ -104,6 +106,9 @@ impl HublotApp {
         app.refresh_tools();
         app.demo = args.demo;
         app.capture = args.screenshot.map(capture::Capture::new);
+        if let Some(path) = args.import {
+            app.open_tab(Tab::Import(Box::new(crate::import_ui::ImportState::start(ctx, path))));
+        }
         if let Some(q) = args.palette {
             app.palette = Some(crate::palette::PaletteState { query: q, sel: 0 });
         }
@@ -112,7 +117,9 @@ impl HublotApp {
             let first = app.db.entries.first().map(|e| e.id);
             if let Some(id) = first {
                 app.selected = Some(id);
-                app.open_tab(Tab::Entry(id));
+                if app.tabs.is_empty() {
+                    app.open_tab(Tab::Entry(id));
+                }
             }
         }
         theme::apply(ctx, args.theme.unwrap_or(app.db.settings.theme));
@@ -150,6 +157,7 @@ impl HublotApp {
             tools: ToolsState::default(),
             sysmon: SysMon::start(ctx),
             logo: None,
+            ctx: ctx.clone(),
             read_only: false,
             tool_paths: Vec::new(),
             clipboard_clear: None,
@@ -374,21 +382,6 @@ impl HublotApp {
         self.db.settings.theme = if dark { ThemeChoice::Light } else { ThemeChoice::Dark };
         theme::apply(ctx, self.db.settings.theme);
         self.save();
-    }
-
-    pub fn import_json(&mut self) {
-        if self.demo {
-            self.toasts.info("Import désactivé en mode démo");
-            return;
-        }
-        let Some(p) = rfd::FileDialog::new().add_filter("Export Hublot (JSON)", &["json"]).pick_file() else { return };
-        match self.db.import(&p) {
-            Ok(n) => {
-                self.save();
-                self.toasts.ok(format!("{n} connexion(s) importée(s)"));
-            }
-            Err(e) => self.toasts.error(format!("Import impossible : {e:#}")),
-        }
     }
 
     pub fn export_json(&mut self) {

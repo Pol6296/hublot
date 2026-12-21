@@ -202,11 +202,6 @@ impl HublotApp {
             self.confirm_delete = Some(id);
         }
     }
-
-    /// Import : JSON pour l'instant ; l'écran d'import RDM arrive avec la PR suivante.
-    pub fn start_import(&mut self) {
-        self.import_json();
-    }
 }
 
 fn sep(ui: &mut egui::Ui, p: &Palette) {

@@ -137,13 +137,14 @@ impl ExtTool {
 
 /// Vrai si l'hôte et l'utilisateur de la fiche peuvent être passés en
 /// arguments à un programme externe sans risque d'injection : lettres,
-/// chiffres et `. : _ - [ ] %` seulement, et jamais de `-` en tête.
+/// chiffres et `. : _ - [ ] %` seulement, et jamais de `-` en tête. Le
+/// domaine suit la même règle (il finit dans le `.rdp` et la commande PowerShell).
 pub fn safe_target(e: &Entry) -> bool {
     let ok = |s: &str| {
         !s.starts_with('-')
             && s.chars().all(|c| c.is_ascii_alphanumeric() || ".:_-[]%".contains(c))
     };
-    ok(&e.host) && ok(&e.username)
+    ok(&e.host) && ok(&e.username) && ok(&e.domain)
 }
 
 #[cfg(test)]
@@ -171,6 +172,11 @@ mod tests {
         e.host = "web01.lan".into();
         e.username = "root&calc".into();
         assert!(!safe_target(&e));
+        e.username = "admin".into();
+        e.domain = "x'; calc; '".into();
+        assert!(!safe_target(&e));
+        e.domain = "CORP.LAN".into();
+        assert!(safe_target(&e));
     }
 
     #[test]

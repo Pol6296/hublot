@@ -1,0 +1,302 @@
+//! Import (Remote Desktop Manager .rdm/.xml, CSV, JSON) : lecture en tâche de
+//! fond, aperçu (arborescence, doublons, non reconnues), choix, puis rapport.
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use eframe::egui::{self, CornerRadius, RichText, Stroke};
+use hublot_core::import::{self, DupPolicy, ImportResult, Report};
+
+use crate::app::{HublotApp, Tab};
+use crate::theme::{self, ic, Palette};
+
+type Parsed = Arc<Mutex<Option<Result<ImportResult, String>>>>;
+
+pub struct ImportState {
+    pub path: PathBuf,
+    parsed: Parsed,
+    result: Option<ImportResult>,
+    error: Option<String>,
+    /// Une case par entrée lue : importer ou non.
+    include: Vec<bool>,
+    policy: DupPolicy,
+    /// Dossier parent facultatif (ex. « RDM ») pour ranger l'import à part.
+    prefix: String,
+    report: Option<Report>,
+}
+
+impl ImportState {
+    pub fn start(ctx: &egui::Context, path: PathBuf) -> Self {
+        let parsed: Parsed = Arc::new(Mutex::new(None));
+        let (out, p, ctx) = (parsed.clone(), path.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let r = import::parse_file(&p).map_err(|e| format!("{e:#}"));
+            *out.lock().unwrap() = Some(r);
+            ctx.request_repaint();
+        });
+        Self { path, parsed, result: None, error: None, include: Vec::new(), policy: DupPolicy::Skip, prefix: String::new(), report: None }
+    }
+
+    pub fn file_name(&self) -> String {
+        self.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+    }
+
+    fn poll(&mut self) {
+        if self.result.is_some() || self.error.is_some() {
+            return;
+        }
+        let Some(r) = self.parsed.lock().unwrap().take() else { return };
+        match r {
+            Ok(res) => {
+                self.include = vec![true; res.items.len()];
+                self.result = Some(res);
+            }
+            Err(e) => self.error = Some(e),
+        }
+    }
+}
+
+fn stat(ui: &mut egui::Ui, p: &Palette, value: usize, label: &str, color: egui::Color32) {
+    egui::Frame::new()
+        .fill(p.surface)
+        .stroke(Stroke::new(1.0, p.border))
+        .corner_radius(CornerRadius::same(8))
+        .inner_margin(egui::Margin::symmetric(12, 8))
+        .show(ui, |ui| {
+            ui.set_min_width(96.0);
+            ui.vertical(|ui| {
+                ui.label(RichText::new(value.to_string()).size(22.0).family(theme::semibold()).color(color));
+                ui.label(RichText::new(label).small().color(p.muted));
+            });
+        });
+}
+
+impl HublotApp {
+    /// Choisit un fichier puis ouvre l'onglet d'aperçu.
+    pub fn start_import(&mut self) {
+        if self.demo {
+            self.toasts.info("Import désactivé en mode démo");
+            return;
+        }
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Importer des connexions")
+            .add_filter("Remote Desktop Manager, CSV, export Hublot", &["rdm", "xml", "csv", "json"])
+            .pick_file()
+        else {
+            return;
+        };
+        let ctx = self.ctx.clone();
+        self.open_tab(Tab::Import(Box::new(ImportState::start(&ctx, path))));
+    }
+
+    pub fn import_ui(&mut self, ui: &mut egui::Ui, p: &Palette, tab_index: usize) {
+        let vault_open = self.vault.is_some();
+        let Some(Tab::Import(st)) = self.tabs.get_mut(tab_index) else { return };
+        st.poll();
+        let mut run = false;
+        let mut ask_vault = false;
+        let mut close = false;
+
+        ui.label(RichText::new("Importer des connexions").heading());
+        ui.label(RichText::new(st.file_name()).monospace().size(12.0).color(p.muted)).on_hover_text(st.path.display().to_string());
+        ui.add_space(theme::SPACE_L);
+
+        if let Some(e) = &st.error {
+            ui.horizontal(|ui| {
+                ui.label(theme::icon(ic::WARNING, 16.0).color(p.danger));
+                ui.label(RichText::new(e).color(p.danger));
+            });
+            ui.add_space(8.0);
+            ui.label(RichText::new("Dans Remote Desktop Manager : Fichier › Exporter › Exporter toutes les entrées, au format .rdm (XML) ou CSV.").color(p.muted));
+            return;
+        }
+        let Some(res) = &st.result else {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label("Lecture du fichier…");
+            });
+            return;
+        };
+
+        if let Some(r) = &st.report {
+            ui.horizontal(|ui| {
+                ui.label(theme::icon(ic::CHECK, 18.0).color(p.ok));
+                ui.label(RichText::new("Import terminé").size(18.0).family(theme::semibold()));
+            });
+            ui.add_space(theme::SPACE_M);
+            ui.horizontal_wrapped(|ui| {
+                stat(ui, p, r.added, "ajoutées", p.ok);
+                stat(ui, p, r.merged, "complétées", p.text);
+                stat(ui, p, r.skipped, "doublons ignorés", p.muted);
+                stat(ui, p, r.passwords, "mots de passe au coffre", p.ok);
+                if r.passwords_skipped > 0 {
+                    stat(ui, p, r.passwords_skipped, "mots de passe non importés", p.warn);
+                }
+            });
+            ui.add_space(theme::SPACE_L);
+            if theme::icon_button(ui, ic::CLOSE, "Fermer").clicked() {
+                self.close_tab(tab_index);
+            }
+            return;
+        }
+
+        // Synthèse.
+        let selected: Vec<usize> = (0..res.items.len()).filter(|i| st.include[*i]).collect();
+        let dups: Vec<bool> = res.items.iter().map(|it| import::find_duplicate(&self.db, &it.entry).is_some()).collect();
+        let n_dup = selected.iter().filter(|i| dups[**i]).count();
+        let n_pw = selected.iter().filter(|i| res.items[**i].password.is_some()).count();
+        let n_enc = selected.iter().filter(|i| res.items[**i].encrypted_password).count();
+        let mut folders: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+        for (i, it) in res.items.iter().enumerate() {
+            folders.entry(it.entry.folder.clone()).or_default().push(i);
+        }
+        ui.horizontal_wrapped(|ui| {
+            stat(ui, p, selected.len(), "connexions à importer", p.text);
+            stat(ui, p, folders.len(), "dossiers", p.text);
+            stat(ui, p, n_pw, "mots de passe en clair", p.ok);
+            stat(ui, p, n_dup, "déjà présentes", if n_dup > 0 { p.warn } else { p.muted });
+            if n_enc > 0 {
+                stat(ui, p, n_enc, "mots de passe chiffrés RDM", p.warn);
+            }
+            if !res.unsupported.is_empty() {
+                stat(ui, p, res.unsupported.len(), "non reconnues", p.muted);
+            }
+        });
+        ui.add_space(theme::SPACE_L);
+
+        // Options.
+        egui::Grid::new("import-opts").num_columns(2).spacing([18.0, 10.0]).show(ui, |ui| {
+            ui.label("Doublons");
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut st.policy, DupPolicy::Skip, "Ignorer");
+                ui.selectable_value(&mut st.policy, DupPolicy::Merge, "Compléter la fiche existante");
+                ui.selectable_value(&mut st.policy, DupPolicy::Duplicate, "Importer quand même");
+            });
+            ui.end_row();
+            ui.label("Ranger dans");
+            ui.add(egui::TextEdit::singleline(&mut st.prefix).hint_text("dossiers d'origine (ex. RDM pour tout regrouper)").desired_width(320.0));
+            ui.end_row();
+        });
+        if n_enc > 0 {
+            ui.add_space(6.0);
+            ui.label(RichText::new(format!(
+                "{n_enc} mot(s) de passe sont chiffrés par RDM et ne peuvent pas être lus. Pour les reprendre, refais l'export en cochant l'option des mots de passe en clair."
+            )).small().color(p.warn));
+        }
+        if n_pw > 0 && !vault_open {
+            ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(theme::icon(ic::LOCK, 13.0).color(p.warn));
+                ui.label(RichText::new("Le coffre est fermé : sans lui, les mots de passe ne seront pas importés.").color(p.warn));
+                if ui.link("Ouvrir le coffre").clicked() {
+                    ask_vault = true;
+                }
+            });
+        }
+        ui.add_space(theme::SPACE_L);
+        ui.horizontal(|ui| {
+            let label = format!("Importer {} connexion(s)", selected.len());
+            if ui.add_enabled_ui(!selected.is_empty(), |ui| theme::primary_button(ui, ic::IMPORT, &label)).inner.clicked() {
+                run = true;
+            }
+            if ui.button("Annuler").clicked() {
+                close = true;
+            }
+            ui.add_space(12.0);
+            if ui.small_button("Tout cocher").clicked() {
+                st.include.iter_mut().for_each(|b| *b = true);
+            }
+            if ui.small_button("Décocher les doublons").clicked() {
+                for (i, d) in dups.iter().enumerate() {
+                    if *d {
+                        st.include[i] = false;
+                    }
+                }
+            }
+        });
+        ui.add_space(theme::SPACE_L);
+
+        // Aperçu par dossier.
+        for (folder, idx) in &folders {
+            let shown = match (st.prefix.trim(), folder.as_str()) {
+                ("", "") => "(racine)".to_string(),
+                ("", f) => f.to_string(),
+                (pre, "") => pre.to_string(),
+                (pre, f) => format!("{pre}/{f}"),
+            };
+            egui::CollapsingHeader::new(RichText::new(format!("{shown}  ·  {}", idx.len())).strong())
+                .id_salt(("import-folder", folder.as_str()))
+                .default_open(folders.len() <= 12)
+                .show(ui, |ui| {
+                    for &i in idx {
+                        let it = &res.items[i];
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut st.include[i], "");
+                            let c = theme::protocol_color(p, it.entry.protocol);
+                            ui.label(theme::icon(theme::protocol_icon(it.entry.protocol), 12.0).color(c));
+                            ui.label(&it.entry.name);
+                            ui.label(RichText::new(&it.entry.host).monospace().size(12.0).color(p.muted));
+                            if it.password.is_some() {
+                                ui.label(theme::icon(ic::KEY, 11.0).color(p.ok)).on_hover_text("Mot de passe en clair : ira dans le coffre");
+                            } else if it.encrypted_password {
+                                ui.label(theme::icon(ic::KEY, 11.0).color(p.warn)).on_hover_text("Mot de passe chiffré par RDM : non importable");
+                            }
+                            if dups[i] {
+                                ui.label(RichText::new("déjà présente").small().color(p.warn));
+                            }
+                        });
+                    }
+                });
+        }
+        if !res.unsupported.is_empty() {
+            egui::CollapsingHeader::new(RichText::new(format!("Non reconnues  ·  {}", res.unsupported.len())).color(p.muted))
+                .default_open(false)
+                .show(ui, |ui| {
+                    ui.label(RichText::new("Ces entrées (identifiants, documents…) n'ont pas d'équivalent dans Hublot et seront ignorées.").small().color(p.muted));
+                    for u in &res.unsupported {
+                        ui.label(RichText::new(u).color(p.muted));
+                    }
+                });
+        }
+
+        if ask_vault {
+            self.ask_vault();
+        }
+        if close {
+            self.close_tab(tab_index);
+        }
+        if run {
+            self.run_import(tab_index);
+        }
+    }
+
+    fn run_import(&mut self, tab_index: usize) {
+        let Some(Tab::Import(st)) = self.tabs.get_mut(tab_index) else { return };
+        let Some(res) = st.result.as_ref() else { return };
+        let prefix = import::folder_path(&st.prefix);
+        let items: Vec<_> = res
+            .items
+            .iter()
+            .zip(&st.include)
+            .filter(|(_, keep)| **keep)
+            .map(|(it, _)| {
+                let mut it = it.clone();
+                if !prefix.is_empty() {
+                    it.entry.folder = if it.entry.folder.is_empty() { prefix.clone() } else { format!("{prefix}/{}", it.entry.folder) };
+                }
+                it
+            })
+            .collect();
+        let policy = st.policy;
+        match import::apply(&mut self.db, self.vault.as_mut(), items, policy) {
+            Ok(report) => {
+                self.save();
+                self.toasts.ok(format!("{} connexion(s) importée(s)", report.added + report.merged));
+                if let Some(Tab::Import(st)) = self.tabs.get_mut(tab_index) {
+                    st.report = Some(report);
+                }
+            }
+            Err(e) => self.toasts.error(format!("Import interrompu : {e:#}")),
+        }
+    }
+}

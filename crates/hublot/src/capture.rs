@@ -16,6 +16,8 @@ pub struct Args {
     pub screenshot: Option<PathBuf>,
     /// Ouvre la palette avec cette recherche (captures du README).
     pub palette: Option<String>,
+    /// Ouvre directement l'aperçu d'import de ce fichier (captures du README).
+    pub import: Option<PathBuf>,
 }
 
 impl Args {
@@ -33,6 +35,7 @@ impl Args {
                     }
                 }
                 "--screenshot" => a.screenshot = it.next().map(PathBuf::from),
+                "--import" => a.import = it.next().map(PathBuf::from),
                 "--palette" => a.palette = Some(it.next().unwrap_or_default()),
                 _ => {}
             }

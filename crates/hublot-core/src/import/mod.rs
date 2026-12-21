@@ -1,0 +1,307 @@
+//! Import de connexions : export Remote Desktop Manager (XML `.rdm`/`.xml`),
+//! CSV, ou export JSON de Hublot. L'analyse ne touche jamais la base : seul
+//! [`apply`] la modifie, une fois l'aperçu validé.
+
+use std::fmt;
+use std::path::Path;
+
+use anyhow::{bail, Context, Result};
+use uuid::Uuid;
+
+use crate::model::{Entry, Protocol};
+use crate::store::Database;
+use crate::vault::Vault;
+
+mod csv;
+mod rdm_xml;
+
+pub use self::csv::parse_csv;
+pub use rdm_xml::parse_rdm_xml;
+
+/// Une connexion lue dans un fichier d'import.
+#[derive(Clone)]
+pub struct Imported {
+    pub entry: Entry,
+    /// Mot de passe en clair trouvé dans le fichier ; ira dans le coffre.
+    pub password: Option<String>,
+    /// Le fichier contenait un mot de passe chiffré (RDM `SafePassword`),
+    /// impossible à importer.
+    pub encrypted_password: bool,
+}
+
+impl fmt::Debug for Imported {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Imported")
+            .field("entry", &self.entry)
+            .field("password", &self.password.as_ref().map(|_| "***"))
+            .field("encrypted_password", &self.encrypted_password)
+            .finish()
+    }
+}
+
+/// Résultat de l'analyse d'un fichier.
+#[derive(Debug, Default)]
+pub struct ImportResult {
+    pub items: Vec<Imported>,
+    /// Entrées de type non géré, sous la forme « Nom (Type) ».
+    pub unsupported: Vec<String>,
+}
+
+/// Que faire d'une entrée déjà présente dans la base.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DupPolicy {
+    /// Ignorer le doublon.
+    #[default]
+    Skip,
+    /// Garder la fiche existante et ne compléter que ses champs vides.
+    Merge,
+    /// Importer quand même, en copie.
+    Duplicate,
+}
+
+/// Bilan d'un import.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Report {
+    pub added: usize,
+    pub merged: usize,
+    pub skipped: usize,
+    /// Mots de passe écrits dans le coffre.
+    pub passwords: usize,
+    /// Mots de passe en clair présents mais non écrits (pas de coffre,
+    /// doublon ignoré, ou fiche fusionnée qui en avait déjà un).
+    pub passwords_skipped: usize,
+}
+
+/// Lit un fichier d'import selon son extension.
+pub fn parse_file(path: &Path) -> Result<ImportResult> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if !matches!(ext.as_str(), "rdm" | "xml" | "csv" | "json") {
+        bail!(
+            "format non reconnu pour {} (attendu : .rdm, .xml, .csv ou .json)",
+            path.display()
+        );
+    }
+    const MAX: u64 = 50 * 1024 * 1024;
+    let size = std::fs::metadata(path).with_context(|| format!("lecture de {}", path.display()))?.len();
+    if size > MAX {
+        bail!("fichier trop volumineux ({} Mo, maximum 50 Mo)", size / (1024 * 1024));
+    }
+    let bytes = std::fs::read(path).with_context(|| format!("lecture de {}", path.display()))?;
+    let text = decode(&bytes).with_context(|| format!("encodage illisible dans {}", path.display()))?;
+    match ext.as_str() {
+        "csv" => parse_csv(&text),
+        "json" => parse_json(&text).with_context(|| format!("export Hublot invalide dans {}", path.display())),
+        _ => parse_rdm_xml(&text),
+    }
+}
+
+/// Texte UTF-8 (BOM toléré) ou UTF-16 avec BOM.
+fn decode(bytes: &[u8]) -> Result<String> {
+    let utf16 = |le: bool| -> Result<String> {
+        let units: Vec<u16> = bytes[2..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&c| if le { u16::from_le_bytes(c) } else { u16::from_be_bytes(c) })
+            .collect();
+        Ok(String::from_utf16(&units)?)
+    };
+    match bytes {
+        [0xFF, 0xFE, ..] => utf16(true),
+        [0xFE, 0xFF, ..] => utf16(false),
+        [0xEF, 0xBB, 0xBF, rest @ ..] => Ok(std::str::from_utf8(rest)?.to_owned()),
+        _ => Ok(std::str::from_utf8(bytes)?.to_owned()),
+    }
+}
+
+/// Fiche existante de même protocole, hôte, port et utilisateur
+/// (insensible à la casse).
+pub fn find_duplicate(db: &Database, e: &Entry) -> Option<Uuid> {
+    let key = |x: &Entry| (x.protocol, x.host.trim().to_lowercase(), x.port, x.username.trim().to_lowercase());
+    let wanted = key(e);
+    db.entries.iter().find(|x| key(x) == wanted).map(|x| x.id)
+}
+
+/// Ajoute les entrées à la base ; les mots de passe vont uniquement dans le
+/// coffre (écrit par [`Vault::set`]). La base n'est pas enregistrée ici.
+pub fn apply(
+    db: &mut Database,
+    mut vault: Option<&mut Vault>,
+    items: Vec<Imported>,
+    policy: DupPolicy,
+) -> Result<Report> {
+    let mut report = Report::default();
+    for Imported { mut entry, password, .. } in items {
+        let target = match (find_duplicate(db, &entry), policy) {
+            (Some(_), DupPolicy::Skip) => {
+                report.skipped += 1;
+                None
+            }
+            (Some(id), DupPolicy::Merge) => {
+                if let Some(existing) = db.entries.iter_mut().find(|x| x.id == id) {
+                    merge_into(existing, &entry);
+                }
+                report.merged += 1;
+                Some(id)
+            }
+            _ => {
+                entry.id = Uuid::new_v4();
+                let id = entry.id;
+                db.entries.push(entry);
+                report.added += 1;
+                Some(id)
+            }
+        };
+        let Some(password) = password.filter(|p| !p.is_empty()) else { continue };
+        match (target, vault.as_deref_mut()) {
+            (Some(id), Some(v)) if v.get(id).is_none() => {
+                v.set(id, &password)?;
+                report.passwords += 1;
+            }
+            _ => report.passwords_skipped += 1,
+        }
+    }
+    Ok(report)
+}
+
+/// Complète les champs vides de `existing` avec ceux de `new`.
+fn merge_into(existing: &mut Entry, new: &Entry) {
+    for (dst, src) in [
+        (&mut existing.host, &new.host),
+        (&mut existing.username, &new.username),
+        (&mut existing.domain, &new.domain),
+        (&mut existing.notes, &new.notes),
+        (&mut existing.folder, &new.folder),
+    ] {
+        if dst.trim().is_empty() && !src.trim().is_empty() {
+            dst.clone_from(src);
+        }
+    }
+}
+
+/// Type RDM (ou nom court) → protocole Hublot. `Ok(None)` pour un groupe,
+/// `Err(())` pour un type non géré.
+pub(crate) fn map_type(t: &str) -> std::result::Result<Option<Protocol>, ()> {
+    Ok(Some(match t.trim().to_ascii_lowercase().as_str() {
+        "rdpconfigured" | "rdp" => Protocol::Rdp,
+        "sshshell" | "putty" | "sshtunnel" | "ssh" => Protocol::Ssh,
+        "vnc" => Protocol::Vnc,
+        "webbrowser" | "web" => Protocol::Web,
+        "powershellremoteconsole" | "powershell" => Protocol::PowerShell,
+        "group" => return Ok(None),
+        _ => return Err(()),
+    }))
+}
+
+/// Export JSON Hublot/Relais : mêmes normalisations que les autres formats
+/// (nom, hôte, dossier, port 0), nouveaux identifiants.
+pub fn parse_json(text: &str) -> Result<ImportResult> {
+    let entries: Vec<Entry> = serde_json::from_str(text)?;
+    let items = entries
+        .into_iter()
+        .map(|mut entry| {
+            entry.id = Uuid::new_v4();
+            entry.name = entry.name.trim().to_string();
+            entry.host = entry.host.trim().to_string();
+            entry.username = entry.username.trim().to_string();
+            entry.domain = entry.domain.trim().to_string();
+            entry.folder = folder_path(&entry.folder);
+            if entry.port == 0 {
+                entry.port = entry.protocol.default_port();
+            }
+            entry.last_used = None;
+            Imported { entry, password: None, encrypted_password: false }
+        })
+        .collect();
+    Ok(ImportResult { items, unsupported: Vec::new() })
+}
+
+/// `A\B\C` (ou `A/B/C`) → `A/B/C`, segments rognés ; vides, `.` et `..` retirés.
+pub fn folder_path(group: &str) -> String {
+    group
+        .split(['\\', '/'])
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && *s != "." && *s != "..")
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// Sépare `hote:port` et `[v6]:port`. Une IPv6 nue n'est pas coupée.
+pub(crate) fn split_host_port(s: &str) -> (String, Option<u16>) {
+    let s = s.trim();
+    if let Some(rest) = s.strip_prefix('[') {
+        if let Some((host, after)) = rest.split_once(']') {
+            let port = after.strip_prefix(':').and_then(|p| p.parse().ok());
+            return (host.to_string(), port);
+        }
+    }
+    if let Some((host, port)) = s.rsplit_once(':') {
+        if !host.contains(':') {
+            if let Ok(p) = port.parse::<u16>() {
+                return (host.to_string(), Some(p));
+            }
+        }
+    }
+    (s.to_string(), None)
+}
+
+/// Construit l'entrée à partir des champs bruts communs aux formats XML et CSV.
+pub(crate) struct Raw {
+    pub name: String,
+    pub kind: String,
+    pub folder: String,
+    pub host: String,
+    pub port: String,
+    pub username: String,
+    pub domain: String,
+    pub notes: String,
+    pub favorite: bool,
+    pub password: Option<String>,
+    pub encrypted_password: bool,
+}
+
+impl Raw {
+    /// Ajoute l'entrée au résultat, ou la note comme non reconnue.
+    pub(crate) fn push_into(self, out: &mut ImportResult) {
+        let protocol = match map_type(&self.kind) {
+            Ok(Some(p)) => p,
+            Ok(None) => return,
+            Err(()) => {
+                out.unsupported.push(format!("{} ({})", self.name, self.kind.trim()));
+                return;
+            }
+        };
+        let mut entry = Entry::new(self.name.trim(), protocol);
+        entry.folder = folder_path(&self.folder);
+        let (host, url_port) = if protocol == Protocol::Web {
+            (self.host.trim().to_string(), None)
+        } else {
+            split_host_port(&self.host)
+        };
+        entry.host = host;
+        entry.port = self
+            .port
+            .trim()
+            .parse::<u16>()
+            .ok()
+            .filter(|p| *p != 0)
+            .or(url_port)
+            .unwrap_or(protocol.default_port());
+        entry.username = self.username.trim().to_string();
+        entry.domain = self.domain.trim().to_string();
+        entry.notes = self.notes.trim().to_string();
+        entry.favorite = self.favorite;
+        out.items.push(Imported {
+            entry,
+            password: self.password.filter(|p| !p.is_empty()),
+            encrypted_password: self.encrypted_password,
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests;

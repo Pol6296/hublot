@@ -6,6 +6,7 @@ mod capture;
 mod chrome;
 mod demo;
 mod editor;
+mod import_ui;
 mod palette;
 mod sidebar;
 mod sysmon;
