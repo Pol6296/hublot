@@ -10,6 +10,13 @@ use crate::model::Entry;
 
 pub const DB_VERSION: u32 = 1;
 
+/// Mode portable : les données vivent à côté de `relais.exe`, pour que le
+/// dossier puisse être copié tel quel (clé USB, autre poste).
+pub fn portable_dir() -> Result<PathBuf> {
+    let exe = std::env::current_exe().context("chemin de l'exécutable introuvable")?;
+    Ok(exe.parent().context("dossier de l'exécutable introuvable")?.to_path_buf())
+}
+
 /// Réglages globaux de l'application.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -51,12 +58,9 @@ impl Default for Database {
 }
 
 impl Database {
-    /// Mode portable : `data.json` à côté de `relais.exe`, pour que le dossier
-    /// puisse être copié tel quel (clé USB, autre poste).
+    /// `data.json` à côté de `relais.exe`.
     pub fn default_path() -> Result<PathBuf> {
-        let exe = std::env::current_exe().context("chemin de l'exécutable introuvable")?;
-        let dir = exe.parent().context("dossier de l'exécutable introuvable")?;
-        Ok(dir.join("data.json"))
+        Ok(portable_dir()?.join("data.json"))
     }
 
     /// Charge la base ; un fichier absent donne une base vide.

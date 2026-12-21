@@ -11,3 +11,10 @@ license = "MIT"
 lto = true
 codegen-units = 1
 strip = true
+
+# Argon2 optimisé même en debug : sinon déverrouiller le coffre prend des secondes.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
