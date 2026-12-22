@@ -32,6 +32,9 @@ pub struct LayoutFile {
     pub version: u32,
     pub status_bar: bool,
     pub dock: DockState<SavedPane>,
+    /// Dossiers dépliés dans l'arbre (absent des fichiers d'avant : tout replié).
+    #[serde(default)]
+    pub open_folders: Vec<String>,
 }
 
 /// Les rectangles d'affichage sont recalculés à chaque image ; non dessinés,
@@ -113,7 +116,7 @@ impl HublotApp {
         });
         let mut dock = dock;
         clear_rects(&mut dock);
-        LayoutFile { version: VERSION, status_bar: self.show_status_bar, dock }
+        LayoutFile { version: VERSION, status_bar: self.show_status_bar, dock, open_folders: self.open_folders.iter().cloned().collect() }
     }
 
     /// Restaure la disposition enregistrée (au démarrage, hors démo).
@@ -153,6 +156,7 @@ impl HublotApp {
         self.dock = restored;
         self.dock_synced = None;
         self.show_status_bar = file.status_bar;
+        self.open_folders = file.open_folders.iter().cloned().collect();
         self.layout_saved = to_json(&self.saved_layout());
     }
 
@@ -190,7 +194,7 @@ mod tests {
         let [_, right] = tree.split_right(NodeIndex::root(), 0.25, vec![SavedPane::Entry(a), SavedPane::Settings]);
         tree.split_below(right, 0.6, vec![SavedPane::Entry(b), SavedPane::MultiPing]);
         clear_rects(&mut dock);
-        LayoutFile { version: VERSION, status_bar: false, dock }
+        LayoutFile { version: VERSION, status_bar: false, dock, open_folders: vec!["Clients".into(), "Clients/Armateur".into()] }
     }
 
     fn tabs(d: &DockState<SavedPane>) -> Vec<SavedPane> {
@@ -206,6 +210,15 @@ mod tests {
         assert_eq!(tabs(&back.dock), tabs(&f.dock));
         assert!(!back.status_bar);
         assert_eq!(back.dock.main_surface().num_tabs(), 6);
+        assert_eq!(back.open_folders, f.open_folders);
+    }
+
+    #[test]
+    fn ancien_fichier_sans_dossiers_ouverts() {
+        let mut v: serde_json::Value = serde_json::from_str(&to_json(&sample())).unwrap();
+        v.as_object_mut().unwrap().remove("open_folders");
+        let back = from_json(&v.to_string()).expect("relu");
+        assert!(back.open_folders.is_empty(), "absent : tout replié");
     }
 
     #[test]

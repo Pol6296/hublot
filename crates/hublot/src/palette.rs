@@ -23,6 +23,8 @@ enum Cmd {
     Scanner,
     Settings,
     Theme,
+    ExpandAll,
+    CollapseAll,
     Vault,
     Tool(ExtTool),
 }
@@ -44,6 +46,8 @@ impl HublotApp {
         v.push((Cmd::Scanner, "Scanner réseau : équipements et ports ouverts d'une plage".into(), ic::SEARCH));
         v.push((Cmd::Settings, "Réglages".into(), ic::SETTINGS));
         v.push((Cmd::Theme, "Basculer thème clair / sombre".into(), ic::SUN));
+        v.push((Cmd::ExpandAll, "Tout déplier l'arbre des connexions".into(), ic::EXPAND_ALL));
+        v.push((Cmd::CollapseAll, "Tout replier l'arbre des connexions".into(), ic::COLLAPSE_ALL));
         let vault = if self.vault.is_some() {
             "Verrouiller le coffre"
         } else if self.vault_exists() {
@@ -228,6 +232,8 @@ impl HublotApp {
             Cmd::Scanner => self.open_scanner(),
             Cmd::Settings => self.open_tab(Tab::Settings),
             Cmd::Theme => self.toggle_theme(ctx),
+            Cmd::ExpandAll => self.expand_all(),
+            Cmd::CollapseAll => self.collapse_all(),
             Cmd::Vault => {
                 if self.vault.is_some() {
                     self.lock();

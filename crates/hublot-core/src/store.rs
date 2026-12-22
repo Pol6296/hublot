@@ -36,7 +36,8 @@ pub fn portable_dir() -> Result<PathBuf> {
     Ok(exe.parent().context("dossier de l'exécutable introuvable")?.to_path_buf())
 }
 
-/// Thème de l'interface.
+/// Thème de l'interface. Les valeurs ajoutées après `Dark` n'existent pas dans
+/// les anciennes bases : celles-ci se relisent sans changement.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ThemeChoice {
     /// Suit le thème clair/sombre de Windows.
@@ -44,6 +45,68 @@ pub enum ThemeChoice {
     System,
     Light,
     Dark,
+    /// Noir pur, pour les écrans OLED.
+    Oled,
+    Lagon,
+    Corail,
+    Algue,
+    NuitPolaire,
+    RetroAmbre,
+    RetroVert,
+    Contraste,
+}
+
+impl ThemeChoice {
+    pub const ALL: [ThemeChoice; 11] = [
+        ThemeChoice::System,
+        ThemeChoice::Light,
+        ThemeChoice::Dark,
+        ThemeChoice::Oled,
+        ThemeChoice::Lagon,
+        ThemeChoice::Corail,
+        ThemeChoice::Algue,
+        ThemeChoice::NuitPolaire,
+        ThemeChoice::RetroAmbre,
+        ThemeChoice::RetroVert,
+        ThemeChoice::Contraste,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ThemeChoice::System => "Comme Windows",
+            ThemeChoice::Light => "Clair",
+            ThemeChoice::Dark => "Sombre",
+            ThemeChoice::Oled => "OLED",
+            ThemeChoice::Lagon => "Lagon",
+            ThemeChoice::Corail => "Corail",
+            ThemeChoice::Algue => "Algue",
+            ThemeChoice::NuitPolaire => "Nuit polaire",
+            ThemeChoice::RetroAmbre => "Rétro ambre",
+            ThemeChoice::RetroVert => "Rétro vert",
+            ThemeChoice::Contraste => "Contraste élevé",
+        }
+    }
+
+    /// Nom court, pour la ligne de commande (`--theme oled`).
+    pub fn key(self) -> &'static str {
+        match self {
+            ThemeChoice::System => "system",
+            ThemeChoice::Light => "light",
+            ThemeChoice::Dark => "dark",
+            ThemeChoice::Oled => "oled",
+            ThemeChoice::Lagon => "lagon",
+            ThemeChoice::Corail => "corail",
+            ThemeChoice::Algue => "algue",
+            ThemeChoice::NuitPolaire => "nuit-polaire",
+            ThemeChoice::RetroAmbre => "retro-ambre",
+            ThemeChoice::RetroVert => "retro-vert",
+            ThemeChoice::Contraste => "contraste",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<ThemeChoice> {
+        ThemeChoice::ALL.into_iter().find(|t| t.key() == key)
+    }
 }
 
 /// Réglages globaux de l'application.
@@ -333,6 +396,18 @@ mod tests {
     fn settings_theme_defaults_to_system() {
         let db: Database = serde_json::from_str(r#"{"version":1,"settings":{"use_windows_terminal":true}}"#).unwrap();
         assert_eq!(db.settings.theme, ThemeChoice::System);
+    }
+
+    #[test]
+    fn themes_noms_et_relecture() {
+        for t in ThemeChoice::ALL {
+            assert_eq!(ThemeChoice::from_key(t.key()), Some(t));
+            let json = serde_json::to_string(&t).unwrap();
+            assert_eq!(serde_json::from_str::<ThemeChoice>(&json).unwrap(), t);
+        }
+        // Les valeurs des anciennes bases se relisent telles quelles.
+        assert_eq!(serde_json::from_str::<ThemeChoice>("\"Dark\"").unwrap(), ThemeChoice::Dark);
+        assert_eq!(ThemeChoice::from_key("inconnu"), None);
     }
 
     #[test]

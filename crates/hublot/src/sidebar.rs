@@ -250,6 +250,8 @@ impl HublotApp {
         let tools: Vec<(ExtTool, bool)> =
             ExtTool::ALL.iter().filter(|t| t.per_entry()).map(|t| (*t, self.tool_path(*t).is_some())).collect();
         let selected = self.selected;
+        let mut tree_toggle: Option<bool> = None;
+        let mut folder_click: Option<String> = None;
 
         egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 10)).show(ui, |ui| {
             ui.set_min_size(ui.available_size());
@@ -257,8 +259,26 @@ impl HublotApp {
             if pane == SidePane::Tree {
                 ui.horizontal(|ui| {
                     ui.label(theme::icon(ic::SEARCH, 13.0).color(p.muted));
-                    let r =
-                        ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Filtrer  (Ctrl+F)").desired_width(f32::INFINITY));
+                    let mut r = None;
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = 2.0;
+                        let small = |ui: &mut egui::Ui, glyph: &str, tip: &str| {
+                            ui.add(egui::Button::new(theme::icon(glyph, 12.0).color(p.muted)).frame(false).min_size(egui::vec2(22.0, 22.0)))
+                                .on_hover_text(tip)
+                                .clicked()
+                        };
+                        if small(ui, ic::COLLAPSE_ALL, "Tout replier") {
+                            tree_toggle = Some(false);
+                        }
+                        if small(ui, ic::EXPAND_ALL, "Tout déplier") {
+                            tree_toggle = Some(true);
+                        }
+                        ui.add_space(4.0);
+                        r = Some(ui.add(
+                            egui::TextEdit::singleline(&mut self.filter).hint_text("Filtrer  (Ctrl+F)").desired_width(ui.available_width()),
+                        ));
+                    });
+                    let Some(r) = r else { return };
                     if self.focus_filter {
                         r.request_focus();
                         self.focus_filter = false;
@@ -367,8 +387,7 @@ impl HublotApp {
                     let depth = f.matches('/').count() as f32;
                     let name = f.rsplit('/').next().unwrap_or(f);
                     let count = self.db.entries.iter().filter(|e| e.folder == *f || e.folder.starts_with(&format!("{f}/"))).count();
-                    let open_id = egui::Id::unique(("folder-open", f.as_str()));
-                    let open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(true);
+                    let open = self.open_folders.contains(f);
                     let drop_target = ui.ctx().dragged_id().is_some();
                     let meta = self.db.folder_meta(f);
                     let resp = folder_row(ui, &p, &self.icon_cache, &meta, name, count, open, depth * 14.0, false);
@@ -380,7 +399,7 @@ impl HublotApp {
                         act = Some(Act::Move(*id, f.clone()));
                     }
                     if resp.clicked() {
-                        ui.data_mut(|d| d.insert_temp(open_id, !open));
+                        folder_click = Some(f.clone());
                     }
                     resp.context_menu(|ui| {
                         ui.menu_button("Nouvelle connexion ici", |ui| {
@@ -415,6 +434,16 @@ impl HublotApp {
             });
         });
 
+        match tree_toggle {
+            Some(true) => self.expand_all(),
+            Some(false) => self.collapse_all(),
+            None => {}
+        }
+        if let Some(f) = folder_click {
+            if !self.open_folders.remove(&f) {
+                self.open_folders.insert(f);
+            }
+        }
         match act {
             None => {}
             Some(Act::Open(id)) => self.preview(id),

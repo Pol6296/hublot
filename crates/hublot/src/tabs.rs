@@ -81,6 +81,17 @@ impl HublotApp {
                 ui.label(RichText::new("Où veux-tu aller ?").size(24.0).family(theme::semibold()));
                 ui.add_space(6.0);
                 ui.label(RichText::new(format!("{} connexions dans ton carnet.", self.db.entries.len())).color(p.muted));
+                ui.add_space(theme::SPACE_L);
+                ui.horizontal(|ui| {
+                    let w = 330.0;
+                    ui.add_space(((ui.available_width() - w) / 2.0).max(0.0));
+                    if theme::icon_button(ui, ic::EXPAND_ALL, "Tout déplier l'arbre").clicked() {
+                        self.expand_all();
+                    }
+                    if theme::icon_button(ui, ic::COLLAPSE_ALL, "Tout replier l'arbre").clicked() {
+                        self.collapse_all();
+                    }
+                });
             }
             ui.add_space(28.0);
             for (keys, what) in [
@@ -307,9 +318,12 @@ impl HublotApp {
         ui.add_space(theme::SPACE_L);
         let s = &mut self.db.settings;
         ui.label(RichText::new("Apparence").strong());
-        ui.horizontal(|ui| {
-            for (c, label) in [(ThemeChoice::System, "Comme Windows"), (ThemeChoice::Light, "Clair"), (ThemeChoice::Dark, "Sombre")] {
-                if ui.selectable_value(&mut s.theme, c, label).changed() {
+        ui.add_space(theme::SPACE_M);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_M, theme::SPACE_M);
+            for c in ThemeChoice::ALL {
+                if theme_card(ui, p, c, s.theme == c).clicked() && s.theme != c {
+                    s.theme = c;
                     theme::apply(ui.ctx(), c);
                     changed = true;
                 }
@@ -406,4 +420,66 @@ pub fn fmt_when(ts: u64) -> String {
         3600..=86_399 => format!("il y a {} h", d / 3600),
         _ => format!("il y a {} j", d / 86_400),
     }
+}
+
+/// Vignette d'un thème : fond, volet latéral, carte et accent, nom dessous.
+fn theme_card(ui: &mut egui::Ui, p: &Palette, choice: ThemeChoice, selected: bool) -> egui::Response {
+    let size = egui::vec2(132.0, 92.0);
+    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+    if ui.is_rect_visible(rect) {
+        let painter = ui.painter();
+        let preview = egui::Rect::from_min_size(rect.min, egui::vec2(size.x, 64.0));
+        let (a, b) = theme::preview(choice);
+        let mini = |r: egui::Rect, t: &Palette| {
+            painter.rect_filled(r, egui::CornerRadius::ZERO, t.bg);
+            let side = egui::Rect::from_min_max(r.min, egui::pos2(r.min.x + (r.width() * 0.26).max(14.0), r.max.y));
+            painter.rect_filled(side, egui::CornerRadius::ZERO, t.sidebar);
+            for i in 0..3 {
+                let y = r.min.y + 12.0 + i as f32 * 10.0;
+                painter.line_segment([egui::pos2(side.min.x + 6.0, y), egui::pos2(side.max.x - 6.0, y)], egui::Stroke::new(2.0, t.muted));
+            }
+            let gap = if r.width() < 100.0 { 5.0 } else { 8.0 };
+            let card = egui::Rect::from_min_max(egui::pos2(side.max.x + gap, r.min.y + 10.0), egui::pos2(r.max.x - gap, r.max.y - 10.0));
+            if card.width() > 8.0 {
+                painter.rect(card, egui::CornerRadius::same(3), t.surface, egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+                painter.line_segment(
+                    [
+                        egui::pos2(card.min.x + 6.0, card.min.y + 10.0),
+                        egui::pos2((card.max.x - 14.0).max(card.min.x + 10.0), card.min.y + 10.0),
+                    ],
+                    egui::Stroke::new(2.0, t.text),
+                );
+                let pill = egui::Rect::from_min_size(
+                    egui::pos2(card.min.x + 6.0, card.max.y - 14.0),
+                    egui::vec2((card.width() - 12.0).min(28.0), 8.0),
+                );
+                painter.rect_filled(pill, egui::CornerRadius::same(4), t.accent);
+            }
+        };
+        match b {
+            None => mini(preview, &a),
+            Some(dark) => {
+                let half = preview.width() / 2.0;
+                mini(egui::Rect::from_min_size(preview.min, egui::vec2(half, preview.height())), &a);
+                mini(egui::Rect::from_min_max(egui::pos2(preview.min.x + half, preview.min.y), preview.max), &dark);
+            }
+        }
+        let frame = if selected {
+            egui::Stroke::new(2.0, p.accent)
+        } else if resp.hovered() {
+            egui::Stroke::new(1.0, p.text)
+        } else {
+            egui::Stroke::new(1.0, p.border)
+        };
+        painter.rect_stroke(preview, egui::CornerRadius::same(6), frame, egui::StrokeKind::Outside);
+        let text = if selected { p.text } else { p.muted };
+        painter.text(
+            egui::pos2(rect.min.x + 2.0, preview.max.y + 14.0),
+            egui::Align2::LEFT_CENTER,
+            choice.label(),
+            egui::FontId::proportional(13.0),
+            text,
+        );
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
