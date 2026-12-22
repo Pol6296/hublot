@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 /// Version de schéma produite par ce programme.
-pub const LATEST: u32 = 2;
+pub const LATEST: u32 = 3;
 
 /// Version d'un JSON brut (`1` si absente).
 pub fn version_of(v: &Value) -> u32 {
@@ -49,12 +49,32 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
     while v < LATEST {
         match v {
             1 => migrate_1_to_2(value),
+            2 => migrate_2_to_3(value),
             _ => bail!("aucune migration depuis le schéma {v}"),
         }
         v += 1;
         value["version"] = json!(v);
     }
     Ok(())
+}
+
+/// v3 : mode d'ouverture et fichier `.rdp` d'origine par fiche ; terminal
+/// SSH (repris de l'ancien choix Windows Terminal) et modèles de commande.
+fn migrate_2_to_3(value: &mut Value) {
+    if let Some(entries) = value.get_mut("entries").and_then(Value::as_array_mut) {
+        for e in entries.iter_mut().filter_map(Value::as_object_mut) {
+            e.entry("open_mode").or_insert_with(|| json!("External"));
+            e.entry("rdp_file").or_insert(Value::Null);
+        }
+    }
+    if let Some(obj) = value.as_object_mut() {
+        let settings = obj.entry("settings").or_insert_with(|| json!({}));
+        if let Some(s) = settings.as_object_mut() {
+            let wt = s.get("use_windows_terminal").and_then(Value::as_bool).unwrap_or(true);
+            s.entry("ssh_terminal").or_insert_with(|| json!(if wt { "WindowsTerminal" } else { "Console" }));
+            s.entry("command_templates").or_insert_with(|| json!({}));
+        }
+    }
 }
 
 /// v2 : icône par fiche, apparence des dossiers.
@@ -86,11 +106,24 @@ mod tests {
         assert_eq!(db.version, LATEST);
         assert_eq!(db.entries[0].icon, None);
         assert!(db.folders.is_empty());
-        // Copie d'origine intacte, fichier réécrit en v2.
+        // Copie d'origine intacte, fichier réécrit dans la dernière version.
         assert_eq!(fs::read_to_string(backup_path(&path, 1)).unwrap(), V1);
         let raw: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(version_of(&raw), 2);
+        assert_eq!(version_of(&raw), LATEST);
         assert!(raw["folders"].is_object());
+        assert_eq!(raw["entries"][0]["open_mode"], "External");
+    }
+
+    #[test]
+    fn v2_keeps_the_old_terminal_choice() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("data.json");
+        let v2 = r#"{"version":2,"entries":[],"folders":{},"settings":{"use_windows_terminal":false}}"#;
+        fs::write(&path, v2).unwrap();
+        let db = Database::load(&path).unwrap();
+        assert_eq!(db.settings.ssh_terminal, crate::store::SshTerminal::Console);
+        assert!(db.settings.command_templates.is_empty());
+        assert_eq!(fs::read_to_string(backup_path(&path, 2)).unwrap(), v2);
     }
 
     #[test]

@@ -6,12 +6,15 @@ use std::process::{Child, Command};
 
 use anyhow::{bail, Context, Result};
 
+use crate::external::{safe_target, ExtTool};
 use crate::model::{CredentialMode, Entry, Protocol};
 use crate::rdp_options::{RdpType, HYPERV_PORT};
-use crate::store::Settings;
+use crate::store::{Settings, SshTerminal};
+use crate::{rdpfile, wincred};
 
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+/// Délai maximal avant suppression du `.rdp` temporaire et de l'identifiant,
+/// si mstsc ne s'est pas encore fermé.
+pub const CLEANUP_AFTER: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// Une commande à lancer : programme + arguments.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -139,10 +142,10 @@ pub fn rdp_file(e: &Entry) -> String {
     lines.join("\r\n") + "\r\n"
 }
 
-fn terminal(title: &str, cmd: &[&str], settings: &Settings) -> Plan {
+fn terminal(title: &str, cmd: &[&str], use_wt: bool) -> Plan {
     let title = safe_title(title);
     let title = title.as_str();
-    if settings.use_windows_terminal && which("wt.exe").is_some() {
+    if use_wt && which("wt.exe").is_some() {
         let mut args = vec!["new-tab", "--title", title];
         args.extend_from_slice(cmd);
         Plan::new("wt.exe", &args)
@@ -154,23 +157,61 @@ fn terminal(title: &str, cmd: &[&str], settings: &Settings) -> Plan {
     }
 }
 
+/// Une valeur de fiche peut-elle entrer dans un argument de modèle ?
+/// Pas d'option déguisée (`-` en tête), pas de caractère de contrôle ni de
+/// métacaractère de `cmd.exe`, au cas où le modèle l'appellerait.
+fn template_value_ok(v: &str) -> bool {
+    !v.starts_with('-') && !v.chars().any(|c| c.is_control() || "&|<>^\"".contains(c))
+}
+
+/// Commande issue d'un modèle `programme arg {host} {port} {user}` :
+/// découpée en arguments, sans shell, variables remplacées argument par argument.
+pub fn template_plan(template: &str, e: &Entry) -> Result<Plan> {
+    let host = if e.protocol == Protocol::Web { web_url(e) } else { e.host.trim().to_string() };
+    let user = e.username.trim().to_string();
+    if !template_value_ok(&host) || !template_value_ok(&user) {
+        bail!("hôte ou utilisateur refusé pour un modèle de commande (caractère spécial ou « - » en tête)");
+    }
+    let mut parts = split_args(template).into_iter();
+    let Some(program) = parts.next() else { bail!("modèle de commande vide") };
+    if program.contains('{') {
+        bail!("le programme du modèle ne peut pas être une variable");
+    }
+    let args = parts.map(|a| a.replace("{host}", &host).replace("{port}", &e.port.to_string()).replace("{user}", &user)).collect();
+    Ok(Plan { program, args })
+}
+
 /// Commande à lancer pour tout protocole autre que RDP (qui passe par un fichier).
 pub fn plan(e: &Entry, settings: &Settings) -> Result<Plan> {
     if e.host.trim().is_empty() {
         bail!("aucun hôte renseigné");
     }
+    if e.protocol != Protocol::Ssh {
+        if let Some(t) = settings.command_templates.get(&e.protocol).filter(|t| !t.trim().is_empty()) {
+            return template_plan(t, e);
+        }
+    }
     let port = e.port.to_string();
     Ok(match e.protocol {
         Protocol::Ssh => {
             let target = if e.username.is_empty() { e.host.clone() } else { format!("{}@{}", e.username, e.host) };
-            terminal(e.title(), &["ssh", "-p", &port, &target], settings)
+            match settings.ssh_terminal {
+                SshTerminal::PuTTY => {
+                    if !safe_target(e) {
+                        bail!("hôte ou utilisateur refusé pour PuTTY (caractère spécial ou « - » en tête)");
+                    }
+                    let exe = ExtTool::Putty.detect(settings).context("PuTTY introuvable : indique son chemin dans les Réglages")?;
+                    ExtTool::Putty.plan(e, &exe)
+                }
+                t => terminal(e.title(), &["ssh", "-p", &port, &target], t == SshTerminal::WindowsTerminal),
+            }
         }
         Protocol::PowerShell => {
             let mut cmd = format!("Enter-PSSession -ComputerName {} -Port {}", e.host, e.port);
             if !e.username.is_empty() {
                 cmd.push_str(&format!(" -Credential '{}'", e.full_username()));
             }
-            terminal(e.title(), &["powershell.exe", "-NoExit", "-Command", &cmd], settings)
+            terminal(e.title(), &["powershell.exe", "-NoExit", "-Command", &cmd], settings.use_windows_terminal)
         }
         Protocol::Web => Plan::new("rundll32.exe", &["url.dll,FileProtocolHandler", &web_url(e)]),
         Protocol::Vnc => {
@@ -195,9 +236,12 @@ pub fn web_url(e: &Entry) -> String {
     }
 }
 
-/// Ouvre la connexion. Le mot de passe RDP est confié à Windows (cmdkey,
-/// cible `TERMSRV/<hôte>`) pour que mstsc se connecte sans le redemander,
-/// sauf si la fiche demande les identifiants à chaque fois.
+/// Ouvre la connexion. Le mot de passe RDP est confié au Gestionnaire
+/// d'identification Windows (`CredWriteW`, cible `TERMSRV/<hôte>`, session
+/// seulement) pour que mstsc se connecte sans le redemander, sauf si la fiche
+/// demande les identifiants à chaque fois. Le `.rdp` temporaire et
+/// l'identifiant sont retirés à la fermeture de mstsc, au plus tard après
+/// [`CLEANUP_AFTER`].
 /// Renvoie le processus mstsc (pour l'agitateur de souris), `None` sinon.
 pub fn launch(e: &Entry, settings: &Settings, password: Option<&str>) -> Result<Option<Child>> {
     if e.protocol != Protocol::Rdp {
@@ -209,30 +253,40 @@ pub fn launch(e: &Entry, settings: &Settings, password: Option<&str>) -> Result<
     }
     // Validé avant d'ouvrir mstsc : une erreur de chemin ne laisse rien à moitié lancé.
     let post = post_launch_plan(e)?;
+    let bytes = rdpfile::file_bytes(e)?;
     let stored = e.credentials == CredentialMode::Stored;
-    if let (Some(pw), false, true) = (password, e.username.is_empty(), stored) {
-        let mut cmd = Command::new("cmdkey.exe");
-        cmd.args([format!("/generic:TERMSRV/{}", e.host), format!("/user:{}", e.full_username()), format!("/pass:{pw}")]);
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(CREATE_NO_WINDOW);
+    let cred = match (password, e.username.is_empty(), stored) {
+        (Some(pw), false, true) => Some(wincred::write(&e.host, &e.full_username(), pw)?),
+        _ => {
+            if !stored {
+                // Ancien identifiant enregistré : sinon mstsc l'utiliserait sans rien demander.
+                wincred::delete(&e.host);
+            }
+            None
         }
-        cmd.status().context("cmdkey a échoué")?;
-    } else if !stored {
-        // Ancien identifiant enregistré : sinon mstsc l'utiliserait sans rien demander.
-        let mut cmd = Command::new("cmdkey.exe");
-        cmd.arg(format!("/delete:TERMSRV/{}", e.host));
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(CREATE_NO_WINDOW);
+    };
+    let path = std::env::temp_dir().join(format!("hublot-{}.rdp", uuid::Uuid::new_v4()));
+    let spawned = std::fs::write(&path, &bytes)
+        .context("impossible d'écrire le fichier .rdp temporaire")
+        .and_then(|_| Command::new("mstsc.exe").args(mstsc_flags(e)).arg(&path).spawn().context("impossible de lancer mstsc"));
+    let child = match spawned {
+        Ok(child) => child,
+        Err(err) => {
+            let _ = std::fs::remove_file(&path);
+            if let Some(prev) = cred {
+                wincred::restore(prev);
+            }
+            return Err(err);
         }
-        let _ = cmd.status();
-    }
-    let path = std::env::temp_dir().join(format!("hublot-{}.rdp", e.id));
-    std::fs::write(&path, rdp_file(e))?;
-    let child = Command::new("mstsc.exe").args(mstsc_flags(e)).arg(&path).spawn().context("impossible de lancer mstsc")?;
+    };
+    let pid = child.id();
+    std::thread::spawn(move || {
+        wait_pid(pid, CLEANUP_AFTER);
+        let _ = std::fs::remove_file(&path);
+        if let Some(prev) = cred {
+            wincred::restore(prev);
+        }
+    });
     if let Some(post) = post {
         let delay = std::time::Duration::from_millis(u64::from(e.rdp.post_delay_ms));
         std::thread::spawn(move || {
@@ -241,6 +295,33 @@ pub fn launch(e: &Entry, settings: &Settings, password: Option<&str>) -> Result<
         });
     }
     Ok(Some(child))
+}
+
+/// Attend la fin du processus `pid`, au plus `timeout`.
+#[cfg(windows)]
+fn wait_pid(pid: u32, timeout: std::time::Duration) {
+    use std::ffi::c_void;
+    const SYNCHRONIZE: u32 = 0x0010_0000;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
+        fn WaitForSingleObject(handle: *mut c_void, ms: u32) -> u32;
+        fn CloseHandle(handle: *mut c_void) -> i32;
+    }
+    // SAFETY : la poignée est fermée après l'attente.
+    unsafe {
+        let h = OpenProcess(SYNCHRONIZE, 0, pid);
+        if h.is_null() {
+            return;
+        }
+        WaitForSingleObject(h, timeout.as_millis().min(u128::from(u32::MAX)) as u32);
+        CloseHandle(h);
+    }
+}
+
+#[cfg(not(windows))]
+fn wait_pid(_: u32, timeout: std::time::Duration) {
+    std::thread::sleep(timeout);
 }
 
 /// Cherche un exécutable dans le PATH.
@@ -253,7 +334,7 @@ mod tests {
     use super::*;
 
     fn no_wt() -> Settings {
-        Settings { use_windows_terminal: false, ..Settings::default() }
+        Settings { use_windows_terminal: false, ssh_terminal: SshTerminal::Console, ..Settings::default() }
     }
 
     #[test]
@@ -305,6 +386,61 @@ mod tests {
         let p = plan(&e, &no_wt()).unwrap();
         assert_eq!(p.program, "cmd.exe");
         assert_eq!(p.args, ["/C", "start", "web01", "ssh", "-p", "2222", "root@web01"]);
+    }
+
+    #[test]
+    fn template_replaces_variables_per_argument() {
+        let mut e = Entry::new("pc", Protocol::Vnc);
+        e.host = "pc 01.lan".into();
+        e.port = 5901;
+        e.username = "jean".into();
+        let mut s = no_wt();
+        s.command_templates.insert(Protocol::Vnc, r#""C:\Program Files\vnc.exe" -host={host} {port} --user "{user}""#.into());
+        let p = plan(&e, &s).unwrap();
+        assert_eq!(p.program, r"C:\Program Files\vnc.exe");
+        assert_eq!(p.args, ["-host=pc 01.lan", "5901", "--user", "jean"]);
+    }
+
+    #[test]
+    fn template_refuses_dangerous_values() {
+        let mut e = Entry::new("pc", Protocol::Vnc);
+        e.host = "-oProxyCommand=calc".into();
+        assert!(template_plan("vnc.exe {host}", &e).is_err());
+        e.host = "pc & calc".into();
+        assert!(template_plan("cmd /c start {host}", &e).is_err());
+        e.host = "pc".into();
+        assert!(template_plan("{host} x", &e).is_err());
+        assert!(template_plan("   ", &e).is_err());
+    }
+
+    #[test]
+    fn web_template_gets_the_url() {
+        let mut e = Entry::new("fw", Protocol::Web);
+        e.host = "fw.local".into();
+        e.port = 8443;
+        let mut s = no_wt();
+        s.command_templates.insert(Protocol::Web, "firefox.exe -new-tab {host}".into());
+        assert_eq!(plan(&e, &s).unwrap().args, ["-new-tab", "https://fw.local:8443"]);
+    }
+
+    #[test]
+    fn ssh_terminal_choices() {
+        let mut e = Entry::new("web01", Protocol::Ssh);
+        e.host = "web01".into();
+        let s = no_wt();
+        assert_eq!(plan(&e, &s).unwrap().program, "cmd.exe");
+        // Un modèle ne s'applique pas à SSH, qui a son propre réglage.
+        let mut s2 = no_wt();
+        s2.command_templates.insert(Protocol::Ssh, "evil.exe".into());
+        assert_eq!(plan(&e, &s2).unwrap().program, "cmd.exe");
+        let mut putty = no_wt();
+        putty.ssh_terminal = SshTerminal::PuTTY;
+        putty.tool_paths.insert("putty".into(), std::env::current_exe().unwrap().to_string_lossy().into_owned());
+        let p = plan(&e, &putty).unwrap();
+        assert!(p.args.contains(&"-ssh".to_string()));
+        assert!(!p.args.iter().any(|a| a.contains("-pw")), "jamais de mot de passe en argument");
+        e.host = "-oProxyCommand=calc".into();
+        assert!(plan(&e, &putty).is_err());
     }
 
     #[test]

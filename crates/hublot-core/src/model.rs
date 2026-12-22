@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 /// Type de connexion géré par Hublot.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Protocol {
     Rdp,
     Ssh,
@@ -40,10 +40,10 @@ pub use crate::rdp_options::RdpOptions;
 /// Source des identifiants à l'ouverture.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CredentialMode {
-    /// Mot de passe du coffre (cmdkey).
+    /// Mot de passe du coffre (confié au Gestionnaire d'identification Windows).
     #[default]
     Stored,
-    /// Toujours demander le mot de passe : pas de cmdkey, mstsc le demande.
+    /// Toujours demander le mot de passe : rien n'est confié à Windows, mstsc le demande.
     AskEachTime,
     /// Aucun identifiant fourni par Hublot.
     None,
@@ -122,7 +122,27 @@ pub fn tree_cmp(a: &Entry, b: &Entry) -> std::cmp::Ordering {
     b.priority.cmp(&a.priority).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
 }
 
-/// Une entrée du carnet de connexions.
+/// Où s'ouvre une connexion.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum OpenMode {
+    /// Dans un onglet de Hublot (sessions intégrées : phase 4).
+    Integrated,
+    /// Dans le client de Windows (mstsc, terminal, navigateur…).
+    #[default]
+    External,
+}
+
+impl OpenMode {
+    pub const ALL: [OpenMode; 2] = [OpenMode::Integrated, OpenMode::External];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            OpenMode::Integrated => "Intégrée",
+            OpenMode::External => "Externe",
+        }
+    }
+}
+
 /// Icône d'une fiche ou d'un dossier : glyphe du jeu intégré (clé) ou image
 /// importée (nom de fichier dans `icons/` à côté de l'exe).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -131,6 +151,7 @@ pub enum EntryIcon {
     Custom(String),
 }
 
+/// Une entrée du carnet de connexions.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
     pub id: Uuid,
@@ -179,6 +200,12 @@ pub struct Entry {
     /// Icône ; `None` = icône du protocole.
     #[serde(default)]
     pub icon: Option<EntryIcon>,
+    /// Ouverture dans Hublot ou dans le client externe.
+    #[serde(default)]
+    pub open_mode: OpenMode,
+    /// Fichier `.rdp` d'origine, pour une fiche importée d'un `.rdp`.
+    #[serde(default)]
+    pub rdp_file: Option<crate::rdpfile::RdpFileData>,
 }
 
 impl Entry {
@@ -206,6 +233,8 @@ impl Entry {
             priority: 0,
             tab_title: String::new(),
             icon: None,
+            open_mode: OpenMode::default(),
+            rdp_file: None,
         }
     }
 

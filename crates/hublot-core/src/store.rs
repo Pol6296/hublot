@@ -6,7 +6,7 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::model::{Entry, EntryIcon};
+use crate::model::{Entry, EntryIcon, Protocol};
 
 pub const DB_VERSION: u32 = crate::migrate::LATEST;
 
@@ -59,6 +59,33 @@ pub struct Settings {
     pub tool_paths: BTreeMap<String, String>,
     /// Dernier résultat du benchmark (Réglages › Performances).
     pub last_bench: Option<crate::bench::BenchReport>,
+    /// Terminal utilisé pour ouvrir SSH en externe.
+    pub ssh_terminal: SshTerminal,
+    /// Commande externe par protocole (VNC, Web, PowerShell), avec `{host}`,
+    /// `{port}` et `{user}`. Vide = comportement intégré à Hublot.
+    pub command_templates: BTreeMap<Protocol, String>,
+}
+
+/// Terminal de l'ouverture SSH externe.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SshTerminal {
+    #[default]
+    WindowsTerminal,
+    /// `ssh.exe` dans une console classique.
+    Console,
+    PuTTY,
+}
+
+impl SshTerminal {
+    pub const ALL: [SshTerminal; 3] = [SshTerminal::WindowsTerminal, SshTerminal::Console, SshTerminal::PuTTY];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            SshTerminal::WindowsTerminal => "Windows Terminal",
+            SshTerminal::Console => "ssh.exe (console)",
+            SshTerminal::PuTTY => "PuTTY",
+        }
+    }
 }
 
 impl Default for Settings {
@@ -69,6 +96,8 @@ impl Default for Settings {
             theme: ThemeChoice::System,
             tool_paths: BTreeMap::new(),
             last_bench: None,
+            ssh_terminal: SshTerminal::default(),
+            command_templates: BTreeMap::new(),
         }
     }
 }
