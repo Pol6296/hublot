@@ -57,7 +57,8 @@ pub struct ViewState {
     filter: String,
     /// Écrans branchés, relus à l'ouverture de la section.
     screens: Option<Vec<tv::Screen>>,
-    chosen: usize,
+    /// Écran choisi, par sa position.
+    rect: Option<[i32; 4]>,
     /// Recherche dans le menu d'ajout à la playlist.
     pick: String,
     /// Durée modifiée, à enregistrer une fois la saisie finie.
@@ -67,16 +68,27 @@ pub struct ViewState {
 impl ViewState {
     fn screens(&mut self) {
         if self.screens.is_none() {
-            let list = tv::screens();
-            // Un autre écran que le principal (origine 0, 0), s'il existe : celui-là sert à travailler.
-            self.chosen = list.iter().position(|s| s.rect[..2] != [0, 0]).unwrap_or(0);
-            self.screens = Some(list);
+            self.found(tv::screens());
         }
     }
 
+    /// Écrans relus : celui déjà choisi le reste. Sinon un autre que le principal
+    /// (origine 0, 0), s'il existe : celui-là sert à travailler.
+    fn found(&mut self, list: Vec<tv::Screen>) {
+        if self.rect.is_none_or(|r| list.iter().all(|s| s.rect != r)) {
+            self.rect = list.iter().find(|s| s.rect[..2] != [0, 0]).or(list.first()).map(|s| s.rect);
+        }
+        self.screens = Some(list);
+    }
+
+    /// Écran choisi, s'il est toujours branché.
     pub fn screen(&mut self) -> Option<[i32; 4]> {
         self.screens();
-        self.screens.as_ref()?.get(self.chosen).map(|s| s.rect)
+        let rect = self.rect?;
+        let list = tv::screens();
+        let there = list.iter().any(|s| s.rect == rect);
+        self.found(list);
+        there.then_some(rect)
     }
 }
 
@@ -473,13 +485,13 @@ impl HublotApp {
             let screens = view.screens.clone().unwrap_or_default();
             ui.horizontal_wrapped(|ui| {
                 let l = ui.label("Afficher sur");
-                let shown = screens.get(view.chosen).map_or("Aucun écran", |s| s.label.as_str());
+                let shown = screens.iter().find(|s| Some(s.rect) == view.rect).map_or("Aucun écran", |s| s.label.as_str());
                 egui::ComboBox::from_id_salt("tv-screen")
                     .selected_text(shown)
                     .width(280.0)
                     .show_ui(ui, |ui| {
-                        for (i, s) in screens.iter().enumerate() {
-                            ui.selectable_value(&mut view.chosen, i, &s.label);
+                        for s in &screens {
+                            ui.selectable_value(&mut view.rect, Some(s.rect), &s.label);
                         }
                     })
                     .response
@@ -682,4 +694,29 @@ impl HublotApp {
 fn problem_text(r: &Row, now: i64) -> String {
     let ack = if r.acknowledged { ", acquitté" } else { "" };
     format!("{}\n{} · {}\n{} depuis {}{ack}", r.name, r.host, r.client, severity_label(r.severity), duration(now - r.since))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ecran_choisi_garde_tant_qu_il_est_branche() {
+        let screen = |x: i32| tv::Screen { label: format!("écran {x}"), rect: [x, 0, 1920, 1080] };
+        let mut v = ViewState::default();
+        v.found(vec![screen(0), screen(1920)]);
+        assert_eq!(v.rect, Some([1920, 0, 1920, 1080]), "pas celui où l'on travaille");
+        v.rect = Some(screen(0).rect);
+        v.found(vec![screen(-1920), screen(0), screen(1920)]);
+        assert_eq!(v.rect, Some(screen(0).rect), "choix gardé");
+        v.rect = Some(screen(1920).rect);
+        v.found(vec![screen(0)]);
+        assert_eq!(v.rect, Some(screen(0).rect), "écran débranché");
+        v.found(vec![]);
+        assert_eq!(v.rect, None);
+        // Débranché au moment de lancer : la TV ne s'ouvre pas hors de tout écran.
+        v.rect = Some([99_999, 99_999, 1, 1]);
+        v.screens = Some(vec![]);
+        assert_eq!(v.screen(), None);
+    }
 }

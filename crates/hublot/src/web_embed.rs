@@ -55,6 +55,8 @@ pub struct WebHost {
     /// Le coffre ou l'élément Bitwarden lié peut remplir cette page (bouton actif).
     pub can_fill: bool,
     loaded: bool,
+    /// Dashboard Grafana : aucune permission, surtout pas de lire un mot de passe copié.
+    pub restricted: bool,
 }
 
 impl WebHost {
@@ -72,6 +74,7 @@ impl WebHost {
             shown_frame: 0,
             can_fill: false,
             loaded: false,
+            restricted: false,
         }
     }
 
@@ -105,10 +108,14 @@ impl WebHost {
         let tx2 = self.tx.clone();
         let tx3 = self.tx.clone();
         let (r1, r2) = (repaint.clone(), repaint.clone());
-        WebViewBuilder::new_with_web_context(ctx)
+        let mut builder = WebViewBuilder::new_with_web_context(ctx);
+        if self.restricted {
+            builder = builder.with_permission_handler(|_| wry::PermissionResponse::Deny);
+        }
+        builder
             .with_url(&self.start)
             .with_bounds(bounds)
-            .with_clipboard(true)
+            .with_clipboard(!self.restricted)
             .with_on_page_load_handler(move |ev, url| {
                 if matches!(ev, PageLoadEvent::Finished) {
                     let _ = tx.send(Event::Loaded(url));

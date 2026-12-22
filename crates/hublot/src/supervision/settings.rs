@@ -14,6 +14,8 @@ use crate::theme::{self, ic, Palette};
 
 const CLEAR_TOKEN: &str = "Le jeton circule en clair : utilise https:// dès que possible.";
 const BAD_CERT: &str = "N'accepte que si tu connais ce serveur : une machine qui se fait passer pour lui pourrait lire le jeton.";
+const GRAFANA_CERT: &str =
+    "Ce choix vaut pour la liste des dashboards. Leurs pages, dans un onglet ou sur la TV, demandent un certificat reconnu par Windows.";
 
 #[derive(Default)]
 pub struct SettingsState {
@@ -292,6 +294,9 @@ impl HublotApp {
             }
             changed |= ui.checkbox(&mut f.accept, "Accepter un certificat non reconnu").changed();
             note(ui, p, ic::WARNING, p.warn, BAD_CERT);
+            if f.kind == ServerKind::Grafana {
+                note(ui, p, ic::INFO, p.muted, GRAFANA_CERT);
+            }
             ui.add_space(theme::SPACE_ML);
             if changed {
                 // L'essai portait sur l'ancienne saisie.

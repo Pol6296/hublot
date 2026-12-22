@@ -39,6 +39,7 @@ Hublot. Un compte Viewer suffit. N'active pas l'accès anonyme.
 
 Certificat non reconnu : la connexion est refusée. Tu peux l'accepter pour ce serveur, mais une machine qui se ferait passer pour
 lui pourrait alors lire le jeton.
+Pour Grafana, ce choix vaut seulement pour la liste : l'affichage d'un dashboard demande un certificat reconnu par Windows.
 
 ### Lire les pastilles
 | Forme | Sens |

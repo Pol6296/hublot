@@ -1672,6 +1672,8 @@ mod tests {
         app.open_dashboard(url, "Réseau du siège");
         app.open_tab(Tab::Tools);
         app.open_dashboard(url, "Réseau du siège");
+        let Some(Tab::Session(page)) = app.tabs.get(app.active) else { panic!("onglet") };
+        assert!(matches!(&page.kind, crate::session::SessionKind::Web(w) if w.restricted), "presse-papiers interdit au dashboard");
         assert_eq!((app.tabs.len(), app.active), (2, 0));
         assert_eq!(crate::tabs::tab_title(&app, &app.tabs[0]).1, "Réseau du siège");
         let id = app.tabs[0].entry_id().unwrap();

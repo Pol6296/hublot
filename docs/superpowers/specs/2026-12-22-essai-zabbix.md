@@ -27,6 +27,9 @@ sur une TV. L'essai doit pouvoir être jugé en 15 minutes puis effacé.
 | Certificat refusé | Refusé par défaut. Accepté serveur par serveur : le jeton peut alors être lu par une machine qui se fait passer pour le serveur, l'écran le dit. | |
 | Redirections | Refusées : le jeton ne part jamais vers une autre adresse. | |
 | Grafana | Le jeton ne sert qu'à lister les dashboards. L'affichage utilise la connexion faite dans la page, gardée dans `webview/`. | |
+| Permissions des dashboards | Toutes refusées, dans l'onglet comme sur la TV : une page Grafana compromise ne peut pas lire un mot de passe copié. | |
+| Connexion Windows (NTLM) | WebView2 garde le réglage de Windows, comme pour les fiches web : un serveur de la zone intranet peut la demander. Non essayé. | La couper changerait aussi les fiches web. |
+| Certificat d'un Grafana | L'accepter vaut pour la liste des dashboards ; leurs pages demandent un certificat reconnu par Windows. | WebView2 a son propre contrôle. |
 | Kiosque | `?kiosk&refresh=1m`. La documentation lue ne décrit pas ce paramètre : à confirmer sur un vrai Grafana. | |
 | TV | Fenêtre Windows à part, dans son propre fil, avec WebView2 : elle continue si Hublot est réduit. La page « Problèmes » murale est une page HTML locale, sans script ni réseau. | |
 | Écran de la TV | Choisi à chaque lancement ; la playlist est gardée. | |

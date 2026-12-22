@@ -49,7 +49,7 @@ fn failure(e: &Error) -> Failure {
         | ERROR_WINHTTP_SECURE_CERT_WRONG_USAGE
         | ERROR_WINHTTP_SECURE_CERT_REVOKED
         | ERROR_WINHTTP_CLIENT_AUTH_CERT_NEEDED => Failure::Certificate,
-        ERROR_WINHTTP_INVALID_SERVER_RESPONSE => Failure::Unreadable,
+        // Dont ERROR_WINHTTP_INVALID_SERVER_RESPONSE : connexion coupée avant toute réponse.
         _ => Failure::Unreachable,
     }
 }

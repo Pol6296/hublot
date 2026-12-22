@@ -613,7 +613,9 @@ impl HublotApp {
         match self.entry_tab(id) {
             Some(i) => self.active = i,
             None => {
-                let kind = SessionKind::Web(Box::new(crate::web_embed::WebHost::new(url.into())));
+                let mut page = crate::web_embed::WebHost::new(url.into());
+                page.restricted = true;
+                let kind = SessionKind::Web(Box::new(page));
                 self.open_tab(Tab::Session(Box::new(Session { entry_id: id, kind })));
             }
         }
@@ -631,7 +633,7 @@ impl HublotApp {
         }
         match self.supervision.view.screen() {
             Some(rect) => self.start_tv(rect, None, None),
-            None => self.toasts.error("Aucun écran trouvé"),
+            None => self.toasts.error("Cet écran n'est plus branché : choisis-en un autre"),
         }
     }
 
@@ -915,5 +917,103 @@ pub mod tests {
         assert!(!s.settled(true) && s.settled(false), "coffre verrouillé : rien à attendre");
         s.fail(z, Failure::Timeout);
         assert!(s.settled(true));
+    }
+
+    /// Les cas imposés, par le vrai envoi HTTP. Lancer d'abord :
+    /// `python tools/faux-serveurs/faux.py --zabbix 28080 --grafana 23000 --tls 28443`
+    #[test]
+    #[ignore = "demande les faux serveurs"]
+    fn scenarios_contre_les_faux_serveurs() {
+        use hublot_core::supervision::{Request, Verb};
+        const SECRETS: [&str; 2] = ["jeton-fictif-zabbix", "jeton-fictif-grafana"];
+        let http = crate::supervision::http::WinHttp;
+        let get = |path: &str| {
+            let url = format!("http://127.0.0.1:28080{path}");
+            let r = http.send(&Request { verb: Verb::Get, url, token: None, body: vec![], accept_invalid_cert: false }).unwrap();
+            String::from_utf8(r.body).unwrap()
+        };
+        let mut z = server("zbx", "");
+        z.url = "http://127.0.0.1:28080".into();
+        let g = Server { kind: ServerKind::Grafana, url: "http://127.0.0.1:23000".into(), ..server("graf", "") };
+        let (zid, gid) = (z.id, g.id);
+        let mut db = Database::default();
+        for (name, host) in [("AD", "192.0.2.10"), ("Wi-Fi", "192.0.2.41"), ("Hyperviseur", "192.0.2.40"), ("Hors", "192.0.2.99")] {
+            db.upsert(entry(name, "", host, Protocol::Rdp));
+        }
+        let id = |n: &str| db.entries.iter().find(|e| e.name == n).unwrap().id;
+        let (ad, wifi, hv, out) = (id("AD"), id("Wi-Fi"), id("Hyperviseur"), id("Hors"));
+        let dir = tempfile::tempdir().unwrap();
+        let mut v = Vault::create(&dir.path().join("vault.bin"), "maitre-fictif").unwrap();
+        v.set(zid, SECRETS[0]).unwrap();
+        v.set(gid, SECRETS[1]).unwrap();
+        let mut sup = Supervision { config: Config { servers: vec![z, g], ..Config::default() }, ..Supervision::default() };
+        let mut messages = String::new();
+        let mut poll = |sup: &mut Supervision, scenario: &str| {
+            get(&format!("/_scenario/{scenario}"));
+            sup.refresh_now();
+            for j in sup.jobs(Some(&v), Instant::now()) {
+                let result = read(&http, &j.server, &j.token);
+                sup.apply(Done { server: j.server.id, generation: j.generation, at: now(), result });
+            }
+            sup.refresh(&db, true, now());
+            let failure = sup.polls[&zid].failure.clone();
+            messages += &format!("{failure:?} {:?} {:?}\n", sup.states, sup.polls[&gid].failure);
+            eprintln!("{scenario} : {} ; {} problèmes", failure.as_deref().unwrap_or("à jour"), sup.board.rows.len());
+            failure
+        };
+        // Réponse normale.
+        assert_eq!(poll(&mut sup, "normal"), None);
+        assert_eq!((sup.board.rows.len(), sup.polls[&gid].dashboards.len()), (10, 5));
+        assert_eq!((sup.states[&ad].health, sup.states[&wifi].health), (Health::Problem(5), Health::Ok));
+        assert_eq!(sup.states[&hv].health, Health::Maintenance);
+        assert!(!sup.states.contains_key(&out));
+        // Liste vide, puis 500 problèmes.
+        assert_eq!(poll(&mut sup, "vide"), None);
+        assert_eq!((sup.board.rows.len(), sup.states[&ad].health), (0, Health::Ok));
+        assert_eq!(poll(&mut sup, "gros"), None);
+        assert_eq!((sup.board.rows.len(), sup.polls[&gid].dashboards.len()), (500, 500));
+        // Chaque panne arrive après un état vert : rien ne doit le rester.
+        for (scenario, message) in [
+            ("refuse", "jeton refusé"),
+            ("invalide", "réponse illisible : vérifie l'URL"),
+            ("version", "Zabbix 7.2.1 n'est pas pris en charge : cet essai demande Zabbix 7.0"),
+            ("coupe", "serveur injoignable"),
+            ("lent", "le serveur ne répond pas à temps"),
+        ] {
+            assert_eq!(poll(&mut sup, "vide"), None);
+            assert_eq!(sup.states[&wifi].health, Health::Ok);
+            assert_eq!(poll(&mut sup, scenario).as_deref(), Some(message));
+            assert!(sup.states.values().all(|s| s.health == Health::Unknown), "{scenario} : {:?}", sup.states);
+            assert!(!sup.board.servers[0].known(now()));
+        }
+        // Retour du réseau.
+        assert_eq!(poll(&mut sup, "normal"), None);
+        assert_eq!((sup.states[&ad].health, sup.states[&wifi].health), (Health::Problem(5), Health::Ok));
+        // Deux hôtes avec la même IP : à choisir, puis choisi.
+        assert_eq!(poll(&mut sup, "memeip"), None);
+        assert_eq!((sup.states[&ad].health, sup.states[&ad].choices.len()), (Health::Choose, 2));
+        sup.config.links.push(Link { entry: ad, server: zid, hostid: "10104".into() });
+        sup.dirty = true;
+        sup.refresh(&db, true, now());
+        assert_eq!(sup.states[&ad].health, Health::Problem(2));
+        // Coffre verrouillé : inconnu, et plus aucun relevé.
+        sup.refresh(&db, false, now());
+        assert!(sup.states.values().all(|s| s.health == Health::Unknown && s.reason == LOCKED));
+        sup.refresh_now();
+        assert!(sup.jobs(None, Instant::now()).is_empty());
+        // Certificat auto-signé : refusé, puis accepté pour ce serveur.
+        sup.config.servers[0].url = "https://127.0.0.1:28443".into();
+        assert_eq!(poll(&mut sup, "normal").as_deref(), Some("certificat non reconnu : connexion refusée"));
+        sup.config.servers[0].accept_invalid_cert = true;
+        assert_eq!(poll(&mut sup, "normal"), None);
+        // Lecture seule, et aucun jeton hors du coffre.
+        let journal: Vec<serde_json::Value> = serde_json::from_str(&get("/_journal")).unwrap();
+        let allowed = ["apiinfo.version", "host.get", "problem.get", "trigger.get", "GET /api/search"];
+        assert!(journal.len() > 40 && journal.iter().all(|r| allowed.contains(&r["methode"].as_str().unwrap()) && r["refusee"] == false));
+        let path = dir.path().join("supervision.json");
+        sup.config.save(&path).unwrap();
+        messages += &std::fs::read_to_string(&path).unwrap();
+        messages += &String::from_utf8_lossy(&std::fs::read(dir.path().join("vault.bin")).unwrap());
+        assert!(SECRETS.iter().all(|s| !messages.contains(s)));
     }
 }
