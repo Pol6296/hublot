@@ -74,7 +74,8 @@ mod tests {
     use super::*;
     use crate::store::Database;
 
-    const V1: &str = r#"{"version":1,"entries":[{"id":"6f9619ff-8b86-4d01-b42d-00cf4fc964ff","name":"srv","protocol":"Rdp","host":"h","port":3389}]}"#;
+    const V1: &str =
+        r#"{"version":1,"entries":[{"id":"6f9619ff-8b86-4d01-b42d-00cf4fc964ff","name":"srv","protocol":"Rdp","host":"h","port":3389}]}"#;
 
     #[test]
     fn v1_file_is_backed_up_then_migrated() {

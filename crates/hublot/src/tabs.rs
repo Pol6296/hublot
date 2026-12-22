@@ -4,6 +4,7 @@ use hublot_core::{CredentialMode, EntryStatus, ExtTool, ThemeChoice};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
+use crate::icon_ui;
 use crate::theme::{self, ic, Palette};
 
 fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
@@ -107,13 +108,19 @@ impl HublotApp {
                             painter.rect_filled(rect, CornerRadius { nw: 7, ne: 7, sw: 0, se: 0 }, p.raised);
                         }
                         let icons = egui::FontFamily::Name("icons".into());
-                        painter.text(
-                            egui::pos2(rect.left() + 12.0, rect.center().y),
-                            Align2::LEFT_CENTER,
-                            glyph,
-                            FontId::new(12.0, icons.clone()),
-                            if active { p.accent } else { p.muted },
-                        );
+                        let tab_pos = egui::pos2(rect.left() + 12.0, rect.center().y);
+                        let tab_tint = if active { p.accent } else { p.muted };
+                        match t {
+                            // Icône et couleur de la fiche, comme dans l'arbre.
+                            Tab::Entry(id) if self.db.get(*id).is_some() => {
+                                let e = self.db.get(*id).unwrap();
+                                let tint = if e.color.is_some() { HublotApp::entry_tint(p, e) } else { tab_tint };
+                                icon_ui::paint(painter, &self.icon_cache, e.icon.as_ref(), glyph, tab_pos, 13.0, tint);
+                            }
+                            _ => {
+                                painter.text(tab_pos, Align2::LEFT_CENTER, glyph, FontId::new(12.0, icons.clone()), tab_tint);
+                            }
+                        }
                         painter.galley(egui::pos2(rect.left() + 32.0, rect.center().y - galley.size().y / 2.0), galley, p.text);
                         let close_rect =
                             egui::Rect::from_center_size(egui::pos2(rect.right() - 16.0, rect.center().y), egui::vec2(20.0, 20.0));
@@ -205,17 +212,19 @@ impl HublotApp {
             ui.label("Cette connexion n'existe plus.");
             return;
         };
-        let color = theme::protocol_color(p, e.protocol);
+        let color = HublotApp::entry_tint(p, &e);
         // En-tête : pastille du protocole, nom, adresse.
         ui.horizontal(|ui| {
             let (rect, _) = ui.allocate_exact_size(egui::vec2(52.0, 52.0), Sense::hover());
             ui.painter().circle_filled(rect.center(), 26.0, color.gamma_multiply(0.18));
             ui.painter().circle_stroke(rect.center(), 25.0, Stroke::new(1.5, color));
-            ui.painter().text(
-                rect.center(),
-                Align2::CENTER_CENTER,
+            icon_ui::paint(
+                ui.painter(),
+                &self.icon_cache,
+                e.icon.as_ref(),
                 theme::protocol_icon(e.protocol),
-                FontId::new(22.0, egui::FontFamily::Name("icons".into())),
+                egui::pos2(rect.center().x - 11.0, rect.center().y),
+                22.0,
                 color,
             );
             ui.add_space(6.0);

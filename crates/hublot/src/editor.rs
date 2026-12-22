@@ -1,11 +1,12 @@
 //! Onglet d'édition d'une connexion.
 use eframe::egui::{self, RichText};
 use hublot_core::model::valid_date;
-use hublot_core::{CredentialMode, Entry, EntryStatus, Protocol};
+use hublot_core::{pwcheck, CredentialMode, Entry, EntryStatus, Protocol};
 use zeroize::Zeroizing;
 
 use crate::app::{HublotApp, Tab};
 use crate::editor_rdp::{self, Page};
+use crate::icon_ui;
 use crate::theme::{self, ic};
 
 pub struct Editor {
@@ -19,6 +20,9 @@ pub struct Editor {
     page: Page,
     /// Date d'expiration en cours de saisie (`AAAA-MM-JJ`, vide = aucune).
     expires: String,
+    /// Dernière analyse du mot de passe : (mot de passe analysé, résultat,
+    /// fiches qui le réutilisent). Recalculée seulement quand il change.
+    pw_check: Option<(Zeroizing<String>, Option<pwcheck::Analysis>, Vec<String>)>,
 }
 
 impl Editor {
@@ -32,7 +36,15 @@ impl Editor {
             password_touched: false,
             is_new,
             focus_done: false,
+            pw_check: None,
         }
+    }
+}
+
+impl Editor {
+    /// Ouvre directement le sous-onglet Interface (captures de la démo).
+    pub fn show_interface_page(&mut self) {
+        self.page = Page::Interface;
     }
 }
 
@@ -47,6 +59,36 @@ impl HublotApp {
         let p = theme::palette(ui.ctx());
         let Some(Tab::Editor(ed)) = self.tabs.get_mut(tab_index) else { return };
         let mut done = None;
+        let mut import_icon = false;
+        // Mot de passe à analyser : celui saisi, sinon celui du coffre (s'il est ouvert).
+        let current: Option<Zeroizing<String>> = if ed.password_touched {
+            Some(ed.password.clone())
+        } else {
+            self.vault.as_ref().and_then(|v| v.get(ed.entry.id)).map(|s| Zeroizing::new(s.to_string()))
+        };
+        let stale = match (&ed.pw_check, &current) {
+            (Some((old, _, _)), Some(cur)) => old.as_str() != cur.as_str(),
+            (None, Some(_)) => true,
+            (Some(_), None) => true,
+            (None, None) => false,
+        };
+        if stale {
+            ed.pw_check = current.map(|pw| {
+                let e = &ed.entry;
+                let analysis = pwcheck::analyze(&pw, &[&e.name, &e.host, &e.username]);
+                let reused: Vec<String> = match self.vault.as_ref() {
+                    Some(v) => pwcheck::reused_by(
+                        &pw,
+                        self.db.entries.iter().filter(|x| x.id != e.id).filter_map(|x| v.get(x.id).map(|p| (x.name.as_str(), p))),
+                    )
+                    .into_iter()
+                    .map(str::to_string)
+                    .collect(),
+                    None => Vec::new(),
+                };
+                (pw, analysis, reused)
+            });
+        }
         ui.label(RichText::new(if ed.is_new { "Nouvelle connexion" } else { "Modifier la connexion" }).heading());
         ui.add_space(theme::SPACE_L);
         egui::Grid::new("editor").num_columns(2).spacing([18.0, 10.0]).min_col_width(110.0).show(ui, |ui| {
@@ -133,6 +175,20 @@ impl HublotApp {
             });
             ui.end_row();
 
+            if e.credentials == CredentialMode::Stored {
+                ui.label("Robustesse");
+                match &ed.pw_check {
+                    Some((_, Some(a), reused)) => strength_ui(ui, &p, a, reused),
+                    _ if !ed.password_touched && !ed.is_new && self.vault.is_none() => {
+                        ui.label(RichText::new("Ouvre le coffre pour analyser le mot de passe enregistré.").small().color(p.muted));
+                    }
+                    _ => {
+                        ui.label(RichText::new("Saisis un mot de passe pour l'analyser (hors ligne).").small().color(p.muted));
+                    }
+                }
+                ui.end_row();
+            }
+
             ui.label("Favori");
             ui.checkbox(&mut e.favorite, "Afficher dans les favoris");
             ui.end_row();
@@ -198,29 +254,25 @@ impl HublotApp {
                 });
                 ui.label(RichText::new("Une fiche expirée affiche un avertissement avant la connexion.").small().color(p.muted));
             }
-            Page::Interface => editor_rdp::grid(ui, "common-ui", |ui| {
-                ui.label("Couleur du texte de l'arbre");
-                ui.horizontal(|ui| {
-                    let mut custom = e.color.is_some();
-                    if ui.checkbox(&mut custom, "Personnalisée").changed() {
-                        e.color = custom.then(|| "#D2643A".to_string());
-                    }
-                    if custom {
-                        let mut rgb = e.color_rgb().unwrap_or([0xD2, 0x64, 0x3A]);
-                        if egui::color_picker::color_edit_button_srgb(ui, &mut rgb).changed() {
-                            e.color = Some(format!("#{:02X}{:02X}{:02X}", rgb[0], rgb[1], rgb[2]));
-                        }
+            Page::Interface => {
+                ui.scope(|ui| {
+                    ui.set_max_width(460.0);
+                    let fallback = theme::protocol_icon(e.protocol);
+                    if let icon_ui::PickerAction::Import = icon_ui::picker(ui, &p, &self.icon_cache, &mut e.icon, &mut e.color, fallback) {
+                        import_icon = true;
                     }
                 });
-                ui.end_row();
-                ui.label("Priorité");
-                ui.add(egui::DragValue::new(&mut e.priority).range(-1000..=1000))
-                    .on_hover_text("Les plus grandes en premier dans leur dossier");
-                ui.end_row();
-                ui.label("Titre de l'onglet");
-                ui.add(egui::TextEdit::singleline(&mut e.tab_title).hint_text(e.name.clone()).desired_width(320.0));
-                ui.end_row();
-            }),
+                ui.add_space(theme::SPACE_M);
+                editor_rdp::grid(ui, "common-ui", |ui| {
+                    ui.label("Priorité");
+                    ui.add(egui::DragValue::new(&mut e.priority).range(-1000..=1000))
+                        .on_hover_text("Les plus grandes en premier dans leur dossier");
+                    ui.end_row();
+                    ui.label("Titre de l'onglet");
+                    ui.add(egui::TextEdit::singleline(&mut e.tab_title).hint_text(e.name.clone()).desired_width(320.0));
+                    ui.end_row();
+                });
+            }
             page => editor_rdp::page_ui(ui, page, e),
         }
 
@@ -237,6 +289,13 @@ impl HublotApp {
             ui.label(RichText::new("Ctrl+S pour enregistrer").small().color(p.muted));
         });
 
+        if import_icon {
+            if let Some(icon) = self.import_icon_file() {
+                if let Some(Tab::Editor(ed)) = self.tabs.get_mut(tab_index) {
+                    ed.entry.icon = Some(icon);
+                }
+            }
+        }
         match done {
             Some(Done::Cancel) => self.close_tab(tab_index),
             Some(Done::Save) => self.save_editor(tab_index),
@@ -292,4 +351,34 @@ impl HublotApp {
             Some(e) => self.toasts.error(format!("{name} enregistrée, mais le coffre a refusé le mot de passe : {e}")),
         }
     }
+}
+
+/// Jauge (faible / moyen / fort), temps de cassage, conseils et réutilisation.
+fn strength_ui(ui: &mut egui::Ui, p: &theme::Palette, a: &pwcheck::Analysis, reused: &[String]) {
+    let color = match a.level {
+        pwcheck::Level::Faible => p.danger,
+        pwcheck::Level::Moyen => p.warn,
+        pwcheck::Level::Fort => p.ok,
+    };
+    ui.vertical(|ui| {
+        ui.horizontal(|ui| {
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(200.0, 8.0), egui::Sense::hover());
+            let painter = ui.painter();
+            painter.rect_filled(rect, egui::CornerRadius::same(4), p.raised);
+            let filled = rect.width() * f32::from(a.score + 1) / 5.0;
+            painter.rect_filled(egui::Rect::from_min_size(rect.min, egui::vec2(filled, rect.height())), egui::CornerRadius::same(4), color);
+            ui.label(RichText::new(a.level.label()).strong().color(color));
+            ui.label(RichText::new(format!("cassé en {}", a.crack_time)).small().color(p.muted))
+                .on_hover_text("Estimation hors ligne : attaque sur une base volée, hachage lent");
+        });
+        if !reused.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(theme::icon(ic::WARNING, 11.0).color(p.danger));
+                ui.label(RichText::new(format!("Déjà utilisé par : {}", reused.join(", "))).small().color(p.danger));
+            });
+        }
+        for advice in a.advice.iter().take(4) {
+            ui.label(RichText::new(format!("• {advice}")).small().color(p.muted));
+        }
+    });
 }

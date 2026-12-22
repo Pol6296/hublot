@@ -19,6 +19,6 @@ pub mod tools;
 pub mod vault;
 
 pub use external::ExtTool;
-pub use model::{CredentialMode, Entry, EntryStatus, Protocol, RdpOptions};
-pub use store::{Database, Settings, ThemeChoice};
+pub use model::{CredentialMode, Entry, EntryIcon, EntryStatus, Protocol, RdpOptions};
+pub use store::{Database, FolderMeta, Settings, ThemeChoice};
 pub use vault::Vault;

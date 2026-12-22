@@ -2,10 +2,11 @@
 //! glisser-déposer d'une fiche vers un dossier et renommage sur place (F2).
 use eframe::egui::{self, Align2, CornerRadius, FontId, Rect, RichText, Sense, Stroke};
 use hublot_core::model::tree_cmp;
-use hublot_core::{fuzzy, Entry, EntryStatus, ExtTool, Protocol};
+use hublot_core::{fuzzy, Entry, EntryStatus, ExtTool, FolderMeta, Protocol};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
+use crate::icon_ui::{self, IconCache};
 use crate::theme::{self, ic, Palette};
 
 enum Act {
@@ -23,6 +24,7 @@ enum Act {
     Delete(Uuid),
     NewIn(Protocol, String),
     RenameFolder(String),
+    FolderLook(String),
 }
 
 const ROW_H: f32 = 28.0;
@@ -42,7 +44,7 @@ fn section(ui: &mut egui::Ui, p: &Palette, glyph: &str, title: &str) -> egui::Re
 }
 
 /// Ligne d'une connexion, dessinée à la main pour un rendu dense et net.
-fn entry_row(ui: &mut egui::Ui, p: &Palette, e: &Entry, selected: bool, indent: f32) -> egui::Response {
+fn entry_row(ui: &mut egui::Ui, p: &Palette, icons: &IconCache, e: &Entry, selected: bool, indent: f32) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), ROW_H), Sense::click_and_drag());
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
@@ -58,12 +60,14 @@ fn entry_row(ui: &mut egui::Ui, p: &Palette, e: &Entry, selected: bool, indent: 
             painter.rect_filled(rect, CornerRadius::same(5), p.raised);
         }
         let x = rect.left() + 10.0 + indent;
-        painter.text(
-            egui::pos2(x, rect.center().y),
-            Align2::LEFT_CENTER,
+        icon_ui::paint(
+            painter,
+            icons,
+            e.icon.as_ref(),
             theme::protocol_icon(e.protocol),
-            FontId::new(13.0, egui::FontFamily::Name("icons".into())),
-            theme::protocol_color(p, e.protocol),
+            egui::pos2(x, rect.center().y),
+            14.0,
+            HublotApp::entry_tint(p, e),
         );
         let name_color = theme::entry_color(p, e);
         let name_galley = painter.layout_no_wrap(e.name.clone(), FontId::proportional(14.0), name_color);
@@ -87,7 +91,18 @@ fn entry_row(ui: &mut egui::Ui, p: &Palette, e: &Entry, selected: bool, indent: 
     resp.on_hover_text(format!("{} · {}:{}{status}", e.protocol.label(), e.host, e.port))
 }
 
-fn folder_row(ui: &mut egui::Ui, p: &Palette, name: &str, count: usize, open: bool, indent: f32, drop_hover: bool) -> egui::Response {
+#[allow(clippy::too_many_arguments)]
+fn folder_row(
+    ui: &mut egui::Ui,
+    p: &Palette,
+    icons: &IconCache,
+    meta: &FolderMeta,
+    name: &str,
+    count: usize,
+    open: bool,
+    indent: f32,
+    drop_hover: bool,
+) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), ROW_H), Sense::click());
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
@@ -96,23 +111,31 @@ fn folder_row(ui: &mut egui::Ui, p: &Palette, name: &str, count: usize, open: bo
         } else if resp.hovered() {
             painter.rect_filled(rect, CornerRadius::same(5), p.raised);
         }
-        let icons = egui::FontFamily::Name("icons".into());
         let x = rect.left() + 6.0 + indent;
         painter.text(
             egui::pos2(x, rect.center().y),
             Align2::LEFT_CENTER,
             if open { ic::CHEVRON_DOWN } else { ic::CHEVRON_RIGHT },
-            FontId::new(9.0, icons.clone()),
+            FontId::new(9.0, egui::FontFamily::Name("icons".into())),
             p.muted,
         );
-        painter.text(
+        let tint = meta.color.as_deref().and_then(icon_ui::parse_hex);
+        icon_ui::paint(
+            painter,
+            icons,
+            meta.icon.as_ref(),
+            icon_ui::folder_glyph(open),
             egui::pos2(x + 14.0, rect.center().y),
-            Align2::LEFT_CENTER,
-            if open { ic::FOLDER_OPEN } else { ic::FOLDER },
-            FontId::new(13.0, icons),
-            p.warn,
+            14.0,
+            tint.unwrap_or(p.warn),
         );
-        painter.text(egui::pos2(x + 36.0, rect.center().y), Align2::LEFT_CENTER, name, FontId::new(14.0, theme::semibold()), p.text);
+        painter.text(
+            egui::pos2(x + 36.0, rect.center().y),
+            Align2::LEFT_CENTER,
+            name,
+            FontId::new(14.0, theme::semibold()),
+            tint.unwrap_or(p.text),
+        );
         painter.text(
             egui::pos2(rect.right() - 10.0, rect.center().y),
             Align2::RIGHT_CENTER,
@@ -244,7 +267,7 @@ impl HublotApp {
                                 return;
                             }
                         }
-                        let resp = entry_row(ui, &p, e, selected == Some(e.id), indent);
+                        let resp = entry_row(ui, &p, &self.icon_cache, e, selected == Some(e.id), indent);
                         if resp.drag_started() || resp.dragged() {
                             resp.dnd_set_drag_payload(e.id);
                         }
@@ -323,7 +346,8 @@ impl HublotApp {
                         let open_id = egui::Id::unique(("folder-open", f.as_str()));
                         let open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(true);
                         let drop_target = ui.ctx().dragged_id().is_some();
-                        let resp = folder_row(ui, &p, name, count, open, depth * 14.0, false);
+                        let meta = self.db.folder_meta(f);
+                        let resp = folder_row(ui, &p, &self.icon_cache, &meta, name, count, open, depth * 14.0, false);
                         let hovering = drop_target && resp.dnd_hover_payload::<Uuid>().is_some();
                         if hovering {
                             ui.painter().rect_stroke(
@@ -352,6 +376,10 @@ impl HublotApp {
                                 act = Some(Act::RenameFolder(f.clone()));
                                 ui.close();
                             }
+                            if ui.button("Icône et couleur…").clicked() {
+                                act = Some(Act::FolderLook(f.clone()));
+                                ui.close();
+                            }
                         });
                         if !open {
                             hidden_prefix = Some(f.clone());
@@ -369,6 +397,7 @@ impl HublotApp {
             });
 
         self.folder_rename_modal(ui.ctx());
+        self.folder_look_modal(ui.ctx());
 
         match act {
             None => {}
@@ -397,6 +426,7 @@ impl HublotApp {
             Some(Act::Delete(id)) => self.confirm_delete = Some(id),
             Some(Act::NewIn(proto, folder)) => self.new_entry(proto, Some(folder)),
             Some(Act::RenameFolder(f)) => self.folder_rename = Some((f.clone(), f)),
+            Some(Act::FolderLook(f)) => self.folder_look = Some((f.clone(), self.db.folder_meta(&f))),
         }
     }
 

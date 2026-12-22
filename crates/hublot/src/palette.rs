@@ -124,13 +124,12 @@ impl HublotApp {
                     });
                     ui.add_space(12.0);
                 }
-                let icons = egui::FontFamily::Name("icons".into());
                 for (i, it) in items.iter().enumerate() {
                     let (glyph, title, sub, color) = match it {
                         Item::Entry(id) => {
                             let e = self.db.get(*id).unwrap();
                             let sub = if e.folder.is_empty() { e.host.clone() } else { format!("{}  ·  {}", e.host, e.folder) };
-                            (theme::protocol_icon(e.protocol), e.name.clone(), sub, theme::protocol_color(&p, e.protocol))
+                            (theme::protocol_icon(e.protocol), e.name.clone(), sub, HublotApp::entry_tint(&p, e))
                         }
                         Item::Cmd(c) => {
                             let (_, label, g) = commands
@@ -150,11 +149,17 @@ impl HublotApp {
                     if selected {
                         painter.rect_filled(rect, CornerRadius::same(6), p.accent_soft);
                     }
-                    painter.text(
-                        egui::pos2(rect.left() + 14.0, rect.center().y),
-                        Align2::LEFT_CENTER,
+                    let entry_icon = match it {
+                        Item::Entry(id) => self.db.get(*id).and_then(|e| e.icon.as_ref()),
+                        Item::Cmd(_) => None,
+                    };
+                    crate::icon_ui::paint(
+                        painter,
+                        &self.icon_cache,
+                        entry_icon,
                         glyph,
-                        FontId::new(15.0, icons.clone()),
+                        egui::pos2(rect.left() + 14.0, rect.center().y),
+                        15.0,
                         color,
                     );
                     if sub.is_empty() {

@@ -8,6 +8,7 @@ mod chrome;
 mod demo;
 mod editor;
 mod editor_rdp;
+mod icon_ui;
 mod import_ui;
 mod jiggler;
 mod netui;

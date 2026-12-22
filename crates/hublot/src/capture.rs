@@ -24,6 +24,10 @@ pub struct Args {
     pub multiping: bool,
     /// Ouvre l'onglet Scanner réseau au démarrage.
     pub scanner: bool,
+    /// Ouvre l'éditeur de cette fiche (démo) avec un mot de passe fictif saisi.
+    pub edit: Option<String>,
+    /// Avec `--edit` : sous-onglet Interface ; seul : icône et couleur d'un dossier.
+    pub look: bool,
 }
 
 impl Args {
@@ -45,6 +49,8 @@ impl Args {
                 "--import" => a.import = it.next().map(PathBuf::from),
                 "--multiping" => a.multiping = true,
                 "--scanner" => a.scanner = true,
+                "--edit" => a.edit = it.next(),
+                "--look" => a.look = true,
                 "--palette" => a.palette = Some(it.next().unwrap_or_default()),
                 _ => {}
             }

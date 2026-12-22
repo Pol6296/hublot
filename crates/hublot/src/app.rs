@@ -72,6 +72,10 @@ pub struct HublotApp {
     pub palette: Option<crate::palette::PaletteState>,
     pub renaming: Option<(Uuid, String)>,
     pub folder_rename: Option<(String, String)>,
+    /// Dossier dont on modifie l'icône et la couleur.
+    pub folder_look: Option<(String, hublot_core::FolderMeta)>,
+    /// Images d'icônes importées, chargées en textures.
+    pub icon_cache: crate::icon_ui::IconCache,
     pub confirm_delete: Option<Uuid>,
     pub toasts: Toasts,
     pub tools: ToolsState,
@@ -125,6 +129,23 @@ impl HublotApp {
         if args.scanner {
             app.open_scanner();
         }
+        if let Some(name) = args.edit.filter(|_| app.demo) {
+            if let Some(e) = app.db.entries.iter().find(|e| e.name == name).cloned() {
+                let mut ed = Editor::new(e, false);
+                // Mot de passe fictif, pour montrer la jauge sur les captures.
+                ed.password = zeroize::Zeroizing::new("Bonjour123!".into());
+                ed.password_touched = true;
+                if args.look {
+                    ed.show_interface_page();
+                }
+                app.open_tab(Tab::Editor(Box::new(ed)));
+            }
+        }
+        if args.look && app.demo && app.tabs.is_empty() {
+            // Sans `--edit` : fenêtre « Icône et couleur » d'un dossier.
+            let f = "Clients/Armateur du Nord".to_string();
+            app.folder_look = Some((f.clone(), app.db.folder_meta(&f)));
+        }
         if let Some(q) = args.palette {
             app.palette = Some(crate::palette::PaletteState { query: q, sel: 0 });
         }
@@ -168,6 +189,8 @@ impl HublotApp {
             palette: None,
             renaming: None,
             folder_rename: None,
+            folder_look: None,
+            icon_cache: Default::default(),
             confirm_delete: None,
             toasts,
             tools: ToolsState::default(),
@@ -530,6 +553,7 @@ impl eframe::App for HublotApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.poll_launches();
+        self.load_icons(&ctx);
         self.poll_bench();
         if self.clipboard_clear.is_some_and(|t| Instant::now() >= t) {
             self.clipboard_clear = None;

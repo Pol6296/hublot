@@ -105,8 +105,7 @@ impl Database {
             return Ok(Self::default());
         }
         let raw = fs::read_to_string(path).with_context(|| format!("lecture de {}", path.display()))?;
-        let mut value: serde_json::Value =
-            serde_json::from_str(&raw).with_context(|| format!("JSON invalide dans {}", path.display()))?;
+        let mut value: serde_json::Value = serde_json::from_str(&raw).with_context(|| format!("JSON invalide dans {}", path.display()))?;
         let migrated = crate::migrate::upgrade(path, &mut value)?;
         let db: Database = serde_json::from_value(value).with_context(|| format!("JSON invalide dans {}", path.display()))?;
         if migrated {
