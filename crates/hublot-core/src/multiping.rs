@@ -109,7 +109,7 @@ pub fn fmt_local_time(unix: u64) -> String {
 }
 
 #[cfg(windows)]
-fn local_parts(unix: u64) -> [u16; 6] {
+pub(crate) fn local_parts(unix: u64) -> [u16; 6] {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn FileTimeToLocalFileTime(ft: *const u64, local: *mut u64) -> i32;
@@ -127,7 +127,7 @@ fn local_parts(unix: u64) -> [u16; 6] {
 }
 
 #[cfg(not(windows))]
-fn local_parts(unix: u64) -> [u16; 6] {
+pub(crate) fn local_parts(unix: u64) -> [u16; 6] {
     utc_parts(unix)
 }
 

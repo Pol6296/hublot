@@ -64,6 +64,8 @@ pub struct Settings {
     /// Commande externe par protocole (VNC, Web, PowerShell), avec `{host}`,
     /// `{port}` et `{user}`. Vide = comportement intégré à Hublot.
     pub command_templates: BTreeMap<Protocol, String>,
+    /// Destinations des sauvegardes planifiées.
+    pub backups: Vec<crate::backup::Destination>,
 }
 
 /// Terminal de l'ouverture SSH externe.
@@ -98,6 +100,7 @@ impl Default for Settings {
             last_bench: None,
             ssh_terminal: SshTerminal::default(),
             command_templates: BTreeMap::new(),
+            backups: Vec::new(),
         }
     }
 }

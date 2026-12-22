@@ -138,6 +138,12 @@ impl Vault {
     }
 
     /// Chiffre et écrit (fichier temporaire puis renommage).
+    /// Vérificateur de copies de ce coffre, utilisable dans un autre fil.
+    /// Il garde la clé dérivée en mémoire seulement (effacée à sa destruction).
+    pub fn checker(&self) -> VaultChecker {
+        VaultChecker { header: self.header(), key: self.key.clone() }
+    }
+
     pub fn save(&self) -> Result<()> {
         let header = self.header();
         let nonce = random::<NONCE_LEN>()?;
@@ -223,6 +229,37 @@ impl Vault {
         self.salt = salt;
         self.save()
     }
+}
+
+/// Déchiffre en mémoire une copie du coffre pour s'assurer qu'elle est lisible.
+pub struct VaultChecker {
+    header: Vec<u8>,
+    key: Zeroizing<[u8; 32]>,
+}
+
+impl VaultChecker {
+    /// Nombre de mots de passe lus dans la copie ; erreur si elle est illisible.
+    pub fn verify(&self, raw: &[u8]) -> Result<usize> {
+        if raw.len() < HEADER_LEN + NONCE_LEN || raw[..HEADER_LEN] != self.header[..] {
+            bail!("copie du coffre : en-tête différent du coffre ouvert");
+        }
+        let nonce: [u8; NONCE_LEN] = raw[HEADER_LEN..HEADER_LEN + NONCE_LEN].try_into().unwrap();
+        let cipher = XChaCha20Poly1305::new(&Key::from(*self.key));
+        let plain = Zeroizing::new(
+            cipher
+                .decrypt(&XNonce::from(nonce), Payload { msg: &raw[HEADER_LEN + NONCE_LEN..], aad: &raw[..HEADER_LEN] })
+                .map_err(|_| anyhow::anyhow!("copie du coffre indéchiffrable"))?,
+        );
+        let mut secrets: BTreeMap<Uuid, String> = serde_json::from_slice(&plain).context("copie du coffre illisible")?;
+        let n = secrets.len();
+        secrets.values_mut().for_each(Zeroize::zeroize);
+        Ok(n)
+    }
+}
+
+/// Contrôle d'en-tête d'un fichier coffre, sans mot de passe.
+pub fn looks_like_vault(raw: &[u8]) -> bool {
+    raw.len() >= HEADER_LEN + NONCE_LEN + 16 && &raw[..4] == MAGIC && raw[4] == VERSION
 }
 
 #[cfg(test)]
