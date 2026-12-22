@@ -125,10 +125,11 @@ pub fn tree_cmp(a: &Entry, b: &Entry) -> std::cmp::Ordering {
 /// Où s'ouvre une connexion.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OpenMode {
-    /// Dans un onglet de Hublot (sessions intégrées : phase 4).
+    /// Dans un onglet de Hublot (RDP et SSH ; les autres protocoles
+    /// s'ouvrent dans leur client).
+    #[default]
     Integrated,
     /// Dans le client de Windows (mstsc, terminal, navigateur…).
-    #[default]
     External,
 }
 
