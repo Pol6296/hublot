@@ -107,7 +107,12 @@ impl HublotApp {
                 ui.label(RichText::new(e).color(p.danger));
             });
             ui.add_space(8.0);
-            ui.label(RichText::new("Dans Remote Desktop Manager : Fichier › Exporter › Exporter toutes les entrées, au format .rdm (XML) ou CSV.").color(p.muted));
+            ui.label(
+                RichText::new(
+                    "Dans Remote Desktop Manager : Fichier › Exporter › Exporter toutes les entrées, au format .rdm (XML) ou CSV.",
+                )
+                .color(p.muted),
+            );
             return;
         }
         let Some(res) = &st.result else {
@@ -186,7 +191,11 @@ impl HublotApp {
             });
             ui.end_row();
             ui.label("Ranger dans");
-            ui.add(egui::TextEdit::singleline(&mut st.prefix).hint_text("dossiers d'origine (ex. RDM pour tout regrouper)").desired_width(320.0));
+            ui.add(
+                egui::TextEdit::singleline(&mut st.prefix)
+                    .hint_text("dossiers d'origine (ex. RDM pour tout regrouper)")
+                    .desired_width(320.0),
+            );
             ui.end_row();
         });
         if n_enc > 0 {
@@ -249,9 +258,11 @@ impl HublotApp {
                             ui.label(&it.entry.name);
                             ui.label(RichText::new(&it.entry.host).monospace().size(12.0).color(p.muted));
                             if it.password.is_some() {
-                                ui.label(theme::icon(ic::KEY, 11.0).color(p.ok)).on_hover_text("Mot de passe en clair : ira dans le coffre");
+                                ui.label(theme::icon(ic::KEY, 11.0).color(p.ok))
+                                    .on_hover_text("Mot de passe en clair : ira dans le coffre");
                             } else if it.encrypted_password {
-                                ui.label(theme::icon(ic::KEY, 11.0).color(p.warn)).on_hover_text("Mot de passe chiffré par RDM : non importable");
+                                ui.label(theme::icon(ic::KEY, 11.0).color(p.warn))
+                                    .on_hover_text("Mot de passe chiffré par RDM : non importable");
                             }
                             if dups[i] {
                                 ui.label(RichText::new("déjà présente").small().color(p.warn));
@@ -264,7 +275,11 @@ impl HublotApp {
             egui::CollapsingHeader::new(RichText::new(format!("Non reconnues  ·  {}", res.unsupported.len())).color(p.muted))
                 .default_open(false)
                 .show(ui, |ui| {
-                    ui.label(RichText::new("Ces entrées (identifiants, documents…) n'ont pas d'équivalent dans Hublot et seront ignorées.").small().color(p.muted));
+                    ui.label(
+                        RichText::new("Ces entrées (identifiants, documents…) n'ont pas d'équivalent dans Hublot et seront ignorées.")
+                            .small()
+                            .color(p.muted),
+                    );
                     for u in &res.unsupported {
                         ui.label(RichText::new(u).color(p.muted));
                     }

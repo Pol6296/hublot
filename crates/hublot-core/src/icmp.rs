@@ -25,17 +25,8 @@ pub fn resolve(host: &str) -> Result<IpAddr> {
     if let Ok(ip) = host.trim_matches(['[', ']']).parse::<IpAddr>() {
         return Ok(ip);
     }
-    let addrs: Vec<IpAddr> = (host, 0)
-        .to_socket_addrs()
-        .with_context(|| format!("nom introuvable : {host}"))?
-        .map(|a| a.ip())
-        .collect();
-    addrs
-        .iter()
-        .find(|a| a.is_ipv4())
-        .or(addrs.first())
-        .copied()
-        .with_context(|| format!("aucune adresse pour {host}"))
+    let addrs: Vec<IpAddr> = (host, 0).to_socket_addrs().with_context(|| format!("nom introuvable : {host}"))?.map(|a| a.ip()).collect();
+    addrs.iter().find(|a| a.is_ipv4()).or(addrs.first()).copied().with_context(|| format!("aucune adresse pour {host}"))
 }
 
 /// Envoie un écho ICMP. `Ok(None)` : pas de réponse dans le délai (ou hôte
@@ -173,7 +164,13 @@ mod sys {
     }
 
     fn open(v6: bool) -> Result<Icmp> {
-        let h = unsafe { if v6 { Icmp6CreateFile() } else { IcmpCreateFile() } };
+        let h = unsafe {
+            if v6 {
+                Icmp6CreateFile()
+            } else {
+                IcmpCreateFile()
+            }
+        };
         if h.is_null() || h == INVALID_HANDLE_VALUE {
             bail!("pile ICMP de Windows indisponible");
         }
@@ -270,13 +267,29 @@ mod sys {
             IpAddr::V4(v4) => {
                 let sa = SockaddrIn { family: AF_INET, port: 0, addr: v4.octets(), zero: [0; 8] };
                 unsafe {
-                    GetNameInfoW((&sa as *const SockaddrIn).cast(), std::mem::size_of::<SockaddrIn>() as i32, host.as_mut_ptr(), host.len() as u32, null_mut(), 0, NI_NAMEREQD)
+                    GetNameInfoW(
+                        (&sa as *const SockaddrIn).cast(),
+                        std::mem::size_of::<SockaddrIn>() as i32,
+                        host.as_mut_ptr(),
+                        host.len() as u32,
+                        null_mut(),
+                        0,
+                        NI_NAMEREQD,
+                    )
                 }
             }
             IpAddr::V6(v6) => {
                 let sa = SockaddrIn6 { family: AF_INET6, port: 0, flowinfo: 0, addr: v6.octets(), scope_id: 0 };
                 unsafe {
-                    GetNameInfoW((&sa as *const SockaddrIn6).cast(), std::mem::size_of::<SockaddrIn6>() as i32, host.as_mut_ptr(), host.len() as u32, null_mut(), 0, NI_NAMEREQD)
+                    GetNameInfoW(
+                        (&sa as *const SockaddrIn6).cast(),
+                        std::mem::size_of::<SockaddrIn6>() as i32,
+                        host.as_mut_ptr(),
+                        host.len() as u32,
+                        null_mut(),
+                        0,
+                        NI_NAMEREQD,
+                    )
                 }
             }
         };

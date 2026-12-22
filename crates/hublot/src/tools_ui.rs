@@ -122,9 +122,7 @@ impl ToolsState {
             let enter = self.host_field(ui);
             if (ui.button("Ping").clicked() || enter) && !self.host.is_empty() {
                 let host = self.host.clone();
-                run(ui.ctx(), &self.job, move || {
-                    tools::ping(&host, 4).unwrap_or_else(|e| format!("{e:#}"))
-                });
+                run(ui.ctx(), &self.job, move || tools::ping(&host, 4).unwrap_or_else(|e| format!("{e:#}")));
             }
         });
         show_job(ui, &self.job);
@@ -141,8 +139,7 @@ impl ToolsState {
                 let host = self.host.clone();
                 let spec = self.ports.clone();
                 run(ui.ctx(), &self.job, move || {
-                    let res = tools::parse_ports(&spec)
-                        .and_then(|p| tools::check_ports(&host, &p, Duration::from_millis(800)));
+                    let res = tools::parse_ports(&spec).and_then(|p| tools::check_ports(&host, &p, Duration::from_millis(800)));
                     match res {
                         Ok(list) => list
                             .iter()

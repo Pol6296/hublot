@@ -1,5 +1,5 @@
 //! Carnet fictif pour la démo et les captures (aucune donnée réelle).
-use hublot_core::{Database, Entry, Protocol};
+use hublot_core::{Database, Entry, EntryIcon, FolderMeta, Protocol};
 
 fn e(name: &str, folder: &str, p: Protocol, host: &str, user: &str, fav: bool) -> Entry {
     let mut x = Entry::new(name, p);
@@ -29,6 +29,21 @@ pub fn database() -> Database {
         e("routeur-lab", "Lab", Protocol::Ssh, "192.168.50.1", "admin", false),
     ] {
         db.upsert(x);
+    }
+    // Icônes et couleurs, pour montrer l'apparence personnalisée.
+    let look = |icon: &str, color: &str| (Some(EntryIcon::Builtin(icon.into())), Some(color.to_string()));
+    for e in &mut db.entries {
+        let (icon, color) = match e.name.as_str() {
+            "NAS-SAUVEGARDE" => look("storage", "#1FA2B8"),
+            "routeur-lab" => look("network", "#8E5CC4"),
+            "pare-feu" => look("shield", "#D9534F"),
+            _ => continue,
+        };
+        e.icon = icon;
+        e.color = color;
+    }
+    for (folder, icon, color) in [("Clients/Armateur du Nord", "home", "#3B82C4"), ("Infra/Hyperviseurs", "cpu", "#2E8B78")] {
+        db.set_folder_meta(folder, FolderMeta { icon: Some(EntryIcon::Builtin(icon.into())), color: Some(color.into()) });
     }
     db
 }

@@ -232,8 +232,9 @@ fn vault_stage(s: &Sizes) -> Option<Duration> {
     let dir = std::env::temp_dir().join(format!("hublot-bench-{}-{n}-{}", std::process::id(), now_secs()));
     let path = dir.join("vault.bin");
     let mut rng = Rng(0xC0FF_EE00);
-    let secrets: Vec<(Uuid, String)> =
-        (0..s.secrets).map(|i| (Uuid::from_u128(rng.next() as u128 | (i as u128) << 64), format!("Fictif-{:08x}!", rng.next() as u32))).collect();
+    let secrets: Vec<(Uuid, String)> = (0..s.secrets)
+        .map(|i| (Uuid::from_u128(rng.next() as u128 | (i as u128) << 64), format!("Fictif-{:08x}!", rng.next() as u32)))
+        .collect();
     let t = Instant::now();
     let result = (|| -> anyhow::Result<()> {
         let mut v = Vault::create_with(&path, "maître-benchmark", s.kdf)?;
@@ -281,9 +282,18 @@ impl Rng {
 }
 
 const COMPANIES: [&str; 12] = [
-    "Armateur du Nord", "Chantier Naval", "Brasserie des Dunes", "Coopérative Agricole", "Clinique du Port",
-    "Mairie de Valbourg", "Laboratoire Aster", "Imprimerie Lumen", "Transports Fictifs", "École Saint-Exemple",
-    "Hôtel des Brumes", "Garage Martel",
+    "Armateur du Nord",
+    "Chantier Naval",
+    "Brasserie des Dunes",
+    "Coopérative Agricole",
+    "Clinique du Port",
+    "Mairie de Valbourg",
+    "Laboratoire Aster",
+    "Imprimerie Lumen",
+    "Transports Fictifs",
+    "École Saint-Exemple",
+    "Hôtel des Brumes",
+    "Garage Martel",
 ];
 const SITES: [&str; 6] = ["Siège", "Entrepôt", "Agence Est", "Agence Ouest", "Usine", "Datacenter"];
 const ROLES: [&str; 12] = ["AD", "TS", "FIC", "SQL", "EXCH", "WEB", "NAS", "PRX", "IMP", "VEEAM", "ERP", "DHCP"];
@@ -529,12 +539,27 @@ mod tests {
     fn cancel_stops_the_run() {
         let cancel = AtomicBool::new(true);
         let calls = std::sync::atomic::AtomicUsize::new(0);
-        assert!(run_with(TINY, |_, _| { calls.fetch_add(1, Ordering::SeqCst); }, &cancel).is_none());
+        assert!(run_with(
+            TINY,
+            |_, _| {
+                calls.fetch_add(1, Ordering::SeqCst);
+            },
+            &cancel
+        )
+        .is_none());
         assert_eq!(calls.load(Ordering::SeqCst), 0);
 
         // Annulation pendant la deuxième épreuve.
         let cancel = AtomicBool::new(false);
-        let report = run_with(TINY, |i, _| if i == 1 { cancel.store(true, Ordering::SeqCst) }, &cancel);
+        let report = run_with(
+            TINY,
+            |i, _| {
+                if i == 1 {
+                    cancel.store(true, Ordering::SeqCst)
+                }
+            },
+            &cancel,
+        );
         assert!(report.is_none());
     }
 

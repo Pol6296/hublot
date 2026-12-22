@@ -1,0 +1,131 @@
+//! Migrations versionnées de `data.json`.
+//!
+//! Chaque palier transforme le JSON brut de la version N à N+1. Avant toute
+//! migration, le fichier d'origine est copié en `data.json.v<N>.bak`. Une base
+//! plus récente que ce programme est refusée (l'app passe en lecture seule).
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use anyhow::{bail, Context, Result};
+use serde_json::{json, Value};
+
+/// Version de schéma produite par ce programme.
+pub const LATEST: u32 = 2;
+
+/// Version d'un JSON brut (`1` si absente).
+pub fn version_of(v: &Value) -> u32 {
+    v.get("version").and_then(Value::as_u64).map_or(1, |n| n as u32)
+}
+
+/// Chemin de la copie faite avant de migrer depuis `version`.
+pub fn backup_path(path: &Path, version: u32) -> PathBuf {
+    let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+    name.push(format!(".v{version}.bak"));
+    path.with_file_name(name)
+}
+
+/// Met `value` à jour vers [`LATEST`]. Sauvegarde d'abord le fichier `path`.
+/// Renvoie `true` si une migration a eu lieu (le fichier doit être réécrit).
+pub fn upgrade(path: &Path, value: &mut Value) -> Result<bool> {
+    let from = version_of(value);
+    if from > LATEST {
+        bail!("{} vient d'une version plus récente de Hublot (schéma {from}, ce programme gère {LATEST})", path.display());
+    }
+    if from == LATEST {
+        return Ok(false);
+    }
+    let bak = backup_path(path, from);
+    if !bak.exists() {
+        fs::copy(path, &bak).with_context(|| format!("copie de sauvegarde {}", bak.display()))?;
+    }
+    migrate_value(value)?;
+    Ok(true)
+}
+
+/// Applique les paliers sur le JSON brut, sans toucher au disque.
+pub fn migrate_value(value: &mut Value) -> Result<()> {
+    let mut v = version_of(value);
+    while v < LATEST {
+        match v {
+            1 => migrate_1_to_2(value),
+            _ => bail!("aucune migration depuis le schéma {v}"),
+        }
+        v += 1;
+        value["version"] = json!(v);
+    }
+    Ok(())
+}
+
+/// v2 : icône par fiche, apparence des dossiers.
+fn migrate_1_to_2(value: &mut Value) {
+    if let Some(entries) = value.get_mut("entries").and_then(Value::as_array_mut) {
+        for e in entries.iter_mut().filter_map(Value::as_object_mut) {
+            e.entry("icon").or_insert(Value::Null);
+        }
+    }
+    if let Some(obj) = value.as_object_mut() {
+        obj.entry("folders").or_insert_with(|| json!({}));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::Database;
+
+    const V1: &str =
+        r#"{"version":1,"entries":[{"id":"6f9619ff-8b86-4d01-b42d-00cf4fc964ff","name":"srv","protocol":"Rdp","host":"h","port":3389}]}"#;
+
+    #[test]
+    fn v1_file_is_backed_up_then_migrated() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("data.json");
+        fs::write(&path, V1).unwrap();
+        let db = Database::load(&path).unwrap();
+        assert_eq!(db.version, LATEST);
+        assert_eq!(db.entries[0].icon, None);
+        assert!(db.folders.is_empty());
+        // Copie d'origine intacte, fichier réécrit en v2.
+        assert_eq!(fs::read_to_string(backup_path(&path, 1)).unwrap(), V1);
+        let raw: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(version_of(&raw), 2);
+        assert!(raw["folders"].is_object());
+    }
+
+    #[test]
+    fn migration_is_idempotent() {
+        let mut v: Value = serde_json::from_str(V1).unwrap();
+        migrate_value(&mut v).unwrap();
+        let once = v.clone();
+        migrate_value(&mut v).unwrap();
+        assert_eq!(v, once);
+    }
+
+    #[test]
+    fn missing_version_counts_as_v1() {
+        let mut v = json!({"entries": []});
+        migrate_value(&mut v).unwrap();
+        assert_eq!(version_of(&v), LATEST);
+    }
+
+    #[test]
+    fn future_version_is_refused_and_untouched() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("data.json");
+        let raw = r#"{"version":99,"entries":[]}"#;
+        fs::write(&path, raw).unwrap();
+        assert!(Database::load(&path).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), raw);
+        assert!(!backup_path(&path, 99).exists());
+    }
+
+    #[test]
+    fn current_version_writes_no_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("data.json");
+        Database::default().save(&path).unwrap();
+        Database::load(&path).unwrap();
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+}

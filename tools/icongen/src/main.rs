@@ -4,8 +4,8 @@ use std::path::Path;
 fn render(svg: &Path, size: u32) -> resvg::tiny_skia::Pixmap {
     let data = std::fs::read(svg).expect("lecture du SVG");
     let fonts = resvg::usvg::FontdbResolver::system();
-        let resolvers = resvg::usvg::Resolvers { font: &fonts, ..resvg::usvg::Resolvers::default() };
-        let tree = resvg::usvg::Tree::from_data(&data, &resvg::usvg::Options::default(), &resolvers).expect("SVG valide");
+    let resolvers = resvg::usvg::Resolvers { font: &fonts, ..resvg::usvg::Resolvers::default() };
+    let tree = resvg::usvg::Tree::from_data(&data, &resvg::usvg::Options::default(), &resolvers).expect("SVG valide");
     let mut pixmap = resvg::tiny_skia::Pixmap::new(size, size).unwrap();
     let scale = size as f32 / tree.size().width();
     resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());

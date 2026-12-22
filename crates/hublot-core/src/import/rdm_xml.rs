@@ -14,10 +14,8 @@ pub fn parse_rdm_xml(text: &str) -> Result<ImportResult> {
         Ok(d) => d,
         Err(e) => bail!("XML invalide : ce fichier n'est pas un export Remote Desktop Manager lisible ({e})"),
     };
-    let connections: Vec<Node> = doc
-        .descendants()
-        .filter(|n| n.is_element() && n.tag_name().name().eq_ignore_ascii_case("Connection"))
-        .collect();
+    let connections: Vec<Node> =
+        doc.descendants().filter(|n| n.is_element() && n.tag_name().name().eq_ignore_ascii_case("Connection")).collect();
     if connections.is_empty() {
         bail!("aucune connexion trouvée : ce fichier XML n'est pas un export Remote Desktop Manager");
     }
@@ -38,9 +36,7 @@ pub fn parse_rdm_xml(text: &str) -> Result<ImportResult> {
             username: f(&["UserName", "Username"]),
             domain: f(&["Domain"]),
             notes: f(&["Description", "Notes"]),
-            favorite: ["IsFavorite", "Favorite"]
-                .iter()
-                .any(|n| field(c, &[n]).is_some_and(|v| v.eq_ignore_ascii_case("true"))),
+            favorite: ["IsFavorite", "Favorite"].iter().any(|n| field(c, &[n]).is_some_and(|v| v.eq_ignore_ascii_case("true"))),
             password,
             encrypted_password,
             rdp: Some(rdp_options(c)),
@@ -128,11 +124,7 @@ fn field_with(conn: Node, names: &[&str], trim: bool) -> Option<String> {
     let is_named = |n: &Node| n.is_element() && names.iter().any(|w| n.tag_name().name().eq_ignore_ascii_case(w));
     let text = |n: Node| n.text().map(|t| if trim { t.trim() } else { t }).filter(|t| !t.is_empty()).map(str::to_owned);
     for name in names {
-        if let Some(v) = conn
-            .children()
-            .filter(|n| n.is_element() && n.tag_name().name().eq_ignore_ascii_case(name))
-            .find_map(text)
-        {
+        if let Some(v) = conn.children().filter(|n| n.is_element() && n.tag_name().name().eq_ignore_ascii_case(name)).find_map(text) {
             return Some(v);
         }
     }

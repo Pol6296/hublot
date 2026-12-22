@@ -72,6 +72,10 @@ pub struct HublotApp {
     pub palette: Option<crate::palette::PaletteState>,
     pub renaming: Option<(Uuid, String)>,
     pub folder_rename: Option<(String, String)>,
+    /// Dossier dont on modifie l'icône et la couleur.
+    pub folder_look: Option<(String, hublot_core::FolderMeta)>,
+    /// Images d'icônes importées, chargées en textures.
+    pub icon_cache: crate::icon_ui::IconCache,
     pub confirm_delete: Option<Uuid>,
     pub toasts: Toasts,
     pub tools: ToolsState,
@@ -125,6 +129,23 @@ impl HublotApp {
         if args.scanner {
             app.open_scanner();
         }
+        if let Some(name) = args.edit.filter(|_| app.demo) {
+            if let Some(e) = app.db.entries.iter().find(|e| e.name == name).cloned() {
+                let mut ed = Editor::new(e, false);
+                // Mot de passe fictif, pour montrer la jauge sur les captures.
+                ed.password = zeroize::Zeroizing::new("Bonjour123!".into());
+                ed.password_touched = true;
+                if args.look {
+                    ed.show_interface_page();
+                }
+                app.open_tab(Tab::Editor(Box::new(ed)));
+            }
+        }
+        if args.look && app.demo && app.tabs.is_empty() {
+            // Sans `--edit` : fenêtre « Icône et couleur » d'un dossier.
+            let f = "Clients/Armateur du Nord".to_string();
+            app.folder_look = Some((f.clone(), app.db.folder_meta(&f)));
+        }
         if let Some(q) = args.palette {
             app.palette = Some(crate::palette::PaletteState { query: q, sel: 0 });
         }
@@ -168,6 +189,8 @@ impl HublotApp {
             palette: None,
             renaming: None,
             folder_rename: None,
+            folder_look: None,
+            icon_cache: Default::default(),
             confirm_delete: None,
             toasts,
             tools: ToolsState::default(),
@@ -282,17 +305,12 @@ impl HublotApp {
             self.ask_vault();
             return;
         }
-        let password: Option<Zeroizing<String>> = self
-            .vault
-            .as_ref()
-            .filter(|_| wants_password)
-            .and_then(|v| v.get(id))
-            .map(|p| Zeroizing::new(p.to_string()));
+        let password: Option<Zeroizing<String>> =
+            self.vault.as_ref().filter(|_| wants_password).and_then(|v| v.get(id)).map(|p| Zeroizing::new(p.to_string()));
         let settings = self.db.settings.clone();
         let tx = self.launch_tx.clone();
         std::thread::spawn(move || {
-            let result = launch::launch(&entry, &settings, password.as_deref().map(|s| s.as_str()))
-                .map_err(|e| format!("{e:#}"));
+            let result = launch::launch(&entry, &settings, password.as_deref().map(|s| s.as_str())).map_err(|e| format!("{e:#}"));
             let (result, child) = match result {
                 Ok(child) => (Ok(()), child),
                 Err(e) => (Err(e), None),
@@ -354,9 +372,7 @@ impl HublotApp {
 
     pub fn new_entry(&mut self, protocol: Protocol, folder: Option<String>) {
         let mut e = Entry::new("Nouvelle connexion", protocol);
-        e.folder = folder.unwrap_or_else(|| {
-            self.selected.and_then(|id| self.db.get(id)).map(|s| s.folder.clone()).unwrap_or_default()
-        });
+        e.folder = folder.unwrap_or_else(|| self.selected.and_then(|id| self.db.get(id)).map(|s| s.folder.clone()).unwrap_or_default());
         self.open_tab(Tab::Editor(Box::new(Editor::new(e, true))));
     }
 
@@ -388,7 +404,9 @@ impl HublotApp {
             if self.selected == Some(id) {
                 self.selected = None;
             }
-            while let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::Entry(x) if *x == id) || matches!(t, Tab::Editor(ed) if ed.entry.id == id)) {
+            while let Some(i) =
+                self.tabs.iter().position(|t| matches!(t, Tab::Entry(x) if *x == id) || matches!(t, Tab::Editor(ed) if ed.entry.id == id))
+            {
                 self.close_tab(i);
             }
             self.save();
@@ -501,10 +519,14 @@ impl HublotApp {
             ui.set_width(360.0);
             ui.label(egui::RichText::new(format!("Supprimer « {name} » ?")).heading());
             ui.add_space(4.0);
-            ui.label(egui::RichText::new("La fiche et son mot de passe enregistré seront effacés. Cette action est définitive.").color(p.muted));
+            ui.label(
+                egui::RichText::new("La fiche et son mot de passe enregistré seront effacés. Cette action est définitive.").color(p.muted),
+            );
             ui.add_space(12.0);
             ui.horizontal(|ui| {
-                let del = ui.add(egui::Button::new(egui::RichText::new("Supprimer").color(p.on_accent)).fill(p.danger).min_size(egui::vec2(0.0, 30.0)));
+                let del = ui.add(
+                    egui::Button::new(egui::RichText::new("Supprimer").color(p.on_accent)).fill(p.danger).min_size(egui::vec2(0.0, 30.0)),
+                );
                 if del.clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     decision = Some(true);
                 }
@@ -531,6 +553,7 @@ impl eframe::App for HublotApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.poll_launches();
+        self.load_icons(&ctx);
         self.poll_bench();
         if self.clipboard_clear.is_some_and(|t| Instant::now() >= t) {
             self.clipboard_clear = None;

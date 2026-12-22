@@ -179,12 +179,7 @@ fn authentication_group() {
     e.rdp.public_mode = true;
     assert_eq!(
         added(&e),
-        [
-            "authentication level:i:2",
-            "enablecredsspsupport:i:1",
-            "prompt for credentials on client:i:1",
-            "kdcproxyname:s:kdc.exemple.lan",
-        ]
+        ["authentication level:i:2", "enablecredsspsupport:i:1", "prompt for credentials on client:i:1", "kdcproxyname:s:kdc.exemple.lan",]
     );
     assert_eq!(mstsc_flags(&e), ["/remoteGuard", "/restrictedAdmin", "/public"]);
 }

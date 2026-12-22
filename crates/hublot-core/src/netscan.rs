@@ -80,12 +80,7 @@ pub fn parse_ranges(text: &str) -> Result<Vec<Ipv4Addr>> {
         bail!("aucune plage à scanner");
     }
     let mut seen = HashSet::new();
-    Ok(spans
-        .into_iter()
-        .flat_map(|(a, b)| a..=b)
-        .filter(|ip| seen.insert(*ip))
-        .map(Ipv4Addr::from)
-        .collect())
+    Ok(spans.into_iter().flat_map(|(a, b)| a..=b).filter(|ip| seen.insert(*ip)).map(Ipv4Addr::from).collect())
 }
 
 // ---------- Fabricants ----------
@@ -284,14 +279,7 @@ pub fn probe(ip: Ipv4Addr, ports: &[u16], timeout: Duration, cancel: &AtomicBool
     open_ports.sort_unstable();
     open_ports.dedup();
     let mac = icmp::mac_address(ip);
-    Some(Device {
-        ip,
-        name: icmp::reverse_dns(IpAddr::V4(ip)),
-        vendor: mac.as_ref().and_then(vendor),
-        mac,
-        rtt,
-        open_ports,
-    })
+    Some(Device { ip, name: icmp::reverse_dns(IpAddr::V4(ip)), vendor: mac.as_ref().and_then(vendor), mac, rtt, open_ports })
 }
 
 /// Rappel appelé à chaque progrès (ex. : redessiner l'interface).
@@ -391,10 +379,7 @@ mod tests {
     #[test]
     fn ranges_all_formats_and_dedup() {
         let v = parse_ranges("10.0.0.1-10.0.0.3\n10.0.0.2-5\n\n 172.16.0.9 ; 10.0.0.1").unwrap();
-        assert_eq!(
-            v,
-            ["10.0.0.1", "10.0.0.2", "10.0.0.3", "10.0.0.4", "10.0.0.5", "172.16.0.9"].map(ip)
-        );
+        assert_eq!(v, ["10.0.0.1", "10.0.0.2", "10.0.0.3", "10.0.0.4", "10.0.0.5", "172.16.0.9"].map(ip));
         // Plage à cheval sur un octet.
         let v = parse_ranges("10.0.0.254-10.0.1.1").unwrap();
         assert_eq!(v.len(), 4);
@@ -452,7 +437,14 @@ mod tests {
 
     #[test]
     fn device_to_entry() {
-        let d = Device { ip: ip("192.168.50.8"), name: None, mac: Some([0x00, 0x11, 0x32, 1, 2, 3]), vendor: Some("Synology"), rtt: Some(1), open_ports: vec![80, 443] };
+        let d = Device {
+            ip: ip("192.168.50.8"),
+            name: None,
+            mac: Some([0x00, 0x11, 0x32, 1, 2, 3]),
+            vendor: Some("Synology"),
+            rtt: Some(1),
+            open_ports: vec![80, 443],
+        };
         let e = d.to_entry("Scanner");
         assert_eq!(e.protocol, Protocol::Web);
         assert_eq!(e.host, "https://192.168.50.8");
@@ -466,7 +458,14 @@ mod tests {
 
     #[test]
     fn csv_escapes_fields() {
-        let d = Device { ip: ip("10.0.0.1"), name: Some("nas; \"cave\"".into()), mac: Some([0xAA, 0xBB, 0xCC, 0, 1, 2]), vendor: None, rtt: Some(3), open_ports: vec![22, 445] };
+        let d = Device {
+            ip: ip("10.0.0.1"),
+            name: Some("nas; \"cave\"".into()),
+            mac: Some([0xAA, 0xBB, 0xCC, 0, 1, 2]),
+            vendor: None,
+            rtt: Some(3),
+            open_ports: vec![22, 445],
+        };
         let csv = devices_csv(&[d]).unwrap();
         let mut lines = csv.lines();
         assert_eq!(lines.next().unwrap(), "IP;Nom;MAC;Fabricant;Temps (ms);Ports ouverts");

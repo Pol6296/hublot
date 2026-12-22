@@ -24,10 +24,34 @@ impl HublotApp {
                     let w = (ui.available_width() - 260.0).clamp(220.0, 520.0);
                     let (rect, r) = ui.allocate_exact_size(egui::vec2(w, 30.0), Sense::click());
                     let painter = ui.painter();
-                    painter.rect(rect, CornerRadius::same(7), p.bg, Stroke::new(1.0, if r.hovered() { p.accent } else { p.border }), egui::StrokeKind::Inside);
-                    painter.text(egui::pos2(rect.left() + 12.0, rect.center().y), Align2::LEFT_CENTER, ic::SEARCH, FontId::new(12.0, egui::FontFamily::Name("icons".into())), p.muted);
-                    painter.text(egui::pos2(rect.left() + 34.0, rect.center().y), Align2::LEFT_CENTER, "Rechercher ou lancer…", FontId::proportional(13.5), p.muted);
-                    painter.text(egui::pos2(rect.right() - 12.0, rect.center().y), Align2::RIGHT_CENTER, "Ctrl K", FontId::monospace(11.5), p.muted);
+                    painter.rect(
+                        rect,
+                        CornerRadius::same(7),
+                        p.bg,
+                        Stroke::new(1.0, if r.hovered() { p.accent } else { p.border }),
+                        egui::StrokeKind::Inside,
+                    );
+                    painter.text(
+                        egui::pos2(rect.left() + 12.0, rect.center().y),
+                        Align2::LEFT_CENTER,
+                        ic::SEARCH,
+                        FontId::new(12.0, egui::FontFamily::Name("icons".into())),
+                        p.muted,
+                    );
+                    painter.text(
+                        egui::pos2(rect.left() + 34.0, rect.center().y),
+                        Align2::LEFT_CENTER,
+                        "Rechercher ou lancer…",
+                        FontId::proportional(13.5),
+                        p.muted,
+                    );
+                    painter.text(
+                        egui::pos2(rect.right() - 12.0, rect.center().y),
+                        Align2::RIGHT_CENTER,
+                        "Ctrl K",
+                        FontId::monospace(11.5),
+                        p.muted,
+                    );
                     if r.on_hover_cursor(egui::CursorIcon::Text).clicked() {
                         self.palette = Some(PaletteState::default());
                     }
@@ -74,7 +98,9 @@ impl HublotApp {
                             }
                         }
                         let dark = ui.ctx().theme() == egui::Theme::Dark;
-                        if theme::ghost_icon(ui, if dark { ic::SUN } else { ic::MOON }, if dark { "Thème clair" } else { "Thème sombre" }).clicked() {
+                        if theme::ghost_icon(ui, if dark { ic::SUN } else { ic::MOON }, if dark { "Thème clair" } else { "Thème sombre" })
+                            .clicked()
+                        {
                             let ctx = ui.ctx().clone();
                             self.toggle_theme(&ctx);
                         }
@@ -83,13 +109,20 @@ impl HublotApp {
                         }
                         ui.menu_button(RichText::new("+  Nouvelle").strong(), |ui| {
                             for proto in Protocol::ALL {
-                                if ui.button(format!("{}  {}", proto.label(), match proto {
-                                    Protocol::Rdp => "Bureau à distance",
-                                    Protocol::Ssh => "Terminal sécurisé",
-                                    Protocol::Vnc => "Écran partagé",
-                                    Protocol::Web => "Interface web",
-                                    Protocol::PowerShell => "Session à distance",
-                                })).clicked() {
+                                if ui
+                                    .button(format!(
+                                        "{}  {}",
+                                        proto.label(),
+                                        match proto {
+                                            Protocol::Rdp => "Bureau à distance",
+                                            Protocol::Ssh => "Terminal sécurisé",
+                                            Protocol::Vnc => "Écran partagé",
+                                            Protocol::Web => "Interface web",
+                                            Protocol::PowerShell => "Session à distance",
+                                        }
+                                    ))
+                                    .clicked()
+                                {
                                     ui.close();
                                     self.new_entry(proto, None);
                                 }
@@ -139,7 +172,14 @@ impl HublotApp {
                         metric(ui, &p, ic::DISK, format!("{} libres", fmt_bytes(s.disk_free)), "Disque système", Some(disk_ratio));
                         sep(ui, &p);
                         let ram_ratio = if s.ram_total > 0 { s.ram_used as f32 / s.ram_total as f32 } else { 0.0 };
-                        metric(ui, &p, ic::RAM, format!("{} / {}", fmt_bytes(s.ram_used), fmt_bytes(s.ram_total)), "Mémoire vive", Some(ram_ratio));
+                        metric(
+                            ui,
+                            &p,
+                            ic::RAM,
+                            format!("{} / {}", fmt_bytes(s.ram_used), fmt_bytes(s.ram_total)),
+                            "Mémoire vive",
+                            Some(ram_ratio),
+                        );
                         sep(ui, &p);
                         let temp = match s.temp_c {
                             Some(t) => format!(" · {t:.0} °C"),
@@ -239,4 +279,3 @@ fn metric(ui: &mut egui::Ui, p: &Palette, glyph: &str, text: String, tip: &str, 
         .response;
     r.on_hover_text(tip)
 }
-

@@ -192,7 +192,11 @@ pub const HYPERV_PORT: u16 = 2179;
 impl RdpOptions {
     /// Intervalle effectif de l'agitateur de souris (60 s si non renseigné).
     pub fn jiggler_interval(&self) -> u32 {
-        if self.jiggler_secs == 0 { 60 } else { self.jiggler_secs.max(5) }
+        if self.jiggler_secs == 0 {
+            60
+        } else {
+            self.jiggler_secs.max(5)
+        }
     }
 
     /// Lignes `.rdp` ajoutées par les options étendues (rien pour une fiche

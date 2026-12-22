@@ -7,8 +7,8 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, RichText,
-    Shadow, Stroke, TextStyle, Theme, ThemePreference,
+    self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, RichText, Shadow, Stroke, TextStyle, Theme,
+    ThemePreference,
 };
 use hublot_core::ThemeChoice;
 
@@ -273,8 +273,21 @@ pub fn apply(ctx: &egui::Context, choice: ThemeChoice) {
 pub fn primary_button(ui: &mut egui::Ui, glyph: &str, label: &str) -> egui::Response {
     let p = palette(ui.ctx());
     let mut job = egui::text::LayoutJob::default();
-    job.append(glyph, 0.0, egui::TextFormat { font_id: FontId::new(13.0, FontFamily::Name("icons".into())), color: p.on_accent, valign: egui::Align::Center, ..Default::default() });
-    job.append(label, 8.0, egui::TextFormat { font_id: FontId::new(14.0, semibold()), color: p.on_accent, valign: egui::Align::Center, ..Default::default() });
+    job.append(
+        glyph,
+        0.0,
+        egui::TextFormat {
+            font_id: FontId::new(13.0, FontFamily::Name("icons".into())),
+            color: p.on_accent,
+            valign: egui::Align::Center,
+            ..Default::default()
+        },
+    );
+    job.append(
+        label,
+        8.0,
+        egui::TextFormat { font_id: FontId::new(14.0, semibold()), color: p.on_accent, valign: egui::Align::Center, ..Default::default() },
+    );
     let hovered_fill = p.accent_hover;
     let id = ui.next_auto_id();
     let hovered = ui.ctx().read_response(id).is_some_and(|r| r.hovered());
@@ -291,8 +304,21 @@ pub fn primary_button(ui: &mut egui::Ui, glyph: &str, label: &str) -> egui::Resp
 pub fn icon_button(ui: &mut egui::Ui, glyph: &str, label: &str) -> egui::Response {
     let p = palette(ui.ctx());
     let mut job = egui::text::LayoutJob::default();
-    job.append(glyph, 0.0, egui::TextFormat { font_id: FontId::new(13.0, FontFamily::Name("icons".into())), color: p.muted, valign: egui::Align::Center, ..Default::default() });
-    job.append(label, 7.0, egui::TextFormat { font_id: FontId::proportional(14.0), color: p.text, valign: egui::Align::Center, ..Default::default() });
+    job.append(
+        glyph,
+        0.0,
+        egui::TextFormat {
+            font_id: FontId::new(13.0, FontFamily::Name("icons".into())),
+            color: p.muted,
+            valign: egui::Align::Center,
+            ..Default::default()
+        },
+    );
+    job.append(
+        label,
+        7.0,
+        egui::TextFormat { font_id: FontId::proportional(14.0), color: p.text, valign: egui::Align::Center, ..Default::default() },
+    );
     ui.add(egui::Button::new(job).min_size(egui::vec2(0.0, 32.0)))
 }
 

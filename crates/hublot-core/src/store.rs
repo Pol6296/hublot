@@ -6,27 +6,27 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::model::Entry;
+use crate::model::{Entry, EntryIcon};
 
-pub const DB_VERSION: u32 = 1;
+pub const DB_VERSION: u32 = crate::migrate::LATEST;
+
+/// Apparence d'un dossier (icône et couleur), indexée par son chemin.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct FolderMeta {
+    #[serde(default)]
+    pub icon: Option<EntryIcon>,
+    #[serde(default)]
+    pub color: Option<String>,
+}
 
 /// Normalise un chemin de dossier : `\` → `/`, segments vides et espaces
 /// en bord retirés. `""` = racine.
 pub fn normalize_folder(folder: &str) -> String {
-    folder
-        .replace('\\', "/")
-        .split('/')
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .join("/")
+    folder.replace('\\', "/").split('/').map(str::trim).filter(|s| !s.is_empty()).collect::<Vec<_>>().join("/")
 }
 
 fn now_secs() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 /// Mode portable : les données vivent à côté de `hublot.exe`, pour que le
@@ -82,15 +82,14 @@ pub struct Database {
     pub entries: Vec<Entry>,
     #[serde(default)]
     pub settings: Settings,
+    /// Icône et couleur des dossiers (chemin normalisé → apparence).
+    #[serde(default)]
+    pub folders: BTreeMap<String, FolderMeta>,
 }
 
 impl Default for Database {
     fn default() -> Self {
-        Self {
-            version: DB_VERSION,
-            entries: Vec::new(),
-            settings: Settings::default(),
-        }
+        Self { version: DB_VERSION, entries: Vec::new(), settings: Settings::default(), folders: BTreeMap::new() }
     }
 }
 
@@ -105,9 +104,14 @@ impl Database {
         if !path.exists() {
             return Ok(Self::default());
         }
-        let raw = fs::read_to_string(path)
-            .with_context(|| format!("lecture de {}", path.display()))?;
-        serde_json::from_str(&raw).with_context(|| format!("JSON invalide dans {}", path.display()))
+        let raw = fs::read_to_string(path).with_context(|| format!("lecture de {}", path.display()))?;
+        let mut value: serde_json::Value = serde_json::from_str(&raw).with_context(|| format!("JSON invalide dans {}", path.display()))?;
+        let migrated = crate::migrate::upgrade(path, &mut value)?;
+        let db: Database = serde_json::from_value(value).with_context(|| format!("JSON invalide dans {}", path.display()))?;
+        if migrated {
+            db.save(path)?;
+        }
+        Ok(db)
     }
 
     /// Écrit via un fichier temporaire pour ne jamais laisser une base tronquée.
@@ -207,7 +211,33 @@ impl Database {
             e.folder = normalize_folder(&format!("{to}/{rest}"));
             n += 1;
         }
+        // L'apparence des dossiers suit le renommage (sous-dossiers compris).
+        let moved: Vec<String> = self.folders.keys().filter(|k| **k == from || k.starts_with(&prefix)).cloned().collect();
+        for k in moved {
+            if let Some(meta) = self.folders.remove(&k) {
+                let rest = k.strip_prefix(&from).unwrap_or("");
+                self.folders.insert(normalize_folder(&format!("{to}{rest}")), meta);
+            }
+        }
         n
+    }
+
+    /// Apparence d'un dossier (défaut si aucune).
+    pub fn folder_meta(&self, folder: &str) -> FolderMeta {
+        self.folders.get(&normalize_folder(folder)).cloned().unwrap_or_default()
+    }
+
+    /// Enregistre l'apparence d'un dossier ; une apparence vide est retirée.
+    pub fn set_folder_meta(&mut self, folder: &str, meta: FolderMeta) {
+        let key = normalize_folder(folder);
+        if key.is_empty() {
+            return;
+        }
+        if meta == FolderMeta::default() {
+            self.folders.remove(&key);
+        } else {
+            self.folders.insert(key, meta);
+        }
     }
 
     /// Tous les chemins de dossiers, parents intermédiaires compris, triés sans casse.
@@ -398,5 +428,32 @@ mod tests {
         let db: Database = serde_json::from_str(raw).unwrap();
         assert_eq!(db.entries[0].last_used, None);
         assert!(db.settings.tool_paths.is_empty());
+    }
+
+    #[test]
+    fn folder_appearance_follows_rename() {
+        let mut db = Database::default();
+        let mut e = Entry::new("srv", crate::model::Protocol::Rdp);
+        e.folder = "Clients/Acme/Prod".into();
+        db.upsert(e);
+        let meta = FolderMeta { icon: Some(EntryIcon::Builtin("server".into())), color: Some("#2E8B78".into()) };
+        db.set_folder_meta("Clients/Acme", meta.clone());
+        db.set_folder_meta("Clients/Acme/Prod", FolderMeta { color: Some("#B9472A".into()), icon: None });
+        db.set_folder_meta("Clients/Acmeville", meta.clone());
+        db.rename_folder("Clients/Acme", "Partenaires/Acme");
+        assert_eq!(db.folder_meta("Partenaires/Acme"), meta);
+        assert_eq!(db.folder_meta("Partenaires/Acme/Prod").color.as_deref(), Some("#B9472A"));
+        assert_eq!(db.folder_meta("Clients/Acme"), FolderMeta::default());
+        // Un dossier au nom voisin n'est pas emporté.
+        assert_eq!(db.folder_meta("Clients/Acmeville"), meta);
+        db.set_folder_meta("Partenaires/Acme", FolderMeta::default());
+        assert!(!db.folders.contains_key("Partenaires/Acme"));
+    }
+
+    #[test]
+    fn entry_without_icon_field_loads() {
+        let raw = r#"{"id":"6f9619ff-8b86-4d01-b42d-00cf4fc964ff","name":"srv","protocol":"Rdp","host":"h","port":3389}"#;
+        let e: Entry = serde_json::from_str(raw).unwrap();
+        assert_eq!(e.icon, None);
     }
 }

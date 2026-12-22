@@ -151,7 +151,17 @@ fn utc_parts(unix: u64) -> [u16; 6] {
 pub fn stats_csv(stats: &[HostStats]) -> Result<String> {
     let mut w = csv::WriterBuilder::new().delimiter(b';').from_writer(Vec::new());
     w.write_record([
-        "Hôte", "IP", "Temps (ms)", "TTL", "Envoyés", "Réussis", "Échoués", "% d'échec", "Dernier succès", "Dernier échec", "Moyenne (ms)",
+        "Hôte",
+        "IP",
+        "Temps (ms)",
+        "TTL",
+        "Envoyés",
+        "Réussis",
+        "Échoués",
+        "% d'échec",
+        "Dernier succès",
+        "Dernier échec",
+        "Moyenne (ms)",
     ])?;
     let opt = |v: Option<String>| v.unwrap_or_default();
     for s in stats {

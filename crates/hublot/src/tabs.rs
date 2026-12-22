@@ -4,6 +4,7 @@ use hublot_core::{CredentialMode, EntryStatus, ExtTool, ThemeChoice};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
+use crate::icon_ui;
 use crate::theme::{self, ic, Palette};
 
 fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
@@ -36,37 +37,35 @@ pub fn keycap(ui: &mut egui::Ui, p: &Palette, key: &str) {
 impl HublotApp {
     pub fn center(&mut self, ui: &mut egui::Ui) {
         let p = theme::palette(ui.ctx());
-        egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(p.bg).inner_margin(egui::Margin::ZERO))
-            .show(ui, |ui| {
-                if !self.tabs.is_empty() {
-                    self.tab_bar(ui, &p);
-                }
-                egui::Frame::new().inner_margin(egui::Margin::symmetric(28, 22)).show(ui, |ui| {
-                    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                        if self.tabs.is_empty() {
-                            self.empty_state(ui, &p);
-                            return;
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(p.bg).inner_margin(egui::Margin::ZERO)).show(ui, |ui| {
+            if !self.tabs.is_empty() {
+                self.tab_bar(ui, &p);
+            }
+            egui::Frame::new().inner_margin(egui::Margin::symmetric(28, 22)).show(ui, |ui| {
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    if self.tabs.is_empty() {
+                        self.empty_state(ui, &p);
+                        return;
+                    }
+                    let i = self.active.min(self.tabs.len() - 1);
+                    match &self.tabs[i] {
+                        Tab::Entry(id) => {
+                            let id = *id;
+                            self.card(ui, &p, id);
                         }
-                        let i = self.active.min(self.tabs.len() - 1);
-                        match &self.tabs[i] {
-                            Tab::Entry(id) => {
-                                let id = *id;
-                                self.card(ui, &p, id);
-                            }
-                            Tab::Editor(_) => self.editor_ui(ui, i),
-                            Tab::Tools => {
-                                self.net_tool_cards(ui);
-                                self.tools.ui(ui);
-                            }
-                            Tab::Settings => self.settings_ui(ui, &p),
-                            Tab::Import(_) => self.import_ui(ui, &p, i),
-                            Tab::MultiPing(_) => self.multiping_ui(ui, &p, i),
-                            Tab::Scanner(_) => self.scanner_ui(ui, &p, i),
+                        Tab::Editor(_) => self.editor_ui(ui, i),
+                        Tab::Tools => {
+                            self.net_tool_cards(ui);
+                            self.tools.ui(ui);
                         }
-                    });
+                        Tab::Settings => self.settings_ui(ui, &p),
+                        Tab::Import(_) => self.import_ui(ui, &p, i),
+                        Tab::MultiPing(_) => self.multiping_ui(ui, &p, i),
+                        Tab::Scanner(_) => self.scanner_ui(ui, &p, i),
+                    }
                 });
             });
+        });
     }
 
     fn tab_bar(&mut self, ui: &mut egui::Ui, p: &Palette) {
@@ -80,7 +79,8 @@ impl HublotApp {
                     for (i, t) in self.tabs.iter().enumerate() {
                         let (glyph, title) = tab_title(self, t);
                         let active = i == self.active;
-                        let title: String = if title.chars().count() > 26 { title.chars().take(25).collect::<String>() + "…" } else { title };
+                        let title: String =
+                            if title.chars().count() > 26 { title.chars().take(25).collect::<String>() + "…" } else { title };
                         let font = FontId::proportional(13.5);
                         // Couleur personnalisée de la fiche, atténuée si l'onglet est inactif.
                         let custom = match t {
@@ -99,14 +99,31 @@ impl HublotApp {
                         let painter = ui.painter();
                         if active {
                             painter.rect_filled(rect, CornerRadius { nw: 7, ne: 7, sw: 0, se: 0 }, p.bg);
-                            painter.rect_filled(egui::Rect::from_min_size(rect.min, egui::vec2(rect.width(), 2.0)), CornerRadius::ZERO, p.accent);
+                            painter.rect_filled(
+                                egui::Rect::from_min_size(rect.min, egui::vec2(rect.width(), 2.0)),
+                                CornerRadius::ZERO,
+                                p.accent,
+                            );
                         } else if resp.hovered() {
                             painter.rect_filled(rect, CornerRadius { nw: 7, ne: 7, sw: 0, se: 0 }, p.raised);
                         }
                         let icons = egui::FontFamily::Name("icons".into());
-                        painter.text(egui::pos2(rect.left() + 12.0, rect.center().y), Align2::LEFT_CENTER, glyph, FontId::new(12.0, icons.clone()), if active { p.accent } else { p.muted });
+                        let tab_pos = egui::pos2(rect.left() + 12.0, rect.center().y);
+                        let tab_tint = if active { p.accent } else { p.muted };
+                        match t {
+                            // Icône et couleur de la fiche, comme dans l'arbre.
+                            Tab::Entry(id) if self.db.get(*id).is_some() => {
+                                let e = self.db.get(*id).unwrap();
+                                let tint = if e.color.is_some() { HublotApp::entry_tint(p, e) } else { tab_tint };
+                                icon_ui::paint(painter, &self.icon_cache, e.icon.as_ref(), glyph, tab_pos, 13.0, tint);
+                            }
+                            _ => {
+                                painter.text(tab_pos, Align2::LEFT_CENTER, glyph, FontId::new(12.0, icons.clone()), tab_tint);
+                            }
+                        }
                         painter.galley(egui::pos2(rect.left() + 32.0, rect.center().y - galley.size().y / 2.0), galley, p.text);
-                        let close_rect = egui::Rect::from_center_size(egui::pos2(rect.right() - 16.0, rect.center().y), egui::vec2(20.0, 20.0));
+                        let close_rect =
+                            egui::Rect::from_center_size(egui::pos2(rect.right() - 16.0, rect.center().y), egui::vec2(20.0, 20.0));
                         let close_resp = ui.interact(close_rect, ui.scope_id().with(("tab-close", i)), Sense::click());
                         if close_resp.hovered() {
                             ui.painter().rect_filled(close_rect, CornerRadius::same(4), p.raised);
@@ -170,7 +187,9 @@ impl HublotApp {
                 ui.horizontal(|ui| {
                     let w = 360.0;
                     ui.add_space(((ui.available_width() - w) / 2.0).max(0.0));
-                    ui.allocate_ui(egui::vec2(110.0, 22.0), |ui| ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| keycap(ui, p, keys)));
+                    ui.allocate_ui(egui::vec2(110.0, 22.0), |ui| {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| keycap(ui, p, keys))
+                    });
                     ui.label(RichText::new(what).color(p.muted));
                 });
             }
@@ -193,20 +212,32 @@ impl HublotApp {
             ui.label("Cette connexion n'existe plus.");
             return;
         };
-        let color = theme::protocol_color(p, e.protocol);
+        let color = HublotApp::entry_tint(p, &e);
         // En-tête : pastille du protocole, nom, adresse.
         ui.horizontal(|ui| {
             let (rect, _) = ui.allocate_exact_size(egui::vec2(52.0, 52.0), Sense::hover());
             ui.painter().circle_filled(rect.center(), 26.0, color.gamma_multiply(0.18));
             ui.painter().circle_stroke(rect.center(), 25.0, Stroke::new(1.5, color));
-            ui.painter().text(rect.center(), Align2::CENTER_CENTER, theme::protocol_icon(e.protocol), FontId::new(22.0, egui::FontFamily::Name("icons".into())), color);
+            icon_ui::paint(
+                ui.painter(),
+                &self.icon_cache,
+                e.icon.as_ref(),
+                theme::protocol_icon(e.protocol),
+                egui::pos2(rect.center().x - 11.0, rect.center().y),
+                22.0,
+                color,
+            );
             ui.add_space(6.0);
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(&e.name).size(24.0).family(theme::semibold()).color(theme::entry_color(p, &e)));
                     theme::status_pill(ui, e.status);
                     let star = if e.favorite { ic::STAR_FILLED } else { ic::STAR };
-                    if ui.add(egui::Button::new(theme::icon(star, 15.0).color(if e.favorite { p.warn } else { p.muted })).frame_when_inactive(false))
+                    if ui
+                        .add(
+                            egui::Button::new(theme::icon(star, 15.0).color(if e.favorite { p.warn } else { p.muted }))
+                                .frame_when_inactive(false),
+                        )
                         .on_hover_text(if e.favorite { "Retirer des favoris" } else { "Ajouter aux favoris" })
                         .clicked()
                     {
@@ -256,7 +287,13 @@ impl HublotApp {
                 egui::Grid::new("card-details").num_columns(2).spacing([28.0, 10.0]).show(ui, |ui| {
                     let line = |ui: &mut egui::Ui, k: &str, v: String, mono: bool| {
                         ui.label(RichText::new(k).color(p.muted));
-                        let t = if v.is_empty() { RichText::new("—").color(p.muted) } else if mono { RichText::new(v).monospace() } else { RichText::new(v) };
+                        let t = if v.is_empty() {
+                            RichText::new("—").color(p.muted)
+                        } else if mono {
+                            RichText::new(v).monospace()
+                        } else {
+                            RichText::new(v)
+                        };
                         ui.label(t);
                         ui.end_row();
                     };
@@ -271,7 +308,16 @@ impl HublotApp {
                     line(ui, "Tags", e.tags.join(", "), false);
                     line(ui, "Dernière connexion", e.last_used.map(fmt_when).unwrap_or_default(), false);
                     if e.status != EntryStatus::Normal {
-                        line(ui, "Statut", format!("{}{}", e.status.label(), if e.status_message.is_empty() { String::new() } else { format!(" — {}", e.status_message) }), false);
+                        line(
+                            ui,
+                            "Statut",
+                            format!(
+                                "{}{}",
+                                e.status.label(),
+                                if e.status_message.is_empty() { String::new() } else { format!(" — {}", e.status_message) }
+                            ),
+                            false,
+                        );
                     }
                     if let Some(d) = &e.expires {
                         let expired = e.is_expired(&hublot_core::model::today());
@@ -283,15 +329,33 @@ impl HublotApp {
                     }
                     if e.protocol == hublot_core::Protocol::Rdp {
                         let mut opts = Vec::new();
-                        if e.rdp.fullscreen { opts.push("plein écran"); }
-                        if e.rdp.multimon { opts.push("multi-écran"); }
-                        if e.rdp.admin_session { opts.push("session admin"); }
-                        if e.rdp.redirect_clipboard { opts.push("presse-papiers"); }
-                        if e.rdp.redirect_drives { opts.push("lecteurs"); }
-                        if e.rdp.rdp_type == hublot_core::rdp_options::RdpType::HyperV { opts.push("console Hyper-V"); }
-                        if e.rdp.remote_app { opts.push("RemoteApp"); }
-                        if !e.rdp.gateway_host.is_empty() { opts.push("passerelle RD"); }
-                        if e.rdp.jiggler { opts.push("agitateur de souris"); }
+                        if e.rdp.fullscreen {
+                            opts.push("plein écran");
+                        }
+                        if e.rdp.multimon {
+                            opts.push("multi-écran");
+                        }
+                        if e.rdp.admin_session {
+                            opts.push("session admin");
+                        }
+                        if e.rdp.redirect_clipboard {
+                            opts.push("presse-papiers");
+                        }
+                        if e.rdp.redirect_drives {
+                            opts.push("lecteurs");
+                        }
+                        if e.rdp.rdp_type == hublot_core::rdp_options::RdpType::HyperV {
+                            opts.push("console Hyper-V");
+                        }
+                        if e.rdp.remote_app {
+                            opts.push("RemoteApp");
+                        }
+                        if !e.rdp.gateway_host.is_empty() {
+                            opts.push("passerelle RD");
+                        }
+                        if e.rdp.jiggler {
+                            opts.push("agitateur de souris");
+                        }
                         line(ui, "Options", opts.join(", "), false);
                     }
                 });
@@ -301,10 +365,15 @@ impl HublotApp {
             ui.add_space(theme::SPACE_L);
             ui.label(RichText::new("Notes").strong());
             ui.add_space(4.0);
-            egui::Frame::new().fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::same(14)).show(ui, |ui| {
-                ui.set_width(ui.available_width().min(720.0));
-                ui.label(&e.notes);
-            });
+            egui::Frame::new()
+                .fill(p.surface)
+                .stroke(Stroke::new(1.0, p.border))
+                .corner_radius(CornerRadius::same(8))
+                .inner_margin(egui::Margin::same(14))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width().min(720.0));
+                    ui.label(&e.notes);
+                });
         }
 
         // Outils sur cet hôte.
@@ -346,7 +415,9 @@ impl HublotApp {
         changed |= ui.checkbox(&mut s.use_windows_terminal, "Ouvrir SSH et PowerShell dans Windows Terminal").changed();
         ui.horizontal(|ui| {
             ui.label("Client VNC");
-            changed |= ui.add(egui::TextEdit::singleline(&mut s.vnc_viewer).desired_width(360.0).hint_text("C:\\Program Files\\…\\vncviewer.exe")).changed();
+            changed |= ui
+                .add(egui::TextEdit::singleline(&mut s.vnc_viewer).desired_width(360.0).hint_text("C:\\Program Files\\…\\vncviewer.exe"))
+                .changed();
             if ui.button("Parcourir…").clicked() {
                 if let Some(path) = rfd::FileDialog::new().add_filter("Programme", &["exe"]).pick_file() {
                     s.vnc_viewer = path.display().to_string();

@@ -22,17 +22,11 @@ pub struct Plan {
 
 impl Plan {
     fn new(program: &str, args: &[&str]) -> Self {
-        Self {
-            program: program.into(),
-            args: args.iter().map(|s| s.to_string()).collect(),
-        }
+        Self { program: program.into(), args: args.iter().map(|s| s.to_string()).collect() }
     }
 
     fn spawn(&self) -> Result<()> {
-        Command::new(&self.program)
-            .args(&self.args)
-            .spawn()
-            .with_context(|| format!("impossible de lancer {}", self.program))?;
+        Command::new(&self.program).args(&self.args).spawn().with_context(|| format!("impossible de lancer {}", self.program))?;
         Ok(())
     }
 }
@@ -50,12 +44,13 @@ fn bracket_ipv6(host: &str) -> String {
 /// `cmd /C start` interprète `" & | ^ < >`. On ne garde que lettres,
 /// chiffres, espaces et `. _ - ( ) [ ]`.
 pub fn safe_title(name: &str) -> String {
-    let cleaned: String = name
-        .chars()
-        .map(|c| if c.is_alphanumeric() || " ._-()[]".contains(c) { c } else { ' ' })
-        .collect();
+    let cleaned: String = name.chars().map(|c| if c.is_alphanumeric() || " ._-()[]".contains(c) { c } else { ' ' }).collect();
     let t = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
-    if t.chars().any(char::is_alphanumeric) { t } else { "Hublot".into() }
+    if t.chars().any(char::is_alphanumeric) {
+        t
+    } else {
+        "Hublot".into()
+    }
 }
 
 /// Retire les caractères de contrôle (retours à la ligne compris) : une valeur
@@ -67,15 +62,10 @@ pub(crate) fn one_line(s: &str) -> String {
 /// Options de ligne de commande de mstsc propres à la fiche.
 pub fn mstsc_flags(e: &Entry) -> Vec<&'static str> {
     let r = &e.rdp;
-    [
-        (r.admin_session, "/admin"),
-        (r.remote_guard, "/remoteGuard"),
-        (r.restricted_admin, "/restrictedAdmin"),
-        (r.public_mode, "/public"),
-    ]
-    .into_iter()
-    .filter_map(|(on, f)| on.then_some(f))
-    .collect()
+    [(r.admin_session, "/admin"), (r.remote_guard, "/remoteGuard"), (r.restricted_admin, "/restrictedAdmin"), (r.public_mode, "/public")]
+        .into_iter()
+        .filter_map(|(on, f)| on.then_some(f))
+        .collect()
 }
 
 /// Découpe des arguments façon Windows simplifiée : espaces séparateurs,
@@ -125,10 +115,7 @@ pub fn post_launch_plan(e: &Entry) -> Result<Option<Plan>> {
     if !path.is_file() {
         bail!("programme local introuvable : {program}");
     }
-    Ok(Some(Plan {
-        program: program.to_string(),
-        args: split_args(&one_line(&e.rdp.post_args)),
-    }))
+    Ok(Some(Plan { program: program.to_string(), args: split_args(&one_line(&e.rdp.post_args)) }))
 }
 
 /// Contenu du fichier `.rdp` passé à mstsc.
@@ -175,11 +162,7 @@ pub fn plan(e: &Entry, settings: &Settings) -> Result<Plan> {
     let port = e.port.to_string();
     Ok(match e.protocol {
         Protocol::Ssh => {
-            let target = if e.username.is_empty() {
-                e.host.clone()
-            } else {
-                format!("{}@{}", e.username, e.host)
-            };
+            let target = if e.username.is_empty() { e.host.clone() } else { format!("{}@{}", e.username, e.host) };
             terminal(e.title(), &["ssh", "-p", &port, &target], settings)
         }
         Protocol::PowerShell => {
@@ -187,11 +170,7 @@ pub fn plan(e: &Entry, settings: &Settings) -> Result<Plan> {
             if !e.username.is_empty() {
                 cmd.push_str(&format!(" -Credential '{}'", e.full_username()));
             }
-            terminal(
-                e.title(),
-                &["powershell.exe", "-NoExit", "-Command", &cmd],
-                settings,
-            )
+            terminal(e.title(), &["powershell.exe", "-NoExit", "-Command", &cmd], settings)
         }
         Protocol::Web => Plan::new("rundll32.exe", &["url.dll,FileProtocolHandler", &web_url(e)]),
         Protocol::Vnc => {
@@ -233,11 +212,7 @@ pub fn launch(e: &Entry, settings: &Settings, password: Option<&str>) -> Result<
     let stored = e.credentials == CredentialMode::Stored;
     if let (Some(pw), false, true) = (password, e.username.is_empty(), stored) {
         let mut cmd = Command::new("cmdkey.exe");
-        cmd.args([
-            format!("/generic:TERMSRV/{}", e.host),
-            format!("/user:{}", e.full_username()),
-            format!("/pass:{pw}"),
-        ]);
+        cmd.args([format!("/generic:TERMSRV/{}", e.host), format!("/user:{}", e.full_username()), format!("/pass:{pw}")]);
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -257,11 +232,7 @@ pub fn launch(e: &Entry, settings: &Settings, password: Option<&str>) -> Result<
     }
     let path = std::env::temp_dir().join(format!("hublot-{}.rdp", e.id));
     std::fs::write(&path, rdp_file(e))?;
-    let child = Command::new("mstsc.exe")
-        .args(mstsc_flags(e))
-        .arg(&path)
-        .spawn()
-        .context("impossible de lancer mstsc")?;
+    let child = Command::new("mstsc.exe").args(mstsc_flags(e)).arg(&path).spawn().context("impossible de lancer mstsc")?;
     if let Some(post) = post {
         let delay = std::time::Duration::from_millis(u64::from(e.rdp.post_delay_ms));
         std::thread::spawn(move || {
@@ -274,11 +245,7 @@ pub fn launch(e: &Entry, settings: &Settings, password: Option<&str>) -> Result<
 
 /// Cherche un exécutable dans le PATH.
 pub fn which(exe: &str) -> Option<PathBuf> {
-    std::env::var_os("PATH").and_then(|paths| {
-        std::env::split_paths(&paths)
-            .map(|p| p.join(exe))
-            .find(|p| p.is_file())
-    })
+    std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|p| p.join(exe)).find(|p| p.is_file()))
 }
 
 #[cfg(test)]
@@ -286,10 +253,7 @@ mod tests {
     use super::*;
 
     fn no_wt() -> Settings {
-        Settings {
-            use_windows_terminal: false,
-            ..Settings::default()
-        }
+        Settings { use_windows_terminal: false, ..Settings::default() }
     }
 
     #[test]
@@ -367,10 +331,7 @@ mod tests {
         let mut e = Entry::new("x", Protocol::Vnc);
         e.host = "pc".into();
         assert!(plan(&e, &no_wt()).is_err());
-        let s = Settings {
-            vnc_viewer: "C:\\vnc.exe".into(),
-            ..no_wt()
-        };
+        let s = Settings { vnc_viewer: "C:\\vnc.exe".into(), ..no_wt() };
         assert_eq!(plan(&e, &s).unwrap().args, ["pc::5900"]);
     }
 }

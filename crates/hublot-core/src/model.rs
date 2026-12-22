@@ -12,13 +12,7 @@ pub enum Protocol {
 }
 
 impl Protocol {
-    pub const ALL: [Protocol; 5] = [
-        Protocol::Rdp,
-        Protocol::Ssh,
-        Protocol::Vnc,
-        Protocol::Web,
-        Protocol::PowerShell,
-    ];
+    pub const ALL: [Protocol; 5] = [Protocol::Rdp, Protocol::Ssh, Protocol::Vnc, Protocol::Web, Protocol::PowerShell];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -97,16 +91,15 @@ pub fn valid_date(s: &str) -> bool {
     if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
         return false;
     }
-    let num = |r: std::ops::Range<usize>| s[r].parse::<u32>().ok().filter(|_| b.iter().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit()));
+    let num = |r: std::ops::Range<usize>| {
+        s[r].parse::<u32>().ok().filter(|_| b.iter().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit()))
+    };
     matches!((num(0..4), num(5..7), num(8..10)), (Some(_), Some(1..=12), Some(1..=31)))
 }
 
 /// Date du jour (UTC) au format `AAAA-MM-JJ`.
 pub fn today() -> String {
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     date_from_days((secs / 86_400) as i64)
 }
 
@@ -130,6 +123,14 @@ pub fn tree_cmp(a: &Entry, b: &Entry) -> std::cmp::Ordering {
 }
 
 /// Une entrée du carnet de connexions.
+/// Icône d'une fiche ou d'un dossier : glyphe du jeu intégré (clé) ou image
+/// importée (nom de fichier dans `icons/` à côté de l'exe).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EntryIcon {
+    Builtin(String),
+    Custom(String),
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
     pub id: Uuid,
@@ -175,6 +176,9 @@ pub struct Entry {
     /// Titre de l'onglet et de la fenêtre de terminal ; vide = nom.
     #[serde(default)]
     pub tab_title: String,
+    /// Icône ; `None` = icône du protocole.
+    #[serde(default)]
+    pub icon: Option<EntryIcon>,
 }
 
 impl Entry {
@@ -191,10 +195,7 @@ impl Entry {
             tags: Vec::new(),
             notes: String::new(),
             favorite: false,
-            rdp: RdpOptions {
-                redirect_clipboard: true,
-                ..Default::default()
-            },
+            rdp: RdpOptions { redirect_clipboard: true, ..Default::default() },
             last_used: None,
             credentials: CredentialMode::Stored,
             status: EntryStatus::Normal,
@@ -204,13 +205,18 @@ impl Entry {
             color: None,
             priority: 0,
             tab_title: String::new(),
+            icon: None,
         }
     }
 
     /// Titre d'onglet : `tab_title` s'il est renseigné, sinon le nom.
     pub fn title(&self) -> &str {
         let t = self.tab_title.trim();
-        if t.is_empty() { &self.name } else { t }
+        if t.is_empty() {
+            &self.name
+        } else {
+            t
+        }
     }
 
     /// Couleur personnalisée `#RRGGBB` (ou `RRGGBB`) décodée.
@@ -230,12 +236,7 @@ impl Entry {
 
     /// Copie avec un nouvel identifiant (le mot de passe n'est pas copié).
     pub fn duplicate(&self) -> Self {
-        Self {
-            id: Uuid::new_v4(),
-            name: format!("{} (copie)", self.name),
-            last_used: None,
-            ..self.clone()
-        }
+        Self { id: Uuid::new_v4(), name: format!("{} (copie)", self.name), last_used: None, ..self.clone() }
     }
 
     /// `DOMAINE\utilisateur` ou `utilisateur`.
@@ -249,12 +250,7 @@ impl Entry {
 
     /// Texte indexé par la recherche floue : nom, hôte, dossier, utilisateur, tags.
     pub fn search_key(&self) -> String {
-        let mut parts = vec![
-            self.name.as_str(),
-            self.host.as_str(),
-            self.folder.as_str(),
-            self.username.as_str(),
-        ];
+        let mut parts = vec![self.name.as_str(), self.host.as_str(), self.folder.as_str(), self.username.as_str()];
         parts.extend(self.tags.iter().map(String::as_str));
         parts.retain(|p| !p.is_empty());
         parts.join(" ")
@@ -266,9 +262,7 @@ impl Entry {
         if q.is_empty() {
             return true;
         }
-        [&self.name, &self.host, &self.folder, &self.username]
-            .iter()
-            .any(|f| f.to_lowercase().contains(&q))
+        [&self.name, &self.host, &self.folder, &self.username].iter().any(|f| f.to_lowercase().contains(&q))
             || self.tags.iter().any(|t| t.to_lowercase().contains(&q))
     }
 }
