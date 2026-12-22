@@ -70,6 +70,9 @@ pub struct Settings {
     pub bitwarden_exe: String,
     /// Verrouillage automatique de Bitwarden après N minutes sans usage (0 = jamais).
     pub bitwarden_lock_minutes: u32,
+    /// Empêche la mise en veille du PC tant que Hublot est ouvert.
+    #[serde(default)]
+    pub keep_awake: bool,
 }
 
 /// Terminal de l'ouverture SSH externe.
@@ -107,6 +110,7 @@ impl Default for Settings {
             backups: Vec::new(),
             bitwarden_exe: String::new(),
             bitwarden_lock_minutes: 15,
+            keep_awake: false,
         }
     }
 }

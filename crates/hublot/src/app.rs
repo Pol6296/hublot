@@ -142,6 +142,9 @@ impl HublotApp {
         };
         app.refresh_tools();
         app.demo = args.demo;
+        if app.db.settings.keep_awake && !app.demo {
+            keep_awake(true);
+        }
         if app.demo {
             app.bw.vault = demo::bitwarden();
         }
@@ -774,5 +777,32 @@ impl eframe::App for HublotApp {
             });
             c.tick(&ctx, !self.bench.running() && !connecting);
         }
+    }
+}
+
+/// Empêche (ou rétablit) la mise en veille automatique du PC. L'état est porté
+/// par le fil de l'interface, qui vit autant que Hublot : Windows le retire de
+/// lui-même à la fermeture. L'écran, lui, peut toujours s'éteindre.
+pub fn keep_awake(on: bool) {
+    use windows::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
+    let flags = if on { ES_CONTINUOUS | ES_SYSTEM_REQUIRED } else { ES_CONTINUOUS };
+    // SAFETY : simple appel Win32 sans pointeur.
+    unsafe { SetThreadExecutionState(flags) };
+}
+
+#[cfg(test)]
+mod tests {
+    use windows::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
+
+    /// Windows renvoie l'état précédent du fil : on y lit ce que `keep_awake` a posé.
+    #[test]
+    fn veille_empechee_puis_retablie() {
+        super::keep_awake(true);
+        // SAFETY : simple appel Win32 sans pointeur.
+        let pose = unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED) };
+        assert_eq!(pose, ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
+        super::keep_awake(false);
+        let apres = unsafe { SetThreadExecutionState(ES_CONTINUOUS) };
+        assert_eq!(apres, ES_CONTINUOUS);
     }
 }

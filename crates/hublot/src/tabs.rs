@@ -321,6 +321,15 @@ impl HublotApp {
         changed |= self.bitwarden_settings_ui(ui, p);
         let s = &mut self.db.settings;
         ui.add_space(theme::SPACE_L);
+        ui.label(RichText::new("Veille").strong());
+        if ui.checkbox(&mut s.keep_awake, "Empêcher la mise en veille du PC tant que Hublot est ouvert").changed() {
+            crate::app::keep_awake(s.keep_awake);
+            changed = true;
+        }
+        ui.label(
+            RichText::new("L'écran peut toujours s'éteindre ; la veille normale revient à la fermeture de Hublot.").small().color(p.muted),
+        );
+        ui.add_space(theme::SPACE_L);
         ui.label(RichText::new("Connexions").strong());
         ui.horizontal(|ui| {
             ui.label("Terminal SSH");

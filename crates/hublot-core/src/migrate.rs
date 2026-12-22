@@ -72,6 +72,7 @@ fn migrate_4_to_5(value: &mut Value) {
         if let Some(s) = settings.as_object_mut() {
             s.entry("bitwarden_exe").or_insert_with(|| json!(""));
             s.entry("bitwarden_lock_minutes").or_insert_with(|| json!(15));
+            s.entry("keep_awake").or_insert_with(|| json!(false));
         }
     }
 }
@@ -169,6 +170,7 @@ mod tests {
         assert_eq!(v["version"], 5);
         assert_eq!(v["entries"][0]["bitwarden_item"], Value::Null);
         assert_eq!(v["settings"]["bitwarden_lock_minutes"], 15);
+        assert_eq!(v["settings"]["keep_awake"], false);
         assert_eq!(v["settings"]["bitwarden_exe"], "");
         assert_eq!(v["settings"]["theme"], "Dark");
     }

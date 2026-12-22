@@ -1,6 +1,10 @@
 //! Onglet web intégré : WebView2 (Chromium Edge, déjà présent sous Windows 11)
 //! par wry, dans une fenêtre enfant placée sous la barre d'adresse de l'onglet.
 //! Le profil (cookies, cache) est dans `webview/` à côté de l'exe.
+//!
+//! Chaîne GNU : le chargeur `WebView2Loader.dll` est intégré à l'exe et importé
+//! en différé (voir `build.rs`) ; il est écrit dans `webview/` puis chargé
+//! juste avant le premier onglet web.
 use std::num::NonZeroIsize;
 use std::sync::mpsc::{channel, Receiver, Sender};
 
@@ -144,6 +148,7 @@ impl WebHost {
 
         // Barre d'adresse.
         egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 6)).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
             ui.horizontal(|ui| {
                 let nav = |ui: &mut egui::Ui, glyph: &str, tip: &str| theme::ghost_icon(ui, glyph, tip).clicked();
                 if nav(ui, ic::BACK, "Précédent") {
@@ -194,7 +199,8 @@ impl WebHost {
         };
         if self.view.is_none() {
             if let (Some(parent), Some(ctx)) = (parent, ctx.as_mut()) {
-                match self.create(parent, ctx, bounds, ui.ctx().clone()) {
+                let made = ensure_loader().and_then(|()| self.create(parent, ctx, bounds, ui.ctx().clone()).map_err(|e| e.to_string()));
+                match made {
                     Ok(v) => self.view = Some(v),
                     Err(e) => {
                         // WebView2 absent ou en panne (rare sous Windows 11) : page ouverte dans le navigateur de Windows.
@@ -216,6 +222,49 @@ impl WebHost {
             let _ = v.evaluate_script(js);
         }
     }
+}
+
+#[cfg(target_env = "gnu")]
+static LOADER: &[u8] = include_bytes!("../../../assets/webview2/WebView2Loader.dll");
+
+/// Rend le chargeur WebView2 disponible avant le premier appel à wry (une fois).
+fn ensure_loader() -> Result<(), String> {
+    #[cfg(target_env = "gnu")]
+    {
+        static DONE: std::sync::OnceLock<Result<(), String>> = std::sync::OnceLock::new();
+        DONE.get_or_init(load_loader).clone()
+    }
+    #[cfg(not(target_env = "gnu"))]
+    Ok(())
+}
+
+/// Écrit la DLL intégrée dans `webview/` (si absente ou différente), vérifie
+/// son contenu octet par octet, puis la charge par son chemin complet : le
+/// chargement différé de wry retrouve ce module déjà en mémoire.
+#[cfg(target_env = "gnu")]
+fn load_loader() -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    let dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("webview")))
+        .ok_or_else(|| "dossier de l'exe introuvable".to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{} : {e}", dir.display()))?;
+    let path = dir.join("WebView2Loader.dll");
+    if !std::fs::read(&path).is_ok_and(|b| b == LOADER) {
+        let tmp = dir.join("WebView2Loader.dll.tmp");
+        std::fs::write(&tmp, LOADER).and_then(|()| std::fs::rename(&tmp, &path)).map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            format!("écriture de {} : {e}", path.display())
+        })?;
+        if !std::fs::read(&path).is_ok_and(|b| b == LOADER) {
+            return Err("WebView2Loader.dll modifiée sur le disque : chargement refusé".into());
+        }
+    }
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    // SAFETY : chemin UTF-16 terminé par zéro ; la DLL vient de l'exe et vient d'être vérifiée.
+    unsafe { windows::Win32::System::LibraryLoader::LoadLibraryW(windows::core::PCWSTR(wide.as_ptr())) }
+        .map(|_| ())
+        .map_err(|e| format!("chargement de WebView2Loader.dll : {e}"))
 }
 
 /// Adresse tapée → URL http(s) ; refuse les autres schémas (`file:`, `javascript:`…).
