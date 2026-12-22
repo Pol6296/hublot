@@ -3,8 +3,8 @@
 
 mod app;
 mod backup_ui;
-mod bw_ui;
 mod bench_ui;
+mod bw_ui;
 mod capture;
 mod chrome;
 mod demo;
@@ -26,8 +26,8 @@ mod term_embed;
 mod theme;
 mod toast;
 mod tools_ui;
-mod web_embed;
 mod vault_ui;
+mod web_embed;
 
 fn main() -> eframe::Result<()> {
     let args = capture::Args::parse();

@@ -173,9 +173,12 @@ impl WebHost {
                     }
                 }
                 let fill = ui.add_enabled(self.can_fill, egui::Button::new(RichText::new(format!("{}  Remplir", ic::KEY))));
-                if fill.on_hover_text("Identifiants de l'élément Bitwarden lié").on_disabled_hover_text(
-                    "Lie un élément Bitwarden à la fiche et déverrouille Bitwarden ; l'origine de la page doit correspondre",
-                ).clicked()
+                if fill
+                    .on_hover_text("Identifiants de l'élément Bitwarden lié")
+                    .on_disabled_hover_text(
+                        "Lie un élément Bitwarden à la fiche et déverrouille Bitwarden ; l'origine de la page doit correspondre",
+                    )
+                    .clicked()
                 {
                     out.push(WebAction::Fill);
                 }
@@ -276,9 +279,7 @@ pub fn normalize(input: &str) -> Option<String> {
     match s.split_once("://") {
         Some((scheme, _)) if scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https") => Some(s.to_string()),
         Some(_) => None,
-        None if s.contains(':') && !s.contains('.') && !s.starts_with('[') && s.split(':').next().is_some_and(|h| h != "localhost") => {
-            None
-        }
+        None if s.contains(':') && !s.contains('.') && !s.starts_with('[') && s.split(':').next().is_some_and(|h| h != "localhost") => None,
         None => Some(format!("https://{s}")),
     }
 }

@@ -2,8 +2,8 @@
 //! lancement des connexions et outils réseau. Aucune dépendance à l'UI.
 
 pub mod backup;
-pub mod bitwarden;
 pub mod bench;
+pub mod bitwarden;
 pub mod external;
 pub mod fuzzy;
 pub mod icmp;

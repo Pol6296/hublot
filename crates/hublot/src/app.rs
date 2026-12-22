@@ -502,9 +502,8 @@ impl HublotApp {
             self.ask_vault();
             return;
         }
-        let password: Option<Zeroizing<String>> = bw_password.or_else(|| {
-            self.vault.as_ref().filter(|_| wants_password).and_then(|v| v.get(id)).map(|p| Zeroizing::new(p.to_string()))
-        });
+        let password: Option<Zeroizing<String>> = bw_password
+            .or_else(|| self.vault.as_ref().filter(|_| wants_password).and_then(|v| v.get(id)).map(|p| Zeroizing::new(p.to_string())));
         // SSH : le mot de passe se tape dans le terminal ; celui de Bitwarden est mis au presse-papiers.
         if entry.protocol == Protocol::Ssh && entry.bitwarden_item.is_some() {
             if let Some(pw) = password.as_ref().filter(|p| !p.is_empty()) {

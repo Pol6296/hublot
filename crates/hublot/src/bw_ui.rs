@@ -79,7 +79,9 @@ impl HublotApp {
                 Err(e) => {
                     // Sans compte connecté, le déverrouillage ne peut pas marcher : le dire clairement.
                     let hint = match bw.status() {
-                        Ok(Status::Unauthenticated) => " — aucun compte connecté : lance « bw login » une fois dans un terminal".to_string(),
+                        Ok(Status::Unauthenticated) => {
+                            " — aucun compte connecté : lance « bw login » une fois dans un terminal".to_string()
+                        }
                         _ => String::new(),
                     };
                     Err(format!("{e:#}{hint}"))
@@ -143,7 +145,10 @@ impl HublotApp {
             ui.add_space(theme::SPACE_M);
             let r = ui.add_enabled(
                 !busy,
-                egui::TextEdit::singleline(&mut *prompt.password).password(true).hint_text("Mot de passe maître").desired_width(f32::INFINITY),
+                egui::TextEdit::singleline(&mut *prompt.password)
+                    .password(true)
+                    .hint_text("Mot de passe maître")
+                    .desired_width(f32::INFINITY),
             );
             if !busy {
                 r.request_focus();
@@ -199,7 +204,9 @@ impl HublotApp {
         let s = &mut self.db.settings;
         ui.horizontal(|ui| {
             ui.label("CLI bw");
-            changed |= ui.add(egui::TextEdit::singleline(&mut s.bitwarden_exe).desired_width(360.0).hint_text("bw.exe (cherché dans le PATH)")).changed();
+            changed |= ui
+                .add(egui::TextEdit::singleline(&mut s.bitwarden_exe).desired_width(360.0).hint_text("bw.exe (cherché dans le PATH)"))
+                .changed();
             if ui.button("Parcourir…").clicked() {
                 if let Some(path) = rfd::FileDialog::new().add_filter("Programme", &["exe"]).pick_file() {
                     s.bitwarden_exe = path.display().to_string();
@@ -240,10 +247,19 @@ impl HublotApp {
 }
 
 /// Choix de l'élément Bitwarden d'une fiche. Renvoie `true` si le choix a changé.
-pub fn item_picker(ui: &mut egui::Ui, p: &Palette, bw: &Bitwarden, item: &mut Option<String>, query: &mut String, unlock: &mut bool) -> bool {
+pub fn item_picker(
+    ui: &mut egui::Ui,
+    p: &Palette,
+    bw: &Bitwarden,
+    item: &mut Option<String>,
+    query: &mut String,
+    unlock: &mut bool,
+) -> bool {
     let mut changed = false;
     ui.horizontal_wrapped(|ui| {
-        let current = item.as_deref().map(|id| bw.items().iter().find(|i| i.id == id).map(|i| i.name.clone()).unwrap_or_else(|| "élément lié".into()));
+        let current = item
+            .as_deref()
+            .map(|id| bw.items().iter().find(|i| i.id == id).map(|i| i.name.clone()).unwrap_or_else(|| "élément lié".into()));
         match &current {
             Some(name) => {
                 ui.label(theme::icon(ic::KEY, 12.0).color(p.accent));
