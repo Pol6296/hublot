@@ -3,7 +3,7 @@
 //! bord pour créer une zone, focus propre à chaque zone.
 use eframe::egui::{self, RichText, WidgetText};
 use egui_dock::tab_viewer::OnCloseResponse;
-use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
+use egui_dock::{DockArea, DockState, Node, NodeIndex, TabViewer, Tree};
 
 use crate::app::{HublotApp, Tab};
 use crate::sidebar::SidePane;
@@ -46,6 +46,91 @@ pub fn remove_pane<T: PartialEq>(dock: &mut DockState<T>, pane: &T) {
     }
 }
 
+/// Taille en points d'une zone latérale : (volet, séparation horizontale) → largeur ou hauteur.
+pub type SideSizes = std::collections::HashMap<(SidePane, bool), f32>;
+
+/// Volets de la zone `node` si elle n'en contient pas d'autres.
+fn side_only(tree: &Tree<Pane>, node: NodeIndex) -> Option<Vec<SidePane>> {
+    match tree.iter().nth(node.0)? {
+        Node::Empty => None,
+        Node::Leaf(l) => l.tabs().iter().map(|p| if let Pane::Side(s) = p { Some(*s) } else { None }).collect(),
+        _ => {
+            let mut v = side_only(tree, node.left())?;
+            v.extend(side_only(tree, node.right())?);
+            Some(v)
+        }
+    }
+}
+
+/// Séparations entre une zone latérale et les documents : (nœud, volets, volets en premier, horizontale, taille à partager).
+fn side_splits(tree: &Tree<Pane>, node: NodeIndex, size: egui::Vec2, out: &mut Vec<(NodeIndex, Vec<SidePane>, bool, bool, f32)>) {
+    let (fraction, horizontal) = match tree.iter().nth(node.0) {
+        Some(Node::Horizontal(s)) => (s.fraction, true),
+        Some(Node::Vertical(s)) => (s.fraction, false),
+        _ => return,
+    };
+    let total = if horizontal { size.x } else { size.y };
+    match (side_only(tree, node.left()), side_only(tree, node.right())) {
+        (Some(_), Some(_)) => return,
+        (Some(panes), None) => out.push((node, panes, true, horizontal, total)),
+        (None, Some(panes)) => out.push((node, panes, false, horizontal, total)),
+        (None, None) => {}
+    }
+    let part = |f: f32| if horizontal { egui::vec2(size.x * f, size.y) } else { egui::vec2(size.x, size.y * f) };
+    side_splits(tree, node.left(), part(fraction), out);
+    side_splits(tree, node.right(), part(1.0 - fraction), out);
+}
+
+fn fraction_mut(tree: &mut Tree<Pane>, node: NodeIndex) -> Option<&mut f32> {
+    match tree.iter_mut().nth(node.0)? {
+        Node::Horizontal(s) | Node::Vertical(s) => Some(&mut s.fraction),
+        _ => None,
+    }
+}
+
+/// Redonne aux zones latérales la taille choisie, quelle que soit la place des documents.
+/// Renvoie les séparations réglées, pour reconnaître ensuite un déplacement à la souris.
+fn hold_sides(tree: &mut Tree<Pane>, size: egui::Vec2, sizes: &mut SideSizes) -> Vec<(NodeIndex, f32)> {
+    let mut held: Vec<(NodeIndex, f32)> = Vec::new();
+    // De haut en bas : chaque réglage change la place des séparations suivantes.
+    loop {
+        let mut splits = Vec::new();
+        side_splits(tree, NodeIndex::root(), size, &mut splits);
+        let Some((node, panes, first, horizontal, total)) = splits.into_iter().find(|s| held.iter().all(|(n, _)| *n != s.0)) else {
+            return held;
+        };
+        let Some(f) = fraction_mut(tree, node) else { return held };
+        let share = if first { *f } else { 1.0 - *f };
+        if total > 1.0 {
+            let wanted = panes.iter().find_map(|p| sizes.get(&(*p, horizontal)).copied()).unwrap_or(share * total);
+            let share = (wanted / total).clamp(0.05, 0.8);
+            *f = if first { share } else { 1.0 - share };
+            for p in panes {
+                sizes.insert((p, horizontal), wanted);
+            }
+        }
+        held.push((node, *f));
+    }
+}
+
+/// Séparateur déplacé à la souris : sa nouvelle place devient la taille à garder.
+fn learn_sides(tree: &Tree<Pane>, size: egui::Vec2, held: &[(NodeIndex, f32)], sizes: &mut SideSizes) {
+    let mut splits = Vec::new();
+    side_splits(tree, NodeIndex::root(), size, &mut splits);
+    for (node, panes, first, horizontal, total) in splits {
+        let now = match tree.iter().nth(node.0) {
+            Some(Node::Horizontal(s) | Node::Vertical(s)) => s.fraction,
+            _ => continue,
+        };
+        if held.iter().any(|(n, f)| *n == node && (f - now).abs() > 1e-5) {
+            let share = if first { now } else { 1.0 - now };
+            for p in panes {
+                sizes.insert((p, horizontal), share * total);
+            }
+        }
+    }
+}
+
 /// Disposition par défaut : favoris au-dessus de l'arbre à gauche, documents à droite.
 pub fn default_layout() -> DockState<Pane> {
     let mut d = DockState::new(vec![Pane::Side(SidePane::Favorites)]);
@@ -70,7 +155,7 @@ impl HublotApp {
         let tab = self.tabs.remove(i);
         if i < self.tab_keys.len() {
             let key = self.tab_keys.remove(i);
-            remove_pane(&mut self.dock, &Pane::Doc(key));
+            self.remove_doc_pane(key);
         }
         if self.active >= self.tabs.len() {
             self.active = self.tabs.len().saturating_sub(1);
@@ -78,6 +163,21 @@ impl HublotApp {
             self.active -= 1;
         }
         tab
+    }
+
+    /// Ferme un document. Le dernier laisse sa place à l'accueil : sans cela la zone
+    /// disparaîtrait, et sa recréation déplacerait les volets.
+    fn remove_doc_pane(&mut self, key: u64) {
+        let pane = Pane::Doc(key);
+        if !self.dock.iter_all_tabs().any(|(_, p)| p.is_doc_area() && *p != pane) {
+            if let Some(path) = self.dock.find_tab(&pane) {
+                if let Some(slot) = self.dock.leaf_mut(path.node_path()).ok().and_then(|l| l.tabs.get_mut(path.tab.0)) {
+                    *slot = Pane::Home;
+                    return;
+                }
+            }
+        }
+        remove_pane(&mut self.dock, &pane);
     }
 
     /// Feuille où ranger un nouveau document : celle qui a le focus si elle
@@ -112,10 +212,10 @@ impl HublotApp {
             self.tab_keys.push(self.next_key);
         }
         let keys = self.tab_keys.clone();
-        let stale: Vec<Pane> =
-            self.dock.iter_all_tabs().map(|(_, p)| *p).filter(|p| matches!(p, Pane::Doc(k) if !keys.contains(k))).collect();
-        for p in stale {
-            remove_pane(&mut self.dock, &p);
+        let doc = |p: &Pane| if let Pane::Doc(k) = p { Some(*k) } else { None };
+        let stale: Vec<u64> = self.dock.iter_all_tabs().filter_map(|(_, p)| doc(p)).filter(|k| !keys.contains(k)).collect();
+        for k in stale {
+            self.remove_doc_pane(k);
         }
         for k in &keys {
             if self.dock.find_tab(&Pane::Doc(*k)).is_none() {
@@ -161,6 +261,7 @@ impl HublotApp {
 
     pub fn reset_layout(&mut self) {
         self.dock = default_layout();
+        self.side_sizes.clear();
         self.dock_synced = None;
         self.show_status_bar = true;
         self.toasts.info("Disposition réinitialisée");
@@ -193,6 +294,9 @@ impl HublotApp {
         style.overlay.selection_color = p.accent.gamma_multiply(0.35);
         let mut closed: Vec<Pane> = Vec::new();
         egui::CentralPanel::default().frame(egui::Frame::new().fill(p.bg).inner_margin(egui::Margin::ZERO)).show(ui, |ui| {
+            let size = ui.available_size();
+            let held = hold_sides(dock.main_surface_mut(), size, &mut self.side_sizes);
+            let zones = dock.iter_leaves().count();
             let mut viewer = Viewer { app: self, p, closed: &mut closed };
             DockArea::new(&mut dock)
                 .id(egui::Id::unique("hublot-dock"))
@@ -200,6 +304,10 @@ impl HublotApp {
                 .show_leaf_collapse_buttons(false)
                 .show_leaf_close_all_buttons(false)
                 .show_inside(ui, &mut viewer);
+            // Une zone fermée ou déplacée change l'arbre : seul un vrai glissement du séparateur compte.
+            if ui.input(|i| i.pointer.any_down()) && dock.iter_leaves().count() == zones {
+                learn_sides(dock.main_surface(), size, &held, &mut self.side_sizes);
+            }
         });
         self.dock = dock;
         for pane in closed {
@@ -322,7 +430,12 @@ impl TabViewer for Viewer<'_> {
 
     fn on_close(&mut self, tab: &mut Pane) -> OnCloseResponse {
         self.closed.push(*tab);
-        OnCloseResponse::Close
+        // Un document est retiré par `take_tab`, qui garde la zone en place.
+        if matches!(tab, Pane::Doc(_)) {
+            OnCloseResponse::Ignore
+        } else {
+            OnCloseResponse::Close
+        }
     }
 
     fn on_tab_button(&mut self, tab: &mut Pane, response: &egui::Response) {

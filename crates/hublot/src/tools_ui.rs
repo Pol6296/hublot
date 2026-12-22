@@ -5,8 +5,11 @@ use std::net::Ipv4Addr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use eframe::egui;
+use eframe::egui::{self, CornerRadius, RichText, Stroke};
 use hublot_core::tools::{self, PasswordSpec, Subnet};
+
+use crate::settings_ui::{block, rail_item, RAIL_W};
+use crate::theme::{self, ic, Palette};
 
 #[derive(Default, PartialEq, Clone, Copy)]
 enum Tab {
@@ -19,28 +22,109 @@ enum Tab {
     Password,
 }
 
+impl Tab {
+    /// Icône, nom et utilité de l'outil.
+    const ALL: [(Tab, &'static str, &'static str, &'static str); 6] = [
+        (Tab::Ping, ic::NETWORK, "Ping", "Quatre pings vers un hôte, avec le temps de réponse."),
+        (Tab::Ports, ic::CHECK, "Ports", "Vérifie si des ports TCP répondent sur un hôte."),
+        (Tab::Dns, ic::GLOBE, "DNS", "Adresses IP derrière un nom."),
+        (Tab::Wol, ic::PLAY, "Wake-on-LAN", "Allume à distance une machine du réseau local."),
+        (Tab::Subnet, ic::BOARD, "Sous-réseau", "Masque, plage et nombre d'hôtes d'une adresse."),
+        (Tab::Password, ic::KEY, "Mot de passe", "Génère un mot de passe aléatoire, sans l'enregistrer."),
+    ];
+}
+
+/// Résultat affiché sous l'outil.
+#[derive(Clone)]
+enum Out {
+    Running,
+    Error(String),
+    Text(String),
+    Ports(Vec<(u16, bool)>),
+    Ips(Vec<String>),
+}
+
 /// Résultat d'une tâche de fond, partagé avec le thread qui la calcule.
-type Job = Arc<Mutex<Option<String>>>;
+type Job = Arc<Mutex<Option<Out>>>;
 
 /// Lance une tâche. La précédente, si elle tourne encore, écrira dans le vide.
-fn run(ctx: &egui::Context, slot: &mut Job, f: impl FnOnce() -> String + Send + 'static) {
-    *slot = Arc::new(Mutex::new(Some("…".into())));
+fn run(ctx: &egui::Context, slot: &mut Job, f: impl FnOnce() -> anyhow::Result<Out> + Send + 'static) {
+    *slot = Arc::new(Mutex::new(Some(Out::Running)));
     let job = slot.clone();
     let ctx = ctx.clone();
     std::thread::spawn(move || {
-        let out = f();
+        let out = f().unwrap_or_else(|e| Out::Error(format!("{e:#}")));
         *job.lock().unwrap() = Some(out);
         ctx.request_repaint();
     });
 }
 
-fn show_job(ui: &mut egui::Ui, job: &Job) {
-    if let Some(out) = job.lock().unwrap().as_ref() {
-        ui.separator();
-        egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
-            ui.monospace(out);
-        });
-    }
+fn dot(ui: &mut egui::Ui, color: egui::Color32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(12.0, 16.0), egui::Sense::hover());
+    ui.painter().circle_filled(rect.center(), 4.0, color);
+}
+
+fn show_job(ui: &mut egui::Ui, p: &Palette, job: &Job) {
+    let Some(out) = job.lock().unwrap().clone() else { return };
+    let title = match &out {
+        Out::Ports(l) => format!("{} port(s) ouvert(s) sur {}", l.iter().filter(|(_, open)| *open).count(), l.len()),
+        _ => "Résultat".into(),
+    };
+    block(ui, p, &title, "", |ui| match &out {
+        Out::Running => {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(RichText::new("En cours…").color(p.muted));
+            });
+        }
+        Out::Error(e) => {
+            ui.label(RichText::new(e).color(p.danger));
+        }
+        Out::Text(t) => {
+            for line in t.lines() {
+                let color = if line.starts_with("Réponse") {
+                    Some(p.ok)
+                } else if line.starts_with("Pas de réponse") {
+                    Some(p.danger)
+                } else {
+                    None
+                };
+                ui.horizontal(|ui| {
+                    if let Some(c) = color {
+                        dot(ui, c);
+                    }
+                    ui.monospace(line);
+                });
+            }
+        }
+        Out::Ports(list) => {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_M, theme::SPACE_M);
+                for (port, open) in list {
+                    let (color, text) = if *open { (p.ok, p.text) } else { (p.border, p.muted) };
+                    egui::Frame::new()
+                        .stroke(Stroke::new(1.0, color))
+                        .corner_radius(CornerRadius::same(6))
+                        .inner_margin(egui::Margin::symmetric(10, 4))
+                        .show(ui, |ui| ui.label(RichText::new(port.to_string()).monospace().color(text)))
+                        .response
+                        .on_hover_text(if *open { "Ouvert" } else { "Fermé ou filtré" });
+                }
+            });
+            ui.add_space(theme::SPACE_S);
+            ui.label(RichText::new("Encadré vert : ouvert. Gris : fermé ou filtré.").small().color(p.muted));
+        }
+        Out::Ips(list) => {
+            for ip in list {
+                ui.horizontal(|ui| {
+                    ui.monospace(ip);
+                    if theme::ghost_icon(ui, ic::COPY, "Copier l'adresse").clicked() {
+                        ui.ctx().copy_text(ip.clone());
+                    }
+                });
+            }
+        }
+    });
 }
 
 pub struct ToolsState {
@@ -53,7 +137,8 @@ pub struct ToolsState {
     pw_spec: PasswordSpec,
     password: String,
     job: Job,
-    note: String,
+    /// Message sous l'outil ; `false` = erreur.
+    note: Option<(bool, String)>,
 }
 
 impl Default for ToolsState {
@@ -68,185 +153,216 @@ impl Default for ToolsState {
             pw_spec: PasswordSpec::default(),
             password: String::new(),
             job: Job::default(),
-            note: String::new(),
+            note: None,
         }
     }
 }
+
+/// Champ de saisie étiqueté ; `true` quand on valide avec Entrée.
+fn field(ui: &mut egui::Ui, label: &str, value: &mut String, hint: &str) -> bool {
+    ui.label(label);
+    let width = ui.available_width().clamp(140.0, 380.0);
+    let r = ui.add(egui::TextEdit::singleline(value).hint_text(hint).desired_width(width));
+    ui.end_row();
+    r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
+}
+
+fn fields(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui) -> bool) -> bool {
+    let enter = egui::Grid::new(id).num_columns(2).spacing([16.0, 8.0]).show(ui, add).inner;
+    ui.add_space(theme::SPACE_M);
+    enter
+}
+
+const HOST_HINT: &str = "192.168.1.1 ou srv-fichiers.lan";
 
 impl ToolsState {
     /// Préremplit l'hôte (depuis une fiche) et ouvre l'outil voulu.
     pub fn prefill_host(&mut self, host: &str) {
         self.host = host.to_string();
-        self.tab = Tab::Ping;
-        self.job = Job::default();
+        self.select(Tab::Ping);
     }
 
     /// Prépare un Wake-on-LAN pour une machine vue par le scanner.
     pub fn prefill_wol(&mut self, mac: String) {
         self.mac = mac;
-        self.tab = Tab::Wol;
-        self.note.clear();
+        self.select(Tab::Wol);
+    }
+
+    /// Résultat fictif, pour les captures.
+    pub fn show_example(&mut self) {
+        self.host = "srv-ad01.armateur.lan".into();
+        self.tab = Tab::Ports;
+        let list = [(22, false), (80, false), (443, true), (445, true), (3389, true), (5985, true)];
+        self.job = Arc::new(Mutex::new(Some(Out::Ports(list.to_vec()))));
+    }
+
+    fn select(&mut self, tab: Tab) {
+        self.tab = tab;
         self.job = Job::default();
+        self.note = None;
     }
 
     /// Contenu de l'onglet « Outils réseau ».
-    pub fn ui(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            for (t, label) in [
-                (Tab::Ping, "Ping"),
-                (Tab::Ports, "Ports"),
-                (Tab::Dns, "DNS"),
-                (Tab::Wol, "Wake-on-LAN"),
-                (Tab::Subnet, "Sous-réseau"),
-                (Tab::Password, "Mot de passe"),
-            ] {
-                if ui.selectable_value(&mut self.tab, t, label).clicked() {
-                    self.job = Job::default();
-                    self.note.clear();
-                }
-            }
-        });
-        ui.separator();
-        match self.tab {
-            Tab::Ping => self.ping(ui),
-            Tab::Ports => self.ports(ui),
-            Tab::Dns => self.dns(ui),
-            Tab::Wol => self.wol(ui),
-            Tab::Subnet => self.subnet(ui),
-            Tab::Password => self.password(ui),
-        }
-        if !self.note.is_empty() {
-            ui.label(&self.note);
+    pub fn ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
+        if ui.available_width() >= 620.0 {
+            ui.horizontal_top(|ui| {
+                ui.vertical(|ui| {
+                    ui.set_width(RAIL_W);
+                    ui.spacing_mut().item_spacing.y = 2.0;
+                    self.rail(ui, p, RAIL_W);
+                });
+                ui.add_space(theme::SPACE_L);
+                ui.vertical(|ui| self.tool(ui, p));
+            });
+        } else {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_S, theme::SPACE_S);
+                self.rail(ui, p, 142.0);
+            });
+            ui.add_space(theme::SPACE_L);
+            self.tool(ui, p);
         }
     }
 
-    fn host_field(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.label("Hôte :");
-        let r = ui.text_edit_singleline(&mut self.host);
-        r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
+    fn rail(&mut self, ui: &mut egui::Ui, p: &Palette, width: f32) {
+        for (t, glyph, label, _) in Tab::ALL {
+            if rail_item(ui, p, glyph, label, self.tab == t, width) {
+                self.select(t);
+            }
+        }
+    }
+
+    fn tool(&mut self, ui: &mut egui::Ui, p: &Palette) {
+        let Some((tab, _, title, hint)) = Tab::ALL.into_iter().find(|t| t.0 == self.tab) else { return };
+        block(ui, p, title, hint, |ui| {
+            match tab {
+                Tab::Ping => self.ping(ui),
+                Tab::Ports => self.ports(ui),
+                Tab::Dns => self.dns(ui),
+                Tab::Wol => self.wol(ui),
+                Tab::Subnet => self.subnet(ui, p),
+                Tab::Password => self.password(ui, p),
+            }
+            if let Some((ok, text)) = &self.note {
+                ui.add_space(theme::SPACE_S);
+                ui.label(RichText::new(text).color(if *ok { p.ok } else { p.danger }));
+            }
+        });
+        show_job(ui, p, &self.job);
+    }
+
+    /// Bouton principal de l'outil, actif quand un hôte est indiqué.
+    fn go(&self, ui: &mut egui::Ui, glyph: &str, label: &str, enter: bool) -> bool {
+        let ready = !self.host.trim().is_empty();
+        let clicked = ui.add_enabled_ui(ready, |ui| theme::primary_button(ui, glyph, label)).inner.clicked();
+        ready && (clicked || enter)
     }
 
     fn ping(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            let enter = self.host_field(ui);
-            if (ui.button("Ping").clicked() || enter) && !self.host.is_empty() {
-                let host = self.host.clone();
-                run(ui.ctx(), &mut self.job, move || tools::ping(&host, 4).unwrap_or_else(|e| format!("{e:#}")));
-            }
-        });
-        show_job(ui, &self.job);
-    }
-
-    fn ports(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            self.host_field(ui);
-        });
-        ui.horizontal(|ui| {
-            ui.label("Ports :");
-            ui.text_edit_singleline(&mut self.ports);
-            if ui.button("Tester").clicked() && !self.host.is_empty() {
-                let host = self.host.clone();
-                let spec = self.ports.clone();
-                run(ui.ctx(), &mut self.job, move || {
-                    let res = tools::parse_ports(&spec).and_then(|p| tools::check_ports(&host, &p, Duration::from_millis(800)));
-                    match res {
-                        Ok(list) => list
-                            .iter()
-                            .map(|(p, ok)| format!("{p:>5}  {}", if *ok { "ouvert" } else { "fermé / filtré" }))
-                            .collect::<Vec<_>>()
-                            .join("\n"),
-                        Err(e) => format!("{e:#}"),
-                    }
-                });
-            }
-        });
-        show_job(ui, &self.job);
-    }
-
-    fn dns(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            let enter = self.host_field(ui);
-            if (ui.button("Résoudre").clicked() || enter) && !self.host.is_empty() {
-                let host = self.host.clone();
-                run(ui.ctx(), &mut self.job, move || match tools::resolve(&host) {
-                    Ok(ips) => ips.iter().map(|ip| ip.to_string()).collect::<Vec<_>>().join("\n"),
-                    Err(e) => format!("{e:#}"),
-                });
-            }
-        });
-        show_job(ui, &self.job);
-    }
-
-    fn wol(&mut self, ui: &mut egui::Ui) {
-        egui::Grid::new("wol").num_columns(2).show(ui, |ui| {
-            ui.label("Adresse MAC :");
-            ui.text_edit_singleline(&mut self.mac);
-            ui.end_row();
-            ui.label("Broadcast :");
-            ui.text_edit_singleline(&mut self.broadcast);
-            ui.end_row();
-        });
-        if ui.button("Réveiller").clicked() {
-            self.note = match self.broadcast.trim().parse::<Ipv4Addr>() {
-                Ok(b) => match tools::wake_on_lan(&self.mac, b) {
-                    Ok(()) => format!("Paquet magique envoyé à {}", self.mac),
-                    Err(e) => format!("{e:#}"),
-                },
-                Err(_) => "Adresse de broadcast invalide".into(),
-            };
+        let enter = fields(ui, "ping", |ui| field(ui, "Hôte", &mut self.host, HOST_HINT));
+        if self.go(ui, ic::PLAY, "Envoyer 4 pings", enter) {
+            let host = self.host.trim().to_string();
+            run(ui.ctx(), &mut self.job, move || tools::ping(&host, 4).map(Out::Text));
         }
     }
 
-    fn subnet(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            ui.label("Adresse/masque :");
-            ui.text_edit_singleline(&mut self.cidr);
+    fn ports(&mut self, ui: &mut egui::Ui) {
+        let enter = fields(ui, "ports", |ui| {
+            let a = field(ui, "Hôte", &mut self.host, HOST_HINT);
+            field(ui, "Ports", &mut self.ports, "22, 80, 8000-8010") || a
         });
+        if self.go(ui, ic::PLAY, "Tester les ports", enter) {
+            let host = self.host.trim().to_string();
+            let spec = self.ports.clone();
+            run(ui.ctx(), &mut self.job, move || {
+                let list = tools::parse_ports(&spec)?;
+                tools::check_ports(&host, &list, Duration::from_millis(800)).map(Out::Ports)
+            });
+        }
+    }
+
+    fn dns(&mut self, ui: &mut egui::Ui) {
+        let enter = fields(ui, "dns", |ui| field(ui, "Nom", &mut self.host, "srv-fichiers.lan"));
+        if self.go(ui, ic::SEARCH, "Chercher l'adresse", enter) {
+            let host = self.host.trim().to_string();
+            run(ui.ctx(), &mut self.job, move || Ok(Out::Ips(tools::resolve(&host)?.iter().map(|ip| ip.to_string()).collect())));
+        }
+    }
+
+    fn wol(&mut self, ui: &mut egui::Ui) {
+        let enter = fields(ui, "wol", |ui| {
+            let a = field(ui, "Adresse MAC", &mut self.mac, "00-15-5D-0A-10-0A");
+            field(ui, "Diffusion", &mut self.broadcast, "255.255.255.255") || a
+        });
+        let ready = !self.mac.trim().is_empty();
+        let clicked = ui.add_enabled_ui(ready, |ui| theme::primary_button(ui, ic::PLAY, "Réveiller")).inner.clicked();
+        if ready && (clicked || enter) {
+            self.note = Some(match self.broadcast.trim().parse::<Ipv4Addr>() {
+                Ok(b) => match tools::wake_on_lan(&self.mac, b) {
+                    Ok(()) => (true, format!("Signal de réveil envoyé à {}", self.mac.trim())),
+                    Err(e) => (false, format!("{e:#}")),
+                },
+                Err(_) => (false, "Adresse de diffusion invalide".into()),
+            });
+        }
+    }
+
+    fn subnet(&mut self, ui: &mut egui::Ui, p: &Palette) {
+        fields(ui, "subnet-in", |ui| field(ui, "Adresse et masque", &mut self.cidr, "192.168.1.0/24"));
         match Subnet::parse(&self.cidr) {
             Ok(s) => {
-                egui::Grid::new("subnet").num_columns(2).striped(true).show(ui, |ui| {
+                egui::Grid::new("subnet").num_columns(2).spacing([24.0, 8.0]).show(ui, |ui| {
                     for (k, v) in [
                         ("Réseau", format!("{}/{}", s.network, s.prefix)),
                         ("Masque", s.mask.to_string()),
                         ("Première adresse", s.first.to_string()),
                         ("Dernière adresse", s.last.to_string()),
-                        ("Broadcast", s.broadcast.to_string()),
+                        ("Diffusion", s.broadcast.to_string()),
                         ("Hôtes utilisables", s.hosts.to_string()),
                     ] {
-                        ui.label(k);
+                        ui.label(RichText::new(k).color(p.muted));
                         ui.monospace(v);
                         ui.end_row();
                     }
                 });
             }
             Err(e) => {
-                ui.label(format!("{e:#}"));
+                ui.label(RichText::new(format!("{e:#}")).color(p.danger));
             }
         }
     }
 
-    fn password(&mut self, ui: &mut egui::Ui) {
+    fn password(&mut self, ui: &mut egui::Ui, p: &Palette) {
         let s = &mut self.pw_spec;
-        ui.add(egui::Slider::new(&mut s.length, 8..=64).text("longueur"));
-        ui.horizontal(|ui| {
+        ui.add(egui::Slider::new(&mut s.length, 8..=64).text("caractères"));
+        ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut s.upper, "A-Z");
             ui.checkbox(&mut s.lower, "a-z");
             ui.checkbox(&mut s.digits, "0-9");
             ui.checkbox(&mut s.symbols, "!@#");
-            ui.checkbox(&mut s.no_ambiguous, "sans ambigus");
+            ui.checkbox(&mut s.no_ambiguous, "sans 0/O ni 1/l");
         });
+        ui.add_space(theme::SPACE_M);
+        if !self.password.is_empty() {
+            egui::Frame::new()
+                .fill(p.raised)
+                .corner_radius(CornerRadius::same(6))
+                .inner_margin(egui::Margin::symmetric(12, 8))
+                .show(ui, |ui| ui.add(egui::Label::new(RichText::new(&self.password).monospace().size(15.0)).wrap()));
+            ui.add_space(theme::SPACE_M);
+        }
         ui.horizontal(|ui| {
-            if ui.button("Générer").clicked() {
+            if theme::primary_button(ui, ic::REFRESH, "Générer").clicked() {
+                self.note = None;
                 match tools::generate_password(s) {
                     Ok(p) => self.password = p,
-                    Err(e) => self.note = format!("{e:#}"),
+                    Err(e) => self.note = Some((false, format!("{e:#}"))),
                 }
             }
-            if ui.button("Copier").clicked() && !self.password.is_empty() {
+            if !self.password.is_empty() && theme::icon_button(ui, ic::COPY, "Copier").clicked() {
                 ui.ctx().copy_text(self.password.clone());
-                self.note = "Copié".into();
+                self.note = Some((true, "Copié".into()));
             }
         });
-        ui.monospace(&self.password);
     }
 }

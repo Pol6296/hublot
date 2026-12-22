@@ -200,14 +200,18 @@ impl HublotApp {
                                 };
                                 metric(ui, &p, ic::RAM, ram, "Mémoire vive", Some(ram_ratio));
                                 sep(ui, &p);
-                                let temp = match s.temp_c {
-                                    Some(t) => format!(" · {t:.0} °C"),
-                                    None if narrow => String::new(),
-                                    None => " · — °C".into(),
+                                let temp = match (s.temp_c, s.gpu_temp_c) {
+                                    (Some(t), _) => format!(" · {t:.0} °C"),
+                                    (None, Some(t)) if !narrow => format!(" · GPU {t:.0} °C"),
+                                    _ => String::new(),
                                 };
                                 let r = metric(ui, &p, ic::CPU, format!("{:.0} %{temp}", s.cpu), "Processeur", Some(s.cpu / 100.0));
                                 if s.temp_c.is_none() {
-                                    r.on_hover_text("Windows ne fournit pas la température du processeur sans droits administrateur.");
+                                    r.on_hover_text(if s.gpu_temp_c.is_some() {
+                                        "Ce PC ne donne pas la température du processeur sans droits administrateur : voici celle de la puce graphique."
+                                    } else {
+                                        "Ce PC ne donne pas la température du processeur sans droits administrateur."
+                                    });
                                 }
                             },
                         )

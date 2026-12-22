@@ -13,6 +13,8 @@ use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 pub struct Snapshot {
     pub cpu: f32,
     pub temp_c: Option<f32>,
+    /// Puce graphique : lisible sans droits, même quand le processeur ne dit rien.
+    pub gpu_temp_c: Option<f32>,
     pub ram_used: u64,
     pub ram_total: u64,
     pub disk_free: u64,
@@ -62,12 +64,52 @@ fn cpu_temperature(components: &Components) -> Option<f32> {
     temps.iter().copied().reduce(f32::max)
 }
 
+/// Température la plus haute des puces graphiques, par l'interface que lit le
+/// Gestionnaire des tâches (aucun droit particulier).
+fn gpu_temperature() -> Option<f32> {
+    use windows::Wdk::Graphics::Direct3D::*;
+    let mut list = D3DKMT_ENUMADAPTERS2::default();
+    let mut hottest = 0;
+    // SAFETY : le premier appel donne le nombre d'adaptateurs, le second remplit un tableau de cette
+    // taille ; chaque tampon vit pendant l'appel et chaque adaptateur ouvert est refermé.
+    unsafe {
+        if D3DKMTEnumAdapters2(&mut list).is_err() {
+            return None;
+        }
+        let mut adapters = vec![D3DKMT_ADAPTERINFO::default(); list.NumAdapters as usize];
+        list.pAdapters = adapters.as_mut_ptr();
+        if D3DKMTEnumAdapters2(&mut list).is_err() {
+            return None;
+        }
+        for a in adapters.iter().take(list.NumAdapters as usize) {
+            let mut perf = D3DKMT_ADAPTER_PERFDATA::default();
+            let mut query = D3DKMT_QUERYADAPTERINFO {
+                hAdapter: a.hAdapter,
+                Type: KMTQAITYPE_ADAPTERPERFDATA,
+                pPrivateDriverData: (&raw mut perf).cast(),
+                PrivateDriverDataSize: size_of::<D3DKMT_ADAPTER_PERFDATA>() as u32,
+            };
+            if D3DKMTQueryAdapterInfo(&mut query).is_ok() {
+                hottest = hottest.max(perf.Temperature);
+            }
+            let _ = D3DKMTCloseAdapter(&D3DKMT_CLOSEADAPTER { hAdapter: a.hAdapter });
+        }
+    }
+    plausible_tenths(hottest)
+}
+
+/// Dixièmes de degré → degrés ; 0 veut dire « pas de capteur ».
+fn plausible_tenths(t: u32) -> Option<f32> {
+    (1..1250).contains(&t).then_some(t as f32 / 10.0)
+}
+
 fn run(out: Arc<Mutex<Option<Snapshot>>>, seen: Arc<AtomicBool>, ctx: egui::Context) {
     let Ok(mut sys) = System::new() else { return };
     let mut networks = Networks::new_with_refreshed_list().ok();
     // La température passe par WMI, souvent refusé sans droits admin : on n'insiste pas.
     let mut components = Components::new_with_refreshed_list().ok();
     let has_temp = components.as_ref().and_then(cpu_temperature).is_some();
+    let mut gpu = None;
     let mut last = Instant::now();
     let mut tick: u32 = 0;
     sys.refresh_cpu_usage();
@@ -98,11 +140,15 @@ fn run(out: Arc<Mutex<Option<Snapshot>>>, seen: Arc<AtomicBool>, ctx: egui::Cont
         if has_temp && tick.is_multiple_of(5) {
             components = Components::new_with_refreshed_list().ok();
         }
+        if !has_temp && tick.is_multiple_of(5) {
+            gpu = gpu_temperature();
+        }
         tick = tick.wrapping_add(1);
 
         let snap = Snapshot {
             cpu: sys.global_cpu_usage(),
             temp_c: components.as_ref().and_then(cpu_temperature),
+            gpu_temp_c: gpu,
             ram_used: sys.used_memory(),
             ram_total: sys.total_memory(),
             disk_free: free,
@@ -141,6 +187,14 @@ pub fn fmt_rate(bps: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn capteur_absent_ou_absurde_ignore() {
+        assert_eq!(plausible_tenths(589), Some(58.9));
+        assert_eq!((plausible_tenths(0), plausible_tenths(9999)), (None, None));
+        // Lecture réelle : une valeur plausible ou rien, sans planter.
+        assert!(gpu_temperature().is_none_or(|t| t > 0.0 && t < 125.0));
+    }
 
     #[test]
     fn formats_rates_the_french_way() {

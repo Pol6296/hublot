@@ -612,21 +612,22 @@ impl HublotApp {
         }
     }
 
-    /// Raccourcis vers les deux outils, en tête de l'onglet « Outils réseau ».
-    pub fn net_tool_cards(&mut self, ui: &mut egui::Ui) {
+    /// Titre de la page et accès aux deux outils de surveillance, en tête des « Outils réseau ».
+    pub fn net_tool_cards(&mut self, ui: &mut egui::Ui, p: &Palette) {
+        ui.label(RichText::new("Outils réseau").heading());
+        ui.add_space(theme::SPACE_L);
+        let full = ui.available_width().min(crate::settings_ui::PAGE_W + crate::settings_ui::RAIL_W + 40.0);
+        let width = if full >= 560.0 { (full - theme::SPACE_ML) / 2.0 } else { full };
         ui.horizontal_wrapped(|ui| {
-            if theme::icon_button(ui, ic::NETWORK, "Multi-ping").on_hover_text("Surveiller plusieurs hôtes à intervalle régulier").clicked()
-            {
+            ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_ML, theme::SPACE_ML);
+            if tool_card(ui, p, width, ic::NETWORK, "Multi-ping", "Surveiller plusieurs hôtes en continu") {
                 self.open_multiping();
             }
-            if theme::icon_button(ui, ic::SEARCH, "Scanner réseau")
-                .on_hover_text("Découvrir les équipements d'une plage et leurs ports ouverts")
-                .clicked()
-            {
+            if tool_card(ui, p, width, ic::SEARCH, "Scanner réseau", "Trouver les équipements et leurs ports ouverts") {
                 self.open_scanner();
             }
         });
-        ui.add_space(theme::SPACE_M);
+        ui.add_space(theme::SPACE_XL);
     }
 
     fn ping_templates(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize, notify: &Notify) {
@@ -1079,6 +1080,24 @@ impl HublotApp {
         });
         self.apply(acts);
     }
+}
+
+/// Grande carte cliquable vers un outil.
+fn tool_card(ui: &mut egui::Ui, p: &Palette, width: f32, glyph: &str, title: &str, sub: &str) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 68.0), Sense::click());
+    let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    let (fill, line) = if resp.hovered() { (p.raised, p.accent) } else { (p.surface, p.border) };
+    painter.rect(rect, CornerRadius::same(8), fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
+    let badge = egui::Rect::from_center_size(egui::pos2(rect.left() + 36.0, rect.center().y), egui::vec2(40.0, 40.0));
+    painter.rect_filled(badge, CornerRadius::same(8), p.accent_soft);
+    let icons = egui::FontId::new(18.0, egui::FontFamily::Name("icons".into()));
+    painter.text(badge.center(), egui::Align2::CENTER_CENTER, glyph, icons, p.accent);
+    let x = badge.right() + 14.0;
+    let bold = egui::FontId::new(15.0, theme::semibold());
+    painter.text(egui::pos2(x, rect.center().y - 10.0), egui::Align2::LEFT_CENTER, title, bold, p.text);
+    painter.text(egui::pos2(x, rect.center().y + 11.0), egui::Align2::LEFT_CENTER, sub, egui::FontId::proportional(13.0), p.muted);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
 /// Pastille d'un port ouvert, colorée selon le protocole de connexion.

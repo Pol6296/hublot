@@ -45,8 +45,8 @@ impl HublotApp {
             }
             Tab::Editor(_) => self.editor_ui(ui, i),
             Tab::Tools => {
-                self.net_tool_cards(ui);
-                self.tools.ui(ui);
+                self.net_tool_cards(ui, p);
+                self.tools.ui(ui, p);
             }
             Tab::Settings => self.settings_ui(ui, p),
             Tab::Import(_) => self.import_ui(ui, p, i),

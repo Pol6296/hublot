@@ -64,11 +64,11 @@ impl SettingsPage {
 }
 
 /// Largeur maximale du contenu d'une page.
-const PAGE_W: f32 = 760.0;
-const RAIL_W: f32 = 180.0;
+pub const PAGE_W: f32 = 760.0;
+pub const RAIL_W: f32 = 180.0;
 
 /// Bloc de réglages : titre, explication facultative, puis les champs.
-fn block(ui: &mut egui::Ui, p: &Palette, title: &str, hint: &str, add: impl FnOnce(&mut egui::Ui)) {
+pub fn block(ui: &mut egui::Ui, p: &Palette, title: &str, hint: &str, add: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::new()
         .fill(p.surface)
         .stroke(Stroke::new(1.0, p.border))
@@ -86,8 +86,8 @@ fn block(ui: &mut egui::Ui, p: &Palette, title: &str, hint: &str, add: impl FnOn
     ui.add_space(theme::SPACE_ML);
 }
 
-/// Entrée du menu des catégories.
-fn rail_item(ui: &mut egui::Ui, p: &Palette, page: SettingsPage, selected: bool, width: f32) -> bool {
+/// Entrée d'un menu de catégories.
+pub fn rail_item(ui: &mut egui::Ui, p: &Palette, glyph: &str, label: &str, selected: bool, width: f32) -> bool {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 34.0), Sense::click());
     let painter = ui.painter();
     if selected {
@@ -98,9 +98,9 @@ fn rail_item(ui: &mut egui::Ui, p: &Palette, page: SettingsPage, selected: bool,
     let icon = FontId::new(14.0, egui::FontFamily::Name("icons".into()));
     let (tint, font) = if selected { (p.accent, FontId::new(14.0, theme::semibold())) } else { (p.muted, FontId::proportional(14.0)) };
     let y = rect.center().y;
-    painter.text(egui::pos2(rect.left() + 10.0, y), egui::Align2::LEFT_CENTER, page.glyph(), icon, tint);
-    painter.text(egui::pos2(rect.left() + 34.0, y), egui::Align2::LEFT_CENTER, page.label(), font, p.text);
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, page.label()));
+    painter.text(egui::pos2(rect.left() + 10.0, y), egui::Align2::LEFT_CENTER, glyph, icon, tint);
+    painter.text(egui::pos2(rect.left() + 34.0, y), egui::Align2::LEFT_CENTER, label, font, p.text);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
     resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
@@ -131,7 +131,7 @@ impl HublotApp {
 
     fn settings_rail(&mut self, ui: &mut egui::Ui, p: &Palette, width: f32) {
         for page in SettingsPage::ALL {
-            if rail_item(ui, p, page, self.settings_page == page, width) {
+            if rail_item(ui, p, page.glyph(), page.label(), self.settings_page == page, width) {
                 self.settings_page = page;
             }
         }
