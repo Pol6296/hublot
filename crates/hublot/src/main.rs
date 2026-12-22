@@ -19,6 +19,7 @@ mod jiggler;
 mod layout;
 mod netui;
 mod palette;
+mod perf_ui;
 mod rdm_ui;
 mod rdp_embed;
 mod session;
@@ -38,11 +39,15 @@ mod welcome;
 
 /// Une fenêtre de fiches n'a pas besoin de la carte graphique dédiée, ni des gros
 /// blocs de mémoire que wgpu réserve d'avance pour les jeux.
-fn graphics() -> eframe::egui_wgpu::WgpuConfiguration {
+fn graphics(fast: bool) -> eframe::egui_wgpu::WgpuConfiguration {
     use eframe::egui_wgpu::{wgpu, WgpuSetup};
     let mut config = eframe::egui_wgpu::WgpuConfiguration::default();
     if let WgpuSetup::CreateNew(setup) = &mut config.wgpu_setup {
-        setup.power_preference = wgpu::PowerPreference::from_env().unwrap_or(wgpu::PowerPreference::LowPower);
+        setup.power_preference = wgpu::PowerPreference::from_env().unwrap_or(if fast {
+            wgpu::PowerPreference::HighPerformance
+        } else {
+            wgpu::PowerPreference::LowPower
+        });
         let base = setup.device_descriptor.clone();
         setup.device_descriptor =
             std::sync::Arc::new(move |adapter| wgpu::DeviceDescriptor { memory_hints: wgpu::MemoryHints::MemoryUsage, ..base(adapter) });
@@ -59,7 +64,7 @@ fn main() -> eframe::Result<()> {
             .with_icon(icon)
             .with_inner_size(args.size.unwrap_or([1180.0, 740.0]))
             .with_min_inner_size([760.0, 440.0]),
-        wgpu_options: graphics(),
+        wgpu_options: graphics(!args.demo && perf_ui::wants_fast_gpu()),
         ..Default::default()
     };
     eframe::run_native(

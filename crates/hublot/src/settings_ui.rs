@@ -153,7 +153,8 @@ impl HublotApp {
             SettingsPage::System => self.system_page(ui, p),
             SettingsPage::Performance => {
                 self.bench_section(ui, p);
-                false
+                ui.add_space(theme::SPACE_L);
+                self.perf_tweaks_ui(ui, p)
             }
         };
         if changed {

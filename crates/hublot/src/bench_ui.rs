@@ -167,6 +167,8 @@ fn report_card(ui: &mut egui::Ui, p: &Palette, r: &BenchReport, dimmed: bool) ->
                     ui.label(RichText::new(r.total.to_string()).size(46.0).family(theme::semibold()).color(p.accent));
                     ui.label(RichText::new("score global").color(p.muted));
                     ui.add_space(theme::SPACE_M);
+                    ui.label(bench::verdict(r.total));
+                    ui.add_space(theme::SPACE_M);
                     ui.label(RichText::new(&r.machine).small().color(p.muted));
                     ui.label(RichText::new(format!("{} UTC", bench::fmt_date(r.date))).small().color(p.muted));
                 });
@@ -176,9 +178,11 @@ fn report_card(ui: &mut egui::Ui, p: &Palette, r: &BenchReport, dimmed: bool) ->
                     let max = r.stages.iter().map(|s| s.score).max().unwrap_or(0).max(2000) as f32;
                     for s in &r.stages {
                         stage_row(ui, p, s, max);
+                        ui.label(RichText::new(bench::explain(&s.name)).small().color(p.muted));
+                        ui.add_space(theme::SPACE_M);
                     }
                     ui.add_space(2.0);
-                    ui.label(RichText::new("Le trait vertical marque la référence (1000).").small().color(p.muted));
+                    ui.label(RichText::new("Le trait vertical marque le PC de référence (1000) : à 2000, c'est deux fois plus rapide. Ces épreuves mesurent le processeur, pas l'affichage ni le réseau.").small().color(p.muted));
                 });
             });
         })

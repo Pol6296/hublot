@@ -63,13 +63,14 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
     Ok(())
 }
 
-/// v8 : groupes de lancement, modèles du multi-ping et du scanner.
+/// v8 : groupes de lancement, modèles du multi-ping et du scanner, optimisations.
 fn migrate_7_to_8(value: &mut Value) {
     if let Some(obj) = value.as_object_mut() {
         obj.entry("groups").or_insert_with(|| json!([]));
         if let Some(s) = obj.entry("settings").or_insert_with(|| json!({})).as_object_mut() {
             s.entry("ping_templates").or_insert_with(|| json!([]));
             s.entry("scan_templates").or_insert_with(|| json!([]));
+            s.entry("perf").or_insert_with(|| json!({}));
         }
     }
 }

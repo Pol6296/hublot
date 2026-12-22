@@ -27,9 +27,12 @@ pub struct SysMon {
     latest: Arc<Mutex<Option<Snapshot>>>,
     /// La barre d'état a été dessinée depuis la dernière mesure.
     seen: Arc<AtomicBool>,
+    /// Mesures espacées (Réglages › Performances).
+    slow: Arc<AtomicBool>,
 }
 
 const PERIOD: Duration = Duration::from_secs(2);
+const PERIOD_SLOW: Duration = Duration::from_secs(10);
 /// Fenêtre à l'arrière-plan : on mesure moins souvent.
 const PERIOD_BACK: Duration = Duration::from_secs(6);
 
@@ -40,8 +43,14 @@ impl SysMon {
         let ctx = ctx.clone();
         let seen = Arc::new(AtomicBool::new(true));
         let shown = seen.clone();
-        std::thread::Builder::new().name("sysmon".into()).spawn(move || run(out, shown, ctx)).ok();
-        Self { latest, seen }
+        let slow = Arc::new(AtomicBool::new(false));
+        let spaced = slow.clone();
+        std::thread::Builder::new().name("sysmon".into()).spawn(move || run(out, shown, spaced, ctx)).ok();
+        Self { latest, seen, slow }
+    }
+
+    pub fn set_slow(&self, on: bool) {
+        self.slow.store(on, Ordering::Relaxed);
     }
 
     pub fn latest(&self) -> Option<Snapshot> {
@@ -103,7 +112,7 @@ fn plausible_tenths(t: u32) -> Option<f32> {
     (1..1250).contains(&t).then_some(t as f32 / 10.0)
 }
 
-fn run(out: Arc<Mutex<Option<Snapshot>>>, seen: Arc<AtomicBool>, ctx: egui::Context) {
+fn run(out: Arc<Mutex<Option<Snapshot>>>, seen: Arc<AtomicBool>, slow: Arc<AtomicBool>, ctx: egui::Context) {
     let Ok(mut sys) = System::new() else { return };
     let mut networks = Networks::new_with_refreshed_list().ok();
     // La température passe par WMI, souvent refusé sans droits admin : on n'insiste pas.
@@ -122,7 +131,11 @@ fn run(out: Arc<Mutex<Option<Snapshot>>>, seen: Arc<AtomicBool>, ctx: egui::Cont
             wait = PERIOD;
             continue;
         }
-        wait = if ctx.input(|i| i.focused) { PERIOD } else { PERIOD_BACK };
+        wait = match (slow.load(Ordering::Relaxed), ctx.input(|i| i.focused)) {
+            (true, _) => PERIOD_SLOW,
+            (false, true) => PERIOD,
+            (false, false) => PERIOD_BACK,
+        };
         sys.refresh_cpu_usage();
         sys.refresh_memory();
         let elapsed = last.elapsed().as_secs_f64().max(0.001);

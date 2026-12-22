@@ -26,5 +26,5 @@ pub mod vnc;
 pub mod wincred;
 
 pub use model::{Browser, CredentialMode, Entry, EntryIcon, EntryStatus, OpenMode, Protocol, RdpOptions, WebKind};
-pub use store::{Database, FolderMeta, LaunchGroup, PingTemplate, ScanTemplate, Settings, SshTerminal, ThemeChoice};
+pub use store::{Database, FolderMeta, LaunchGroup, PerfSettings, PingTemplate, ScanTemplate, Settings, SshTerminal, ThemeChoice};
 pub use vault::Vault;

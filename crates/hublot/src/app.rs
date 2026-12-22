@@ -141,6 +141,8 @@ pub struct HublotApp {
     pub tree_scroll: Option<Uuid>,
     pub bench: crate::bench_ui::BenchState,
     pub settings_page: crate::settings_ui::SettingsPage,
+    /// Carte graphique choisie au démarrage : elle ne change pas en cours de route.
+    pub gpu_at_start: bool,
     launch_tx: Sender<Launched>,
     launch_rx: Receiver<Launched>,
 }
@@ -167,6 +169,10 @@ impl HublotApp {
             app
         };
         app.demo = args.demo;
+        if app.db.settings.perf != Default::default() {
+            crate::perf_ui::apply_process(&app.db.settings.perf);
+            app.sysmon.set_slow(app.db.settings.perf.slow_monitor);
+        }
         if app.db.settings.keep_awake && !app.demo {
             keep_awake(true);
         }
@@ -265,6 +271,7 @@ impl HublotApp {
     }
 
     fn open(ctx: &egui::Context, db: Database, db_path: PathBuf, error: Option<String>, vault_path: PathBuf) -> Self {
+        let gpu_at_start = db.settings.perf.fast_gpu;
         let vault_dialog = Vault::exists(&vault_path).then(|| VaultDialog::new(Mode::Unlock));
         let (bw_exe, bw_minutes) = (db.settings.bitwarden_exe.clone(), db.settings.bitwarden_lock_minutes);
         let (launch_tx, launch_rx) = channel();
@@ -324,6 +331,7 @@ impl HublotApp {
             tree_scroll: None,
             bench: Default::default(),
             settings_page: Default::default(),
+            gpu_at_start,
             launch_tx,
             launch_rx,
         }
@@ -944,6 +952,7 @@ impl HublotApp {
         if ctx.input(|i| !i.events.is_empty() || i.pointer.is_moving()) {
             self.last_activity = Instant::now();
         }
+        crate::perf_ui::apply_animations(&ctx, &self.db.settings.perf);
         self.load_icons(&ctx);
         self.poll_bench();
         if self.hwnd.is_none() {
