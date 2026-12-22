@@ -75,8 +75,8 @@ pub struct Report {
 /// Lit un fichier d'import selon son extension.
 pub fn parse_file(path: &Path) -> Result<ImportResult> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
-    if !matches!(ext.as_str(), "rdm" | "xml" | "csv" | "json") {
-        bail!("format non reconnu pour {} (attendu : .rdm, .xml, .csv ou .json)", path.display());
+    if !matches!(ext.as_str(), "rdm" | "xml" | "csv" | "json" | "rdp") {
+        bail!("format non reconnu pour {} (attendu : .rdm, .xml, .csv, .json ou .rdp)", path.display());
     }
     const MAX: u64 = 50 * 1024 * 1024;
     let size = std::fs::metadata(path).with_context(|| format!("lecture de {}", path.display()))?.len();
@@ -84,6 +84,12 @@ pub fn parse_file(path: &Path) -> Result<ImportResult> {
         bail!("fichier trop volumineux ({} Mo, maximum 50 Mo)", size / (1024 * 1024));
     }
     let bytes = std::fs::read(path).with_context(|| format!("lecture de {}", path.display()))?;
+    if ext == "rdp" {
+        // Le fichier entier est gardé dans la fiche : ordre, clés inconnues et signature compris.
+        let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "Connexion RDP".into());
+        let entry = crate::rdpfile::import(&name, &bytes).with_context(|| format!("fichier .rdp invalide : {}", path.display()))?;
+        return Ok(ImportResult { items: vec![Imported { entry, password: None, encrypted_password: false }], unsupported: Vec::new() });
+    }
     let text = decode(&bytes).with_context(|| format!("encodage illisible dans {}", path.display()))?;
     match ext.as_str() {
         "csv" => parse_csv(&text),

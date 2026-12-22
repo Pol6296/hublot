@@ -196,10 +196,19 @@ impl HublotApp {
 
     pub fn shortcuts(&mut self, ctx: &egui::Context) {
         let typing = ctx.memory(|m| m.focused().is_some());
-        let modal = self.palette.is_some() || self.vault_dialog.is_some() || self.confirm_delete.is_some() || self.folder_rename.is_some();
+        let modal = self.palette.is_some()
+            || self.vault_dialog.is_some()
+            || self.confirm_delete.is_some()
+            || self.folder_rename.is_some()
+            || self.folder_look.is_some()
+            || self.signature_prompt.is_some();
         let pressed = |m: Modifiers, k: Key| ctx.input_mut(|i| i.consume_key(m, k));
 
-        let dialog = self.vault_dialog.is_some() || self.confirm_delete.is_some() || self.folder_rename.is_some();
+        let dialog = self.vault_dialog.is_some()
+            || self.confirm_delete.is_some()
+            || self.folder_rename.is_some()
+            || self.folder_look.is_some()
+            || self.signature_prompt.is_some();
         if !dialog && (pressed(Modifiers::CTRL, Key::K) || pressed(Modifiers::CTRL, Key::P)) {
             self.palette = if self.palette.is_some() { None } else { Some(PaletteState::default()) };
             return;
