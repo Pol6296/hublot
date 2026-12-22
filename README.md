@@ -27,6 +27,7 @@ côté de l'exe.
 |---|---|
 | **Trouver vite** | Palette **Ctrl+K** avec recherche floue (`srvad` trouve `SRV-AD01`), filtre de l'arbre, favoris et récents. |
 | **Démarrer** | Au premier lancement, une page présente Hublot, puis un assistant reprend connexions, dossiers et mots de passe de Remote Desktop Manager. À rouvrir dans le menu, « Migrer depuis RDM ». |
+| **Rejouer un scan** | Le multi-ping et le scanner gardent tes réglages en modèles (« + Nouveau ») : un clic les relance. |
 | **Lancer un groupe** | Clic droit sur un dossier, « Nouveau groupe de lancement… » : coche les connexions, puis un double-clic sur le groupe les ouvre toutes (RDP, web, SSH…). |
 | **Ranger** | Dossiers imbriqués, glisser-déposer d'une fiche vers un dossier, renommage sur place avec **F2**, tags et notes. |
 | **Se connecter** | Un onglet par entrée : un clic montre la fiche, un double-clic la remplace par la session. RDP (contrôle Bureau à distance de Windows, avec les options d'une fiche RDM), SSH, VNC, PowerShell et Web s'ouvrent **dans Hublot**, côte à côte si tu veux. « Ouvrir en externe » reste possible. |
@@ -35,10 +36,10 @@ côté de l'exe.
 | **Garder ses secrets** | Coffre `vault.bin` chiffré par mot de passe maître (Argon2id + XChaCha20-Poly1305), verrouillage auto après 15 min, mot de passe copié tenu hors de l'historique Windows (Win+V) et effacé après 30 s ou à la fermeture. |
 | **Reprendre RDM** | Import des exports Remote Desktop Manager (`.rdm`/XML, CSV) avec aperçu et gestion des doublons, puis récupération des mots de passe directement dans RDM, vers le coffre. |
 | **Outiller** | Ping, ports TCP, DNS, Wake-on-LAN, sous-réseau, générateur de mots de passe. Tout est intégré : aucun logiciel tiers à installer. |
-| **Surveiller le poste** | Barre du bas : CPU (et température quand Windows la fournit), RAM, disque système, débit réseau entrant et sortant. |
+| **Surveiller le poste** | Barre du bas : CPU (et sa température quand le PC la donne sans droits administrateur, sinon celle de la puce graphique), RAM, disque système, débit réseau entrant et sortant. |
 | **Régler chaque fiche comme dans RDM** | Toutes les options RDP en sous-onglets : affichage, ressources locales, programmes (shell alternatif, RemoteApp), expérience, authentification (NLA, Remote Credential Guard, admin restreint), RD Gateway, avancé (agitateur de souris). Statut, expiration, couleur et priorité des fiches. |
 | **Surveiller le réseau** | Multi-ping (intervalle réglable, statistiques, courbes) et scanner de plages : équipements, nom, MAC, fabricant, ports ouverts, version des services, titre des pages web, création de fiche en un clic. |
-| **Mesurer** | Benchmark intégré aux réglages : six épreuves, score global (1000 = poste de référence). |
+| **Mesurer** | Benchmark intégré aux réglages : six épreuves expliquées, score global (1000 = poste de référence), et cinq optimisations au choix. |
 | **Choisir son ambiance** | Onze thèmes : clair, sombre, OLED, couleurs, rétro, contraste élevé, ou calqué sur Windows. |
 
 ## Installation portable
@@ -110,6 +111,12 @@ arbre des dossiers, génération de fichiers `.rdp`, coffre chiffré (Argon2id
 réel) et analyse d'un export RDM, sur des données fictives. Chaque épreuve
 donne un score (1000 = poste de référence, plus c'est haut plus c'est rapide),
 le score global est leur moyenne géométrique. Le dernier résultat est gardé.
+Chaque épreuve dit ce qu'elle mesure et où on le ressent.
+
+Dessous, cinq **optimisations** à cocher une par une : priorité de Hublot, pleine
+vitesse en arrière-plan, carte graphique puissante, animations, fréquence des
+mesures. Chacune indique ce qu'elle fait et ce qu'elle coûte. Rien n'est activé
+d'office, rien ne change dans Windows, et un bouton rend les réglages d'origine.
 
 <p align="center">
   <img src="docs/assets/benchmark.png" alt="Benchmark : score global et score de chaque épreuve" width="80%">

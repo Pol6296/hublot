@@ -1,0 +1,315 @@
+//! Réglages, rangés par catégories.
+use eframe::egui::{self, CornerRadius, FontId, RichText, Sense, Stroke};
+use hublot_core::{Protocol, SshTerminal, ThemeChoice};
+
+use crate::app::HublotApp;
+use crate::theme::{self, ic, Palette};
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SettingsPage {
+    #[default]
+    Look,
+    Connections,
+    Passwords,
+    Backups,
+    System,
+    Performance,
+}
+
+impl SettingsPage {
+    pub const ALL: [SettingsPage; 6] = [Self::Look, Self::Connections, Self::Passwords, Self::Backups, Self::System, Self::Performance];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Look => "Apparence",
+            Self::Connections => "Connexions",
+            Self::Passwords => "Mots de passe",
+            Self::Backups => "Sauvegardes",
+            Self::System => "Système",
+            Self::Performance => "Performances",
+        }
+    }
+
+    fn glyph(self) -> &'static str {
+        match self {
+            Self::Look => ic::SUN,
+            Self::Connections => ic::DESKTOP,
+            Self::Passwords => ic::KEY,
+            Self::Backups => ic::DISK,
+            Self::System => ic::SETTINGS,
+            Self::Performance => ic::CPU,
+        }
+    }
+
+    fn intro(self) -> &'static str {
+        match self {
+            Self::Look => "Le thème s'applique tout de suite, à toute la fenêtre.",
+            Self::Connections => "Programmes utilisés quand une connexion s'ouvre hors de Hublot.",
+            Self::Passwords => "D'où viennent les identifiants, et comment ils sont protégés.",
+            Self::Backups => {
+                "Copie du carnet, du coffre (toujours chiffré) et des icônes : autre disque, OneDrive, Google Drive… \
+                 Une sauvegarde manquée (PC éteint) est faite au démarrage suivant."
+            }
+            Self::System => "Comportement du PC et emplacement de tes fichiers.",
+            Self::Performance => {
+                "Six épreuves sur des données fictives, quelques secondes. 1000 = poste de référence ; plus c'est haut, plus c'est rapide."
+            }
+        }
+    }
+
+    /// Page demandée en ligne de commande (captures), par son nom affiché.
+    pub fn from_label(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|p| p.label().eq_ignore_ascii_case(s))
+    }
+}
+
+/// Largeur maximale du contenu d'une page.
+pub const PAGE_W: f32 = 760.0;
+pub const RAIL_W: f32 = 180.0;
+
+/// Bloc de réglages : titre, explication facultative, puis les champs.
+pub fn block(ui: &mut egui::Ui, p: &Palette, title: &str, hint: &str, add: impl FnOnce(&mut egui::Ui)) {
+    egui::Frame::new()
+        .fill(p.surface)
+        .stroke(Stroke::new(1.0, p.border))
+        .corner_radius(CornerRadius::same(8))
+        .inner_margin(egui::Margin::same(16))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width().min(PAGE_W));
+            ui.label(RichText::new(title).family(theme::semibold()));
+            if !hint.is_empty() {
+                ui.label(RichText::new(hint).small().color(p.muted));
+            }
+            ui.add_space(theme::SPACE_M);
+            add(ui);
+        });
+    ui.add_space(theme::SPACE_ML);
+}
+
+/// Entrée d'un menu de catégories.
+pub fn rail_item(ui: &mut egui::Ui, p: &Palette, glyph: &str, label: &str, selected: bool, width: f32) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 34.0), Sense::click());
+    let painter = ui.painter();
+    if selected {
+        painter.rect_filled(rect, CornerRadius::same(theme::RADIUS), p.accent_soft);
+    } else if resp.hovered() {
+        painter.rect_filled(rect, CornerRadius::same(theme::RADIUS), p.raised);
+    }
+    let icon = FontId::new(14.0, egui::FontFamily::Name("icons".into()));
+    let (tint, font) = if selected { (p.accent, FontId::new(14.0, theme::semibold())) } else { (p.muted, FontId::proportional(14.0)) };
+    let y = rect.center().y;
+    painter.text(egui::pos2(rect.left() + 10.0, y), egui::Align2::LEFT_CENTER, glyph, icon, tint);
+    painter.text(egui::pos2(rect.left() + 34.0, y), egui::Align2::LEFT_CENTER, label, font, p.text);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+}
+
+impl HublotApp {
+    pub fn settings_ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
+        ui.label(RichText::new("Réglages").heading());
+        ui.add_space(theme::SPACE_L);
+        if ui.available_width() >= 620.0 {
+            ui.horizontal_top(|ui| {
+                ui.vertical(|ui| {
+                    ui.set_width(RAIL_W);
+                    ui.spacing_mut().item_spacing.y = 2.0;
+                    self.settings_rail(ui, p, RAIL_W);
+                });
+                ui.add_space(theme::SPACE_L);
+                ui.vertical(|ui| self.settings_page_ui(ui, p));
+            });
+        } else {
+            // Fenêtre étroite : les catégories passent au-dessus.
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_S, theme::SPACE_S);
+                self.settings_rail(ui, p, 142.0);
+            });
+            ui.add_space(theme::SPACE_L);
+            self.settings_page_ui(ui, p);
+        }
+    }
+
+    fn settings_rail(&mut self, ui: &mut egui::Ui, p: &Palette, width: f32) {
+        for page in SettingsPage::ALL {
+            if rail_item(ui, p, page.glyph(), page.label(), self.settings_page == page, width) {
+                self.settings_page = page;
+            }
+        }
+    }
+
+    fn settings_page_ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
+        let page = self.settings_page;
+        ui.label(RichText::new(page.label()).size(17.0).family(theme::semibold()));
+        ui.scope(|ui| {
+            ui.set_max_width(ui.available_width().min(PAGE_W));
+            ui.label(RichText::new(page.intro()).color(p.muted));
+        });
+        ui.add_space(theme::SPACE_ML);
+        let changed = match page {
+            SettingsPage::Look => self.look_page(ui, p),
+            SettingsPage::Connections => self.connections_page(ui, p),
+            SettingsPage::Passwords => self.passwords_page(ui, p),
+            SettingsPage::Backups => self.backup_settings_ui(ui, p),
+            SettingsPage::System => self.system_page(ui, p),
+            SettingsPage::Performance => {
+                self.bench_section(ui, p);
+                ui.add_space(theme::SPACE_L);
+                self.perf_tweaks_ui(ui, p)
+            }
+        };
+        if changed {
+            self.save();
+        }
+    }
+
+    fn look_page(&mut self, ui: &mut egui::Ui, p: &Palette) -> bool {
+        let mut changed = false;
+        let s = &mut self.db.settings;
+        block(ui, p, "Thème", "", |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_ML, theme::SPACE_M);
+                for c in ThemeChoice::ALL {
+                    if theme_card(ui, p, c, s.theme == c).clicked() && s.theme != c {
+                        s.theme = c;
+                        theme::apply(ui.ctx(), c);
+                        changed = true;
+                    }
+                }
+            });
+        });
+        changed
+    }
+
+    fn connections_page(&mut self, ui: &mut egui::Ui, p: &Palette) -> bool {
+        let mut changed = false;
+        let s = &mut self.db.settings;
+        block(ui, p, "Terminal", "", |ui| {
+            ui.horizontal(|ui| {
+                ui.label("SSH externe");
+                egui::ComboBox::from_id_salt("ssh-terminal").selected_text(s.ssh_terminal.label()).width(200.0).show_ui(ui, |ui| {
+                    for t in SshTerminal::ALL {
+                        changed |= ui.selectable_value(&mut s.ssh_terminal, t, t.label()).changed();
+                    }
+                });
+            });
+            changed |= ui.checkbox(&mut s.use_windows_terminal, "Ouvrir PowerShell dans Windows Terminal").changed();
+        });
+        let hint = "Programme et arguments, avec {host}, {port} et {user}. Lancé sans shell ; vide = ouverture habituelle.";
+        block(ui, p, "Commandes d'ouverture externe", hint, |ui| {
+            egui::Grid::new("command-templates").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
+                for (proto, hint) in [
+                    (Protocol::Vnc, "\"C:\\Program Files\\RealVNC\\vncviewer.exe\" {host}:{port}"),
+                    (Protocol::Web, "\"C:\\Program Files\\Mozilla Firefox\\firefox.exe\" -new-tab {host}"),
+                    (Protocol::PowerShell, "pwsh.exe -NoExit -Command Enter-PSSession {host}"),
+                ] {
+                    ui.label(proto.label());
+                    let t = s.command_templates.entry(proto).or_default();
+                    let width = (ui.available_width() - theme::SPACE_M).clamp(160.0, 560.0);
+                    let field = egui::TextEdit::singleline(t).font(egui::TextStyle::Monospace).desired_width(width).hint_text(hint);
+                    changed |= ui.add(field).changed();
+                    ui.end_row();
+                }
+            });
+        });
+        s.command_templates.retain(|_, t| !t.trim().is_empty());
+        changed
+    }
+
+    fn passwords_page(&mut self, ui: &mut egui::Ui, p: &Palette) -> bool {
+        let mut changed = false;
+        let hint = "Identifiants fournis par la CLI officielle bw : remplissage des pages web et identifiants des fiches liées. \
+                    Rien n'est écrit sur le disque ; un compte doit être connecté une fois avec « bw login ».";
+        block(ui, p, "Bitwarden", hint, |ui| changed = self.bitwarden_settings_ui(ui, p));
+        let hint = "Un export RDM ne contient que des mots de passe chiffrés. Hublot peut les relire dans RDM, installé sur ce PC.";
+        block(ui, p, "Remote Desktop Manager", hint, |ui| {
+            if theme::icon_button(ui, ic::KEY, "Récupérer depuis Remote Desktop Manager").clicked() {
+                self.ask_rdm();
+            }
+        });
+        changed
+    }
+
+    fn system_page(&mut self, ui: &mut egui::Ui, p: &Palette) -> bool {
+        let mut changed = false;
+        let hint = "L'écran peut toujours s'éteindre ; la veille normale revient à la fermeture de Hublot.";
+        let s = &mut self.db.settings;
+        block(ui, p, "Veille", hint, |ui| {
+            if ui.checkbox(&mut s.keep_awake, "Empêcher la mise en veille du PC tant que Hublot est ouvert").changed() {
+                crate::app::keep_awake(s.keep_awake);
+                changed = true;
+            }
+        });
+        block(ui, p, "Fichiers", "À copier ensemble pour emporter Hublot ailleurs.", |ui| {
+            egui::Grid::new("files").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
+                for (label, path) in [("Carnet", &self.db_path), ("Coffre", &self.vault_path)] {
+                    ui.label(label);
+                    ui.add(egui::Label::new(RichText::new(path.display().to_string()).monospace().size(12.0).color(p.muted)).wrap());
+                    ui.end_row();
+                }
+            });
+        });
+        changed
+    }
+}
+
+/// Vignette d'un thème : fond, volet latéral, carte et accent, nom dessous.
+fn theme_card(ui: &mut egui::Ui, p: &Palette, choice: ThemeChoice, selected: bool) -> egui::Response {
+    let size = egui::vec2(132.0, 92.0);
+    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+    if ui.is_rect_visible(rect) {
+        let painter = ui.painter();
+        let preview = egui::Rect::from_min_size(rect.min, egui::vec2(size.x, 64.0));
+        let (a, b) = theme::preview(choice);
+        let mini = |r: egui::Rect, t: &Palette| {
+            painter.rect_filled(r, egui::CornerRadius::ZERO, t.bg);
+            let side = egui::Rect::from_min_max(r.min, egui::pos2(r.min.x + (r.width() * 0.26).max(14.0), r.max.y));
+            painter.rect_filled(side, egui::CornerRadius::ZERO, t.sidebar);
+            for i in 0..3 {
+                let y = r.min.y + 12.0 + i as f32 * 10.0;
+                painter.line_segment([egui::pos2(side.min.x + 6.0, y), egui::pos2(side.max.x - 6.0, y)], egui::Stroke::new(2.0, t.muted));
+            }
+            let gap = if r.width() < 100.0 { 5.0 } else { 8.0 };
+            let card = egui::Rect::from_min_max(egui::pos2(side.max.x + gap, r.min.y + 10.0), egui::pos2(r.max.x - gap, r.max.y - 10.0));
+            if card.width() > 8.0 {
+                painter.rect(card, egui::CornerRadius::same(3), t.surface, egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+                painter.line_segment(
+                    [
+                        egui::pos2(card.min.x + 6.0, card.min.y + 10.0),
+                        egui::pos2((card.max.x - 14.0).max(card.min.x + 10.0), card.min.y + 10.0),
+                    ],
+                    egui::Stroke::new(2.0, t.text),
+                );
+                let pill = egui::Rect::from_min_size(
+                    egui::pos2(card.min.x + 6.0, card.max.y - 14.0),
+                    egui::vec2((card.width() - 12.0).min(28.0), 8.0),
+                );
+                painter.rect_filled(pill, egui::CornerRadius::same(4), t.accent);
+            }
+        };
+        match b {
+            None => mini(preview, &a),
+            Some(dark) => {
+                let half = preview.width() / 2.0;
+                mini(egui::Rect::from_min_size(preview.min, egui::vec2(half, preview.height())), &a);
+                mini(egui::Rect::from_min_max(egui::pos2(preview.min.x + half, preview.min.y), preview.max), &dark);
+            }
+        }
+        let frame = if selected {
+            egui::Stroke::new(2.0, p.accent)
+        } else if resp.hovered() {
+            egui::Stroke::new(1.0, p.text)
+        } else {
+            egui::Stroke::new(1.0, p.border)
+        };
+        painter.rect_stroke(preview, egui::CornerRadius::same(6), frame, egui::StrokeKind::Outside);
+        let text = if selected { p.text } else { p.muted };
+        painter.text(
+            egui::pos2(rect.min.x + 2.0, preview.max.y + 14.0),
+            egui::Align2::LEFT_CENTER,
+            choice.label(),
+            egui::FontId::proportional(13.0),
+            text,
+        );
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}

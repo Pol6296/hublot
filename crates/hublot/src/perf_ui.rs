@@ -1,0 +1,160 @@
+//! Réglages › Performances : optimisations de Hublot, une par une, chacune
+//! avec ce qu'elle change et ce qu'elle coûte. Rien ne touche à Windows.
+use eframe::egui::{self, RichText};
+use hublot_core::PerfSettings;
+use windows::Win32::System::Threading::{
+    GetCurrentProcess, ProcessPowerThrottling, SetPriorityClass, SetProcessInformation, ABOVE_NORMAL_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS,
+    PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE,
+};
+
+use crate::app::HublotApp;
+use crate::settings_ui::block;
+use crate::theme::{self, ic, Palette};
+
+struct Tweak {
+    title: &'static str,
+    gain: &'static str,
+    cost: &'static str,
+    field: fn(&mut PerfSettings) -> &mut bool,
+}
+
+const TWEAKS: [Tweak; 5] = [
+    Tweak {
+        title: "Passer Hublot devant les autres programmes",
+        gain: "Hublot répond mieux quand le PC est déjà très occupé.",
+        cost: "Les autres programmes peuvent ralentir un peu pendant que Hublot travaille.",
+        field: |s| &mut s.high_priority,
+    },
+    Tweak {
+        title: "Garder la pleine vitesse en arrière-plan",
+        gain: "Windows ne ralentit plus Hublot quand sa fenêtre est cachée : scans, multi-ping et sessions continuent au même rythme.",
+        cost: "Un peu plus de batterie sur un portable.",
+        field: |s| &mut s.no_throttle,
+    },
+    Tweak {
+        title: "Utiliser la carte graphique la plus puissante",
+        gain: "Affichage plus fluide sur un grand écran ou avec plusieurs terminaux qui défilent.",
+        cost: "Plus de batterie, de chaleur et de mémoire. Inutile si le PC n'a qu'une puce graphique.",
+        field: |s| &mut s.fast_gpu,
+    },
+    Tweak {
+        title: "Couper les animations",
+        gain: "Menus et panneaux s'affichent d'un coup, avec moins d'images à dessiner.",
+        cost: "Les ouvertures sont plus sèches à l'œil.",
+        field: |s| &mut s.no_animations,
+    },
+    Tweak {
+        title: "Mesurer le PC moins souvent",
+        gain: "Moins de travail au repos : la barre du bas se met à jour toutes les 10 secondes au lieu de 2.",
+        cost: "Processeur, mémoire et réseau affichés avec un peu de retard.",
+        field: |s| &mut s.slow_monitor,
+    },
+];
+
+/// Applique au programme les optimisations qui relèvent de Windows. Tout s'annule à la fermeture.
+pub fn apply_process(s: &PerfSettings) {
+    let class = if s.high_priority { ABOVE_NORMAL_PRIORITY_CLASS } else { NORMAL_PRIORITY_CLASS };
+    // Masque vide = Windows décide (réglage d'origine) ; masque sans état = jamais ralenti.
+    let state = PROCESS_POWER_THROTTLING_STATE {
+        Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: if s.no_throttle { PROCESS_POWER_THROTTLING_EXECUTION_SPEED } else { 0 },
+        StateMask: 0,
+    };
+    // SAFETY : appels sur le processus courant, avec une structure valide pendant l'appel.
+    unsafe {
+        let _ = SetPriorityClass(GetCurrentProcess(), class);
+        let size = size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32;
+        let _ = SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, (&raw const state).cast(), size);
+    }
+}
+
+/// Durée des animations, remise d'aplomb si elle ne suit plus le réglage.
+pub fn apply_animations(ctx: &egui::Context, s: &PerfSettings) {
+    let wanted = if s.no_animations { 0.0 } else { egui::Style::default().animation_time };
+    if ctx.style_of(ctx.theme()).animation_time != wanted {
+        ctx.all_styles_mut(|st| st.animation_time = wanted);
+    }
+}
+
+/// Choix de la carte graphique, lu avant l'ouverture de la fenêtre (sans rien migrer ni écrire).
+pub fn wants_fast_gpu() -> bool {
+    let read = || -> Option<bool> {
+        let text = std::fs::read_to_string(hublot_core::Database::default_path().ok()?).ok()?;
+        serde_json::from_str::<serde_json::Value>(&text).ok()?.pointer("/settings/perf/fast_gpu")?.as_bool()
+    };
+    read().unwrap_or(false)
+}
+
+impl HublotApp {
+    pub fn perf_tweaks_ui(&mut self, ui: &mut egui::Ui, p: &Palette) -> bool {
+        let before = self.db.settings.perf;
+        let hint = "Rien n'est activé d'office. Ces choix ne changent que Hublot, pas Windows ni tes connexions, \
+                    et chacun s'annule en le décochant.";
+        block(ui, p, "Optimisations", hint, |ui| {
+            let s = &mut self.db.settings.perf;
+            ui.horizontal_wrapped(|ui| {
+                let all = PerfSettings { high_priority: true, no_throttle: true, fast_gpu: true, no_animations: true, slow_monitor: true };
+                if ui.add_enabled_ui(*s != all, |ui| theme::primary_button(ui, ic::CHECK, "Tout activer")).inner.clicked() {
+                    *s = all;
+                }
+                let default = PerfSettings::default();
+                let back = ui.add_enabled_ui(*s != default, |ui| theme::icon_button(ui, ic::BACK, "Revenir aux réglages d'origine"));
+                if back.inner.clicked() {
+                    *s = default;
+                }
+            });
+            for t in &TWEAKS {
+                ui.add_space(theme::SPACE_ML);
+                ui.checkbox((t.field)(s), RichText::new(t.title).color(p.text));
+                ui.indent(t.title, |ui| {
+                    ui.label(RichText::new(format!("Ce que ça fait : {}", t.gain)).small().color(p.muted));
+                    ui.label(RichText::new(format!("Ce que ça coûte : {}", t.cost)).small().color(p.muted));
+                });
+            }
+            if s.fast_gpu != self.gpu_at_start {
+                ui.add_space(theme::SPACE_ML);
+                ui.label(RichText::new("La carte graphique changera au prochain démarrage de Hublot.").color(p.warn));
+            }
+            ui.add_space(theme::SPACE_ML);
+            ui.label(
+                RichText::new(
+                    "Le chiffrement du coffre n'est pas dans la liste : l'accélérer rendrait ton mot de passe maître plus facile à deviner.",
+                )
+                .small()
+                .color(p.muted),
+            );
+        });
+        let now = self.db.settings.perf;
+        if now == before {
+            return false;
+        }
+        apply_process(&now);
+        self.sysmon.set_slow(now.slow_monitor);
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::System::Threading::GetPriorityClass;
+
+    #[test]
+    fn priorite_appliquee_puis_rendue() {
+        let class = || unsafe { GetPriorityClass(GetCurrentProcess()) };
+        apply_process(&PerfSettings { high_priority: true, no_throttle: true, ..Default::default() });
+        assert_eq!(class(), ABOVE_NORMAL_PRIORITY_CLASS.0);
+        apply_process(&PerfSettings::default());
+        assert_eq!(class(), NORMAL_PRIORITY_CLASS.0);
+    }
+
+    #[test]
+    fn animations_coupees_puis_rendues() {
+        let ctx = egui::Context::default();
+        let usual = ctx.style_of(ctx.theme()).animation_time;
+        apply_animations(&ctx, &PerfSettings { no_animations: true, ..Default::default() });
+        assert_eq!(ctx.style_of(ctx.theme()).animation_time, 0.0);
+        apply_animations(&ctx, &PerfSettings::default());
+        assert_eq!(ctx.style_of(ctx.theme()).animation_time, usual);
+    }
+}

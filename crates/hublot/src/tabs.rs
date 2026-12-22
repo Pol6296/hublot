@@ -1,6 +1,6 @@
 //! Zone centrale : barre d'onglets, fiche de connexion, état vide, réglages.
 use eframe::egui::{self, CornerRadius, RichText, Sense, Stroke};
-use hublot_core::{CredentialMode, EntryStatus, Protocol, SshTerminal, ThemeChoice};
+use hublot_core::{CredentialMode, EntryStatus, Protocol};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
@@ -45,8 +45,8 @@ impl HublotApp {
             }
             Tab::Editor(_) => self.editor_ui(ui, i),
             Tab::Tools => {
-                self.net_tool_cards(ui);
-                self.tools.ui(ui);
+                self.net_tool_cards(ui, p);
+                self.tools.ui(ui, p);
             }
             Tab::Settings => self.settings_ui(ui, p),
             Tab::Import(_) => self.import_ui(ui, p, i),
@@ -325,93 +325,6 @@ impl HublotApp {
             }
         });
     }
-
-    fn settings_ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
-        let mut changed = false;
-        ui.label(RichText::new("Réglages").heading());
-        ui.add_space(theme::SPACE_L);
-        let s = &mut self.db.settings;
-        ui.label(RichText::new("Apparence").strong());
-        ui.add_space(theme::SPACE_M);
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_M, theme::SPACE_M);
-            for c in ThemeChoice::ALL {
-                if theme_card(ui, p, c, s.theme == c).clicked() && s.theme != c {
-                    s.theme = c;
-                    theme::apply(ui.ctx(), c);
-                    changed = true;
-                }
-            }
-        });
-        ui.add_space(theme::SPACE_L);
-        changed |= self.backup_settings_ui(ui, p);
-        ui.add_space(theme::SPACE_L);
-        changed |= self.bitwarden_settings_ui(ui, p);
-        let s = &mut self.db.settings;
-        ui.add_space(theme::SPACE_L);
-        ui.label(RichText::new("Veille").strong());
-        if ui.checkbox(&mut s.keep_awake, "Empêcher la mise en veille du PC tant que Hublot est ouvert").changed() {
-            crate::app::keep_awake(s.keep_awake);
-            changed = true;
-        }
-        ui.label(
-            RichText::new("L'écran peut toujours s'éteindre ; la veille normale revient à la fermeture de Hublot.").small().color(p.muted),
-        );
-        ui.add_space(theme::SPACE_L);
-        ui.label(RichText::new("Connexions").strong());
-        ui.horizontal(|ui| {
-            ui.label("Terminal SSH externe");
-            egui::ComboBox::from_id_salt("ssh-terminal").selected_text(s.ssh_terminal.label()).width(200.0).show_ui(ui, |ui| {
-                for t in SshTerminal::ALL {
-                    changed |= ui.selectable_value(&mut s.ssh_terminal, t, t.label()).changed();
-                }
-            });
-        });
-        changed |= ui.checkbox(&mut s.use_windows_terminal, "Ouvrir PowerShell dans Windows Terminal").changed();
-        ui.add_space(theme::SPACE_L);
-        ui.label(RichText::new("Commandes d'ouverture externe").strong());
-        ui.label(
-            RichText::new("Programme et arguments, avec {host}, {port} et {user}. Lancé sans shell ; vide = ouverture habituelle.")
-                .small()
-                .color(p.muted),
-        );
-        ui.add_space(theme::SPACE_S);
-        egui::Grid::new("command-templates").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-            for (proto, hint) in [
-                (Protocol::Vnc, "\"C:\\Program Files\\RealVNC\\vncviewer.exe\" {host}:{port}"),
-                (Protocol::Web, "\"C:\\Program Files\\Mozilla Firefox\\firefox.exe\" -new-tab {host}"),
-                (Protocol::PowerShell, "pwsh.exe -NoExit -Command Enter-PSSession {host}"),
-            ] {
-                ui.label(proto.label());
-                let t = s.command_templates.entry(proto).or_default();
-                changed |=
-                    ui.add(egui::TextEdit::singleline(t).font(egui::TextStyle::Monospace).desired_width(460.0).hint_text(hint)).changed();
-                ui.end_row();
-            }
-        });
-        s.command_templates.retain(|_, t| !t.trim().is_empty());
-        ui.add_space(theme::SPACE_L);
-        ui.label(RichText::new("Mots de passe").strong());
-        ui.label(
-            RichText::new("Un export RDM ne contient que des mots de passe chiffrés. Hublot peut les relire dans RDM, installé sur ce PC.")
-                .small()
-                .color(p.muted),
-        );
-        ui.add_space(theme::SPACE_S);
-        let recover = theme::icon_button(ui, ic::KEY, "Récupérer depuis Remote Desktop Manager").clicked();
-        ui.add_space(theme::SPACE_L);
-        ui.label(RichText::new("Fichiers").strong());
-        ui.label(RichText::new(format!("Carnet : {}", self.db_path.display())).monospace().size(12.0).color(p.muted));
-        ui.label(RichText::new(format!("Coffre : {}", self.vault_path.display())).monospace().size(12.0).color(p.muted));
-        ui.add_space(theme::SPACE_L);
-        self.bench_section(ui, p);
-        if changed {
-            self.save();
-        }
-        if recover {
-            self.ask_rdm();
-        }
-    }
 }
 
 /// « il y a 5 min », « il y a 3 h », « il y a 2 j ».
@@ -424,66 +337,4 @@ pub fn fmt_when(ts: u64) -> String {
         3600..=86_399 => format!("il y a {} h", d / 3600),
         _ => format!("il y a {} j", d / 86_400),
     }
-}
-
-/// Vignette d'un thème : fond, volet latéral, carte et accent, nom dessous.
-fn theme_card(ui: &mut egui::Ui, p: &Palette, choice: ThemeChoice, selected: bool) -> egui::Response {
-    let size = egui::vec2(132.0, 92.0);
-    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
-    if ui.is_rect_visible(rect) {
-        let painter = ui.painter();
-        let preview = egui::Rect::from_min_size(rect.min, egui::vec2(size.x, 64.0));
-        let (a, b) = theme::preview(choice);
-        let mini = |r: egui::Rect, t: &Palette| {
-            painter.rect_filled(r, egui::CornerRadius::ZERO, t.bg);
-            let side = egui::Rect::from_min_max(r.min, egui::pos2(r.min.x + (r.width() * 0.26).max(14.0), r.max.y));
-            painter.rect_filled(side, egui::CornerRadius::ZERO, t.sidebar);
-            for i in 0..3 {
-                let y = r.min.y + 12.0 + i as f32 * 10.0;
-                painter.line_segment([egui::pos2(side.min.x + 6.0, y), egui::pos2(side.max.x - 6.0, y)], egui::Stroke::new(2.0, t.muted));
-            }
-            let gap = if r.width() < 100.0 { 5.0 } else { 8.0 };
-            let card = egui::Rect::from_min_max(egui::pos2(side.max.x + gap, r.min.y + 10.0), egui::pos2(r.max.x - gap, r.max.y - 10.0));
-            if card.width() > 8.0 {
-                painter.rect(card, egui::CornerRadius::same(3), t.surface, egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
-                painter.line_segment(
-                    [
-                        egui::pos2(card.min.x + 6.0, card.min.y + 10.0),
-                        egui::pos2((card.max.x - 14.0).max(card.min.x + 10.0), card.min.y + 10.0),
-                    ],
-                    egui::Stroke::new(2.0, t.text),
-                );
-                let pill = egui::Rect::from_min_size(
-                    egui::pos2(card.min.x + 6.0, card.max.y - 14.0),
-                    egui::vec2((card.width() - 12.0).min(28.0), 8.0),
-                );
-                painter.rect_filled(pill, egui::CornerRadius::same(4), t.accent);
-            }
-        };
-        match b {
-            None => mini(preview, &a),
-            Some(dark) => {
-                let half = preview.width() / 2.0;
-                mini(egui::Rect::from_min_size(preview.min, egui::vec2(half, preview.height())), &a);
-                mini(egui::Rect::from_min_max(egui::pos2(preview.min.x + half, preview.min.y), preview.max), &dark);
-            }
-        }
-        let frame = if selected {
-            egui::Stroke::new(2.0, p.accent)
-        } else if resp.hovered() {
-            egui::Stroke::new(1.0, p.text)
-        } else {
-            egui::Stroke::new(1.0, p.border)
-        };
-        painter.rect_stroke(preview, egui::CornerRadius::same(6), frame, egui::StrokeKind::Outside);
-        let text = if selected { p.text } else { p.muted };
-        painter.text(
-            egui::pos2(rect.min.x + 2.0, preview.max.y + 14.0),
-            egui::Align2::LEFT_CENTER,
-            choice.label(),
-            egui::FontId::proportional(13.0),
-            text,
-        );
-    }
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }

@@ -200,14 +200,18 @@ impl HublotApp {
                                 };
                                 metric(ui, &p, ic::RAM, ram, "Mémoire vive", Some(ram_ratio));
                                 sep(ui, &p);
-                                let temp = match s.temp_c {
-                                    Some(t) => format!(" · {t:.0} °C"),
-                                    None if narrow => String::new(),
-                                    None => " · — °C".into(),
+                                let temp = match (s.temp_c, s.gpu_temp_c) {
+                                    (Some(t), _) => format!(" · {t:.0} °C"),
+                                    (None, Some(t)) if !narrow => format!(" · GPU {t:.0} °C"),
+                                    _ => String::new(),
                                 };
                                 let r = metric(ui, &p, ic::CPU, format!("{:.0} %{temp}", s.cpu), "Processeur", Some(s.cpu / 100.0));
                                 if s.temp_c.is_none() {
-                                    r.on_hover_text("Windows ne fournit pas la température du processeur sans droits administrateur.");
+                                    r.on_hover_text(if s.gpu_temp_c.is_some() {
+                                        "Ce PC ne donne pas la température du processeur sans droits administrateur : voici celle de la puce graphique."
+                                    } else {
+                                        "Ce PC ne donne pas la température du processeur sans droits administrateur."
+                                    });
                                 }
                             },
                         )
@@ -219,6 +223,8 @@ impl HublotApp {
                         |ui| {
                             ui.set_clip_rect(left.intersect(ui.clip_rect()));
                             ui.spacing_mut().item_spacing.x = theme::SPACE_M;
+                            ui.label(small(format!("v{}", env!("CARGO_PKG_VERSION")))).on_hover_text("Version de Hublot");
+                            sep(ui, &p);
                             ui.label(small(format!("{} connexions", self.db.entries.len())));
                             sep(ui, &p);
                             let (glyph, text, color) = match &self.vault {

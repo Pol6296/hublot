@@ -10,7 +10,7 @@ use eframe::egui::{self, Color32, CornerRadius, RichText, Sense, Stroke};
 use hublot_core::icmp::{fmt_mac, Echo};
 use hublot_core::multiping::{self, now_unix, HostStats, Monitor};
 use hublot_core::netscan::{self, Device, Notify, Scan};
-use hublot_core::tools;
+use hublot_core::{tools, PingTemplate, ScanTemplate};
 
 use crate::app::{HublotApp, Tab};
 use crate::theme::{self, ic, Palette};
@@ -123,6 +123,73 @@ fn save_csv(name: &str, content: anyhow::Result<String>) -> Option<Result<String
     })
 }
 
+// ---------- Modèles ----------
+
+/// Action choisie dans la barre des modèles.
+#[derive(Debug, PartialEq)]
+enum Tpl {
+    Run(usize),
+    Load(usize),
+    Update(usize),
+    Delete(usize),
+    Save(String),
+}
+
+/// Barre des modèles : un clic relance, le chevron modifie, le dernier bouton enregistre les champs actuels.
+fn template_bar(ui: &mut egui::Ui, p: &Palette, items: &[(String, String)], draft: &mut String, enabled: bool) -> Option<Tpl> {
+    let mut act = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new("Modèles").strong());
+        for (i, (name, tip)) in items.iter().enumerate() {
+            ui.scope(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                let run = ui.add_enabled_ui(enabled, |ui| theme::icon_button(ui, ic::PLAY, name)).inner;
+                if run.on_hover_text(format!("Lancer tout de suite\n{tip}")).clicked() {
+                    act = Some(Tpl::Run(i));
+                }
+                ui.menu_button(theme::icon(ic::CHEVRON_DOWN, 10.0).color(p.muted), |ui| {
+                    let mut item = |ui: &mut egui::Ui, on: bool, text: RichText, a: Tpl| {
+                        if ui.add_enabled(on, egui::Button::new(text)).clicked() {
+                            act = Some(a);
+                            ui.close();
+                        }
+                    };
+                    item(ui, enabled, "Remplir les champs sans lancer".into(), Tpl::Load(i));
+                    item(ui, true, "Remplacer par les champs actuels".into(), Tpl::Update(i));
+                    ui.separator();
+                    item(ui, true, RichText::new("Supprimer le modèle").color(p.danger), Tpl::Delete(i));
+                });
+            });
+        }
+        ui.menu_button(format!("+ {}", if items.is_empty() { "Enregistrer ces champs comme modèle" } else { "Nouveau" }), |ui| {
+            ui.set_min_width(240.0);
+            ui.label("Nom du modèle");
+            let r = ui.add(egui::TextEdit::singleline(draft).hint_text("Acme, tour du matin").desired_width(f32::INFINITY));
+            let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if !r.has_focus() && !enter {
+                r.request_focus();
+            }
+            let known = items.iter().any(|(n, _)| n.eq_ignore_ascii_case(draft.trim()));
+            let label = if known { "Remplacer" } else { "Enregistrer" };
+            let clicked = ui.add_enabled_ui(!draft.trim().is_empty(), |ui| theme::primary_button(ui, SAVE, label)).inner.clicked();
+            if (clicked || enter) && !draft.trim().is_empty() {
+                act = Some(Tpl::Save(std::mem::take(draft).trim().to_string()));
+                ui.close();
+            }
+        });
+    });
+    ui.add_space(theme::SPACE_L);
+    act
+}
+
+/// Enregistre `item` sous son nom ; un modèle du même nom est remplacé.
+fn save_template<T>(list: &mut Vec<T>, item: T, name: impl Fn(&T) -> &str) {
+    match list.iter().position(|t| name(t).eq_ignore_ascii_case(name(&item))) {
+        Some(i) => list[i] = item,
+        None => list.push(item),
+    }
+}
+
 // ---------- Multi-ping ----------
 
 pub struct MultiPingState {
@@ -131,12 +198,23 @@ pub struct MultiPingState {
     timeout_ms: u32,
     monitor: Monitor,
     sort: (usize, bool),
+    template_name: String,
 }
 
 impl MultiPingState {
     pub fn new(demo: bool) -> Self {
         let (hosts_text, monitor) = if demo { demo_multiping() } else { (String::new(), Monitor::idle(Vec::new())) };
-        Self { hosts_text, interval_s: 5, timeout_ms: 1000, monitor, sort: (1, true) }
+        Self { hosts_text, interval_s: 5, timeout_ms: 1000, monitor, sort: (1, true), template_name: String::new() }
+    }
+
+    fn template(&self, name: String) -> PingTemplate {
+        PingTemplate { name, hosts: self.hosts_text.trim().into(), interval_s: self.interval_s, timeout_ms: self.timeout_ms }
+    }
+
+    fn load(&mut self, t: &PingTemplate) {
+        self.hosts_text = t.hosts.clone();
+        self.interval_s = t.interval_s.clamp(1, 3600);
+        self.timeout_ms = t.timeout_ms.clamp(100, 10_000);
     }
 
     /// Ajoute des hôtes à la liste (sans doublon) ; relance si la surveillance tourne.
@@ -261,6 +339,7 @@ pub struct ScannerState {
     one_host: bool,
     /// Résolution du nom d'un hôte à scanner, en tâche de fond.
     resolving: Option<Receiver<Result<Ipv4Addr, String>>>,
+    template_name: String,
 }
 
 impl ScannerState {
@@ -279,12 +358,23 @@ impl ScannerState {
             range_count: (String::new(), String::new()),
             one_host: false,
             resolving: None,
+            template_name: String::new(),
         };
         if demo {
             s.devices = demo_devices();
             s.summary = Some(format!("254 adresses sondées en 18 s · {} équipements trouvés", s.devices.len()));
         }
         s
+    }
+
+    fn template(&self, name: String) -> ScanTemplate {
+        ScanTemplate { name, ranges: self.ranges.trim().into(), ports: self.ports.trim().into(), timeout_ms: self.timeout_ms }
+    }
+
+    fn load(&mut self, t: &ScanTemplate) {
+        self.ranges = t.ranges.clone();
+        self.ports = t.ports.clone();
+        self.timeout_ms = t.timeout_ms.clamp(50, 5000);
     }
 
     fn poll(&mut self, notify: &Notify) {
@@ -522,21 +612,89 @@ impl HublotApp {
         }
     }
 
-    /// Raccourcis vers les deux outils, en tête de l'onglet « Outils réseau ».
-    pub fn net_tool_cards(&mut self, ui: &mut egui::Ui) {
+    /// Titre de la page et accès aux deux outils de surveillance, en tête des « Outils réseau ».
+    pub fn net_tool_cards(&mut self, ui: &mut egui::Ui, p: &Palette) {
+        ui.label(RichText::new("Outils réseau").heading());
+        ui.add_space(theme::SPACE_L);
+        let full = ui.available_width().min(crate::settings_ui::PAGE_W + crate::settings_ui::RAIL_W + 40.0);
+        let width = if full >= 560.0 { (full - theme::SPACE_ML) / 2.0 } else { full };
         ui.horizontal_wrapped(|ui| {
-            if theme::icon_button(ui, ic::NETWORK, "Multi-ping").on_hover_text("Surveiller plusieurs hôtes à intervalle régulier").clicked()
-            {
+            ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_ML, theme::SPACE_ML);
+            if tool_card(ui, p, width, ic::NETWORK, "Multi-ping", "Surveiller plusieurs hôtes en continu") {
                 self.open_multiping();
             }
-            if theme::icon_button(ui, ic::SEARCH, "Scanner réseau")
-                .on_hover_text("Découvrir les équipements d'une plage et leurs ports ouverts")
-                .clicked()
-            {
+            if tool_card(ui, p, width, ic::SEARCH, "Scanner réseau", "Trouver les équipements et leurs ports ouverts") {
                 self.open_scanner();
             }
         });
-        ui.add_space(theme::SPACE_M);
+        ui.add_space(theme::SPACE_XL);
+    }
+
+    fn ping_templates(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize, notify: &Notify) {
+        let Some(Tab::MultiPing(st)) = self.tabs.get_mut(i) else { return };
+        let list = &mut self.db.settings.ping_templates;
+        let tip = |t: &PingTemplate| format!("{} hôte(s), toutes les {} s", multiping::parse_hosts(&t.hosts).len(), t.interval_s);
+        let items: Vec<_> = list.iter().map(|t| (t.name.clone(), tip(t))).collect();
+        let msg = match template_bar(ui, p, &items, &mut st.template_name, true) {
+            None => return,
+            Some(Tpl::Load(k)) => return st.load(&list[k]),
+            Some(Tpl::Run(k)) => {
+                st.load(&list[k]);
+                if self.demo {
+                    self.toasts.info("Démo : aucun ping réel n'est envoyé");
+                } else {
+                    st.start(notify.clone());
+                    // Un modèle relancé pendant une pause repart vraiment.
+                    st.monitor.set_paused(false);
+                }
+                return;
+            }
+            Some(Tpl::Delete(k)) => format!("Modèle « {} » supprimé", list.remove(k).name),
+            Some(Tpl::Update(_) | Tpl::Save(_)) if multiping::parse_hosts(&st.hosts_text).is_empty() => {
+                return self.toasts.error("Ajoute au moins un hôte avant d'enregistrer");
+            }
+            Some(Tpl::Update(k)) => {
+                list[k] = st.template(list[k].name.clone());
+                format!("Modèle « {} » mis à jour", list[k].name)
+            }
+            Some(Tpl::Save(name)) => {
+                let msg = format!("Modèle « {name} » enregistré");
+                save_template(list, st.template(name), |t| &t.name);
+                msg
+            }
+        };
+        self.save();
+        self.toasts.ok(msg);
+    }
+
+    fn scan_templates(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize, notify: &Notify) {
+        let Some(Tab::Scanner(st)) = self.tabs.get_mut(i) else { return };
+        let list = &mut self.db.settings.scan_templates;
+        let items: Vec<_> = list.iter().map(|t| (t.name.clone(), format!("{}\nPorts : {}", t.ranges, t.ports))).collect();
+        let idle = st.scan.is_none() && st.resolving.is_none();
+        let msg = match template_bar(ui, p, &items, &mut st.template_name, idle) {
+            None => return,
+            Some(Tpl::Load(k)) => return st.load(&list[k]),
+            Some(Tpl::Run(k)) => {
+                st.load(&list[k]);
+                return st.launch(notify.clone());
+            }
+            Some(Tpl::Delete(k)) => format!("Modèle « {} » supprimé", list.remove(k).name),
+            Some(Tpl::Update(_) | Tpl::Save(_)) if netscan::parse_ranges(&st.ranges).is_err() || tools::parse_ports(&st.ports).is_err() => {
+                return self.toasts.error("Corrige les plages ou les ports avant d'enregistrer");
+            }
+            Some(Tpl::Update(k)) => {
+                list[k] = st.template(list[k].name.clone());
+                format!("Modèle « {} » mis à jour", list[k].name)
+            }
+            Some(Tpl::Save(name)) => {
+                let msg = format!("Modèle « {name} » enregistré");
+                save_template(list, st.template(name), |t| &t.name);
+                msg
+            }
+        };
+        self.save();
+        self.toasts.ok(msg);
     }
 
     pub fn multiping_ui(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize) {
@@ -556,12 +714,13 @@ impl HublotApp {
             })
             .unwrap_or_default();
         let demo = self.demo;
-        let Some(Tab::MultiPing(st)) = self.tabs.get_mut(i) else { return };
-        let toasts = &mut self.toasts;
 
         ui.label(RichText::new("Multi-ping").heading());
         ui.label(RichText::new("Ping ICMP de chaque hôte dans son propre fil, à intervalle régulier.").color(p.muted));
         ui.add_space(theme::SPACE_L);
+        self.ping_templates(ui, p, i, &notify);
+        let Some(Tab::MultiPing(st)) = self.tabs.get_mut(i) else { return };
+        let toasts = &mut self.toasts;
 
         let mut add: Vec<String> = Vec::new();
         ui.horizontal_top(|ui| {
@@ -738,10 +897,7 @@ impl HublotApp {
 
     pub fn scanner_ui(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize) {
         let notify = notifier(ui.ctx());
-        let Some(Tab::Scanner(st)) = self.tabs.get_mut(i) else { return };
-        st.poll(&notify);
         let mut acts: Vec<Act> = Vec::new();
-        let toasts = &mut self.toasts;
 
         ui.label(RichText::new("Scanner réseau").heading());
         ui.label(
@@ -749,6 +905,10 @@ impl HublotApp {
                 .color(p.muted),
         );
         ui.add_space(theme::SPACE_L);
+        self.scan_templates(ui, p, i, &notify);
+        let Some(Tab::Scanner(st)) = self.tabs.get_mut(i) else { return };
+        st.poll(&notify);
+        let toasts = &mut self.toasts;
 
         let scanning = st.scan.is_some();
         // Fenêtre étroite : les ports passent sous les plages au lieu d'être coupés.
@@ -920,6 +1080,24 @@ impl HublotApp {
         });
         self.apply(acts);
     }
+}
+
+/// Grande carte cliquable vers un outil.
+fn tool_card(ui: &mut egui::Ui, p: &Palette, width: f32, glyph: &str, title: &str, sub: &str) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 68.0), Sense::click());
+    let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    let (fill, line) = if resp.hovered() { (p.raised, p.accent) } else { (p.surface, p.border) };
+    painter.rect(rect, CornerRadius::same(8), fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
+    let badge = egui::Rect::from_center_size(egui::pos2(rect.left() + 36.0, rect.center().y), egui::vec2(40.0, 40.0));
+    painter.rect_filled(badge, CornerRadius::same(8), p.accent_soft);
+    let icons = egui::FontId::new(18.0, egui::FontFamily::Name("icons".into()));
+    painter.text(badge.center(), egui::Align2::CENTER_CENTER, glyph, icons, p.accent);
+    let x = badge.right() + 14.0;
+    let bold = egui::FontId::new(15.0, theme::semibold());
+    painter.text(egui::pos2(x, rect.center().y - 10.0), egui::Align2::LEFT_CENTER, title, bold, p.text);
+    painter.text(egui::pos2(x, rect.center().y + 11.0), egui::Align2::LEFT_CENTER, sub, egui::FontId::proportional(13.0), p.muted);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
 /// Pastille d'un port ouvert, colorée selon le protocole de connexion.

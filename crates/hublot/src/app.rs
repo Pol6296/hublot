@@ -112,6 +112,8 @@ pub struct HublotApp {
     pub focus_filter: bool,
     pub palette: Option<crate::palette::PaletteState>,
     pub renaming: Option<(Uuid, String)>,
+    /// Tailles choisies pour les volets latéraux.
+    pub side_sizes: crate::dock::SideSizes,
     pub folder_rename: Option<(String, String)>,
     pub group_editor: Option<crate::groups::GroupEditor>,
     pub launch_queue: crate::groups::LaunchQueue,
@@ -138,6 +140,9 @@ pub struct HublotApp {
     /// Fiche à amener à l'écran dans l'arbre.
     pub tree_scroll: Option<Uuid>,
     pub bench: crate::bench_ui::BenchState,
+    pub settings_page: crate::settings_ui::SettingsPage,
+    /// Carte graphique choisie au démarrage : elle ne change pas en cours de route.
+    pub gpu_at_start: bool,
     launch_tx: Sender<Launched>,
     launch_rx: Receiver<Launched>,
 }
@@ -164,6 +169,10 @@ impl HublotApp {
             app
         };
         app.demo = args.demo;
+        if app.db.settings.perf != Default::default() {
+            crate::perf_ui::apply_process(&app.db.settings.perf);
+            app.sysmon.set_slow(app.db.settings.perf.slow_monitor);
+        }
         if app.db.settings.keep_awake && !app.demo {
             keep_awake(true);
         }
@@ -178,8 +187,12 @@ impl HublotApp {
         if args.bench {
             // Captures du README : réglages ouverts, benchmark court lancé.
             app.open_tab(Tab::Settings);
+            app.settings_page = crate::settings_ui::SettingsPage::Performance;
             app.bench.reveal = true;
             app.bench.start(ctx, hublot_core::bench::Sizes::QUICK);
+        }
+        if let Some(page) = args.page {
+            app.settings_page = page;
         }
         if args.settings {
             app.open_tab(Tab::Settings);
@@ -211,6 +224,12 @@ impl HublotApp {
         }
         if args.multiping {
             app.open_multiping();
+        }
+        if args.tools {
+            app.open_tab(Tab::Tools);
+            if app.demo {
+                app.tools.show_example();
+            }
         }
         if args.scanner {
             app.open_scanner();
@@ -252,6 +271,7 @@ impl HublotApp {
     }
 
     fn open(ctx: &egui::Context, db: Database, db_path: PathBuf, error: Option<String>, vault_path: PathBuf) -> Self {
+        let gpu_at_start = db.settings.perf.fast_gpu;
         let vault_dialog = Vault::exists(&vault_path).then(|| VaultDialog::new(Mode::Unlock));
         let (bw_exe, bw_minutes) = (db.settings.bitwarden_exe.clone(), db.settings.bitwarden_lock_minutes);
         let (launch_tx, launch_rx) = channel();
@@ -291,6 +311,7 @@ impl HublotApp {
             focus_filter: false,
             palette: None,
             renaming: None,
+            side_sizes: Default::default(),
             folder_rename: None,
             group_editor: None,
             launch_queue: Default::default(),
@@ -309,6 +330,8 @@ impl HublotApp {
             tree: Default::default(),
             tree_scroll: None,
             bench: Default::default(),
+            settings_page: Default::default(),
+            gpu_at_start,
             launch_tx,
             launch_rx,
         }
@@ -929,6 +952,7 @@ impl HublotApp {
         if ctx.input(|i| !i.events.is_empty() || i.pointer.is_moving()) {
             self.last_activity = Instant::now();
         }
+        crate::perf_ui::apply_animations(&ctx, &self.db.settings.perf);
         self.load_icons(&ctx);
         self.poll_bench();
         if self.hwnd.is_none() {
@@ -1261,6 +1285,136 @@ mod tests {
         app.cancel_launch();
         app.poll_launch_queue();
         assert!(app.vault_dialog.is_none() && app.tabs.is_empty());
+    }
+
+    /// Les modèles s'enregistrent depuis les champs, se relancent d'un clic et survivent au redémarrage.
+    #[test]
+    fn modele_de_scan_enregistre_puis_relance() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.open_scanner();
+        step(&mut app, vec![]);
+        click(&mut app, "+ Enregistrer ces champs comme modèle");
+        for _ in 0..4 {
+            step(&mut app, vec![]);
+        }
+        step(&mut app, vec![egui::Event::Text("Client A".into())]);
+        click(&mut app, "Enregistrer");
+        let saved = app.db.settings.scan_templates.clone();
+        assert_eq!(saved.len(), 1);
+        assert_eq!((saved[0].name.as_str(), saved[0].ranges.as_str()), ("Client A", "192.168.10.0/24"));
+        app.db.settings.scan_templates[0].ranges = "10.9.8.0/30".into();
+        for _ in 0..60 {
+            step(&mut app, vec![]);
+        }
+        click(&mut app, "Client A");
+        let out = step(&mut app, vec![]);
+        text_at(&out, "10.9.8.0/30");
+        assert!(out
+            .shapes
+            .iter()
+            .any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text().starts_with("Démo : résultats fictifs"))));
+    }
+
+    /// Position du bord entre la barre latérale et les documents, en points.
+    fn side_edge(app: &HublotApp) -> f32 {
+        let f = app.dock.main_surface().iter().find_map(|n| {
+            if let egui_dock::Node::Horizontal(s) = n {
+                Some(s.fraction * s.rect.width())
+            } else {
+                None
+            }
+        });
+        f.expect("barre latérale séparée")
+    }
+
+    /// La barre latérale garde sa place et sa largeur, quoi qu'on ouvre ou ferme.
+    #[test]
+    fn barre_laterale_fixe() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        for _ in 0..3 {
+            step(&mut app, vec![]);
+        }
+        // Séparateur tiré de 120 points vers la droite.
+        let from = egui::pos2(side_edge(&app), 400.0);
+        let to = from + egui::vec2(120.0, 0.0);
+        step(&mut app, vec![egui::Event::PointerMoved(from)]);
+        step(&mut app, vec![button(from, true)]);
+        for i in 1..=6 {
+            step(&mut app, vec![egui::Event::PointerMoved(from + egui::vec2(20.0 * i as f32, 0.0))]);
+        }
+        step(&mut app, vec![button(to, false)]);
+        step(&mut app, vec![]);
+        let chosen = side_edge(&app);
+        assert!((chosen - to.x).abs() < 6.0, "{chosen} au lieu de {}", to.x);
+        // Ouvrir puis fermer toutes les pages, y compris par la croix de l'onglet.
+        app.open_tab(Tab::Settings);
+        app.open_tab(Tab::Tools);
+        step(&mut app, vec![]);
+        app.close_tab(0);
+        step(&mut app, vec![]);
+        app.close_tab(0);
+        for _ in 0..3 {
+            step(&mut app, vec![]);
+        }
+        assert!((side_edge(&app) - chosen).abs() < 2.0, "après fermeture : {}", side_edge(&app));
+        // Deux zones de documents, puis une seule.
+        app.open_tab(Tab::Settings);
+        app.open_tab(Tab::Tools);
+        step(&mut app, vec![]);
+        let key = app.tab_keys[1];
+        crate::dock::remove_pane(&mut app.dock, &crate::dock::Pane::Doc(key));
+        app.dock.main_surface_mut().split_right(egui_dock::NodeIndex::root(), 0.6, vec![crate::dock::Pane::Doc(key)]);
+        for _ in 0..3 {
+            step(&mut app, vec![]);
+        }
+        app.close_tab(1);
+        for _ in 0..3 {
+            step(&mut app, vec![]);
+        }
+        assert!((side_edge(&app) - chosen).abs() < 2.0, "après une zone fermée : {}", side_edge(&app));
+        // Placée à droite, elle y reste quand la dernière page se ferme.
+        use crate::dock::Pane;
+        let mut d = egui_dock::DockState::new(vec![Pane::Doc(app.tab_keys[0])]);
+        d.main_surface_mut().split_right(egui_dock::NodeIndex::root(), 0.7, vec![Pane::Side(crate::sidebar::SidePane::Tree)]);
+        app.dock = d;
+        step(&mut app, vec![]);
+        app.close_tab(0);
+        for _ in 0..3 {
+            step(&mut app, vec![]);
+        }
+        let leaves: Vec<_> = app.dock.iter_leaves().map(|(_, l)| l.tabs()[0]).collect();
+        assert_eq!(leaves, [Pane::Home, Pane::Side(crate::sidebar::SidePane::Tree)]);
+        assert!((1280.0 - side_edge(&app) - chosen).abs() < 4.0, "à droite : {}", 1280.0 - side_edge(&app));
+    }
+
+    #[test]
+    fn reglages_par_categories() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.open_tab(Tab::Settings);
+        step(&mut app, vec![]);
+        for (page, inside) in [
+            ("Connexions", "Commandes d'ouverture externe"),
+            ("Mots de passe", "Bitwarden"),
+            ("Sauvegardes", "Ajouter une destination"),
+            ("Système", "Veille"),
+            ("Performances", "Lancer le benchmark"),
+            ("Apparence", "Thème"),
+        ] {
+            // « Connexions » est aussi le titre du volet : on vise la dernière, dans la page.
+            let out = step(&mut app, vec![]);
+            let pos = out.shapes.iter().rev().find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text() == page && t.pos.x > 320.0 => Some(t.visual_bounding_rect().center()),
+                _ => None,
+            });
+            let pos = pos.expect(page);
+            step(&mut app, vec![egui::Event::PointerMoved(pos)]);
+            step(&mut app, vec![button(pos, true)]);
+            step(&mut app, vec![button(pos, false)]);
+            text_at(&step(&mut app, vec![]), inside);
+        }
     }
 
     /// Seules les lignes visibles sont dessinées, même avec un gros carnet.

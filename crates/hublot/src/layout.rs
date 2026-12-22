@@ -35,6 +35,9 @@ pub struct LayoutFile {
     /// Dossiers dépliés dans l'arbre (absent des fichiers d'avant : tout replié).
     #[serde(default)]
     pub open_folders: Vec<String>,
+    /// Taille des volets latéraux : (volet, largeur plutôt que hauteur, points).
+    #[serde(default)]
+    pub side_sizes: Vec<(SavedPane, bool, f32)>,
 }
 
 /// Les rectangles d'affichage sont recalculés à chaque image ; non dessinés,
@@ -118,7 +121,16 @@ impl HublotApp {
         });
         let mut dock = dock;
         clear_rects(&mut dock);
-        LayoutFile { version: VERSION, status_bar: self.show_status_bar, dock, open_folders: self.open_folders.iter().cloned().collect() }
+        let saved = |p: SidePane| if p == SidePane::Tree { SavedPane::Tree } else { SavedPane::Favorites };
+        let mut side_sizes: Vec<_> = self.side_sizes.iter().map(|((p, h), v)| (saved(*p), *h, v.round())).collect();
+        side_sizes.sort_by_key(|(p, h, _)| (*p == SavedPane::Tree, *h));
+        LayoutFile {
+            version: VERSION,
+            status_bar: self.show_status_bar,
+            dock,
+            open_folders: self.open_folders.iter().cloned().collect(),
+            side_sizes,
+        }
     }
 
     /// Restaure la disposition enregistrée (au démarrage, hors démo).
@@ -157,6 +169,12 @@ impl HublotApp {
         self.active = 0;
         self.dock = restored;
         self.dock_synced = None;
+        self.side_sizes = file
+            .side_sizes
+            .iter()
+            .filter(|(_, _, v)| v.is_finite() && *v > 0.0)
+            .map(|(p, h, v)| ((if *p == SavedPane::Tree { SidePane::Tree } else { SidePane::Favorites }, *h), *v))
+            .collect();
         self.show_status_bar = file.status_bar;
         self.open_folders = file.open_folders.iter().cloned().collect();
         self.layout_saved = to_json(&self.saved_layout());
@@ -204,7 +222,13 @@ mod tests {
         let [_, right] = tree.split_right(NodeIndex::root(), 0.25, vec![SavedPane::Entry(a), SavedPane::Settings]);
         tree.split_below(right, 0.6, vec![SavedPane::Entry(b), SavedPane::MultiPing]);
         clear_rects(&mut dock);
-        LayoutFile { version: VERSION, status_bar: false, dock, open_folders: vec!["Clients".into(), "Clients/Armateur".into()] }
+        LayoutFile {
+            version: VERSION,
+            status_bar: false,
+            dock,
+            open_folders: vec!["Clients".into(), "Clients/Armateur".into()],
+            side_sizes: vec![(SavedPane::Tree, true, 300.0)],
+        }
     }
 
     fn tabs(d: &DockState<SavedPane>) -> Vec<SavedPane> {
