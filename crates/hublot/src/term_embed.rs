@@ -77,6 +77,18 @@ pub struct Terminal {
     backend: Backend,
     size: GridSize,
     exited: Arc<AtomicBool>,
+    /// Défilement en attente, en pixels : la molette arrive par petits pas.
+    scroll: f32,
+}
+
+/// Caractères voisins de même couleur, dessinés d'un seul bloc.
+#[derive(Default)]
+struct Run {
+    text: String,
+    row: i32,
+    /// Colonne qui suit le dernier caractère.
+    end: usize,
+    color: Color32,
 }
 
 impl Terminal {
@@ -100,7 +112,7 @@ impl Terminal {
         let replies = event_loop.channel();
         let _ = writer.set(Box::new(move |b| drop(replies.send(Msg::Input(Cow::Owned(b))))));
         event_loop.spawn();
-        Ok(Self { term, backend: Backend::Pty(sender), size, exited })
+        Ok(Self { term, backend: Backend::Pty(sender), size, exited, scroll: 0.0 })
     }
 
     /// Terminal d'une session SSH ouverte par Hublot.
@@ -121,7 +133,7 @@ impl Terminal {
         };
         let client = SshClient::connect(target, (size.cols as u16, size.rows as u16), output, Arc::new(move || ctx.request_repaint()));
         let _ = writer.set(Box::new(client.writer()));
-        Self { term, backend: Backend::Ssh(client), size, exited }
+        Self { term, backend: Backend::Ssh(client), size, exited, scroll: 0.0 }
     }
 
     pub fn client(&self) -> Option<&SshClient> {
@@ -193,6 +205,7 @@ impl Terminal {
         }
         let focused = resp.has_focus();
         if focused {
+            crate::session::take_keyboard(ui.ctx(), resp.id);
             // Les flèches, Tab et Échap restent dans le terminal.
             ui.memory_mut(|m| {
                 m.set_focus_lock_filter(
@@ -203,12 +216,11 @@ impl Terminal {
             self.handle_input(ui);
         }
         if resp.hovered() {
-            let scroll = ui.input(|i| i.smooth_scroll_delta.y);
-            if scroll.abs() >= 1.0 {
-                let lines = (scroll / ch).round() as i32;
-                if lines != 0 {
-                    self.term.lock().scroll_display(Scroll::Delta(lines));
-                }
+            self.scroll += ui.input(|i| i.smooth_scroll_delta.y);
+            let lines = (self.scroll / ch).trunc() as i32;
+            self.scroll -= lines as f32 * ch;
+            if lines != 0 {
+                self.scroll_lines(lines);
             }
         }
 
@@ -221,6 +233,14 @@ impl Terminal {
         let offset = content.display_offset as i32;
         let colors = content.colors;
         let mode = content.mode;
+        let mut run = Run::default();
+        let flush = |run: &mut Run| {
+            if !run.text.is_empty() {
+                let start = run.end - run.text.len();
+                let pos = origin + egui::vec2(start as f32 * cw, run.row as f32 * ch);
+                painter.text(pos, egui::Align2::LEFT_TOP, std::mem::take(&mut run.text), font.clone(), run.color);
+            }
+        };
         for item in content.display_iter {
             let cell = item.cell;
             if cell.flags.intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER) {
@@ -242,13 +262,28 @@ impl Terminal {
             if cbg != bg {
                 painter.rect_filled(egui::Rect::from_min_size(pos, egui::vec2(w, ch)), 0.0, cbg);
             }
-            if cell.c != ' ' && cell.c != '\0' {
+            let follows = !run.text.is_empty() && run.row == row && run.end == col;
+            if cell.c == ' ' || cell.c == '\0' {
+                if follows {
+                    run.text.push(' ');
+                    run.end += 1;
+                }
+            } else if cell.c.is_ascii() {
+                if !follows || run.color != fg {
+                    flush(&mut run);
+                    run = Run { text: String::new(), row, end: col, color: fg };
+                }
+                run.text.push(cell.c);
+                run.end += 1;
+            } else {
+                // Hors ASCII, la police de secours peut avoir une autre largeur : case par case.
                 painter.text(pos, egui::Align2::LEFT_TOP, cell.c, font.clone(), fg);
             }
             if cell.flags.contains(Flags::UNDERLINE) {
                 painter.hline(pos.x..=pos.x + w, pos.y + ch - 1.0, egui::Stroke::new(1.0, fg));
             }
         }
+        flush(&mut run);
         if offset == 0 && mode.contains(TermMode::SHOW_CURSOR) {
             let c = content.cursor.point;
             let pos = origin + egui::vec2(c.column.0 as f32 * cw, c.line.0 as f32 * ch);
@@ -269,6 +304,19 @@ impl Terminal {
                 FontId::proportional(12.0),
                 Color32::from_gray(160),
             );
+        }
+    }
+
+    /// Remonte (positif) ou descend dans l'historique ; dans `less` ou `vim`, qui
+    /// n'en ont pas, la molette envoie des flèches comme dans tout terminal.
+    fn scroll_lines(&mut self, lines: i32) {
+        let mode = *self.term.lock().mode();
+        if mode.contains(TermMode::ALT_SCREEN | TermMode::ALTERNATE_SCROLL) {
+            let key = if lines > 0 { Key::ArrowUp } else { Key::ArrowDown };
+            let bytes = key_bytes(key, egui::Modifiers::NONE, mode.contains(TermMode::APP_CURSOR)).unwrap_or_default();
+            self.write(bytes.repeat(lines.unsigned_abs() as usize));
+        } else {
+            self.term.lock().scroll_display(Scroll::Delta(lines));
         }
     }
 
@@ -468,6 +516,82 @@ mod tests {
         assert_eq!(indexed(16), Color32::from_rgb(0, 0, 0));
         assert_eq!(indexed(231), Color32::from_rgb(255, 255, 255));
         assert_eq!(indexed(232), Color32::from_gray(8));
+    }
+
+    /// Un bloc de caractères doit tomber sur les mêmes colonnes que case par case.
+    #[test]
+    fn bloc_aligne_sur_la_grille() {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        for ppp in [1.0, 1.25, 1.5, 2.0] {
+            let input = egui::RawInput::default();
+            ctx.set_pixels_per_point(ppp);
+            ctx.run_ui(input.clone(), |_| {}).textures_delta.clear();
+            let mut full = ctx.run_ui(input, |ui| {
+                let font = FontId::monospace(13.0);
+                let cw = ui.fonts_mut(|f| f.glyph_width(&font, 'M'));
+                let g = ui.painter().layout_no_wrap("Mi.W ".repeat(40), font, Color32::WHITE);
+                assert!((g.size().x - 200.0 * cw).abs() < 0.5 * cw, "échelle {ppp} : {} contre {}", g.size().x, 200.0 * cw);
+            });
+            full.textures_delta.clear();
+        }
+    }
+
+    #[test]
+    fn la_molette_lente_defile() {
+        let ctx = egui::Context::default();
+        let mut t = Terminal::spawn(&ctx, "cmd.exe".into(), vec!["/d".into(), "/q".into(), "/k".into()]).unwrap();
+        let mut p = Processor::<alacritty_terminal::vte::ansi::StdSyncHandler>::new();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 400.0));
+        let frame = |t: &mut Terminal, events| {
+            let input = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+            let mut out = ctx.run_ui(input, |ui| t.ui(ui));
+            out.textures_delta.clear();
+        };
+        frame(&mut t, vec![egui::Event::PointerMoved(egui::pos2(200.0, 200.0))]);
+        p.advance(&mut *t.term.lock(), "ligne\r\n".repeat(200).as_bytes());
+        // Pavé tactile : 3 px par image, bien moins d'une demi-ligne.
+        for _ in 0..40 {
+            let ev = egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, 3.0),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Unknown,
+                modifiers: egui::Modifiers::NONE,
+            };
+            frame(&mut t, vec![ev]);
+        }
+        let offset = t.term.lock().grid().display_offset();
+        assert!(offset >= 5, "120 px demandés, {offset} lignes défilées");
+    }
+
+    #[test]
+    #[ignore = "mesure, sans critère de réussite"]
+    fn mesure_image_terminal() {
+        let ctx = egui::Context::default();
+        let mut t = Terminal::spawn(&ctx, "cmd.exe".into(), vec!["/d".into(), "/q".into(), "/k".into()]).unwrap();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 900.0));
+        let frame = |t: &mut Terminal| {
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let mut out = ctx.run_ui(input, |ui| t.ui(ui));
+            out.textures_delta.clear();
+            ctx.tessellate(out.shapes, 1.0);
+        };
+        frame(&mut t);
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        let line =
+            "\x1b[32mdrwxr-xr-x\x1b[0m 12 root root 4096 dec. 22 10:12 \x1b[34mun-dossier-assez-long\x1b[0m suivi de texte ordinaire "
+                .repeat(2);
+        let mut p = Processor::<alacritty_terminal::vte::ansi::StdSyncHandler>::new();
+        for _ in 0..80 {
+            p.advance(&mut *t.term.lock(), format!("{line}\r\n").as_bytes());
+        }
+        frame(&mut t);
+        let start = std::time::Instant::now();
+        for _ in 0..50 {
+            frame(&mut t);
+        }
+        println!("terminal plein : {:.2} ms par image", start.elapsed().as_secs_f64() * 20.0);
     }
 
     /// Ctrl+C doit interrompre le programme distant, pas seulement « copier ».

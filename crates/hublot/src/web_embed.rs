@@ -19,7 +19,7 @@ use crate::theme::{self, ic};
 pub enum WebAction {
     /// Page chargée : remplissage automatique possible si l'origine correspond.
     Loaded(String),
-    /// Bouton « Remplir » (élément Bitwarden choisi par l'utilisateur).
+    /// Bouton « Remplir ».
     Fill,
     /// Ouvrir la page courante dans le navigateur de Windows.
     OpenExternal(String),
@@ -52,7 +52,7 @@ pub struct WebHost {
     address: String,
     failed: Option<String>,
     pub shown_frame: u64,
-    /// L'élément Bitwarden lié peut remplir cette page (bouton actif).
+    /// Le coffre ou l'élément Bitwarden lié peut remplir cette page (bouton actif).
     pub can_fill: bool,
     loaded: bool,
 }
@@ -86,10 +86,10 @@ impl WebHost {
         }
     }
 
-    /// Exécute un script dans la page, seulement si elle est toujours à l'URL vérifiée.
+    /// Exécute un script dans la page, seulement si elle est toujours sur l'origine vérifiée.
     pub fn run_script_on(&self, url: &str, js: &str) {
         if let Some(v) = &self.view {
-            if v.url().is_ok_and(|u| u == url) {
+            if v.url().is_ok_and(|u| hublot_core::bitwarden::same_origin(&u, url)) {
                 let _ = v.evaluate_script(js);
             }
         }
@@ -174,9 +174,9 @@ impl WebHost {
                 }
                 let fill = ui.add_enabled(self.can_fill, egui::Button::new(RichText::new(format!("{}  Remplir", ic::KEY))));
                 if fill
-                    .on_hover_text("Identifiants de l'élément Bitwarden lié")
+                    .on_hover_text("Remplir avec les identifiants de la fiche")
                     .on_disabled_hover_text(
-                        "Lie un élément Bitwarden à la fiche et déverrouille Bitwarden ; l'origine de la page doit correspondre",
+                        "Enregistre un mot de passe dans la fiche ou lie un élément Bitwarden ; la page doit être à l'adresse de la fiche",
                     )
                     .clicked()
                 {

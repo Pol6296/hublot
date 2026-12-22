@@ -94,7 +94,7 @@ impl HublotApp {
         self.bw.rx = Some(rx);
     }
 
-    /// Chaque image : résultat du déverrouillage, verrouillage automatique, fenêtre.
+    /// Chaque image : résultat du déverrouillage, fenêtre.
     pub fn poll_bitwarden(&mut self, ctx: &egui::Context) {
         if let Some(rx) = &self.bw.rx {
             if let Ok(r) = rx.try_recv() {
@@ -119,12 +119,16 @@ impl HublotApp {
                 }
             }
         }
+        self.bitwarden_window(ctx);
+    }
+
+    /// Verrouillage automatique, fenêtre réduite comprise.
+    pub fn auto_lock_bitwarden(&mut self, ctx: &egui::Context) {
         if self.bw.vault.tick() {
             self.toasts.info("Bitwarden verrouillé après inactivité");
         } else if self.bw.vault.is_unlocked() {
             ctx.request_repaint_after(Duration::from_secs(30));
         }
-        self.bitwarden_window(ctx);
     }
 
     fn bitwarden_window(&mut self, ctx: &egui::Context) {

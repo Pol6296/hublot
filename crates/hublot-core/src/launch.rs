@@ -6,7 +6,7 @@ use std::process::{Child, Command};
 
 use anyhow::{bail, Context, Result};
 
-use crate::model::{CredentialMode, Entry, Protocol};
+use crate::model::{Browser, CredentialMode, Entry, Protocol};
 use crate::rdp_options::{RdpType, HYPERV_PORT};
 use crate::store::{Settings, SshTerminal};
 use crate::{rdpfile, wincred};
@@ -185,6 +185,9 @@ pub fn plan(e: &Entry, settings: &Settings) -> Result<Plan> {
     if e.host.trim().is_empty() {
         bail!("aucun hôte renseigné");
     }
+    if e.protocol == Protocol::Web && e.browser != Browser::System {
+        return browser_plan(&web_url(e), e.browser);
+    }
     if e.protocol != Protocol::Ssh {
         if let Some(t) = settings.command_templates.get(&e.protocol).filter(|t| !t.trim().is_empty()) {
             return template_plan(t, e);
@@ -199,7 +202,7 @@ pub fn plan(e: &Entry, settings: &Settings) -> Result<Plan> {
         Protocol::PowerShell => {
             terminal(e.title(), &["powershell.exe", "-NoExit", "-Command", &pssession(e)], settings.use_windows_terminal)
         }
-        Protocol::Web => Plan::new("rundll32.exe", &["url.dll,FileProtocolHandler", &web_url(e)]),
+        Protocol::Web => browser_plan(&web_url(e), Browser::System)?,
         Protocol::Vnc => {
             bail!("VNC s'ouvre dans Hublot ; pour un autre client, indique sa commande dans les Réglages")
         }
@@ -215,6 +218,38 @@ pub fn pssession(e: &Entry) -> String {
         cmd.push_str(&format!(" -Credential '{}'", e.full_username()));
     }
     cmd
+}
+
+/// Emplacements habituels d'un navigateur (par machine, puis par utilisateur).
+fn browser_exe(b: Browser) -> Option<PathBuf> {
+    let rel = match b {
+        Browser::System => return None,
+        Browser::Chrome => r"Google\Chrome\Application\chrome.exe",
+        Browser::Edge => r"Microsoft\Edge\Application\msedge.exe",
+        Browser::Firefox => r"Mozilla Firefox\firefox.exe",
+    };
+    ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"]
+        .into_iter()
+        .filter_map(std::env::var_os)
+        .map(|d| PathBuf::from(d).join(rel))
+        .find(|p| p.is_file())
+}
+
+/// Commande d'ouverture d'une page http(s) dans le navigateur choisi.
+pub fn browser_plan(url: &str, browser: Browser) -> Result<Plan> {
+    if crate::bitwarden::origin(url).is_none() || !url.starts_with("http") || url.chars().any(|c| c.is_control() || c == '"') {
+        bail!("adresse web refusée");
+    }
+    if browser == Browser::System {
+        return Ok(Plan::new("rundll32.exe", &["url.dll,FileProtocolHandler", url]));
+    }
+    let exe = browser_exe(browser).with_context(|| format!("{} n'est pas installé sur ce PC", browser.label()))?;
+    Ok(Plan { program: exe.to_string_lossy().into_owned(), args: vec![url.to_string()] })
+}
+
+/// Ouvre une page dans le navigateur choisi.
+pub fn open_url(url: &str, browser: Browser) -> Result<()> {
+    browser_plan(url, browser)?.spawn()
 }
 
 pub fn web_url(e: &Entry) -> String {
@@ -414,6 +449,26 @@ mod tests {
         let mut s = no_wt();
         s.command_templates.insert(Protocol::Web, "firefox.exe -new-tab {host}".into());
         assert_eq!(plan(&e, &s).unwrap().args, ["-new-tab", "https://fw.local:8443"]);
+    }
+
+    #[test]
+    fn chosen_browser_wins_over_the_template() {
+        let mut e = Entry::new("ilo", Protocol::Web);
+        e.host = "10.0.0.9".into();
+        let mut s = no_wt();
+        assert_eq!(plan(&e, &s).unwrap().program, "rundll32.exe");
+        s.command_templates.insert(Protocol::Web, "autre.exe {host}".into());
+        // Edge est présent sur tout Windows 11 ; sinon l'erreur le nomme.
+        e.browser = Browser::Edge;
+        match plan(&e, &s) {
+            Ok(p) => {
+                assert!(p.program.ends_with("msedge.exe"));
+                assert_eq!(p.args, ["https://10.0.0.9"]);
+            }
+            Err(err) => assert!(err.to_string().contains("Edge")),
+        }
+        assert!(browser_plan("file:///C:/x", Browser::System).is_err());
+        assert!(browser_plan("--load-extension=x", Browser::Chrome).is_err());
     }
 
     #[test]

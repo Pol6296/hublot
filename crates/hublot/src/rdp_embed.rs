@@ -207,7 +207,13 @@ impl RdpHost {
         if self.state == State::Connected {
             self.track_resize(want, ppp);
         }
-        ui.ctx().request_repaint_after(Duration::from_millis(400));
+        // Connecté, le bureau se dessine seul : on ne surveille que la déconnexion et la taille.
+        let wait = match self.state {
+            State::Connected if self.resize_since.is_none() => 1000,
+            State::Closed(_) | State::Failed(_) => return,
+            _ => 400,
+        };
+        ui.ctx().request_repaint_after(Duration::from_millis(wait));
     }
 
     fn poll(&mut self) {

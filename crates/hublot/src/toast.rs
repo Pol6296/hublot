@@ -16,7 +16,8 @@ pub enum Kind {
 struct Toast {
     text: String,
     kind: Kind,
-    born: Instant,
+    /// Premier affichage : un message émis fenêtre réduite attend d'être vu.
+    born: Option<Instant>,
 }
 
 #[derive(Default)]
@@ -29,7 +30,7 @@ const LIFE_ERROR: Duration = Duration::from_secs(7);
 
 impl Toasts {
     pub fn push(&mut self, kind: Kind, text: impl Into<String>) {
-        self.items.push(Toast { text: text.into(), kind, born: Instant::now() });
+        self.items.push(Toast { text: text.into(), kind, born: None });
         if self.items.len() > 4 {
             self.items.remove(0);
         }
@@ -52,7 +53,9 @@ impl Toasts {
     }
 
     pub fn show(&mut self, ctx: &egui::Context) {
-        self.items.retain(|t| t.born.elapsed() < if matches!(t.kind, Kind::Error | Kind::Warn) { LIFE_ERROR } else { LIFE });
+        let now = Instant::now();
+        self.items
+            .retain_mut(|t| now - *t.born.get_or_insert(now) < if matches!(t.kind, Kind::Error | Kind::Warn) { LIFE_ERROR } else { LIFE });
         if self.items.is_empty() {
             return;
         }

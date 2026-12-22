@@ -7,6 +7,7 @@ mod bench_ui;
 mod bw_ui;
 mod capture;
 mod chrome;
+mod clip;
 mod demo;
 mod dock;
 mod editor;
@@ -32,6 +33,20 @@ mod vault_ui;
 mod vnc_ui;
 mod web_embed;
 
+/// Une fenêtre de fiches n'a pas besoin de la carte graphique dédiée, ni des gros
+/// blocs de mémoire que wgpu réserve d'avance pour les jeux.
+fn graphics() -> eframe::egui_wgpu::WgpuConfiguration {
+    use eframe::egui_wgpu::{wgpu, WgpuSetup};
+    let mut config = eframe::egui_wgpu::WgpuConfiguration::default();
+    if let WgpuSetup::CreateNew(setup) = &mut config.wgpu_setup {
+        setup.power_preference = wgpu::PowerPreference::from_env().unwrap_or(wgpu::PowerPreference::LowPower);
+        let base = setup.device_descriptor.clone();
+        setup.device_descriptor =
+            std::sync::Arc::new(move |adapter| wgpu::DeviceDescriptor { memory_hints: wgpu::MemoryHints::MemoryUsage, ..base(adapter) });
+    }
+    config
+}
+
 fn main() -> eframe::Result<()> {
     let args = capture::Args::parse();
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon-256.png")).expect("icône PNG valide");
@@ -41,6 +56,7 @@ fn main() -> eframe::Result<()> {
             .with_icon(icon)
             .with_inner_size(args.size.unwrap_or([1180.0, 740.0]))
             .with_min_inner_size([760.0, 440.0]),
+        wgpu_options: graphics(),
         ..Default::default()
     };
     eframe::run_native(

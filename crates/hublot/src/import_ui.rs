@@ -19,6 +19,8 @@ pub struct ImportState {
     error: Option<String>,
     /// Une case par entrée lue : importer ou non.
     include: Vec<bool>,
+    /// Déjà présentes dans le carnet, et taille du carnet lors du calcul.
+    dups: (usize, Vec<bool>),
     policy: DupPolicy,
     /// Dossier parent facultatif (ex. « RDM ») pour ranger l'import à part.
     prefix: String,
@@ -42,6 +44,7 @@ impl ImportState {
             result: None,
             error: None,
             include: Vec::new(),
+            dups: Default::default(),
             policy: DupPolicy::Skip,
             prefix: String::new(),
             report: None,
@@ -172,7 +175,10 @@ impl HublotApp {
 
         // Synthèse.
         let selected: Vec<usize> = (0..res.items.len()).filter(|i| st.include[*i]).collect();
-        let dups: Vec<bool> = res.items.iter().map(|it| import::find_duplicate(&self.db, &it.entry).is_some()).collect();
+        if st.dups.1.len() != res.items.len() || st.dups.0 != self.db.entries.len() {
+            st.dups = (self.db.entries.len(), import::duplicates(&self.db, &res.items));
+        }
+        let dups = &st.dups.1;
         let n_dup = selected.iter().filter(|i| dups[**i]).count();
         let n_pw = selected.iter().filter(|i| res.items[**i].password.is_some()).count();
         let n_enc = selected.iter().filter(|i| res.items[**i].encrypted_password).count();

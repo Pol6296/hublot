@@ -168,6 +168,14 @@ impl HublotApp {
             return;
         }
         self.layout_check = std::time::Instant::now();
+        self.write_layout();
+    }
+
+    /// Écrit la disposition si elle a changé.
+    pub fn write_layout(&mut self) {
+        if self.demo {
+            return;
+        }
         let json = to_json(&self.saved_layout());
         if json == self.layout_saved {
             return;

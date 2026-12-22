@@ -19,6 +19,8 @@ use crate::tools::Subnet;
 pub const MAX_ADDRESSES: usize = 65_536;
 /// Fils de découverte simultanés.
 pub const THREADS: usize = 64;
+/// Ports testés en même temps sur un équipement pendant un scan de plage.
+const PORT_THREADS: usize = 4;
 /// Connexions simultanées vers un seul hôte.
 pub const HOST_THREADS: usize = 256;
 
@@ -320,7 +322,7 @@ pub fn fmt_ports(ports: &[u16]) -> String {
 }
 
 /// Texte venu du réseau : jamais interprété comme une formule par un tableur.
-fn csv_text(s: &str) -> String {
+pub(crate) fn csv_text(s: &str) -> String {
     if s.starts_with(['=', '+', '-', '@']) {
         format!("'{s}")
     } else {
@@ -335,7 +337,7 @@ pub fn devices_csv(devices: &[Device]) -> Result<String> {
     for d in devices {
         w.write_record([
             d.ip.to_string(),
-            d.name.clone().unwrap_or_default(),
+            csv_text(d.name.as_deref().unwrap_or_default()),
             d.mac.as_ref().map(icmp::fmt_mac).unwrap_or_default(),
             d.vendor.unwrap_or_default().to_string(),
             d.rtt.map(|r| r.to_string()).unwrap_or_default(),
@@ -350,23 +352,35 @@ pub fn devices_csv(devices: &[Device]) -> Result<String> {
 pub fn probe(ip: Ipv4Addr, ports: &[u16], timeout: Duration, cancel: &AtomicBool) -> Option<Device> {
     let echo = icmp::ping(IpAddr::V4(ip), timeout).ok().flatten();
     let mut rtt = echo.map(|e| e.rtt_ms);
-    let mut open_ports = Vec::new();
-    let mut banners = Vec::new();
-    for &port in ports {
-        if cancel.load(Ordering::Relaxed) {
-            return None;
+    // Une adresse muette coûte le délai entier pour chaque port : quelques-uns à la fois.
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let mut found: Vec<(u16, u32, Option<String>)> = Vec::new();
+        while let (false, Some(&port)) = (cancel.load(Ordering::Relaxed), ports.get(next.fetch_add(1, Ordering::Relaxed))) {
+            let t = Instant::now();
+            if let Ok(mut s) = TcpStream::connect_timeout(&SocketAddr::new(IpAddr::V4(ip), port), timeout) {
+                let ms = t.elapsed().as_millis() as u32;
+                found.push((port, ms, identify(&mut s, ip, port, timeout)));
+            }
         }
-        let t = Instant::now();
-        if let Ok(mut s) = TcpStream::connect_timeout(&SocketAddr::new(IpAddr::V4(ip), port), timeout) {
-            open_ports.push(port);
-            rtt.get_or_insert(t.elapsed().as_millis() as u32);
-            banners.extend(identify(&mut s, ip, port, timeout).map(|b| (port, b)));
-        }
+        found
+    };
+    let mut found = std::thread::scope(|s| {
+        let others: Vec<_> = (1..PORT_THREADS.min(ports.len())).map(|_| s.spawn(work)).collect();
+        let mut found = work();
+        found.extend(others.into_iter().flat_map(|t| t.join().unwrap_or_default()));
+        found
+    });
+    if cancel.load(Ordering::Relaxed) {
+        return None;
     }
+    found.sort_by_key(|f| f.0);
+    rtt = rtt.or(found.iter().map(|f| f.1).min());
+    let mut open_ports: Vec<u16> = found.iter().map(|f| f.0).collect();
+    let banners: Vec<(u16, String)> = found.into_iter().filter_map(|(p, _, b)| Some((p, b?))).collect();
     if echo.is_none() && open_ports.is_empty() {
         return None;
     }
-    open_ports.sort_unstable();
     open_ports.dedup();
     let mac = icmp::mac_address(ip);
     Some(Device { ip, name: icmp::reverse_dns(IpAddr::V4(ip)), vendor: mac.as_ref().and_then(vendor), mac, rtt, open_ports, banners })

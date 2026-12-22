@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use anyhow::Result;
 
 use crate::icmp::{self, Echo};
-use crate::netscan::Notify;
+use crate::netscan::{csv_text, Notify};
 
 /// Nombre de temps de réponse gardés pour la mini-courbe.
 pub const HISTORY: usize = 60;
@@ -172,7 +172,7 @@ pub fn stats_csv(stats: &[HostStats]) -> Result<String> {
     let opt = |v: Option<String>| v.unwrap_or_default();
     for s in stats {
         w.write_record([
-            s.host.clone(),
+            csv_text(&s.host),
             opt(s.ip.map(|i| i.to_string())),
             opt(s.last_rtt.map(|r| r.to_string())),
             opt(s.ttl.map(|t| t.to_string())),
@@ -204,10 +204,13 @@ pub fn ping_target(host: &str) -> String {
     }
 }
 
-/// Liste d'hôtes saisie : une par ligne (virgules acceptées), sans doublon.
 /// Nombre maximal d'hôtes surveillés (un fil par hôte).
 pub const MAX_HOSTS: usize = 256;
 
+/// Échecs de suite après lesquels le nom est résolu à nouveau : l'adresse a pu changer.
+const RESOLVE_AFTER: u32 = 3;
+
+/// Liste d'hôtes saisie : une par ligne (virgules acceptées), sans doublon.
 pub fn parse_hosts(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for h in text.lines().flat_map(|l| l.split([',', ';'])).map(str::trim).filter(|h| !h.is_empty() && !h.starts_with('#')) {
@@ -262,6 +265,7 @@ impl Monitor {
             let host = host.clone();
             std::thread::spawn(move || {
                 let mut ip: Option<IpAddr> = stats.lock().unwrap()[i].ip;
+                let mut misses = 0;
                 while !stop.load(Ordering::Relaxed) {
                     if paused.load(Ordering::Relaxed) {
                         std::thread::sleep(Duration::from_millis(100));
@@ -280,6 +284,11 @@ impl Monitor {
                     };
                     if stop.load(Ordering::Relaxed) {
                         break;
+                    }
+                    misses = if reply.is_some() { 0 } else { misses + 1 };
+                    if misses >= RESOLVE_AFTER {
+                        misses = 0;
+                        ip = None;
                     }
                     {
                         let mut s = stats.lock().unwrap();

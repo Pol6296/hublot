@@ -1,7 +1,8 @@
 //! Onglet d'édition d'une connexion.
 use eframe::egui::{self, RichText};
 use hublot_core::model::valid_date;
-use hublot_core::{pwcheck, rdpfile, CredentialMode, Entry, EntryStatus, OpenMode, Protocol};
+use hublot_core::model::{type_label, ENTRY_TYPES};
+use hublot_core::{pwcheck, rdpfile, Browser, CredentialMode, Entry, EntryStatus, OpenMode, Protocol, WebKind};
 use zeroize::Zeroizing;
 
 use crate::app::{HublotApp, Tab};
@@ -18,6 +19,8 @@ pub struct Editor {
     focus_done: bool,
     /// Sous-onglet affiché sous la fiche.
     page: Page,
+    /// Fiche telle qu'à l'ouverture de l'éditeur.
+    base: Entry,
     /// Date d'expiration en cours de saisie (`AAAA-MM-JJ`, vide = aucune).
     expires: String,
     /// Dernière analyse du mot de passe : (mot de passe analysé, résultat,
@@ -35,6 +38,7 @@ impl Editor {
             tags: entry.tags.join(", "),
             page: if entry.protocol == Protocol::Rdp { Page::General } else { Page::Description },
             expires: entry.expires.clone().unwrap_or_default(),
+            base: entry.clone(),
             entry,
             password: Zeroizing::new(String::new()),
             password_touched: false,
@@ -113,8 +117,12 @@ impl HublotApp {
             ui.label("Type");
             let before = e.protocol;
             ui.horizontal(|ui| {
-                for proto in Protocol::ALL {
-                    ui.selectable_value(&mut e.protocol, proto, proto.label());
+                for (proto, kind) in ENTRY_TYPES {
+                    let on = e.protocol == proto && (proto != Protocol::Web || e.web_kind == kind);
+                    if ui.selectable_label(on, type_label(proto, kind)).clicked() {
+                        e.protocol = proto;
+                        e.web_kind = kind;
+                    }
                 }
             });
             if before != e.protocol && e.port == before.default_port() {
@@ -122,23 +130,35 @@ impl HublotApp {
             }
             ui.end_row();
 
-            ui.label("Ouverture");
-            ui.horizontal(|ui| {
-                let embeddable = matches!(e.protocol, Protocol::Rdp | Protocol::Ssh | Protocol::Web);
-                ui.add_enabled_ui(embeddable, |ui| {
-                    ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, OpenMode::Integrated.label())
-                        .on_hover_text("Dans un onglet de Hublot, à côté de tes autres sessions")
-                        .on_disabled_hover_text("RDP, SSH et Web s'affichent dans Hublot ; ce protocole s'ouvre dans son client");
-                });
-                ui.selectable_value(&mut e.open_mode, OpenMode::External, OpenMode::External.label())
-                    .on_hover_text("Dans le client de Windows : mstsc, terminal, navigateur…");
-                if e.protocol == Protocol::Rdp && e.open_mode == OpenMode::Integrated {
-                    if let Some(why) = crate::rdp_embed::external_only(e) {
-                        ui.label(RichText::new(format!("({why})")).small().color(p.muted));
+            if e.protocol == Protocol::Web {
+                ui.label("Navigateur");
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, "Hublot")
+                        .on_hover_text("Dans un onglet, identifiants remplis automatiquement");
+                    for b in Browser::ALL {
+                        let on = e.open_mode == OpenMode::External && e.browser == b;
+                        if ui.selectable_label(on, b.label()).on_hover_text("Mot de passe copié 30 s, à coller dans la page").clicked() {
+                            e.open_mode = OpenMode::External;
+                            e.browser = b;
+                        }
                     }
-                }
-            });
-            ui.end_row();
+                });
+                ui.end_row();
+            } else {
+                ui.label("Ouverture");
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, OpenMode::Integrated.label())
+                        .on_hover_text("Dans un onglet de Hublot, à côté de tes autres sessions");
+                    ui.selectable_value(&mut e.open_mode, OpenMode::External, OpenMode::External.label())
+                        .on_hover_text("Dans le client de Windows : mstsc, terminal, navigateur…");
+                    if e.protocol == Protocol::Rdp && e.open_mode == OpenMode::Integrated {
+                        if let Some(why) = crate::rdp_embed::external_only(e) {
+                            ui.label(RichText::new(format!("({why})")).small().color(p.muted));
+                        }
+                    }
+                });
+                ui.end_row();
+            }
 
             if e.rdp_file.is_some() && e.protocol == Protocol::Rdp {
                 ui.label("Fichier .rdp");
@@ -162,12 +182,13 @@ impl HublotApp {
 
             ui.label(if e.protocol == Protocol::Web { "URL" } else { "Hôte" });
             ui.horizontal(|ui| {
-                ui.add(
-                    egui::TextEdit::singleline(&mut e.host)
-                        .font(egui::TextStyle::Monospace)
-                        .desired_width(260.0)
-                        .hint_text("srv01.domaine.lan ou 10.0.0.5"),
-                );
+                ui.add(egui::TextEdit::singleline(&mut e.host).font(egui::TextStyle::Monospace).desired_width(260.0).hint_text(
+                    match (e.protocol, e.web_kind) {
+                        (Protocol::Web, WebKind::Site) => "https://intranet.domaine.lan",
+                        (Protocol::Web, _) => "10.0.0.5 ou https://ilo-srv01.domaine.lan",
+                        _ => "srv01.domaine.lan ou 10.0.0.5",
+                    },
+                ));
                 if e.protocol != Protocol::Web {
                     ui.label("Port");
                     ui.add(egui::DragValue::new(&mut e.port).range(1..=65535));
@@ -192,7 +213,12 @@ impl HublotApp {
             ui.end_row();
 
             ui.label("Utilisateur");
-            ui.add(egui::TextEdit::singleline(&mut e.username).desired_width(320.0));
+            let user_hint = match (e.protocol, e.web_kind) {
+                (Protocol::Web, WebKind::Ilo) => "Administrator",
+                (Protocol::Web, WebKind::Idrac) => "root",
+                _ => "",
+            };
+            ui.add(egui::TextEdit::singleline(&mut e.username).hint_text(user_hint).desired_width(320.0));
             ui.end_row();
 
             ui.label("Domaine");
@@ -320,7 +346,7 @@ impl HublotApp {
             Page::Interface => {
                 ui.scope(|ui| {
                     ui.set_max_width(460.0);
-                    let fallback = theme::protocol_icon(e.protocol);
+                    let fallback = theme::entry_glyph(e);
                     if let icon_ui::PickerAction::Import = icon_ui::picker(ui, &p, &self.icon_cache, &mut e.icon, &mut e.color, fallback) {
                         import_icon = true;
                     }
@@ -395,7 +421,7 @@ impl HublotApp {
         let Tab::Editor(mut ed) = self.take_tab(tab_index) else { unreachable!() };
         ed.entry.name = ed.entry.name.trim().to_string();
         ed.entry.tags = ed.tags.split(',').map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
-        ed.entry.folder = ed.entry.folder.trim().replace('\\', "/").trim_matches('/').to_string();
+        ed.entry.folder = hublot_core::store::normalize_folder(&ed.entry.folder);
         ed.entry.expires = (!expires.is_empty()).then_some(expires);
         ed.entry.tab_title = ed.entry.tab_title.trim().to_string();
         if ed.signature_ok {
@@ -408,6 +434,16 @@ impl HublotApp {
         // Ce que l'éditeur ne gère pas reste celui de la base (connexion récente…).
         if let Some(cur) = self.db.get(id) {
             ed.entry.last_used = cur.last_used;
+            // Changé dans l'arbre pendant l'édition, et pas ici : l'arbre a raison.
+            if ed.entry.folder == ed.base.folder {
+                ed.entry.folder = cur.folder.clone();
+            }
+            if ed.entry.favorite == ed.base.favorite {
+                ed.entry.favorite = cur.favorite;
+            }
+            if ed.entry.name == ed.base.name {
+                ed.entry.name = cur.name.clone();
+            }
         }
         let mut vault_err = None;
         if ed.password_touched {

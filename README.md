@@ -29,7 +29,8 @@ côté de l'exe.
 | **Ranger** | Dossiers imbriqués, glisser-déposer d'une fiche vers un dossier, renommage sur place avec **F2**, tags et notes. |
 | **Se connecter** | Un onglet par entrée : un clic montre la fiche, un double-clic la remplace par la session. RDP (contrôle Bureau à distance de Windows, avec les options d'une fiche RDM), SSH, VNC, PowerShell et Web s'ouvrent **dans Hublot**, côte à côte si tu veux. « Ouvrir en externe » reste possible. |
 | **Transférer** | Fichiers SFTP à côté du terminal SSH : parcourir, envoyer, télécharger, renommer, créer, supprimer. |
-| **Garder ses secrets** | Coffre `vault.bin` chiffré par mot de passe maître (Argon2id + XChaCha20-Poly1305), verrouillage auto après 15 min, mot de passe copié effacé du presse-papiers après 30 s. |
+| **Gérer les serveurs à distance** | Fiches **iLO** et **iDRAC** : la page s'ouvre dans un onglet et les identifiants du coffre (ou de Bitwarden) se remplissent seuls, uniquement à l'adresse de la fiche. Chaque fiche web choisit son navigateur : Hublot, Chrome, Edge, Firefox ou celui de Windows (là, le mot de passe est copié 30 s, à coller). |
+| **Garder ses secrets** | Coffre `vault.bin` chiffré par mot de passe maître (Argon2id + XChaCha20-Poly1305), verrouillage auto après 15 min, mot de passe copié tenu hors de l'historique Windows (Win+V) et effacé après 30 s ou à la fermeture. |
 | **Reprendre RDM** | Import des exports Remote Desktop Manager (`.rdm`/XML, CSV) avec aperçu et gestion des doublons, puis récupération des mots de passe directement dans RDM, vers le coffre. |
 | **Outiller** | Ping, ports TCP, DNS, Wake-on-LAN, sous-réseau, générateur de mots de passe. Tout est intégré : aucun logiciel tiers à installer. |
 | **Surveiller le poste** | Barre du bas : CPU (et température quand Windows la fournit), RAM, disque système, débit réseau entrant et sortant. |
@@ -67,6 +68,7 @@ système de Windows.
 | <kbd>Ctrl</kbd>+<kbd>L</kbd> | Verrouiller le coffre |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Enregistrer dans l'éditeur |
 | Double-clic | Se connecter depuis l'arbre |
+| <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>K</kbd> | Palette depuis un terminal ou un bureau VNC (les autres raccourcis vont au serveur) |
 | <kbd>Ctrl</kbd>+clic ou clic molette | Ouvrir la fiche dans un nouvel onglet |
 
 <p align="center">

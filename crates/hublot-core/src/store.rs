@@ -25,6 +25,16 @@ pub fn normalize_folder(folder: &str) -> String {
     folder.replace('\\', "/").split('/').map(str::trim).filter(|s| !s.is_empty()).collect::<Vec<_>>().join("/")
 }
 
+/// Écrit `tmp`, attend que le disque l'ait reçu, puis le renomme en `path` :
+/// une coupure de courant laisse l'ancien fichier ou le nouveau, jamais un fichier vide.
+pub(crate) fn write_durable(tmp: &Path, path: &Path, bytes: &[u8]) -> Result<()> {
+    let mut f = fs::File::create(tmp).with_context(|| format!("écriture de {}", tmp.display()))?;
+    std::io::Write::write_all(&mut f, bytes)?;
+    f.sync_all()?;
+    drop(f);
+    fs::rename(tmp, path).with_context(|| format!("écriture de {}", path.display()))
+}
+
 fn now_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
@@ -216,9 +226,7 @@ impl Database {
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
         }
-        let tmp = path.with_extension("json.tmp");
-        fs::write(&tmp, serde_json::to_string_pretty(self)?)?;
-        fs::rename(&tmp, path).with_context(|| format!("écriture de {}", path.display()))
+        write_durable(&path.with_extension("json.tmp"), path, serde_json::to_string_pretty(self)?.as_bytes())
     }
 
     pub fn get(&self, id: Uuid) -> Option<&Entry> {

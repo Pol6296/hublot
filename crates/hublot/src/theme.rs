@@ -334,6 +334,7 @@ pub mod ic {
     pub const SUN: &str = "\u{E706}";
     pub const MOON: &str = "\u{E708}";
     pub const GLOBE: &str = "\u{E774}";
+    pub const BOARD: &str = "\u{E950}";
     pub const TERMINAL: &str = "\u{E756}";
     pub const DESKTOP: &str = "\u{E7F4}";
     pub const TOOLS: &str = "\u{E90F}";
@@ -626,6 +627,16 @@ pub fn protocol_icon(proto: hublot_core::Protocol) -> &'static str {
         Rdp | Vnc => ic::DESKTOP,
         Ssh | PowerShell => ic::TERMINAL,
         Web => ic::GLOBE,
+    }
+}
+
+/// Icône d'une fiche sans icône choisie : carte de gestion ou protocole.
+pub fn entry_glyph(e: &hublot_core::Entry) -> &'static str {
+    use hublot_core::{Protocol, WebKind};
+    if e.protocol == Protocol::Web && e.web_kind != WebKind::Site {
+        ic::BOARD
+    } else {
+        protocol_icon(e.protocol)
     }
 }
 

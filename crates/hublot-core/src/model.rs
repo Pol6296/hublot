@@ -144,6 +144,61 @@ impl OpenMode {
     }
 }
 
+/// Nature d'une fiche web : site, ou carte de gestion d'un serveur.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WebKind {
+    #[default]
+    Site,
+    /// HPE iLO.
+    Ilo,
+    /// Dell iDRAC.
+    Idrac,
+}
+
+/// Navigateur d'une fiche web ouverte hors de Hublot.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Browser {
+    /// Navigateur par défaut de Windows (ou modèle de commande des Réglages).
+    #[default]
+    System,
+    Chrome,
+    Edge,
+    Firefox,
+}
+
+impl Browser {
+    pub const ALL: [Browser; 4] = [Browser::System, Browser::Chrome, Browser::Edge, Browser::Firefox];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Browser::System => "Par défaut de Windows",
+            Browser::Chrome => "Chrome",
+            Browser::Edge => "Edge",
+            Browser::Firefox => "Firefox",
+        }
+    }
+}
+
+/// Types proposés à la création d'une fiche : protocole et nature web.
+pub const ENTRY_TYPES: [(Protocol, WebKind); 7] = [
+    (Protocol::Rdp, WebKind::Site),
+    (Protocol::Ssh, WebKind::Site),
+    (Protocol::Vnc, WebKind::Site),
+    (Protocol::Web, WebKind::Site),
+    (Protocol::Web, WebKind::Ilo),
+    (Protocol::Web, WebKind::Idrac),
+    (Protocol::PowerShell, WebKind::Site),
+];
+
+/// Nom affiché d'un type de fiche.
+pub fn type_label(protocol: Protocol, kind: WebKind) -> &'static str {
+    match (protocol, kind) {
+        (Protocol::Web, WebKind::Ilo) => "iLO",
+        (Protocol::Web, WebKind::Idrac) => "iDRAC",
+        _ => protocol.label(),
+    }
+}
+
 /// Icône d'une fiche ou d'un dossier : glyphe du jeu intégré (clé) ou image
 /// importée (nom de fichier dans `icons/` à côté de l'exe).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -211,6 +266,12 @@ pub struct Entry {
     /// fournit l'utilisateur et le mot de passe à la connexion.
     #[serde(default)]
     pub bitwarden_item: Option<String>,
+    /// Fiche web : site, iLO ou iDRAC.
+    #[serde(default)]
+    pub web_kind: WebKind,
+    /// Fiche web en ouverture externe : navigateur à utiliser.
+    #[serde(default)]
+    pub browser: Browser,
 }
 
 impl Entry {
@@ -241,7 +302,14 @@ impl Entry {
             open_mode: OpenMode::default(),
             rdp_file: None,
             bitwarden_item: None,
+            web_kind: WebKind::default(),
+            browser: Browser::default(),
         }
+    }
+
+    /// Nom affiché du type : protocole, iLO ou iDRAC.
+    pub fn type_label(&self) -> &'static str {
+        type_label(self.protocol, self.web_kind)
     }
 
     /// Titre d'onglet : `tab_title` s'il est renseigné, sinon le nom.

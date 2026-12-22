@@ -2,6 +2,7 @@
 //! CSV, ou export JSON de Hublot. L'analyse ne touche jamais la base : seul
 //! [`apply`] la modifie, une fois l'aperçu validé.
 
+use std::collections::HashMap;
 use std::fmt;
 use std::path::Path;
 
@@ -113,20 +114,36 @@ fn decode(bytes: &[u8]) -> Result<String> {
     }
 }
 
-/// Fiche existante de même protocole, hôte, port et utilisateur
-/// (insensible à la casse).
-pub fn find_duplicate(db: &Database, e: &Entry) -> Option<Uuid> {
-    let key = |x: &Entry| (x.protocol, x.host.trim().to_lowercase(), x.port, x.username.trim().to_lowercase());
-    let wanted = key(e);
-    db.entries.iter().find(|x| key(x) == wanted).map(|x| x.id)
+type DupKey = (Protocol, String, u16, String);
+
+/// Même protocole, hôte, port et utilisateur (insensible à la casse) = doublon.
+fn dup_key(e: &Entry) -> DupKey {
+    (e.protocol, e.host.trim().to_lowercase(), e.port, e.username.trim().to_lowercase())
+}
+
+/// Fiches de la base par clé de doublon ; la première l'emporte.
+fn dup_index(db: &Database) -> HashMap<DupKey, Uuid> {
+    let mut m = HashMap::with_capacity(db.entries.len());
+    for e in &db.entries {
+        m.entry(dup_key(e)).or_insert(e.id);
+    }
+    m
+}
+
+/// Pour chaque entrée lue : existe-t-elle déjà dans la base ?
+pub fn duplicates(db: &Database, items: &[Imported]) -> Vec<bool> {
+    let index = dup_index(db);
+    items.iter().map(|it| index.contains_key(&dup_key(&it.entry))).collect()
 }
 
 /// Ajoute les entrées à la base ; les mots de passe vont uniquement dans le
 /// coffre (écrit par [`Vault::set`]). La base n'est pas enregistrée ici.
 pub fn apply(db: &mut Database, mut vault: Option<&mut Vault>, items: Vec<Imported>, policy: DupPolicy) -> Result<Report> {
     let mut report = Report::default();
+    let mut index = dup_index(db);
     for Imported { mut entry, password, .. } in items {
-        let target = match (find_duplicate(db, &entry), policy) {
+        let key = dup_key(&entry);
+        let target = match (index.get(&key).copied(), policy) {
             (Some(_), DupPolicy::Skip) => {
                 report.skipped += 1;
                 None
@@ -142,6 +159,7 @@ pub fn apply(db: &mut Database, mut vault: Option<&mut Vault>, items: Vec<Import
                 entry.id = Uuid::new_v4();
                 let id = entry.id;
                 db.entries.push(entry);
+                index.entry(key).or_insert(id);
                 report.added += 1;
                 Some(id)
             }
