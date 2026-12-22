@@ -56,19 +56,18 @@ impl ImportState {
     }
 }
 
+/// Carte chiffre + libellé. Taille connue d'avance : la rangée passe à la
+/// ligne au lieu de déborder quand la fenêtre est étroite.
 fn stat(ui: &mut egui::Ui, p: &Palette, value: usize, label: &str, color: egui::Color32) {
-    egui::Frame::new()
-        .fill(p.surface)
-        .stroke(Stroke::new(1.0, p.border))
-        .corner_radius(CornerRadius::same(8))
-        .inner_margin(egui::Margin::symmetric(12, 8))
-        .show(ui, |ui| {
-            ui.set_min_width(96.0);
-            ui.vertical(|ui| {
-                ui.label(RichText::new(value.to_string()).size(22.0).family(theme::semibold()).color(color));
-                ui.label(RichText::new(label).small().color(p.muted));
-            });
-        });
+    let painter = ui.painter();
+    let number = painter.layout_no_wrap(value.to_string(), egui::FontId::new(22.0, theme::semibold()), color);
+    let text = painter.layout_no_wrap(label.to_owned(), egui::FontId::proportional(11.5), p.muted);
+    let size = egui::vec2(number.size().x.max(text.size().x).max(96.0) + 24.0, 62.0);
+    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let painter = ui.painter();
+    painter.rect(rect, CornerRadius::same(8), p.surface, Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
+    painter.galley(rect.min + egui::vec2(12.0, 8.0), number, color);
+    painter.galley(egui::pos2(rect.min.x + 12.0, rect.max.y - 8.0 - text.size().y), text, p.muted);
 }
 
 impl HublotApp {
@@ -182,7 +181,7 @@ impl HublotApp {
         ui.add_space(theme::SPACE_L);
 
         // Options.
-        egui::Grid::new("import-opts").num_columns(2).spacing([18.0, 10.0]).show(ui, |ui| {
+        egui::Grid::new("import-opts").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
             ui.label("Doublons");
             ui.horizontal(|ui| {
                 ui.selectable_value(&mut st.policy, DupPolicy::Skip, "Ignorer");
@@ -199,13 +198,13 @@ impl HublotApp {
             ui.end_row();
         });
         if n_enc > 0 {
-            ui.add_space(6.0);
+            ui.add_space(theme::SPACE_M);
             ui.label(RichText::new(format!(
                 "{n_enc} mot(s) de passe sont chiffrés par RDM et ne peuvent pas être lus. Pour les reprendre, refais l'export en cochant l'option des mots de passe en clair."
             )).small().color(p.warn));
         }
         if n_pw > 0 && !vault_open {
-            ui.add_space(6.0);
+            ui.add_space(theme::SPACE_M);
             ui.horizontal_wrapped(|ui| {
                 ui.label(theme::icon(ic::LOCK, 13.0).color(p.warn));
                 ui.label(RichText::new("Le coffre est fermé : sans lui, les mots de passe ne seront pas importés.").color(p.warn));
@@ -223,7 +222,7 @@ impl HublotApp {
             if ui.button("Annuler").clicked() {
                 close = true;
             }
-            ui.add_space(12.0);
+            ui.add_space(theme::SPACE_ML);
             if ui.small_button("Tout cocher").clicked() {
                 st.include.iter_mut().for_each(|b| *b = true);
             }

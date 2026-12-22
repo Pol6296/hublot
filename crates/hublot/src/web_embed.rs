@@ -147,7 +147,7 @@ impl WebHost {
         }
 
         // Barre d'adresse.
-        egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 6)).show(ui, |ui| {
+        egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 8)).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.horizontal(|ui| {
                 let nav = |ui: &mut egui::Ui, glyph: &str, tip: &str| theme::ghost_icon(ui, glyph, tip).clicked();

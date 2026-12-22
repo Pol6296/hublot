@@ -12,8 +12,13 @@ use eframe::egui::{
 };
 use hublot_core::ThemeChoice;
 
+/// Échelle d'espacement unique : 4, 8, 12, 16, 24, 32 points.
+pub const SPACE_S: f32 = 4.0;
 pub const SPACE_M: f32 = 8.0;
+pub const SPACE_ML: f32 = 12.0;
 pub const SPACE_L: f32 = 16.0;
+pub const SPACE_XL: f32 = 24.0;
+pub const SPACE_XXL: f32 = 32.0;
 pub const RADIUS: u8 = 6;
 
 /// Couleurs sémantiques du thème courant.
@@ -27,6 +32,9 @@ pub struct Palette {
     pub text: Color32,
     pub muted: Color32,
     pub accent: Color32,
+    /// Fond des boutons principaux (texte `on_accent` lisible dessus).
+    pub button: Color32,
+    /// Fond des boutons principaux au survol.
     pub accent_hover: Color32,
     pub on_accent: Color32,
     pub accent_soft: Color32,
@@ -52,9 +60,10 @@ pub const DARK: Palette = Palette {
     raised: hex(0x223140),
     border: hex(0x2A3B4C),
     text: hex(0xDCE4EA),
-    muted: hex(0x8597A8),
+    muted: hex(0x8A9CAD),
     accent: hex(0xD2643A),
-    accent_hover: hex(0xE27A50),
+    button: hex(0xBA532C),
+    accent_hover: hex(0xA84A27),
     on_accent: hex(0xFFF7F2),
     accent_soft: hex(0x3C221A),
     ok: hex(0x4FB8A3),
@@ -72,8 +81,9 @@ pub const LIGHT: Palette = Palette {
     raised: hex(0xF5F8FA),
     border: hex(0xCAD5DD),
     text: hex(0x1A2631),
-    muted: hex(0x5B6B7A),
+    muted: hex(0x586877),
     accent: hex(0xB4492A),
+    button: hex(0xB4492A),
     accent_hover: hex(0x9C3C21),
     on_accent: hex(0xFFFFFF),
     accent_soft: hex(0xF6E2DA),
@@ -95,7 +105,8 @@ const OLED: Palette = Palette {
     text: hex(0xE6E6E6),
     muted: hex(0x8C8C8C),
     accent: hex(0xD2643A),
-    accent_hover: hex(0xE27A50),
+    button: hex(0xBA532C),
+    accent_hover: hex(0xA84A27),
     on_accent: hex(0xFFF7F2),
     accent_soft: hex(0x2A140C),
     ok: hex(0x4FB8A3),
@@ -116,6 +127,7 @@ const LAGON: Palette = Palette {
     text: hex(0x10302D),
     muted: hex(0x4D6C69),
     accent: hex(0x0B7F7A),
+    button: hex(0x0B7F7A),
     accent_hover: hex(0x086864),
     on_accent: hex(0xFFFFFF),
     accent_soft: hex(0xCDEBE8),
@@ -137,6 +149,7 @@ const CORAIL: Palette = Palette {
     text: hex(0x2B1C17),
     muted: hex(0x76605A),
     accent: hex(0xC43E5E),
+    button: hex(0xC43E5E),
     accent_hover: hex(0xA9334F),
     on_accent: hex(0xFFFFFF),
     accent_soft: hex(0xF7DCE2),
@@ -158,6 +171,7 @@ const ALGUE: Palette = Palette {
     text: hex(0xDCE8DF),
     muted: hex(0x88A091),
     accent: hex(0xC9A227),
+    button: hex(0xC9A227),
     accent_hover: hex(0xD8B43E),
     on_accent: hex(0x1A1300),
     accent_soft: hex(0x3A3214),
@@ -179,6 +193,7 @@ const NUIT_POLAIRE: Palette = Palette {
     text: hex(0xE2E0F0),
     muted: hex(0x9A95BA),
     accent: hex(0x4FD1A5),
+    button: hex(0x4FD1A5),
     accent_hover: hex(0x6FE0BA),
     on_accent: hex(0x0B1F18),
     accent_soft: hex(0x1C3A35),
@@ -200,6 +215,7 @@ const RETRO_AMBRE: Palette = Palette {
     text: hex(0xFFB547),
     muted: hex(0xB57E2C),
     accent: hex(0xFFB000),
+    button: hex(0xFFB000),
     accent_hover: hex(0xFFC640),
     on_accent: hex(0x1A1000),
     accent_soft: hex(0x3A2800),
@@ -221,6 +237,7 @@ const RETRO_VERT: Palette = Palette {
     text: hex(0x5CFF7A),
     muted: hex(0x34B04B),
     accent: hex(0x33FF66),
+    button: hex(0x33FF66),
     accent_hover: hex(0x70FF95),
     on_accent: hex(0x001A08),
     accent_soft: hex(0x0C3A18),
@@ -242,6 +259,7 @@ const CONTRASTE: Palette = Palette {
     text: hex(0xFFFFFF),
     muted: hex(0xD6D6D6),
     accent: hex(0xFFD400),
+    button: hex(0xFFD400),
     accent_hover: hex(0xFFE24D),
     on_accent: hex(0x000000),
     accent_soft: hex(0x3A3000),
@@ -428,11 +446,11 @@ fn style_and_visuals(ctx: &egui::Context) {
                 (TextStyle::Monospace, FontId::monospace(13.0)),
             ]
             .into();
-            s.spacing.item_spacing = egui::vec2(SPACE_M, 6.0);
+            s.spacing.item_spacing = egui::vec2(SPACE_M, SPACE_S);
             s.spacing.button_padding = egui::vec2(10.0, 5.0);
             s.spacing.interact_size.y = 28.0;
-            s.spacing.menu_margin = Margin::same(6);
-            s.spacing.window_margin = Margin::same(14);
+            s.spacing.menu_margin = Margin::same(8);
+            s.spacing.window_margin = Margin::same(16);
             s.spacing.indent = 14.0;
         });
         let p = if theme == Theme::Dark { DARK } else { LIGHT };
@@ -553,7 +571,7 @@ pub fn primary_button(ui: &mut egui::Ui, glyph: &str, label: &str) -> egui::Resp
     let hovered = ui.ctx().read_response(id).is_some_and(|r| r.hovered());
     ui.add(
         egui::Button::new(job)
-            .fill(if hovered { hovered_fill } else { p.accent })
+            .fill(if hovered { hovered_fill } else { p.button })
             .stroke(Stroke::NONE)
             .corner_radius(CornerRadius::same(RADIUS))
             .min_size(egui::vec2(0.0, 32.0)),
@@ -639,4 +657,60 @@ pub fn status_pill(ui: &mut egui::Ui, s: hublot_core::EntryStatus) {
         .show(ui, |ui| {
             ui.label(egui::RichText::new(s.label()).small().color(c));
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn luminance(c: Color32) -> f64 {
+        let lin = |v: u8| {
+            let x = v as f64 / 255.0;
+            if x <= 0.04045 {
+                x / 12.92
+            } else {
+                ((x + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
+    }
+
+    fn ratio(a: Color32, b: Color32) -> f64 {
+        let (x, y) = (luminance(a), luminance(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    /// WCAG 2.1 AA : 4,5 pour le texte courant, 3 pour les éléments graphiques
+    /// (icônes d'état, accents). Le texte principal vise 7 (AAA).
+    #[test]
+    fn contrastes_de_tous_les_themes() {
+        let mut fails = Vec::new();
+        for choice in ThemeChoice::ALL {
+            let (a, b) = preview(choice);
+            for p in std::iter::once(a).chain(b) {
+                for (bg_name, bg) in [("bg", p.bg), ("surface", p.surface), ("sidebar", p.sidebar), ("raised", p.raised)] {
+                    for (fg_name, fg, need) in [
+                        ("text", p.text, 7.0),
+                        ("muted", p.muted, 4.5),
+                        ("accent", p.accent, 3.0),
+                        ("ok", p.ok, 3.0),
+                        ("warn", p.warn, 3.0),
+                        ("danger", p.danger, 3.0),
+                    ] {
+                        let r = ratio(fg, bg);
+                        if r < need {
+                            fails.push(format!("{} : {fg_name} sur {bg_name} = {r:.2} < {need}", choice.label()));
+                        }
+                    }
+                }
+                for (name, fill) in [("bouton", p.button), ("bouton survolé", p.accent_hover)] {
+                    let r = ratio(p.on_accent, fill);
+                    if r < 4.5 {
+                        fails.push(format!("{} : texte du {name} = {r:.2} < 4.5", choice.label()));
+                    }
+                }
+            }
+        }
+        assert!(fails.is_empty(), "{}", fails.join("\n"));
+    }
 }

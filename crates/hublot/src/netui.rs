@@ -488,7 +488,7 @@ impl HublotApp {
             ui.add_space(theme::SPACE_L);
             ui.vertical(|ui| {
                 ui.label(RichText::new("Réglages").strong());
-                egui::Grid::new("mp-settings").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
+                egui::Grid::new("mp-settings").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
                     ui.label("Intervalle");
                     if ui.add(egui::DragValue::new(&mut st.interval_s).range(1..=3600).suffix(" s")).changed() {
                         st.monitor.set_interval(Duration::from_secs(st.interval_s as u64));
@@ -588,7 +588,7 @@ impl HublotApp {
             ui.label(RichText::new(format!("· {down} injoignables")).color(if down > 0 { p.danger } else { p.muted }));
             ui.label(RichText::new(format!("· surveillance {state}")).color(p.muted));
         });
-        ui.add_space(4.0);
+        ui.add_space(theme::SPACE_S);
         if rows.is_empty() {
             ui.label(RichText::new("Saisis des hôtes ci-dessus puis « Démarrer ».").color(p.muted));
             return;
@@ -598,7 +598,7 @@ impl HublotApp {
         }
 
         egui::ScrollArea::horizontal().id_salt("mp-table").show(ui, |ui| {
-            egui::Grid::new("mp-grid").striped(true).spacing([10.0, 6.0]).min_row_height(24.0).show(ui, |ui| {
+            egui::Grid::new("mp-grid").striped(true).spacing([12.0, 4.0]).min_row_height(24.0).show(ui, |ui| {
                 for (col, label) in
                     ["", "Hôte", "IP", "Temps", "TTL", "Env.", "OK", "Éch.", "% éch.", "Dern. succès", "Dern. échec", "Moy."]
                         .iter()
@@ -661,7 +661,11 @@ impl HublotApp {
         ui.add_space(theme::SPACE_L);
 
         let scanning = st.scan.is_some();
-        ui.horizontal_top(|ui| {
+        // Fenêtre étroite : les ports passent sous les plages au lieu d'être coupés.
+        let side_by_side = ui.available_width() >= 280.0 + 16.0 + 420.0;
+        let ports_w = if side_by_side { (ui.available_width() - 296.0).min(520.0) } else { ui.available_width().min(520.0) };
+        let layout = if side_by_side { egui::Layout::left_to_right(egui::Align::Min) } else { egui::Layout::top_down(egui::Align::Min) };
+        ui.with_layout(layout, |ui| {
             ui.vertical(|ui| {
                 ui.label(RichText::new("Plages (une par ligne)").strong());
                 ui.add_enabled(
@@ -682,8 +686,11 @@ impl HublotApp {
             ui.add_space(theme::SPACE_L);
             ui.vertical(|ui| {
                 ui.label(RichText::new("Ports TCP").strong());
-                ui.add_enabled(!scanning, egui::TextEdit::singleline(&mut st.ports).desired_width(520.0).font(egui::TextStyle::Monospace));
-                ui.horizontal(|ui| {
+                ui.add_enabled(
+                    !scanning,
+                    egui::TextEdit::singleline(&mut st.ports).desired_width(ports_w).font(egui::TextStyle::Monospace),
+                );
+                ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("Préréglages").color(p.muted));
                     for (name, list) in netscan::PRESETS {
                         if ui.add_enabled(!scanning, egui::Button::new(name).small()).on_hover_text(list).clicked() {
@@ -691,8 +698,8 @@ impl HublotApp {
                         }
                     }
                 });
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
+                ui.add_space(theme::SPACE_S);
+                ui.horizontal_wrapped(|ui| {
                     ui.label("Délai par port");
                     ui.add_enabled(!scanning, egui::DragValue::new(&mut st.timeout_ms).range(50..=5000).speed(10).suffix(" ms"));
                     ui.label(RichText::new(format!("· {} fils en parallèle", netscan::THREADS)).color(p.muted));
@@ -730,7 +737,7 @@ impl HublotApp {
             }
         });
         if let Some(e) = &st.error {
-            ui.add_space(4.0);
+            ui.add_space(theme::SPACE_S);
             ui.label(RichText::new(e).color(p.danger));
         }
 
@@ -748,7 +755,7 @@ impl HublotApp {
         } else if let Some(s) = &st.summary {
             ui.label(RichText::new(s).color(p.muted));
         }
-        ui.add_space(4.0);
+        ui.add_space(theme::SPACE_S);
         if st.devices.is_empty() {
             if !scanning {
                 ui.label(RichText::new("Indique une plage et lance le scan.").color(p.muted));
@@ -758,7 +765,7 @@ impl HublotApp {
 
         let rows = st.sorted();
         egui::ScrollArea::horizontal().id_salt("scan-table").show(ui, |ui| {
-            egui::Grid::new("scan-grid").striped(true).spacing([12.0, 6.0]).min_row_height(28.0).show(ui, |ui| {
+            egui::Grid::new("scan-grid").striped(true).spacing([12.0, 4.0]).min_row_height(28.0).show(ui, |ui| {
                 for (col, label) in ["IP", "Nom", "MAC", "Fabricant", "Temps", "Ports ouverts"].iter().enumerate() {
                     header(ui, p, label, col, &mut st.sort);
                 }
@@ -786,7 +793,7 @@ impl HublotApp {
                         }
                     });
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 2.0;
+                        ui.spacing_mut().item_spacing.x = theme::SPACE_S;
                         let proto = netscan::suggest_protocol(&d.open_ports).unwrap_or(hublot_core::Protocol::Rdp);
                         if theme::ghost_icon(ui, ic::ADD, &format!("Créer une fiche {} dans « {SCANNER_FOLDER} »", proto.label())).clicked()
                         {
@@ -819,7 +826,7 @@ fn port_pill(ui: &mut egui::Ui, p: &Palette, port: u16) {
         .fill(color.gamma_multiply(0.16))
         .stroke(Stroke::new(1.0, color.gamma_multiply(0.6)))
         .corner_radius(CornerRadius::same(9))
-        .inner_margin(egui::Margin::symmetric(7, 1))
+        .inner_margin(egui::Margin::symmetric(8, 2))
         .show(ui, |ui| {
             ui.label(RichText::new(port.to_string()).monospace().size(12.0).color(if color == p.muted { p.text } else { color }));
         })

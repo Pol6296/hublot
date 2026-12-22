@@ -135,11 +135,10 @@ impl HublotApp {
         let mut close = false;
         egui::Modal::new(egui::Id::unique("bitwarden-unlock")).show(ctx, |ui| {
             ui.set_width(380.0);
-            ui.label(RichText::new("Déverrouiller Bitwarden").size(17.0).family(theme::semibold()));
+            ui.label(RichText::new("Déverrouiller Bitwarden").heading());
             ui.add_space(theme::SPACE_M);
             ui.label(
                 RichText::new("Le mot de passe maître reste en mémoire le temps du déverrouillage ; il n'est jamais enregistré.")
-                    .small()
                     .color(p.muted),
             );
             ui.add_space(theme::SPACE_M);

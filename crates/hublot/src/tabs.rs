@@ -29,7 +29,7 @@ pub fn keycap(ui: &mut egui::Ui, p: &Palette, key: &str) {
         .fill(p.raised)
         .stroke(Stroke::new(1.0, p.border))
         .corner_radius(CornerRadius::same(4))
-        .inner_margin(egui::Margin::symmetric(6, 1))
+        .inner_margin(egui::Margin::symmetric(8, 2))
         .show(ui, |ui| {
             ui.label(RichText::new(key).monospace().size(12.0).color(p.text));
         });
@@ -64,7 +64,7 @@ impl HublotApp {
             ui.add_space(theme::SPACE_L);
             if self.db.entries.is_empty() {
                 ui.label(RichText::new("Bienvenue dans Hublot").size(24.0).family(theme::semibold()));
-                ui.add_space(6.0);
+                ui.add_space(theme::SPACE_M);
                 ui.label(RichText::new("Ajoute ta première connexion ou reprends celles de Remote Desktop Manager.").color(p.muted));
                 ui.add_space(theme::SPACE_L);
                 ui.horizontal(|ui| {
@@ -79,7 +79,7 @@ impl HublotApp {
                 });
             } else {
                 ui.label(RichText::new("Où veux-tu aller ?").size(24.0).family(theme::semibold()));
-                ui.add_space(6.0);
+                ui.add_space(theme::SPACE_M);
                 ui.label(RichText::new(format!("{} connexions dans ton carnet.", self.db.entries.len())).color(p.muted));
                 ui.add_space(theme::SPACE_L);
                 ui.horizontal(|ui| {
@@ -93,10 +93,11 @@ impl HublotApp {
                     }
                 });
             }
-            ui.add_space(28.0);
+            ui.add_space(theme::SPACE_XL);
             for (keys, what) in [
                 ("Ctrl K", "chercher et lancer n'importe quoi"),
                 ("Ctrl N", "nouvelle connexion"),
+                ("Ctrl F", "filtrer l'arbre des connexions"),
                 ("Double-clic", "se connecter depuis l'arbre"),
                 ("F2", "renommer la connexion sélectionnée"),
             ] {
@@ -143,7 +144,7 @@ impl HublotApp {
                 22.0,
                 color,
             );
-            ui.add_space(6.0);
+            ui.add_space(theme::SPACE_M);
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(&e.name).size(24.0).family(theme::semibold()).color(theme::entry_color(p, &e)));
@@ -200,7 +201,7 @@ impl HublotApp {
             .inner_margin(egui::Margin::same(16))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width().min(720.0));
-                egui::Grid::new("card-details").num_columns(2).spacing([28.0, 10.0]).show(ui, |ui| {
+                egui::Grid::new("card-details").num_columns(2).spacing([24.0, 8.0]).show(ui, |ui| {
                     let line = |ui: &mut egui::Ui, k: &str, v: String, mono: bool| {
                         ui.label(RichText::new(k).color(p.muted));
                         let t = if v.is_empty() {
@@ -280,12 +281,12 @@ impl HublotApp {
         if !e.notes.is_empty() {
             ui.add_space(theme::SPACE_L);
             ui.label(RichText::new("Notes").strong());
-            ui.add_space(4.0);
+            ui.add_space(theme::SPACE_S);
             egui::Frame::new()
                 .fill(p.surface)
                 .stroke(Stroke::new(1.0, p.border))
                 .corner_radius(CornerRadius::same(8))
-                .inner_margin(egui::Margin::same(14))
+                .inner_margin(egui::Margin::same(16))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width().min(720.0));
                     ui.label(&e.notes);
@@ -295,7 +296,7 @@ impl HublotApp {
         // Outils sur cet hôte.
         ui.add_space(theme::SPACE_L + 4.0);
         ui.label(RichText::new("Outils sur cet hôte").strong());
-        ui.add_space(4.0);
+        ui.add_space(theme::SPACE_S);
         ui.horizontal_wrapped(|ui| {
             if theme::icon_button(ui, ic::NETWORK, "Ping et ports").clicked() {
                 self.tools.prefill_host(&e.host);
@@ -373,7 +374,7 @@ impl HublotApp {
                 .small()
                 .color(p.muted),
         );
-        ui.add_space(4.0);
+        ui.add_space(theme::SPACE_S);
         egui::Grid::new("command-templates").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
             for (proto, hint) in [
                 (Protocol::Vnc, "\"C:\\Program Files\\RealVNC\\vncviewer.exe\" {host}:{port}"),
@@ -391,7 +392,7 @@ impl HublotApp {
         ui.add_space(theme::SPACE_L);
         ui.label(RichText::new("Outils externes").strong());
         ui.label(RichText::new("Détectés automatiquement ; indique un chemin pour forcer un autre emplacement.").small().color(p.muted));
-        ui.add_space(4.0);
+        ui.add_space(theme::SPACE_S);
         egui::Grid::new("tools-paths").num_columns(3).spacing([12.0, 8.0]).show(ui, |ui| {
             for t in ExtTool::ALL {
                 ui.label(t.label());

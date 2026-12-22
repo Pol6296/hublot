@@ -36,7 +36,7 @@ fn main() -> eframe::Result<()> {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("Hublot")
             .with_icon(icon)
-            .with_inner_size([1180.0, 740.0])
+            .with_inner_size(args.size.unwrap_or([1180.0, 740.0]))
             .with_min_inner_size([760.0, 440.0]),
         ..Default::default()
     };
@@ -45,6 +45,9 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(|cc| {
             theme::install_fonts(&cc.egui_ctx);
+            if let Some(f) = args.scale {
+                cc.egui_ctx.set_zoom_factor(f);
+            }
             Ok(Box::new(app::HublotApp::load(&cc.egui_ctx, args)))
         }),
     )

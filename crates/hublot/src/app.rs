@@ -164,6 +164,17 @@ impl HublotApp {
         if args.settings {
             app.open_tab(Tab::Settings);
         }
+        // Boîtes de dialogue ouvertes d'office, pour l'audit de l'interface (démo seulement).
+        match args.dialog.as_deref().filter(|_| app.demo) {
+            Some("coffre") => app.vault_dialog = Some(VaultDialog::new(Mode::Create)),
+            Some("bitwarden") => {
+                app.bw.prompt =
+                    Some(crate::bw_ui::BwPrompt { password: Default::default(), error: Some("Mot de passe maître incorrect".into()) })
+            }
+            Some("supprimer") => app.confirm_delete = app.db.entries.first().map(|e| e.id),
+            Some("renommer") => app.folder_rename = Some(("Clients/Armateur du Nord".into(), "Armateur du Nord".into())),
+            _ => {}
+        }
         if let Some(name) = args.connect.filter(|_| !app.demo) {
             if let Some(id) = app.db.entries.iter().find(|e| e.name == name).map(|e| e.id) {
                 app.connect(id);
@@ -196,7 +207,9 @@ impl HublotApp {
             app.palette = Some(crate::palette::PaletteState { query: q, sel: 0 });
         }
         if app.demo {
-            app.vault_dialog = None;
+            if args.dialog.as_deref() != Some("coffre") {
+                app.vault_dialog = None;
+            }
             let first = app.db.entries.first().map(|e| e.id);
             if let Some(id) = first {
                 app.selected = Some(id);
@@ -733,14 +746,14 @@ impl HublotApp {
         let resp = egui::Modal::new(egui::Id::unique("confirm-delete")).show(ctx, |ui| {
             ui.set_width(360.0);
             ui.label(egui::RichText::new(format!("Supprimer « {name} » ?")).heading());
-            ui.add_space(4.0);
+            ui.add_space(theme::SPACE_S);
             ui.label(
                 egui::RichText::new("La fiche et son mot de passe enregistré seront effacés. Cette action est définitive.").color(p.muted),
             );
-            ui.add_space(12.0);
+            ui.add_space(theme::SPACE_ML);
             ui.horizontal(|ui| {
                 let del = ui.add(
-                    egui::Button::new(egui::RichText::new("Supprimer").color(p.on_accent)).fill(p.danger).min_size(egui::vec2(0.0, 30.0)),
+                    egui::Button::new(egui::RichText::new("Supprimer").color(p.on_accent)).fill(p.danger).min_size(egui::vec2(0.0, 32.0)),
                 );
                 if del.clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     decision = Some(true);

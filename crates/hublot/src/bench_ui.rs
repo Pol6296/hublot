@@ -165,7 +165,7 @@ fn report_card(ui: &mut egui::Ui, p: &Palette, r: &BenchReport, dimmed: bool) ->
         .fill(p.surface)
         .stroke(Stroke::new(1.0, p.border))
         .corner_radius(CornerRadius::same(8))
-        .inner_margin(egui::Margin::same(18))
+        .inner_margin(egui::Margin::same(16))
         .show(ui, |ui| {
             if dimmed {
                 ui.multiply_opacity(0.5);

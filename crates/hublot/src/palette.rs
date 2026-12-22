@@ -88,12 +88,19 @@ impl HublotApp {
 
         let state = self.palette.as_mut().unwrap();
         let mut run: Option<(Item, bool)> = None;
+        let mut moved = false;
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::ArrowDown)) && !items.is_empty() {
             state.sel = (state.sel + 1).min(items.len() - 1);
+            moved = true;
         }
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::ArrowUp)) {
             state.sel = state.sel.saturating_sub(1);
+            moved = true;
         }
+        // Petite fenêtre : la palette tient dans l'écran, la liste défile dedans.
+        let screen = ctx.content_rect();
+        let width = (screen.width() - 64.0).clamp(320.0, 600.0);
+        let list_max = (screen.height() - 150.0).max(96.0);
         state.sel = state.sel.min(items.len().saturating_sub(1));
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, Key::Enter)) {
             run = items.get(state.sel).map(|it| (*it, true));
@@ -102,9 +109,9 @@ impl HublotApp {
         }
 
         let resp = egui::Modal::new(egui::Id::unique("palette"))
-            .frame(egui::Frame::popup(&ctx.style_of(ctx.theme())).inner_margin(egui::Margin::same(10)).fill(p.surface))
+            .frame(egui::Frame::popup(&ctx.style_of(ctx.theme())).inner_margin(egui::Margin::same(12)).fill(p.surface))
             .show(ctx, |ui| {
-                ui.set_width(600.0);
+                ui.set_width(width);
                 ui.horizontal(|ui| {
                     ui.label(theme::icon(ic::SEARCH, 16.0).color(p.accent));
                     let r = ui.add(
@@ -119,91 +126,96 @@ impl HublotApp {
                         state.sel = 0;
                     }
                 });
-                ui.add_space(6.0);
+                ui.add_space(theme::SPACE_M);
                 ui.separator();
                 if items.is_empty() {
-                    ui.add_space(12.0);
+                    ui.add_space(theme::SPACE_ML);
                     ui.vertical_centered(|ui| {
                         ui.label(RichText::new("Rien ne correspond. Essaie le nom, l'IP ou le dossier.").color(p.muted))
                     });
-                    ui.add_space(12.0);
+                    ui.add_space(theme::SPACE_ML);
                 }
-                for (i, it) in items.iter().enumerate() {
-                    let (glyph, title, sub, color) = match it {
-                        Item::Entry(id) => {
-                            let e = self.db.get(*id).unwrap();
-                            let sub = if e.folder.is_empty() { e.host.clone() } else { format!("{}  ·  {}", e.host, e.folder) };
-                            (theme::protocol_icon(e.protocol), e.name.clone(), sub, HublotApp::entry_tint(&p, e))
+                egui::ScrollArea::vertical().max_height(list_max).auto_shrink([false, true]).show(ui, |ui| {
+                    for (i, it) in items.iter().enumerate() {
+                        let (glyph, title, sub, color) = match it {
+                            Item::Entry(id) => {
+                                let e = self.db.get(*id).unwrap();
+                                let sub = if e.folder.is_empty() { e.host.clone() } else { format!("{}  ·  {}", e.host, e.folder) };
+                                (theme::protocol_icon(e.protocol), e.name.clone(), sub, HublotApp::entry_tint(&p, e))
+                            }
+                            Item::Cmd(c) => {
+                                let (_, label, g) = commands
+                                    .iter()
+                                    .find(|(x, _, _)| std::mem::discriminant(x) == std::mem::discriminant(c) && matches_cmd(x, c))
+                                    .unwrap();
+                                (*g, label.clone(), String::new(), p.muted)
+                            }
+                        };
+                        let h = if sub.is_empty() { 34.0 } else { 46.0 };
+                        let (rect, r) = ui.allocate_exact_size(egui::vec2(ui.available_width(), h), Sense::click());
+                        let selected = i == state.sel;
+                        if r.hovered() && ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO) {
+                            state.sel = i;
                         }
-                        Item::Cmd(c) => {
-                            let (_, label, g) = commands
-                                .iter()
-                                .find(|(x, _, _)| std::mem::discriminant(x) == std::mem::discriminant(c) && matches_cmd(x, c))
-                                .unwrap();
-                            (*g, label.clone(), String::new(), p.muted)
+                        let painter = ui.painter();
+                        if selected {
+                            painter.rect_filled(rect, CornerRadius::same(6), p.accent_soft);
                         }
-                    };
-                    let h = if sub.is_empty() { 34.0 } else { 46.0 };
-                    let (rect, r) = ui.allocate_exact_size(egui::vec2(ui.available_width(), h), Sense::click());
-                    let selected = i == state.sel;
-                    if r.hovered() && ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO) {
-                        state.sel = i;
-                    }
-                    let painter = ui.painter();
-                    if selected {
-                        painter.rect_filled(rect, CornerRadius::same(6), p.accent_soft);
-                    }
-                    let entry_icon = match it {
-                        Item::Entry(id) => self.db.get(*id).and_then(|e| e.icon.as_ref()),
-                        Item::Cmd(_) => None,
-                    };
-                    crate::icon_ui::paint(
-                        painter,
-                        &self.icon_cache,
-                        entry_icon,
-                        glyph,
-                        egui::pos2(rect.left() + 14.0, rect.center().y),
-                        15.0,
-                        color,
-                    );
-                    if sub.is_empty() {
-                        painter.text(
-                            egui::pos2(rect.left() + 42.0, rect.center().y),
-                            Align2::LEFT_CENTER,
-                            &title,
-                            FontId::proportional(14.5),
-                            p.text,
+                        let entry_icon = match it {
+                            Item::Entry(id) => self.db.get(*id).and_then(|e| e.icon.as_ref()),
+                            Item::Cmd(_) => None,
+                        };
+                        crate::icon_ui::paint(
+                            painter,
+                            &self.icon_cache,
+                            entry_icon,
+                            glyph,
+                            egui::pos2(rect.left() + 14.0, rect.center().y),
+                            15.0,
+                            color,
                         );
-                    } else {
-                        painter.text(
-                            egui::pos2(rect.left() + 42.0, rect.top() + 15.0),
-                            Align2::LEFT_CENTER,
-                            &title,
-                            FontId::new(14.5, theme::semibold()),
-                            p.text,
-                        );
-                        painter.text(
-                            egui::pos2(rect.left() + 42.0, rect.top() + 33.0),
-                            Align2::LEFT_CENTER,
-                            &sub,
-                            FontId::monospace(12.0),
-                            p.muted,
-                        );
+                        if sub.is_empty() {
+                            painter.text(
+                                egui::pos2(rect.left() + 42.0, rect.center().y),
+                                Align2::LEFT_CENTER,
+                                &title,
+                                FontId::proportional(14.5),
+                                p.text,
+                            );
+                        } else {
+                            painter.text(
+                                egui::pos2(rect.left() + 42.0, rect.top() + 15.0),
+                                Align2::LEFT_CENTER,
+                                &title,
+                                FontId::new(14.5, theme::semibold()),
+                                p.text,
+                            );
+                            painter.text(
+                                egui::pos2(rect.left() + 42.0, rect.top() + 33.0),
+                                Align2::LEFT_CENTER,
+                                &sub,
+                                FontId::monospace(12.0),
+                                p.muted,
+                            );
+                        }
+                        if selected {
+                            let hint = if matches!(it, Item::Entry(_)) { "Entrée  connecter    Ctrl+Entrée  fiche" } else { "Entrée" };
+                            painter.text(
+                                egui::pos2(rect.right() - 12.0, rect.center().y),
+                                Align2::RIGHT_CENTER,
+                                hint,
+                                FontId::proportional(11.5),
+                                p.muted,
+                            );
+                        }
+                        if selected && moved {
+                            r.scroll_to_me(None);
+                        }
+                        if r.clicked() {
+                            run = Some((*it, false));
+                        }
                     }
-                    if selected {
-                        let hint = if matches!(it, Item::Entry(_)) { "Entrée  connecter    Ctrl+Entrée  fiche" } else { "Entrée" };
-                        painter.text(
-                            egui::pos2(rect.right() - 12.0, rect.center().y),
-                            Align2::RIGHT_CENTER,
-                            hint,
-                            FontId::proportional(11.5),
-                            p.muted,
-                        );
-                    }
-                    if r.clicked() {
-                        run = Some((*it, false));
-                    }
-                }
+                });
             });
         if resp.should_close() && run.is_none() {
             self.palette = None;

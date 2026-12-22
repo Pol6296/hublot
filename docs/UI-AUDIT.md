@@ -1,0 +1,82 @@
+# Audit de l'interface (phase 6)
+
+Audit fait le 22/12/2026 sur la branche `feat/phase6-audit-ui`, après les phases 1 à 5 (thèmes, sessions intégrées, navigateur, Bitwarden).
+
+## Méthode
+
+Chaque écran est capturé par Hublot lui-même (`--screenshot`), en mode démo, à plusieurs tailles et échelles :
+
+| Cas | Options | Surface utile |
+|---|---|---|
+| Taille minimale de la fenêtre | `--size 760x440` | 760 × 440 points |
+| Écran 1366 × 768 à 125 % | `--size 1366x768 --scale 1.25` | 1093 × 614 points |
+| Écran Full HD à 150 % | `--size 1920x1080 --scale 1.5` | 1280 × 720 points |
+| Écran Full HD à 200 % | `--size 1920x1080 --scale 2` | 960 × 540 points |
+
+`--scale` reproduit la mise à l'échelle de Windows par le facteur de zoom d'egui : la mise en page est celle d'un vrai écran à cette échelle, et le rendu du texte se fait à la résolution physique.
+
+Écrans parcourus, en thème sombre et clair :
+- **Fenêtre principale** : barre du haut, arbre, favoris, onglets, barre d'état.
+- **Onglets** : fiche, éditeur (et ses sous-onglets RDP), Réglages, multi-ping, scanner, aperçu d'import.
+- **Palette** Ctrl+K.
+- **Fenêtres** : Icône et couleur d'un dossier, coffre, Bitwarden, suppression, renommage de dossier.
+  - Nouvelle option de capture `--dialog coffre|bitwarden|supprimer|renommer`, active en démo seulement.
+
+Le contraste est mesuré par un test automatique sur les 11 thèmes (`theme::tests::contrastes_de_tous_les_themes`), selon WCAG 2.1 :
+- texte principal : 7 (AAA) ;
+- texte secondaire et texte des boutons : 4,5 (AA) ;
+- accents et couleurs d'état : 3.
+
+## Problèmes et corrections
+
+### Espacements et alignements
+
+| # | Problème | Correction |
+|---|---|---|
+| 1 | Espacements pris au cas par cas : 2, 5, 6, 9, 10, 14, 18, 22, 28, 40 points. | Échelle unique 4 / 8 / 12 / 16 / 24 / 32 (`theme::SPACE_S` à `SPACE_XXL`). Tous les `add_space`, marges de cadres et espacements de grilles y sont ramenés. Seuls restent les marges des pastilles (8 × 2), l'écart de 1 point entre les lignes de l'arbre et deux recalages de ligne de base de 2 points. |
+| 2 | Espacement vertical global de 6 points, hors échelle. | 4 points (`SPACE_S`). Les grilles de formulaire passent à 16 × 8. |
+| 3 | Éditeur : champs de largeurs disparates (200, 260 et 320 points). Les bords droits ne s'alignaient pas. | Champs simples à 320 points. Les champs suivis d'un complément (Port, Choisir, cadenas du mot de passe) restent à 260 points. |
+| 4 | Éditeur : « Robustesse » centré verticalement sur toute la hauteur des conseils, loin de la jauge. | Libellé aligné en haut, au niveau de la jauge. |
+| 5 | Fenêtres de dialogue hétérogènes : titres en 17 ou 20 points, explications en petit ou en taille normale, bouton principal tantôt mis en avant, tantôt non. Le coffre était une fenêtre flottante avec une croix, les autres des modales. | Toutes en modale : titre en style « heading », explication en gris taille normale, bouton principal plein (Valider, Renommer, Déverrouiller). Le bouton Supprimer reste rouge. Les boutons font 32 points de haut. |
+
+### Textes tronqués et débordements
+
+| # | Problème | Correction |
+|---|---|---|
+| 6 | Barre d'état à 760 points : « Mode démo » et « Pas de coffre » passaient sous les mesures CPU et RAM (texte superposé). | Les mesures sont placées d'abord à droite. Les infos de gauche prennent la place restante et sont coupées net au besoin. Sous 980 points : réseau masqué, RAM en pourcentage, « libres » retiré. |
+| 7 | Barre du haut à 200 % : le champ de recherche passait sous « Nouvelle », et « Ctrl K » chevauchait le bouton. | Le champ rétrécit jusqu'à 120 points. « Ctrl K » est masqué sous 300 points, et le texte devient « Rechercher… » sous 240 points. Le texte est découpé dans le champ. |
+| 8 | Arbre : un nom de dossier long (« Armateur du Nord ») recouvrait le compteur. Un nom de fiche long sortait du volet. | Noms sur une ligne, coupés par « … » avant le compteur, ou avant l'étoile et la pastille d'état. |
+| 9 | Filtre de l'arbre : « Filtrer (Ctrl+F) » tronqué en « Filtrer (C… » dans un volet étroit. | Indication réduite à « Filtrer ». Le raccourci Ctrl+F est ajouté à la liste des raccourcis de l'accueil. |
+| 10 | Palette Ctrl+K à faible hauteur : le champ de recherche sortait par le haut de la fenêtre. | Largeur limitée à la fenêtre, liste dans une zone qui défile, élément choisi au clavier toujours visible. |
+| 11 | Aperçu d'import : la 4ᵉ carte de chiffres était coupée à droite. Les cartes, dessinées dans des cadres, ne passaient pas à la ligne. | Cartes de taille connue d'avance : la rangée passe à la ligne. |
+| 12 | Scanner : la colonne Ports, Préréglages et Délai était coupée à droite sous 1000 points environ. | Sous 716 points de large, les ports passent sous les plages. Le champ s'adapte à la largeur, et les lignes de préréglages et de délai passent à la ligne. |
+
+### Contraste
+
+| # | Problème | Mesure | Correction |
+|---|---|---|---|
+| 13 | Titres des onglets (« Favoris », « Connexions », nom de la fiche) gris clair dans tous les thèmes : sans couleur explicite, egui garde son gris par défaut #A0A0A0. | 2,3 sur fond clair | Couleur du texte du thème. |
+| 14 | Sombre et OLED : texte blanc sur les boutons rouille. | 3,53 | Fond des boutons principaux `#BA532C` (4,55), survol `#A84A27`. L'accent rouille des liens et icônes ne change pas. Nouveau champ `Palette::button`. |
+| 15 | Sombre : texte secondaire sur les surfaces surélevées. | 4,42 | `#8A9CAD` (4,70). |
+| 16 | Clair : texte secondaire sur le volet latéral. | 4,48 | `#586877` (4,69). |
+
+Les 8 autres thèmes passaient déjà tous les seuils. Le test protège désormais les 11 thèmes contre toute régression.
+
+### Mise à l'échelle et taille minimale
+
+- **Rendu à 125, 150 et 200 %** : net, sans flou. egui rend le texte et les icônes à la résolution physique.
+- **Mise en page** : correcte dans les quatre cas du tableau de méthode après les corrections 6 à 12.
+- **Taille minimale** : 760 × 440 points, inchangée. Tous les écrans y restent utilisables : rien ne se superpose, et le contenu trop long défile ou passe à la ligne.
+
+### Séparations
+
+Aucune séparation en double trouvée. Les sections des Réglages sont séparées par l'espacement de 16 points et leurs titres en gras, comme le reste de l'application. Les barres du haut et d'état ont chacune un seul trait de bordure.
+
+## Non vérifié ici
+
+- **Scintillement au redimensionnement** : mes outils ne capturent que des images fixes produites par Hublot, pas un redimensionnement en direct. Je ne l'ai donc pas observé.
+  - Côté code, les fenêtres Windows intégrées (bureau RDP, page web) sont repositionnées à chaque image, et masquées quand leur onglet n'est pas affiché.
+  - **À tester à la main** : ouvre une session RDP et un onglet web côte à côte. Redimensionne la fenêtre et un séparateur de zones : il ne doit rester ni bande vide ni ancienne image.
+- **Vrai écran à 125, 150 et 200 %** : la mise à l'échelle est simulée par le zoom d'egui.
+  - **À tester à la main** : Paramètres Windows › Affichage › Échelle, puis relancer Hublot.
+  - Sur un vrai écran, la taille minimale de 760 × 440 points vaut 1520 × 880 pixels à 200 %. Elle tient sur un écran Full HD.

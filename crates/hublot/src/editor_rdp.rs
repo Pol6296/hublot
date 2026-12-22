@@ -62,7 +62,7 @@ impl Page {
 
 /// Grille libellé / contrôle commune à toutes les pages.
 pub fn grid(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui)) {
-    egui::Grid::new(id).num_columns(2).spacing([18.0, 10.0]).min_col_width(230.0).show(ui, add);
+    egui::Grid::new(id).num_columns(2).spacing([16.0, 8.0]).min_col_width(230.0).show(ui, add);
 }
 
 /// Liste déroulante sur une énumération.
