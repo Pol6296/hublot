@@ -34,9 +34,8 @@ onglets, avec leurs mots de passe dans un coffre chiffré. C'est un seul
    connexions Remote Desktop Manager.
 
 `data.json` (le carnet) et `vault.bin` (le coffre) sont créés à côté de l'exe :
-copier le dossier suffit à tout emporter. Hublot prévient quand une nouvelle
-version est disponible, à côté de son numéro en bas à gauche ; rien ne
-s'installe tout seul.
+copier le dossier suffit à tout emporter. `journal.jsonl` (le journal des
+connexions) les rejoint à la première connexion.
 
 ## Ce que fait Hublot
 
@@ -57,6 +56,21 @@ double-clic la remplace par la session. « Ouvrir en externe » reste possible.
 
 <p align="center">
   <img src="docs/assets/palette.png" alt="La palette Ctrl+K : la recherche « prox » trouve les hyperviseurs Proxmox" width="100%">
+</p>
+
+- **Commandes SSH enregistrées** : un bouton par commande au-dessus du terminal,
+  un clic l'exécute.
+
+### Régler un client une seule fois
+
+- **Comptes partagés** : un compte administrateur sert à toutes les fiches du
+  client. Tu changes le mot de passe à un seul endroit.
+- **Réglages du dossier** : compte, domaine, passerelle et options RDP, repris par
+  les fiches du dossier pour ce qu'elles ne précisent pas. Clic droit sur le
+  dossier, « Réglages du dossier… ».
+
+<p align="center">
+  <img src="docs/assets/dossier.png" alt="Réglages du dossier d'un client : compte partagé, domaine et passerelle RDP" width="100%">
 </p>
 
 ### Lancer un client entier
@@ -89,8 +103,20 @@ Tout est intégré, sans logiciel tiers ni droits administrateur.
   <img src="docs/assets/outils.png" alt="Outils réseau : test des ports d'un serveur" width="100%">
 </p>
 
+### Savoir qui s'est connecté
+
+Le **journal des connexions** note qui, quand et combien de temps. Filtre par
+client, puis exporte en CSV. Une connexion ouverte hors de Hublot est notée aussi,
+mais seule la durée de `mstsc` peut être suivie.
+
+<p align="center">
+  <img src="docs/assets/journal.png" alt="Journal des connexions : début, durée, dossier, compte et utilisateur Windows" width="100%">
+</p>
+
 ### Garder ses secrets et ses données
 
+- **Bilan des mots de passe** : faibles, réutilisés ou inchangés depuis plus d'un an,
+  sur tout le carnet et sans rien envoyer.
 - **Coffre** chiffré par un mot de passe maître, verrouillé seul après 15 minutes.
 - **Bitwarden** : identifiants fournis par la CLI officielle `bw`, gardés en mémoire.
 - **Mot de passe copié** : absent de l'historique Windows (Win+V), effacé après 30 s.
@@ -203,6 +229,9 @@ flowchart LR
   ou dans le fichier `.rdp` : pour RDP, ils vont
   directement au contrôle Bureau à distance ; pour `mstsc`, au Gestionnaire
   d'identification de Windows, nettoyé ensuite.
+- `data.json` et `journal.jsonl` ne sont **pas chiffrés** : ils contiennent les noms
+  de serveurs, les comptes et tes commandes SSH. N'écris pas de mot de passe dans
+  une commande.
 - SSH : l'empreinte d'un serveur inconnu est affichée avant tout envoi de mot de
   passe ; un serveur dont la clé a changé est refusé.
 - Sans le mot de passe maître, le coffre est irrécupérable. Pas de porte dérobée.
@@ -287,8 +316,7 @@ tools/icongen/   rendu des icônes
 ## Feuille de route
 
 - Import mRemoteNG et KeePass
-- Identifiants partagés entre plusieurs fiches, tunnels et rebond SSH
-- Journal des connexions, scripts par fiche
+- Tunnels et rebond SSH
 
 ## Licence
 

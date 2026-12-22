@@ -1,0 +1,203 @@
+//! Onglet « Bilan des mots de passe ».
+use std::sync::mpsc::{channel, Receiver};
+
+use eframe::egui::{self, RichText};
+use hublot_core::pwcheck::Level;
+use hublot_core::pwreport::{self, Row};
+
+use crate::app::{HublotApp, Tab};
+use crate::journal_ui::table_row;
+use crate::theme::{self, ic, Palette};
+
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+enum Show {
+    #[default]
+    Issues,
+    Weak,
+    Reused,
+    Old,
+    All,
+}
+
+impl Show {
+    const ALL: [(Show, &'static str); 5] = [
+        (Show::Issues, "À revoir"),
+        (Show::Weak, "Faibles"),
+        (Show::Reused, "Réutilisés"),
+        (Show::Old, "Plus d'un an"),
+        (Show::All, "Tous"),
+    ];
+
+    fn keeps(self, r: &Row) -> bool {
+        match self {
+            Show::Issues => r.issues() > 0,
+            Show::Weak => r.weak(),
+            Show::Reused => r.reused(),
+            Show::Old => r.old(),
+            Show::All => true,
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct ReportState {
+    rx: Option<Receiver<Vec<Row>>>,
+    rows: Option<Vec<Row>>,
+    show: Show,
+}
+
+impl ReportState {
+    #[cfg(test)]
+    pub fn ready(&self) -> bool {
+        self.rows.is_some()
+    }
+
+    /// Bilan fictif du mode démo.
+    fn demo(db: &hublot_core::Database) -> Self {
+        let mut rows: Vec<Row> = db
+            .entries
+            .iter()
+            .enumerate()
+            .map(|(i, e)| Row {
+                id: e.id,
+                name: e.name.clone(),
+                folder: e.folder.clone(),
+                shared: false,
+                level: [Level::Faible, Level::Fort, Level::Moyen, Level::Fort][i % 4],
+                same: if i % 5 == 1 {
+                    vec!["routeur-lab".into(), "SRV-FICHIERS".into()].into_iter().filter(|n: &String| *n != e.name).collect()
+                } else {
+                    Vec::new()
+                },
+                days: Some([12, 420, 96, 700, 31][i % 5]),
+            })
+            .collect();
+        rows.sort_by_key(|r| std::cmp::Reverse(r.issues()));
+        Self { rows: Some(rows), ..Default::default() }
+    }
+}
+
+impl HublotApp {
+    pub fn open_report(&mut self) {
+        let st = if self.demo { ReportState::demo(&self.db) } else { ReportState::default() };
+        self.open_tab(Tab::Report(Box::new(st)));
+    }
+
+    pub fn report_ui(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize) {
+        let Some(Tab::Report(st)) = self.tabs.get_mut(i) else { return };
+        ui.label(RichText::new("Bilan des mots de passe").heading());
+        ui.add_space(theme::SPACE_S);
+        ui.label(RichText::new("Tous les mots de passe du coffre, examinés sur ce PC : rien n'est envoyé.").color(p.muted));
+        ui.add_space(theme::SPACE_L);
+        if let Some(rows) = st.rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            st.rows = Some(rows);
+            st.rx = None;
+        }
+        let mut unlock = false;
+        let mut again = false;
+        match &self.vault {
+            None if !self.demo => {
+                ui.label("Le coffre est verrouillé.");
+                ui.add_space(theme::SPACE_M);
+                unlock = theme::primary_button(ui, ic::UNLOCK, "Ouvrir le coffre").clicked();
+                // Un bilan fait plus tôt ne reste pas affiché coffre fermé.
+                st.rows = None;
+                st.rx = None;
+            }
+            vault => {
+                let mut open = None;
+                if let Some(rows) = &st.rows {
+                    ui.horizontal_wrapped(|ui| {
+                        for (show, label) in Show::ALL {
+                            let n = rows.iter().filter(|r| show.keeps(r)).count();
+                            ui.selectable_value(&mut st.show, show, format!("{label} ({n})"));
+                        }
+                        if !self.demo && theme::icon_button(ui, ic::REFRESH, "Refaire le bilan").clicked() {
+                            again = true;
+                        }
+                    });
+                    ui.add_space(theme::SPACE_M);
+                    open = rows_ui(ui, p, rows, st.show);
+                } else {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label("Examen en cours…");
+                    });
+                    again = st.rx.is_none();
+                }
+                if let (true, Some(v)) = (again, vault) {
+                    let items = pwreport::collect(&self.db, v);
+                    let (tx, rx) = channel();
+                    st.rx = Some(rx);
+                    let ctx = ui.ctx().clone();
+                    std::thread::spawn(move || {
+                        let _ = tx.send(pwreport::analyze(&items, crate::backup_ui::now_unix()));
+                        ctx.request_repaint();
+                    });
+                }
+                match open {
+                    Some((id, true)) => self.edit_account(id),
+                    Some((id, false)) => self.edit(id),
+                    None => {}
+                }
+            }
+        }
+        if unlock {
+            self.ask_vault();
+        }
+    }
+}
+
+/// Tableau ; renvoie la ligne cliquée et si c'est un compte partagé.
+fn rows_ui(ui: &mut egui::Ui, p: &Palette, rows: &[Row], show: Show) -> Option<(uuid::Uuid, bool)> {
+    let shown: Vec<&Row> = rows.iter().filter(|r| show.keeps(r)).collect();
+    if shown.is_empty() {
+        let text = if rows.is_empty() { "Le coffre ne contient aucun mot de passe." } else { "Rien à signaler ici." };
+        ui.label(RichText::new(text).color(p.muted));
+        return None;
+    }
+    let mut open = None;
+    let head =
+        [("Fiche ou compte", 0.26), ("Dossier", 0.24), ("Robustesse", 0.12), ("Même mot de passe que", 0.24), ("Inchangé depuis", 0.14)];
+    table_row(ui, p, &head.map(|(t, w)| (t, w, p.muted)), true);
+    let height = (ui.ctx().content_rect().bottom() - ui.cursor().top() - 100.0).max(240.0);
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        egui::ScrollArea::vertical().id_salt("report").max_height(height).auto_shrink([false, true]).show_rows(
+            ui,
+            28.0,
+            shown.len(),
+            |ui, range| {
+                for r in &shown[range] {
+                    let color = match r.level {
+                        Level::Faible => p.danger,
+                        Level::Moyen => p.warn,
+                        Level::Fort => p.ok,
+                    };
+                    let folder = if r.shared { "Compte partagé" } else { &r.folder };
+                    let same = r.same.join(", ");
+                    let days = r.days.map(|d| format!("{d} jours")).unwrap_or_else(|| "date inconnue".into());
+                    let cells = [
+                        (r.name.as_str(), 0.26, p.text),
+                        (folder, 0.24, p.muted),
+                        (r.level.label(), 0.12, color),
+                        (&same, 0.24, if r.reused() { p.danger } else { p.muted }),
+                        (&days, 0.14, if r.old() { p.warn } else { p.muted }),
+                    ];
+                    let mut resp = table_row(ui, p, &cells, false);
+                    if r.reused() {
+                        resp = resp.on_hover_text(format!("Aussi utilisé par : {same}"));
+                    }
+                    if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        open = Some((r.id, r.shared));
+                    }
+                }
+            },
+        );
+    });
+    ui.add_space(theme::SPACE_M);
+    let tip = "Clique une ligne pour changer le mot de passe. Le même sur plusieurs fiches d'un client ? Crée un compte partagé. \
+               La durée part du dernier changement fait dans Hublot, ou de l'arrivée de la fiche ici.";
+    ui.label(RichText::new(tip).small().color(p.muted));
+    open
+}

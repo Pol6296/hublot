@@ -19,6 +19,8 @@ pub fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
         Tab::Import(st) => (ic::IMPORT, format!("Import {}", st.file_name())),
         Tab::MultiPing(_) => (ic::NETWORK, "Multi-ping".into()),
         Tab::Scanner(_) => (ic::SEARCH, "Scanner réseau".into()),
+        Tab::Journal(_) => (ic::RECENT, "Journal des connexions".into()),
+        Tab::Report(_) => (ic::KEY, "Bilan des mots de passe".into()),
         Tab::Session(sess) => (sess.glyph(), app.db.get(sess.entry_id).map(|e| e.title().to_string()).unwrap_or_else(|| "Session".into())),
     }
 }
@@ -52,6 +54,8 @@ impl HublotApp {
             Tab::Import(_) => self.import_ui(ui, p, i),
             Tab::MultiPing(_) => self.multiping_ui(ui, p, i),
             Tab::Scanner(_) => self.scanner_ui(ui, p, i),
+            Tab::Journal(_) => self.journal_ui(ui, p, i),
+            Tab::Report(_) => self.report_ui(ui, p, i),
             Tab::Session(_) => {}
         }
     }
@@ -125,10 +129,12 @@ impl HublotApp {
     }
 
     fn card(&mut self, ui: &mut egui::Ui, p: &Palette, id: Uuid) {
-        let Some(e) = self.db.get(id).cloned() else {
+        let Some(eff) = self.db.get(id).map(|e| self.effective(e)) else {
             ui.label("Cette connexion n'existe plus.");
             return;
         };
+        let secret = eff.secret_id();
+        let e = eff.entry;
         let color = HublotApp::entry_tint(p, &e);
         // En-tête : pastille du protocole, nom, adresse.
         ui.horizontal(|ui| {
@@ -214,8 +220,12 @@ impl HublotApp {
                         ui.end_row();
                     };
                     line(ui, "Utilisateur", e.full_username(), true);
+                    if let Some(c) = eff.account.and_then(|a| self.db.credential(a)) {
+                        let from = eff.account_folder.as_ref().map(|f| format!(", défini par le dossier {}", f.replace('/', " › ")));
+                        line(ui, "Compte partagé", format!("{}{}", c.name, from.unwrap_or_default()), false);
+                    }
                     let pw = match &self.vault {
-                        Some(v) if v.get(id).is_some() => "••••••••  (dans le coffre)".to_string(),
+                        Some(v) if v.get(secret).is_some() => "••••••••  (dans le coffre)".to_string(),
                         Some(_) if e.credentials == CredentialMode::Stored => "aucun dans le coffre : demandé à la connexion".to_string(),
                         Some(_) => String::new(),
                         None if self.vault_exists() => "coffre verrouillé".to_string(),
@@ -274,10 +284,14 @@ impl HublotApp {
                         if !e.rdp.gateway_host.is_empty() {
                             opts.push("passerelle RD");
                         }
+                        let gateway = e.rdp.gateway_host.clone();
                         if e.rdp.jiggler {
                             opts.push("agitateur de souris");
                         }
                         line(ui, "Options", opts.join(", "), false);
+                        if !gateway.is_empty() {
+                            line(ui, "Passerelle", gateway, true);
+                        }
                     }
                 });
             });

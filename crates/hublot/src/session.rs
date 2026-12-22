@@ -20,6 +20,8 @@ pub enum SessionKind {
 pub struct Session {
     pub entry_id: Uuid,
     pub kind: SessionKind,
+    /// Ligne à écrire au journal une fois connecté.
+    pub record: hublot_core::journal::Record,
 }
 
 impl Session {
@@ -39,6 +41,17 @@ impl Session {
             SessionKind::Rdp(r) => r.launched(),
             SessionKind::Web(w) => w.launched(),
             _ => true,
+        }
+    }
+
+    /// Réellement connectée : ni en cours de connexion, ni refusée, ni finie.
+    pub fn connected(&self) -> bool {
+        match &self.kind {
+            SessionKind::Ssh(h) => h.ready(),
+            SessionKind::Shell(t) => !t.exited(),
+            SessionKind::Vnc(v) => !v.connecting() && !v.ended(),
+            SessionKind::Rdp(r) => !r.connecting() && !r.ended(),
+            SessionKind::Web(w) => w.open(),
         }
     }
 
@@ -76,9 +89,10 @@ impl HublotApp {
         }
         let can_fill = self.web_can_fill(i);
         let Some(Tab::Session(s)) = self.tabs.get_mut(i) else { return };
+        let mut manage_commands = false;
         let actions = match &mut s.kind {
             SessionKind::Ssh(h) => {
-                h.ui(ui);
+                manage_commands = h.ui(ui, &self.db.settings.ssh_commands);
                 Vec::new()
             }
             SessionKind::Vnc(v) => {
@@ -98,6 +112,10 @@ impl HublotApp {
                 w.ui(ui, parent, blocked, &mut self.web_context)
             }
         };
+        if manage_commands {
+            self.settings_page = crate::settings_ui::SettingsPage::Connections;
+            self.open_tab(Tab::Settings);
+        }
         for a in actions {
             match a {
                 WebAction::Loaded(url) => self.web_fill(i, &url, true),
@@ -125,12 +143,13 @@ impl HublotApp {
     fn web_can_fill(&self, i: usize) -> bool {
         let Some(Tab::Session(s)) = self.tabs.get(i) else { return false };
         let SessionKind::Web(w) = &s.kind else { return false };
-        let Some(e) = self.db.get(s.entry_id) else { return false };
+        let Some(e) = self.db.get(s.entry_id).map(|e| self.effective(e)) else { return false };
+        let (secret, e) = (e.secret_id(), &e.entry);
         match e.bitwarden_item.as_deref() {
             Some(item_id) => self.bw.vault.items().iter().any(|it| it.id == item_id && it.uris.iter().any(|u| same_origin(u, &w.url))),
             None => {
                 let stored = match &self.vault {
-                    Some(v) => v.get(e.id).is_some(),
+                    Some(v) => v.get(secret).is_some(),
                     None => self.vault_exists(),
                 };
                 e.credentials == CredentialMode::Stored && stored && entry_page(&launch::web_url(e), &w.url)
@@ -142,7 +161,8 @@ impl HublotApp {
     /// du coffre, seulement si son origine correspond.
     fn web_fill(&mut self, i: usize, url: &str, auto: bool) {
         let Some(Tab::Session(s)) = self.tabs.get(i) else { return };
-        let Some(e) = self.db.get(s.entry_id) else { return };
+        let Some(e) = self.db.get(s.entry_id).map(|e| self.effective(e)) else { return };
+        let (secret, e) = (e.secret_id(), &e.entry);
         let js = if let Some(item_id) = e.bitwarden_item.clone() {
             if !self.bw.vault.is_unlocked() {
                 if !auto {
@@ -175,7 +195,7 @@ impl HublotApp {
                 }
                 return;
             };
-            match vault.get(e.id) {
+            match vault.get(secret) {
                 Some(pw) => fill_script(&e.full_username(), pw, auto),
                 None => return,
             }

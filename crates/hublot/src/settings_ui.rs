@@ -212,11 +212,51 @@ impl HublotApp {
             });
         });
         s.command_templates.retain(|_, t| !t.trim().is_empty());
+        let hint = "Un bouton par commande au-dessus du terminal SSH : un clic l'exécute aussitôt. \
+                    N'y mets pas de mot de passe, le carnet n'est pas chiffré.";
+        block(ui, p, "Commandes SSH", hint, |ui| {
+            let mut remove = None;
+            for (i, c) in s.ssh_commands.iter_mut().enumerate() {
+                ui.push_id(i, |ui| {
+                    ui.horizontal_top(|ui| {
+                        changed |=
+                            ui.add(egui::TextEdit::singleline(&mut c.name).hint_text("Espace disque").desired_width(150.0)).changed();
+                        let width = (ui.available_width() - 44.0).clamp(120.0, 460.0);
+                        let rows = c.command.lines().count().max(1);
+                        let field = egui::TextEdit::multiline(&mut c.command)
+                            .font(egui::TextStyle::Monospace)
+                            .desired_rows(rows)
+                            .desired_width(width)
+                            .hint_text("df -h");
+                        changed |= ui.add(field).changed();
+                        if theme::ghost_icon(ui, ic::CLOSE, "Supprimer cette commande").clicked() {
+                            remove = Some(i);
+                        }
+                    });
+                });
+            }
+            if let Some(i) = remove {
+                s.ssh_commands.remove(i);
+                changed = true;
+            }
+            ui.add_space(theme::SPACE_S);
+            if theme::icon_button(ui, ic::ADD, "Ajouter une commande").clicked() {
+                s.ssh_commands.push(Default::default());
+            }
+        });
         changed
     }
 
     fn passwords_page(&mut self, ui: &mut egui::Ui, p: &Palette) -> bool {
         let mut changed = false;
+        let hint = "Un compte utilisé par plusieurs fiches, par exemple l'administrateur d'un client. \
+                    Choisis-le dans une fiche, ou pour tout un dossier par un clic droit › Réglages du dossier.";
+        block(ui, p, "Comptes partagés", hint, |ui| self.accounts_settings_ui(ui, p));
+        block(ui, p, "Bilan", "Mots de passe faibles, réutilisés ou inchangés depuis plus d'un an.", |ui| {
+            if theme::icon_button(ui, ic::KEY, "Faire le bilan").clicked() {
+                self.open_report();
+            }
+        });
         let hint = "Identifiants fournis par la CLI officielle bw : remplissage des pages web et identifiants des fiches liées. \
                     Rien n'est écrit sur le disque ; un compte doit être connecté une fois avec « bw login ».";
         block(ui, p, "Bitwarden", hint, |ui| changed = self.bitwarden_settings_ui(ui, p));
@@ -239,12 +279,11 @@ impl HublotApp {
                 changed = true;
             }
         });
-        let hint = "Vérifié au démarrage puis une fois par jour, sur la page publique des versions. \
-                    Rien de ton carnet n'est envoyé, rien ne s'installe tout seul.";
-        block(ui, p, "Mises à jour", hint, |ui| changed |= self.update_settings_ui(ui));
         block(ui, p, "Fichiers", "À copier ensemble pour emporter Hublot ailleurs.", |ui| {
             egui::Grid::new("files").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-                for (label, path) in [("Carnet", &self.db_path), ("Coffre", &self.vault_path)] {
+                for (label, path) in
+                    [("Carnet", &self.db_path), ("Coffre", &self.vault_path), ("Journal", &hublot_core::journal::path_for(&self.db_path))]
+                {
                     ui.label(label);
                     ui.add(egui::Label::new(RichText::new(path.display().to_string()).monospace().size(12.0).color(p.muted)).wrap());
                     ui.end_row();

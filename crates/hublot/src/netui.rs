@@ -110,7 +110,7 @@ fn notifier(ctx: &egui::Context) -> Notify {
     Arc::new(move || ctx.request_repaint_after(Duration::from_millis(100)))
 }
 
-fn save_csv(name: &str, content: anyhow::Result<String>) -> Option<Result<String, String>> {
+pub fn save_csv(name: &str, content: anyhow::Result<String>) -> Option<Result<String, String>> {
     let content = match content {
         Ok(c) => c,
         Err(e) => return Some(Err(format!("Export impossible : {e:#}"))),

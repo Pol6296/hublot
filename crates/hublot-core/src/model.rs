@@ -272,6 +272,19 @@ pub struct Entry {
     /// Fiche web en ouverture externe : navigateur à utiliser.
     #[serde(default)]
     pub browser: Browser,
+    /// Compte partagé utilisé à la place de l'utilisateur et du mot de passe de la fiche.
+    #[serde(default)]
+    pub credential: Option<Uuid>,
+    /// Reprend les réglages de ses dossiers pour ce qu'elle ne précise pas.
+    #[serde(default = "yes")]
+    pub inherit: bool,
+    /// Le mot de passe n'a pas changé depuis cette date (secondes Unix).
+    #[serde(default)]
+    pub password_since: Option<u64>,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl Entry {
@@ -288,7 +301,7 @@ impl Entry {
             tags: Vec::new(),
             notes: String::new(),
             favorite: false,
-            rdp: RdpOptions { redirect_clipboard: true, ..Default::default() },
+            rdp: crate::shared::base_rdp(),
             last_used: None,
             credentials: CredentialMode::Stored,
             status: EntryStatus::Normal,
@@ -304,6 +317,9 @@ impl Entry {
             bitwarden_item: None,
             web_kind: WebKind::default(),
             browser: Browser::default(),
+            credential: None,
+            inherit: true,
+            password_since: Some(crate::store::now_secs()),
         }
     }
 

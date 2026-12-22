@@ -78,6 +78,7 @@ fn snapshot(dir: &Path, with_vault: bool) -> (Snapshot, Option<Vault>) {
     let icons = dir.join("icons");
     fs::create_dir_all(&icons).unwrap();
     fs::write(icons.join("0123456789abcdef.png"), b"png").unwrap();
+    fs::write(dir.join(crate::journal::FILE), b"{}\n").unwrap();
     (Snapshot::of(&db, &vault_path, Some(icons)).unwrap(), vault)
 }
 
@@ -89,7 +90,7 @@ fn run_writes_a_verified_folder() {
     let checker = vault.as_ref().unwrap().checker();
     let name = run(dest.path(), &snap, Some(&checker), 5, T0).unwrap();
     let out = dest.path().join(&name);
-    for f in ["data.json", "vault.bin", MARKER, "icons/0123456789abcdef.png"] {
+    for f in ["data.json", "vault.bin", "journal.jsonl", MARKER, "icons/0123456789abcdef.png"] {
         assert!(out.join(f).is_file(), "{f} manquant");
     }
     let db: Database = serde_json::from_slice(&fs::read(out.join("data.json")).unwrap()).unwrap();

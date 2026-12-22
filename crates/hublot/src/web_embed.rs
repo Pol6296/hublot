@@ -85,6 +85,11 @@ impl WebHost {
         self.view.is_some() || self.failed.is_some()
     }
 
+    /// Page réellement ouverte.
+    pub fn open(&self) -> bool {
+        self.view.is_some() && self.failed.is_none()
+    }
+
     pub fn hide(&self) {
         if let Some(v) = &self.view {
             let _ = v.set_visible(false);

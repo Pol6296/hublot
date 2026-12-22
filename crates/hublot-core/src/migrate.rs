@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 /// Version de schéma produite par ce programme.
-pub const LATEST: u32 = 9;
+pub const LATEST: u32 = 10;
 
 /// Version d'un JSON brut (`1` si absente).
 pub fn version_of(v: &Value) -> u32 {
@@ -56,12 +56,31 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
             6 => migrate_6_to_7(value),
             7 => migrate_7_to_8(value),
             8 => migrate_8_to_9(value),
+            9 => migrate_9_to_10(value),
             _ => bail!("aucune migration depuis le schéma {v}"),
         }
         v += 1;
         value["version"] = json!(v);
     }
     Ok(())
+}
+
+/// v10 : comptes partagés, réglages de dossier, commandes SSH ; plus d'avis de nouvelle version.
+fn migrate_9_to_10(value: &mut Value) {
+    let now = crate::store::now_secs();
+    for e in value.get_mut("entries").and_then(Value::as_array_mut).into_iter().flatten().filter_map(Value::as_object_mut) {
+        e.entry("credential").or_insert(Value::Null);
+        e.entry("inherit").or_insert_with(|| json!(true));
+        // Date réelle inconnue : « inchangé depuis au moins » compte à partir d'ici.
+        e.entry("password_since").or_insert_with(|| json!(now));
+    }
+    if let Some(obj) = value.as_object_mut() {
+        obj.entry("credentials").or_insert_with(|| json!([]));
+        if let Some(s) = obj.entry("settings").or_insert_with(|| json!({})).as_object_mut() {
+            s.remove("check_updates");
+            s.entry("ssh_commands").or_insert_with(|| json!([]));
+        }
+    }
 }
 
 /// v9 : avis de nouvelle version.
@@ -277,11 +296,22 @@ mod tests {
     }
 
     #[test]
-    fn v8_gets_update_check() {
-        let mut v = json!({"version": 8, "entries": [], "settings": {}});
-        migrate_value(&mut v).unwrap();
-        assert_eq!(v["settings"]["check_updates"], true);
-        assert_eq!(v["version"], LATEST);
+    fn v9_gets_shared_accounts_and_loses_the_update_check() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("data.json");
+        let v9 = r##"{"version":9,"entries":[{"id":"6f9619ff-8b86-4d01-b42d-00cf4fc964ff","name":"srv","protocol":"Rdp","host":"h","port":3389,"username":"u"}],
+            "folders":{"A":{"icon":null,"color":"#112233"}},"settings":{"check_updates":true,"theme":"Dark"}}"##;
+        fs::write(&path, v9).unwrap();
+        let db = Database::load(&path).unwrap();
+        assert!(db.credentials.is_empty() && db.settings.ssh_commands.is_empty());
+        let e = &db.entries[0];
+        assert!(e.inherit && e.credential.is_none() && e.password_since.is_some());
+        assert_eq!(db.effective(e, true).entry, *e, "rien ne change à l'ouverture");
+        assert_eq!(db.folders["A"].color.as_deref(), Some("#112233"));
+        assert_eq!(fs::read_to_string(backup_path(&path, 9)).unwrap(), v9);
+        let raw: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert!(raw["settings"].get("check_updates").is_none());
+        assert_eq!(raw["version"], LATEST);
     }
 
     #[test]

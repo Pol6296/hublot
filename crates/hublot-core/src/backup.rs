@@ -4,6 +4,7 @@
 //! - `data.json`, reconstruit depuis la base en mémoire (Hublot en est le
 //!   seul écrivain : l'instantané est cohérent même base ouverte) ;
 //! - `vault.bin`, copié tel quel (il reste chiffré) ;
+//! - `journal.jsonl`, le journal des connexions ;
 //! - `icons/`, les images d'icônes importées ;
 //! - `hublot-backup.json`, la marque qui permet de reconnaître les dossiers
 //!   créés par Hublot (seuls ceux-là sont concernés par la rétention).
@@ -117,11 +118,18 @@ pub struct Snapshot {
     pub data: Vec<u8>,
     pub vault: Option<PathBuf>,
     pub icons: Option<PathBuf>,
+    /// Journal des connexions, s'il existe.
+    pub journal: PathBuf,
 }
 
 impl Snapshot {
     pub fn of(db: &Database, vault: &Path, icons: Option<PathBuf>) -> Result<Self> {
-        Ok(Self { data: serde_json::to_string_pretty(db)?.into_bytes(), vault: Some(vault.to_path_buf()), icons })
+        Ok(Self {
+            data: serde_json::to_string_pretty(db)?.into_bytes(),
+            vault: Some(vault.to_path_buf()),
+            icons,
+            journal: crate::journal::path_for(vault),
+        })
     }
 }
 
@@ -187,6 +195,10 @@ fn write_and_check(tmp: &Path, snap: &Snapshot, checker: Option<&VaultChecker>, 
             fs::copy(f.path(), out.join(f.file_name()))?;
             files.push(format!("icons/{}", f.file_name().to_string_lossy()));
         }
+    }
+    if snap.journal.is_file() {
+        fs::copy(&snap.journal, tmp.join(crate::journal::FILE))?;
+        files.push(crate::journal::FILE.into());
     }
     let marker = Marker { created: now, app: env!("CARGO_PKG_VERSION"), files };
     fs::write(tmp.join(MARKER), serde_json::to_vec_pretty(&marker)?)?;
