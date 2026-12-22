@@ -207,6 +207,10 @@ pub struct Entry {
     /// Fichier `.rdp` d'origine, pour une fiche importée d'un `.rdp`.
     #[serde(default)]
     pub rdp_file: Option<crate::rdpfile::RdpFileData>,
+    /// Élément Bitwarden lié (identifiant de l'élément, jamais son contenu) :
+    /// fournit l'utilisateur et le mot de passe à la connexion.
+    #[serde(default)]
+    pub bitwarden_item: Option<String>,
 }
 
 impl Entry {
@@ -236,6 +240,7 @@ impl Entry {
             icon: None,
             open_mode: OpenMode::default(),
             rdp_file: None,
+            bitwarden_item: None,
         }
     }
 

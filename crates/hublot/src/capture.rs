@@ -43,13 +43,7 @@ impl Args {
             match arg.as_str() {
                 "--demo" => a.demo = true,
                 "--bench" => a.bench = true,
-                "--theme" => {
-                    a.theme = match it.next().as_deref() {
-                        Some("light") => Some(ThemeChoice::Light),
-                        Some("dark") => Some(ThemeChoice::Dark),
-                        _ => None,
-                    }
-                }
+                "--theme" => a.theme = it.next().as_deref().and_then(ThemeChoice::from_key),
                 "--screenshot" => a.screenshot = it.next().map(PathBuf::from),
                 "--import" => a.import = it.next().map(PathBuf::from),
                 "--multiping" => a.multiping = true,

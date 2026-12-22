@@ -1,0 +1,301 @@
+//! Onglet web intégré : WebView2 (Chromium Edge, déjà présent sous Windows 11)
+//! par wry, dans une fenêtre enfant placée sous la barre d'adresse de l'onglet.
+//! Le profil (cookies, cache) est dans `webview/` à côté de l'exe.
+//!
+//! Chaîne GNU : le chargeur `WebView2Loader.dll` est intégré à l'exe et importé
+//! en différé (voir `build.rs`) ; il est écrit dans `webview/` puis chargé
+//! juste avant le premier onglet web.
+use std::num::NonZeroIsize;
+use std::sync::mpsc::{channel, Receiver, Sender};
+
+use eframe::egui::{self, RichText};
+use wry::dpi::{PhysicalPosition, PhysicalSize};
+use wry::raw_window_handle::{HandleError, HasWindowHandle, RawWindowHandle, Win32WindowHandle, WindowHandle};
+use wry::{NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder};
+
+use crate::theme::{self, ic};
+
+/// Ce que l'onglet demande à l'application.
+pub enum WebAction {
+    /// Page chargée : remplissage automatique possible si l'origine correspond.
+    Loaded(String),
+    /// Bouton « Remplir » (élément Bitwarden choisi par l'utilisateur).
+    Fill,
+    /// Ouvrir la page courante dans le navigateur de Windows.
+    OpenExternal(String),
+}
+
+enum Event {
+    Loaded(String),
+    Title(String),
+    Open(String),
+}
+
+/// Fenêtre principale vue par wry.
+struct Parent(isize);
+
+impl HasWindowHandle for Parent {
+    fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
+        let hwnd = NonZeroIsize::new(self.0).ok_or(HandleError::Unavailable)?;
+        // SAFETY : la fenêtre principale vit plus longtemps que les onglets.
+        Ok(unsafe { WindowHandle::borrow_raw(RawWindowHandle::Win32(Win32WindowHandle::new(hwnd))) })
+    }
+}
+
+pub struct WebHost {
+    start: String,
+    view: Option<WebView>,
+    tx: Sender<Event>,
+    rx: Receiver<Event>,
+    pub url: String,
+    pub title: String,
+    address: String,
+    failed: Option<String>,
+    pub shown_frame: u64,
+    /// L'élément Bitwarden lié peut remplir cette page (bouton actif).
+    pub can_fill: bool,
+    loaded: bool,
+}
+
+impl WebHost {
+    pub fn new(url: String) -> Self {
+        let (tx, rx) = channel();
+        Self {
+            address: url.clone(),
+            url: url.clone(),
+            start: url,
+            view: None,
+            tx,
+            rx,
+            title: String::new(),
+            failed: None,
+            shown_frame: 0,
+            can_fill: false,
+            loaded: false,
+        }
+    }
+
+    /// Premier chargement pas encore terminé (la capture d'écran l'attend).
+    pub fn loading(&self) -> bool {
+        !self.loaded && self.failed.is_none()
+    }
+
+    pub fn hide(&self) {
+        if let Some(v) = &self.view {
+            let _ = v.set_visible(false);
+        }
+    }
+
+    /// Exécute un script dans la page, seulement si elle est toujours à l'URL vérifiée.
+    pub fn run_script_on(&self, url: &str, js: &str) {
+        if let Some(v) = &self.view {
+            if v.url().is_ok_and(|u| u == url) {
+                let _ = v.evaluate_script(js);
+            }
+        }
+    }
+
+    fn create(&mut self, parent: isize, ctx: &mut WebContext, bounds: Rect, repaint: egui::Context) -> wry::Result<WebView> {
+        let tx = self.tx.clone();
+        let tx2 = self.tx.clone();
+        let tx3 = self.tx.clone();
+        let (r1, r2) = (repaint.clone(), repaint.clone());
+        WebViewBuilder::new_with_web_context(ctx)
+            .with_url(&self.start)
+            .with_bounds(bounds)
+            .with_clipboard(true)
+            .with_on_page_load_handler(move |ev, url| {
+                if matches!(ev, PageLoadEvent::Finished) {
+                    let _ = tx.send(Event::Loaded(url));
+                    r1.request_repaint();
+                }
+            })
+            .with_document_title_changed_handler(move |t| {
+                let _ = tx2.send(Event::Title(t));
+                r2.request_repaint();
+            })
+            // Les liens « nouvelle fenêtre » s'ouvrent dans le même onglet.
+            .with_new_window_req_handler(move |url, _| {
+                let _ = tx3.send(Event::Open(url));
+                repaint.request_repaint();
+                NewWindowResponse::Deny
+            })
+            .build_as_child(&Parent(parent))
+    }
+
+    pub fn ui(&mut self, ui: &mut egui::Ui, parent: Option<isize>, blocked: bool, ctx: &mut Option<WebContext>) -> Vec<WebAction> {
+        let p = theme::palette(ui.ctx());
+        let mut out = Vec::new();
+        while let Ok(ev) = self.rx.try_recv() {
+            match ev {
+                Event::Loaded(u) => {
+                    self.loaded = true;
+                    if std::env::args().any(|a| a == "--connect") {
+                        eprintln!("web : page chargée {u}");
+                    }
+                    self.url = u.clone();
+                    self.address = u.clone();
+                    out.push(WebAction::Loaded(u));
+                }
+                Event::Title(t) => self.title = t,
+                Event::Open(u) => {
+                    if let Some(v) = &self.view {
+                        let _ = v.load_url(&u);
+                    }
+                }
+            }
+        }
+
+        // Barre d'adresse.
+        egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 6)).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.horizontal(|ui| {
+                let nav = |ui: &mut egui::Ui, glyph: &str, tip: &str| theme::ghost_icon(ui, glyph, tip).clicked();
+                if nav(ui, ic::BACK, "Précédent") {
+                    self.eval("history.back()");
+                }
+                if nav(ui, ic::FORWARD, "Suivant") {
+                    self.eval("history.forward()");
+                }
+                if nav(ui, ic::REFRESH, "Recharger") {
+                    self.eval("location.reload()");
+                }
+                let right = 220.0;
+                let r = ui.add(egui::TextEdit::singleline(&mut self.address).desired_width((ui.available_width() - right).max(120.0)));
+                if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    let target = normalize(&self.address);
+                    match (&self.view, target) {
+                        (Some(v), Some(t)) => {
+                            let _ = v.load_url(&t);
+                        }
+                        (_, None) => self.address = self.url.clone(),
+                        _ => {}
+                    }
+                }
+                let fill = ui.add_enabled(self.can_fill, egui::Button::new(RichText::new(format!("{}  Remplir", ic::KEY))));
+                if fill
+                    .on_hover_text("Identifiants de l'élément Bitwarden lié")
+                    .on_disabled_hover_text(
+                        "Lie un élément Bitwarden à la fiche et déverrouille Bitwarden ; l'origine de la page doit correspondre",
+                    )
+                    .clicked()
+                {
+                    out.push(WebAction::Fill);
+                }
+                if theme::ghost_icon(ui, ic::EXTERNAL, "Ouvrir dans le navigateur").clicked() {
+                    out.push(WebAction::OpenExternal(self.url.clone()));
+                }
+            });
+        });
+
+        let (rect, _) = ui.allocate_exact_size(ui.available_size(), egui::Sense::hover());
+        ui.painter().rect_filled(rect, 0.0, p.bg);
+        self.shown_frame = ui.ctx().cumulative_frame_nr();
+        if let Some(msg) = &self.failed {
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, msg, egui::FontId::proportional(15.0), p.muted);
+            return out;
+        }
+        let ppp = ui.ctx().pixels_per_point();
+        let bounds = Rect {
+            position: PhysicalPosition::new((rect.left() * ppp).round() as i32, (rect.top() * ppp).round() as i32).into(),
+            size: PhysicalSize::new((rect.width() * ppp).round().max(1.0) as u32, (rect.height() * ppp).round().max(1.0) as u32).into(),
+        };
+        if self.view.is_none() {
+            if let (Some(parent), Some(ctx)) = (parent, ctx.as_mut()) {
+                let made = ensure_loader().and_then(|()| self.create(parent, ctx, bounds, ui.ctx().clone()).map_err(|e| e.to_string()));
+                match made {
+                    Ok(v) => self.view = Some(v),
+                    Err(e) => {
+                        // WebView2 absent ou en panne (rare sous Windows 11) : page ouverte dans le navigateur de Windows.
+                        self.failed = Some(format!("Navigateur intégré indisponible ({e}) : page ouverte dans le navigateur de Windows"));
+                        out.push(WebAction::OpenExternal(self.start.clone()));
+                    }
+                }
+            }
+        }
+        if let Some(v) = &self.view {
+            let _ = v.set_bounds(bounds);
+            let _ = v.set_visible(!blocked);
+        }
+        out
+    }
+
+    fn eval(&self, js: &str) {
+        if let Some(v) = &self.view {
+            let _ = v.evaluate_script(js);
+        }
+    }
+}
+
+#[cfg(target_env = "gnu")]
+static LOADER: &[u8] = include_bytes!("../../../assets/webview2/WebView2Loader.dll");
+
+/// Rend le chargeur WebView2 disponible avant le premier appel à wry (une fois).
+fn ensure_loader() -> Result<(), String> {
+    #[cfg(target_env = "gnu")]
+    {
+        static DONE: std::sync::OnceLock<Result<(), String>> = std::sync::OnceLock::new();
+        DONE.get_or_init(load_loader).clone()
+    }
+    #[cfg(not(target_env = "gnu"))]
+    Ok(())
+}
+
+/// Écrit la DLL intégrée dans `webview/` (si absente ou différente), vérifie
+/// son contenu octet par octet, puis la charge par son chemin complet : le
+/// chargement différé de wry retrouve ce module déjà en mémoire.
+#[cfg(target_env = "gnu")]
+fn load_loader() -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    let dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("webview")))
+        .ok_or_else(|| "dossier de l'exe introuvable".to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{} : {e}", dir.display()))?;
+    let path = dir.join("WebView2Loader.dll");
+    if !std::fs::read(&path).is_ok_and(|b| b == LOADER) {
+        let tmp = dir.join("WebView2Loader.dll.tmp");
+        std::fs::write(&tmp, LOADER).and_then(|()| std::fs::rename(&tmp, &path)).map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            format!("écriture de {} : {e}", path.display())
+        })?;
+        if !std::fs::read(&path).is_ok_and(|b| b == LOADER) {
+            return Err("WebView2Loader.dll modifiée sur le disque : chargement refusé".into());
+        }
+    }
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    // SAFETY : chemin UTF-16 terminé par zéro ; la DLL vient de l'exe et vient d'être vérifiée.
+    unsafe { windows::Win32::System::LibraryLoader::LoadLibraryW(windows::core::PCWSTR(wide.as_ptr())) }
+        .map(|_| ())
+        .map_err(|e| format!("chargement de WebView2Loader.dll : {e}"))
+}
+
+/// Adresse tapée → URL http(s) ; refuse les autres schémas (`file:`, `javascript:`…).
+pub fn normalize(input: &str) -> Option<String> {
+    let s = input.trim();
+    if s.is_empty() || s.chars().any(char::is_whitespace) {
+        return None;
+    }
+    match s.split_once("://") {
+        Some((scheme, _)) if scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https") => Some(s.to_string()),
+        Some(_) => None,
+        None if s.contains(':') && !s.contains('.') && !s.starts_with('[') && s.split(':').next().is_some_and(|h| h != "localhost") => None,
+        None => Some(format!("https://{s}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn adresses() {
+        assert_eq!(normalize("intra.lan").as_deref(), Some("https://intra.lan"));
+        assert_eq!(normalize("http://10.0.0.1:8080/x").as_deref(), Some("http://10.0.0.1:8080/x"));
+        assert_eq!(normalize("localhost:3000").as_deref(), Some("https://localhost:3000"));
+        assert_eq!(normalize("javascript:alert(1)"), None);
+        assert_eq!(normalize("file:///C:/Windows"), None);
+        assert_eq!(normalize("a b"), None);
+        assert_eq!(normalize(""), None);
+    }
+}

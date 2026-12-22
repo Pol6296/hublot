@@ -3,6 +3,7 @@
 
 pub mod backup;
 pub mod bench;
+pub mod bitwarden;
 pub mod external;
 pub mod fuzzy;
 pub mod icmp;

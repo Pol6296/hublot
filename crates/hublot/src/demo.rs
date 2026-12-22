@@ -10,6 +10,17 @@ fn e(name: &str, folder: &str, p: Protocol, host: &str, user: &str, fav: bool) -
     x
 }
 
+/// Coffre Bitwarden fictif du mode démo (aucun appel à `bw`).
+pub fn bitwarden() -> hublot_core::bitwarden::Bitwarden {
+    let items = hublot_core::bitwarden::parse_items(
+        br#"[{"id":"demo-fw","name":"Pare-feu Armateur","type":1,"login":{"username":"admin","password":"Fictif-2026!","uris":[{"uri":"https://10.20.0.1:4444"}]}},
+             {"id":"demo-nas","name":"NAS Chantier Naval","type":1,"login":{"username":"sauvegarde","password":"Fictif-2026!","uris":[{"uri":"https://nas.chantier.lan:5001"}]}},
+             {"id":"demo-ad","name":"Domaine ARMATEUR","type":1,"login":{"username":"ARMATEUR\\admin","password":"Fictif-2026!","uris":[]}}]"#,
+    )
+    .unwrap_or_default();
+    hublot_core::bitwarden::Bitwarden::demo(items)
+}
+
 pub fn database() -> Database {
     let mut db = Database::default();
     let mut ad = e("SRV-AD01", "Clients/Armateur du Nord", Protocol::Rdp, "srv-ad01.armateur.lan", "admin", true);
@@ -70,6 +81,14 @@ signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server 
         };
         e.icon = icon;
         e.color = color;
+    }
+    // Éléments du coffre Bitwarden fictif liés aux fiches.
+    for e in &mut db.entries {
+        e.bitwarden_item = match e.name.as_str() {
+            "pare-feu" => Some("demo-fw".into()),
+            "NAS-SAUVEGARDE" => Some("demo-nas".into()),
+            _ => None,
+        };
     }
     for (folder, icon, color) in [("Clients/Armateur du Nord", "home", "#3B82C4"), ("Infra/Hyperviseurs", "cpu", "#2E8B78")] {
         db.set_folder_meta(folder, FolderMeta { icon: Some(EntryIcon::Builtin(icon.into())), color: Some(color.into()) });
