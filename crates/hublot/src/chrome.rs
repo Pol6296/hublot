@@ -248,6 +248,7 @@ impl HublotApp {
         let dialog = self.vault_dialog.is_some()
             || self.confirm_delete.is_some()
             || self.folder_rename.is_some()
+            || self.group_editor.is_some()
             || self.folder_look.is_some()
             || self.signature_prompt.is_some()
             || self.bw.prompt.is_some()

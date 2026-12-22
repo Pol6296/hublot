@@ -180,6 +180,18 @@ impl Default for Settings {
     }
 }
 
+/// Connexions ouvertes ensemble, rangées dans un dossier de l'arbre.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LaunchGroup {
+    pub id: Uuid,
+    pub name: String,
+    #[serde(default)]
+    pub folder: String,
+    /// Fiches, dans l'ordre d'ouverture.
+    #[serde(default)]
+    pub entries: Vec<Uuid>,
+}
+
 /// Base de connexions, sérialisée en JSON. Les mots de passe n'y sont jamais
 /// écrits : ils vivent dans le Gestionnaire d'identification Windows.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -192,11 +204,14 @@ pub struct Database {
     /// Icône et couleur des dossiers (chemin normalisé → apparence).
     #[serde(default)]
     pub folders: BTreeMap<String, FolderMeta>,
+    /// Groupes de lancement.
+    #[serde(default)]
+    pub groups: Vec<LaunchGroup>,
 }
 
 impl Default for Database {
     fn default() -> Self {
-        Self { version: DB_VERSION, entries: Vec::new(), settings: Settings::default(), folders: BTreeMap::new() }
+        Self { version: DB_VERSION, entries: Vec::new(), settings: Settings::default(), folders: BTreeMap::new(), groups: Vec::new() }
     }
 }
 
@@ -243,7 +258,25 @@ impl Database {
 
     pub fn remove(&mut self, id: Uuid) -> Option<Entry> {
         let pos = self.entries.iter().position(|e| e.id == id)?;
+        self.groups.iter_mut().for_each(|g| g.entries.retain(|e| *e != id));
         Some(self.entries.remove(pos))
+    }
+
+    pub fn group(&self, id: Uuid) -> Option<&LaunchGroup> {
+        self.groups.iter().find(|g| g.id == id)
+    }
+
+    /// Ajoute ou remplace le groupe portant le même identifiant.
+    pub fn upsert_group(&mut self, group: LaunchGroup) {
+        match self.groups.iter_mut().find(|g| g.id == group.id) {
+            Some(slot) => *slot = group,
+            None => self.groups.push(group),
+        }
+    }
+
+    pub fn remove_group(&mut self, id: Uuid) -> Option<LaunchGroup> {
+        let pos = self.groups.iter().position(|g| g.id == id)?;
+        Some(self.groups.remove(pos))
     }
 
     /// Tous les dossiers utilisés, triés.
@@ -296,7 +329,7 @@ impl Database {
         }
     }
 
-    /// Renomme un dossier et ses sous-dossiers ; renvoie le nombre d'entrées modifiées.
+    /// Renomme un dossier et ses sous-dossiers ; renvoie le nombre de fiches et de groupes déplacés.
     pub fn rename_folder(&mut self, from: &str, to: &str) -> usize {
         let from = normalize_folder(from);
         let to = normalize_folder(to);
@@ -305,15 +338,15 @@ impl Database {
         }
         let prefix = format!("{from}/");
         let mut n = 0;
-        for e in &mut self.entries {
-            let rest = if e.folder == from {
+        for folder in self.entries.iter_mut().map(|e| &mut e.folder).chain(self.groups.iter_mut().map(|g| &mut g.folder)) {
+            let rest = if *folder == from {
                 ""
-            } else if let Some(rest) = e.folder.strip_prefix(&prefix) {
+            } else if let Some(rest) = folder.strip_prefix(&prefix) {
                 rest
             } else {
                 continue;
             };
-            e.folder = normalize_folder(&format!("{to}/{rest}"));
+            *folder = normalize_folder(&format!("{to}/{rest}"));
             n += 1;
         }
         // L'apparence des dossiers suit le renommage (sous-dossiers compris).
@@ -348,9 +381,9 @@ impl Database {
     /// Tous les chemins de dossiers, parents intermédiaires compris, triés sans casse.
     pub fn folder_tree(&self) -> Vec<String> {
         let mut set = BTreeSet::new();
-        for e in &self.entries {
+        for folder in self.entries.iter().map(|e| &e.folder).chain(self.groups.iter().map(|g| &g.folder)) {
             let mut path = String::new();
-            for seg in e.folder.split('/').filter(|s| !s.is_empty()) {
+            for seg in folder.split('/').filter(|s| !s.is_empty()) {
                 if !path.is_empty() {
                     path.push('/');
                 }
@@ -572,5 +605,25 @@ mod tests {
         let raw = r#"{"id":"6f9619ff-8b86-4d01-b42d-00cf4fc964ff","name":"srv","protocol":"Rdp","host":"h","port":3389}"#;
         let e: Entry = serde_json::from_str(raw).unwrap();
         assert_eq!(e.icon, None);
+    }
+
+    #[test]
+    fn groupes_suivent_dossiers_et_suppressions() {
+        let mut db = Database::default();
+        let (a, b) = (Entry::new("A", crate::Protocol::Rdp), Entry::new("B", crate::Protocol::Ssh));
+        let (ia, ib) = (a.id, b.id);
+        db.entries.extend([a, b]);
+        let g = LaunchGroup { id: Uuid::new_v4(), name: "Régie".into(), folder: "Clients/Acme".into(), entries: vec![ia, ib] };
+        let id = g.id;
+        db.upsert_group(g);
+        assert_eq!(db.folder_tree(), ["Clients", "Clients/Acme"], "un dossier sans fiche mais avec un groupe existe");
+        assert_eq!(db.rename_folder("Clients/Acme", "Clients/Beta"), 1);
+        assert_eq!(db.group(id).unwrap().folder, "Clients/Beta");
+        db.remove(ia);
+        assert_eq!(db.group(id).unwrap().entries, [ib]);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("data.json");
+        db.save(&path).unwrap();
+        assert_eq!(Database::load(&path).unwrap(), db);
     }
 }

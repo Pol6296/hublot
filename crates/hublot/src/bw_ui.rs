@@ -184,6 +184,7 @@ impl HublotApp {
         if close {
             self.bw.prompt = None;
             self.bw.pending = None;
+            self.cancel_launch();
         } else if submit && !prompt.password.is_empty() {
             let master = std::mem::take(&mut prompt.password);
             prompt.error = None;

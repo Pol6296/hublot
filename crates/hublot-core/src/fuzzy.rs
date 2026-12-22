@@ -29,6 +29,12 @@ fn fold(c: char) -> char {
     }
 }
 
+/// `text` contient-il `query`, sans tenir compte de la casse ni des accents ?
+pub fn contains(query: &str, text: &str) -> bool {
+    let plain = |s: &str| s.trim().chars().map(fold).collect::<String>();
+    plain(text).contains(&plain(query))
+}
+
 /// Début de mot : après un séparateur, une transition minuscule → Majuscule
 /// ou une frontière chiffre/lettre.
 fn is_word_start(prev: Option<char>, c: char) -> bool {
@@ -131,6 +137,7 @@ mod tests {
 
     #[test]
     fn case_and_accents_ignored() {
+        assert!(contains("regie", "Régie du lundi") && !contains("regie", "SRV-EXCH messagerie x"));
         assert!(score("ecole", "École").is_some());
         assert!(score("ÉCOLE", "ecole").is_some());
         assert!(score("garcon", "Garçon à Noël").is_some());
