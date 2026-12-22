@@ -86,6 +86,10 @@ pub struct HublotApp {
     /// Dernière disposition écrite dans `layout.json`.
     pub layout_saved: String,
     pub layout_check: Instant,
+    /// Coffre Bitwarden (clé de session en mémoire seulement).
+    pub bw: crate::bw_ui::BwState,
+    /// Profil WebView2 partagé par les onglets web (`webview/` à côté de l'exe).
+    pub web_context: Option<wry::WebContext>,
     pub selected: Option<Uuid>,
     pub filter: String,
     pub focus_filter: bool,
@@ -138,6 +142,9 @@ impl HublotApp {
         };
         app.refresh_tools();
         app.demo = args.demo;
+        if app.demo {
+            app.bw.vault = demo::bitwarden();
+        }
         app.capture = args.screenshot.map(capture::Capture::new);
         if let Some(path) = args.import {
             app.open_tab(Tab::Import(Box::new(crate::import_ui::ImportState::start(ctx, path))));
@@ -198,6 +205,7 @@ impl HublotApp {
 
     fn open(ctx: &egui::Context, db: Database, db_path: PathBuf, error: Option<String>, vault_path: PathBuf) -> Self {
         let vault_dialog = Vault::exists(&vault_path).then(|| VaultDialog::new(Mode::Unlock));
+        let (bw_exe, bw_minutes) = (db.settings.bitwarden_exe.clone(), db.settings.bitwarden_lock_minutes);
         let (launch_tx, launch_rx) = channel();
         let mut toasts = Toasts::default();
         if let Some(e) = error {
@@ -224,6 +232,8 @@ impl HublotApp {
             hwnd: None,
             layout_saved: String::new(),
             layout_check: Instant::now(),
+            bw: crate::bw_ui::BwState::new(crate::bw_ui::resolve_exe(&bw_exe), bw_minutes),
+            web_context: None,
             selected: None,
             filter: String::new(),
             focus_filter: false,
@@ -332,6 +342,7 @@ impl HublotApp {
             || self.folder_rename.is_some()
             || self.folder_look.is_some()
             || self.signature_prompt.is_some()
+            || self.bw.prompt.is_some()
             || self.ctx.any_popup_open()
             || self.ctx.dragged_id().is_some()
     }
@@ -351,6 +362,7 @@ impl HublotApp {
                     }
                 }
             }
+            Protocol::Web => SessionKind::Web(Box::new(crate::web_embed::WebHost::new(launch::web_url(&entry)))),
             _ => SessionKind::Rdp(Box::new(crate::rdp_embed::RdpHost::new(entry.clone(), password))),
         };
         self.db.touch(entry.id);
@@ -365,10 +377,10 @@ impl HublotApp {
         let frame = self.ctx.cumulative_frame_nr();
         for t in &self.tabs {
             if let Tab::Session(s) = t {
-                if let crate::session::SessionKind::Rdp(r) = &s.kind {
-                    if r.shown_frame != frame {
-                        r.hide();
-                    }
+                match &s.kind {
+                    crate::session::SessionKind::Rdp(r) if r.shown_frame != frame => r.hide(),
+                    crate::session::SessionKind::Web(w) if w.shown_frame != frame => w.hide(),
+                    _ => {}
                 }
             }
         }
@@ -413,7 +425,7 @@ impl HublotApp {
     }
 
     fn connect_with(&mut self, id: Uuid, force_external: bool) {
-        let Some(entry) = self.db.get(id).cloned() else { return };
+        let Some(mut entry) = self.db.get(id).cloned() else { return };
         if entry.status == EntryStatus::Locked {
             let why = if entry.status_message.trim().is_empty() { String::new() } else { format!(" : {}", entry.status_message.trim()) };
             self.toasts.error(format!("{} est verrouillée{why}", entry.name));
@@ -428,21 +440,51 @@ impl HublotApp {
             self.toasts.info(format!("Démo : connexion à {} simulée", entry.name));
             return;
         }
+        // Élément Bitwarden lié : utilisateur et mot de passe viennent du coffre Bitwarden.
+        let mut bw_password: Option<Zeroizing<String>> = None;
+        if let Some(item_id) = entry.bitwarden_item.clone().filter(|_| entry.protocol != Protocol::Web) {
+            if !self.bw.vault.is_unlocked() {
+                self.ask_bitwarden(crate::bw_ui::BwPending::Connect(id));
+                return;
+            }
+            match self.bw.vault.get(&item_id) {
+                Some(it) => {
+                    if !it.username.is_empty() {
+                        entry.username = it.username.clone();
+                    }
+                    bw_password = Some(Zeroizing::new(it.password.to_string()));
+                }
+                None => {
+                    self.toasts.error(format!("{} : élément Bitwarden lié introuvable", entry.name));
+                    return;
+                }
+            }
+        }
         if entry.protocol != Protocol::Web && !safe_target(&entry) {
             self.toasts.error(format!("{} : hôte ou utilisateur contenant des caractères interdits", entry.name));
             return;
         }
-        let wants_password = entry.credentials == CredentialMode::Stored;
+        let wants_password = entry.credentials == CredentialMode::Stored && bw_password.is_none();
         if wants_password && self.vault.is_none() && Vault::exists(&self.vault_path) {
             self.pending_connect = Some(id);
             self.ask_vault();
             return;
         }
-        let password: Option<Zeroizing<String>> =
-            self.vault.as_ref().filter(|_| wants_password).and_then(|v| v.get(id)).map(|p| Zeroizing::new(p.to_string()));
+        let password: Option<Zeroizing<String>> = bw_password.or_else(|| {
+            self.vault.as_ref().filter(|_| wants_password).and_then(|v| v.get(id)).map(|p| Zeroizing::new(p.to_string()))
+        });
+        // SSH : le mot de passe se tape dans le terminal ; celui de Bitwarden est mis au presse-papiers.
+        if entry.protocol == Protocol::Ssh && entry.bitwarden_item.is_some() {
+            if let Some(pw) = password.as_ref().filter(|p| !p.is_empty()) {
+                self.ctx.copy_text(pw.to_string());
+                self.clipboard_clear = Some(Instant::now() + Duration::from_secs(30));
+                self.toasts.ok("Mot de passe Bitwarden copié, effacé du presse-papiers dans 30 s");
+            }
+        }
         let integrated = !force_external && entry.open_mode == OpenMode::Integrated;
         match entry.protocol {
             Protocol::Ssh if integrated => return self.open_session(entry, None),
+            Protocol::Web if integrated => return self.open_session(entry, None),
             Protocol::Rdp if integrated => match crate::rdp_embed::external_only(&entry) {
                 None => return self.open_session(entry, password),
                 Some(why) => self.toasts.info(format!("{} : {why}", entry.name)),
@@ -718,11 +760,16 @@ impl eframe::App for HublotApp {
         self.side_modals(&ctx);
         self.palette_ui(&ctx);
         self.vault_window(&ctx);
+        self.poll_bitwarden(&ctx);
         self.confirm_delete_modal(&ctx);
         self.toasts.show(&ctx);
         if let Some(c) = self.capture.as_mut() {
             let connecting = self.tabs.iter().any(|t| match t {
-                Tab::Session(s) => matches!(&s.kind, crate::session::SessionKind::Rdp(r) if r.connecting()),
+                Tab::Session(s) => match &s.kind {
+                    crate::session::SessionKind::Rdp(r) => r.connecting(),
+                    crate::session::SessionKind::Web(w) => w.loading(),
+                    _ => false,
+                },
                 _ => false,
             });
             c.tick(&ctx, !self.bench.running() && !connecting);

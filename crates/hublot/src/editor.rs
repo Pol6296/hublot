@@ -25,6 +25,8 @@ pub struct Editor {
     pw_check: Option<(Zeroizing<String>, Option<pwcheck::Analysis>, Vec<String>)>,
     /// L'utilisateur a accepté de perdre la signature du `.rdp` d'origine.
     pub signature_ok: bool,
+    /// Recherche dans le choix de l'élément Bitwarden.
+    bw_query: String,
 }
 
 impl Editor {
@@ -40,6 +42,7 @@ impl Editor {
             focus_done: false,
             pw_check: None,
             signature_ok: false,
+            bw_query: String::new(),
         }
     }
 }
@@ -63,6 +66,7 @@ impl HublotApp {
         let Some(Tab::Editor(ed)) = self.tabs.get_mut(tab_index) else { return };
         let mut done = None;
         let mut import_icon = false;
+        let mut unlock_bw = false;
         // Mot de passe à analyser : celui saisi, sinon celui du coffre (s'il est ouvert).
         let current: Option<Zeroizing<String>> = if ed.password_touched {
             Some(ed.password.clone())
@@ -120,11 +124,11 @@ impl HublotApp {
 
             ui.label("Ouverture");
             ui.horizontal(|ui| {
-                let embeddable = matches!(e.protocol, Protocol::Rdp | Protocol::Ssh);
+                let embeddable = matches!(e.protocol, Protocol::Rdp | Protocol::Ssh | Protocol::Web);
                 ui.add_enabled_ui(embeddable, |ui| {
                     ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, OpenMode::Integrated.label())
                         .on_hover_text("Dans un onglet de Hublot, à côté de tes autres sessions")
-                        .on_disabled_hover_text("Seuls RDP et SSH s'affichent dans Hublot ; ce protocole s'ouvre dans son client");
+                        .on_disabled_hover_text("RDP, SSH et Web s'affichent dans Hublot ; ce protocole s'ouvre dans son client");
                 });
                 ui.selectable_value(&mut e.open_mode, OpenMode::External, OpenMode::External.label())
                     .on_hover_text("Dans le client de Windows : mstsc, terminal, navigateur…");
@@ -230,6 +234,20 @@ impl HublotApp {
                 ui.end_row();
             }
 
+            ui.label("Bitwarden");
+            crate::bw_ui::item_picker(ui, &p, &self.bw.vault, &mut e.bitwarden_item, &mut ed.bw_query, &mut unlock_bw);
+            ui.end_row();
+            if e.bitwarden_item.is_some() {
+                ui.label("");
+                let what = match e.protocol {
+                    Protocol::Web => "remplit la page quand son adresse correspond à une URI de l'élément",
+                    Protocol::Ssh => "fournit l'utilisateur ; le mot de passe est mis au presse-papiers 30 s",
+                    _ => "fournit l'utilisateur et le mot de passe à la connexion (prioritaire sur le coffre)",
+                };
+                ui.label(RichText::new(what).small().color(p.muted));
+                ui.end_row();
+            }
+
             ui.label("Favori");
             ui.checkbox(&mut e.favorite, "Afficher dans les favoris");
             ui.end_row();
@@ -330,6 +348,9 @@ impl HublotApp {
             ui.label(RichText::new("Ctrl+S pour enregistrer").small().color(p.muted));
         });
 
+        if unlock_bw {
+            self.ask_bitwarden(crate::bw_ui::BwPending::Nothing);
+        }
         if import_icon {
             if let Some(icon) = self.import_icon_file() {
                 if let Some(Tab::Editor(ed)) = self.tabs.get_mut(tab_index) {

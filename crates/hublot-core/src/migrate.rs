@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 /// Version de schéma produite par ce programme.
-pub const LATEST: u32 = 4;
+pub const LATEST: u32 = 5;
 
 /// Version d'un JSON brut (`1` si absente).
 pub fn version_of(v: &Value) -> u32 {
@@ -51,12 +51,29 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
             1 => migrate_1_to_2(value),
             2 => migrate_2_to_3(value),
             3 => migrate_3_to_4(value),
+            4 => migrate_4_to_5(value),
             _ => bail!("aucune migration depuis le schéma {v}"),
         }
         v += 1;
         value["version"] = json!(v);
     }
     Ok(())
+}
+
+/// v5 : élément Bitwarden lié par fiche ; CLI et délai de verrouillage.
+fn migrate_4_to_5(value: &mut Value) {
+    if let Some(entries) = value.get_mut("entries").and_then(Value::as_array_mut) {
+        for e in entries.iter_mut().filter_map(Value::as_object_mut) {
+            e.entry("bitwarden_item").or_insert(Value::Null);
+        }
+    }
+    if let Some(obj) = value.as_object_mut() {
+        let settings = obj.entry("settings").or_insert_with(|| json!({}));
+        if let Some(s) = settings.as_object_mut() {
+            s.entry("bitwarden_exe").or_insert_with(|| json!(""));
+            s.entry("bitwarden_lock_minutes").or_insert_with(|| json!(15));
+        }
+    }
 }
 
 /// v4 : destinations des sauvegardes planifiées.
@@ -142,6 +159,17 @@ mod tests {
         let mut v = json!({"version": 3, "entries": [], "settings": {"theme": "Dark"}});
         migrate_value(&mut v).unwrap();
         assert_eq!(v["settings"]["backups"], json!([]));
+        assert_eq!(v["settings"]["theme"], "Dark");
+    }
+
+    #[test]
+    fn v4_gets_bitwarden_defaults() {
+        let mut v = json!({"version": 4, "entries": [{"name": "a"}], "settings": {"theme": "Dark", "backups": []}});
+        migrate_value(&mut v).unwrap();
+        assert_eq!(v["version"], 5);
+        assert_eq!(v["entries"][0]["bitwarden_item"], Value::Null);
+        assert_eq!(v["settings"]["bitwarden_lock_minutes"], 15);
+        assert_eq!(v["settings"]["bitwarden_exe"], "");
         assert_eq!(v["settings"]["theme"], "Dark");
     }
 

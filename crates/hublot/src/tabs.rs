@@ -317,6 +317,8 @@ impl HublotApp {
         });
         ui.add_space(theme::SPACE_L);
         changed |= self.backup_settings_ui(ui, p);
+        ui.add_space(theme::SPACE_L);
+        changed |= self.bitwarden_settings_ui(ui, p);
         let s = &mut self.db.settings;
         ui.add_space(theme::SPACE_L);
         ui.label(RichText::new("Connexions").strong());

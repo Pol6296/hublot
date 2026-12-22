@@ -120,6 +120,10 @@ pub mod ic {
     pub const DUPLICATE: &str = "\u{E8C8}";
     pub const RENAME: &str = "\u{E8AC}";
     pub const KEY: &str = "\u{E8D7}";
+    pub const BACK: &str = "\u{E72B}";
+    pub const FORWARD: &str = "\u{E72A}";
+    pub const REFRESH: &str = "\u{E72C}";
+    pub const EXTERNAL: &str = "\u{E8A7}";
 }
 
 /// Glyphe d'icône (police d'icônes) à la taille donnée.

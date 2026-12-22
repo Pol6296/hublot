@@ -66,6 +66,10 @@ pub struct Settings {
     pub command_templates: BTreeMap<Protocol, String>,
     /// Destinations des sauvegardes planifiées.
     pub backups: Vec<crate::backup::Destination>,
+    /// Chemin de la CLI Bitwarden (`bw.exe`) ; vide = cherchée dans le PATH.
+    pub bitwarden_exe: String,
+    /// Verrouillage automatique de Bitwarden après N minutes sans usage (0 = jamais).
+    pub bitwarden_lock_minutes: u32,
 }
 
 /// Terminal de l'ouverture SSH externe.
@@ -101,6 +105,8 @@ impl Default for Settings {
             ssh_terminal: SshTerminal::default(),
             command_templates: BTreeMap::new(),
             backups: Vec::new(),
+            bitwarden_exe: String::new(),
+            bitwarden_lock_minutes: 15,
         }
     }
 }

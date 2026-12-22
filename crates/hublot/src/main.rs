@@ -3,6 +3,7 @@
 
 mod app;
 mod backup_ui;
+mod bw_ui;
 mod bench_ui;
 mod capture;
 mod chrome;
@@ -25,6 +26,7 @@ mod term_embed;
 mod theme;
 mod toast;
 mod tools_ui;
+mod web_embed;
 mod vault_ui;
 
 fn main() -> eframe::Result<()> {
