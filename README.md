@@ -1,61 +1,117 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="Hublot : toutes tes machines, à un Ctrl+K" width="100%">
+  <img src="docs/assets/banner.png" alt="Hublot : toutes tes machines, à un Ctrl+K" width="100%">
+</p>
+
+<p align="center">
+  <a href="../../releases/latest"><b>Télécharger</b></a> &nbsp;
+  <a href="#ce-que-fait-hublot">Fonctions</a> &nbsp;
+  <a href="#venir-de-remote-desktop-manager">Venir de RDM</a> &nbsp;
+  <a href="#sécurité">Sécurité</a> &nbsp;
+  <a href="#compiler">Compiler</a>
 </p>
 
 <p align="center">
   <a href="../../actions/workflows/ci.yml"><img src="../../actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/plateforme-Windows%2010%20%7C%2011-1A2633?logo=windows" alt="Windows 10 et 11">
-  <img src="https://img.shields.io/badge/Rust-egui-B4492A?logo=rust" alt="Rust et egui">
-  <img src="https://img.shields.io/badge/installation-aucune-2E8B78" alt="Aucune installation">
-  <img src="https://img.shields.io/badge/licence-MIT-5B6B7A" alt="Licence MIT">
 </p>
 
-**Hublot** est un gestionnaire de connexions distantes pour Windows : RDP, SSH,
-VNC, interfaces web et PowerShell à distance, rangés dans un arbre, retrouvés
-au clavier, lancés en un geste. C'est un seul `hublot.exe` **portable** : rien
-à installer, pas de droits administrateur, le carnet et le coffre voyagent à
-côté de l'exe.
+**Hublot** est un gestionnaire de connexions distantes pour Windows 10 et 11.
+Tes serveurs sont rangés dans un arbre, retrouvés au clavier et ouverts dans des
+onglets, avec leurs mots de passe dans un coffre chiffré. C'est un seul
+`hublot.exe` : rien à installer, pas de droits administrateur.
 
 <p align="center">
-  <img src="docs/assets/screenshot-dark.png" alt="Hublot en thème sombre : arbre des connexions, fiche d'un serveur et barre système" width="49%">
-  <img src="docs/assets/screenshot-light.png" alt="Hublot en thème clair" width="49%">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshot-light.png">
+    <img src="docs/assets/screenshot-dark.png" alt="Hublot : arbre des connexions, fiche d'un serveur et barre système" width="100%">
+  </picture>
 </p>
+
+## Démarrer
+
+1. Télécharge `hublot.exe` depuis la page [Releases](../../releases/latest).
+2. Range-le où tu veux : un dossier perso, une clé USB, un partage.
+3. Lance-le. Une page présente Hublot, puis un assistant propose de reprendre tes
+   connexions Remote Desktop Manager.
+
+`data.json` (le carnet) et `vault.bin` (le coffre) sont créés à côté de l'exe :
+copier le dossier suffit à tout emporter. Hublot prévient quand une nouvelle
+version est disponible, à côté de son numéro en bas à gauche ; rien ne
+s'installe tout seul.
 
 ## Ce que fait Hublot
 
-| | |
-|---|---|
-| **Trouver vite** | Palette **Ctrl+K** avec recherche floue (`srvad` trouve `SRV-AD01`), filtre de l'arbre, favoris et récents. |
-| **Démarrer** | Au premier lancement, une page présente Hublot, puis un assistant reprend connexions, dossiers et mots de passe de Remote Desktop Manager. À rouvrir dans le menu, « Migrer depuis RDM ». |
-| **Rejouer un scan** | Le multi-ping et le scanner gardent tes réglages en modèles (« + Nouveau ») : un clic les relance. |
-| **Lancer un groupe** | Clic droit sur un dossier, « Nouveau groupe de lancement… » : coche les connexions, puis un double-clic sur le groupe les ouvre toutes (RDP, web, SSH…). |
-| **Ranger** | Dossiers imbriqués, glisser-déposer d'une fiche vers un dossier, renommage sur place avec **F2**, tags et notes. |
-| **Se connecter** | Un onglet par entrée : un clic montre la fiche, un double-clic la remplace par la session. RDP (contrôle Bureau à distance de Windows, avec les options d'une fiche RDM), SSH, VNC, PowerShell et Web s'ouvrent **dans Hublot**, côte à côte si tu veux. « Ouvrir en externe » reste possible. |
-| **Transférer** | Fichiers SFTP à côté du terminal SSH : parcourir, envoyer, télécharger, renommer, créer, supprimer. |
-| **Gérer les serveurs à distance** | Fiches **iLO** et **iDRAC** : la page s'ouvre dans un onglet et les identifiants du coffre (ou de Bitwarden) se remplissent seuls, uniquement à l'adresse de la fiche. Chaque fiche web choisit son navigateur : Hublot, Chrome, Edge, Firefox ou celui de Windows (là, le mot de passe est copié 30 s, à coller). |
-| **Garder ses secrets** | Coffre `vault.bin` chiffré par mot de passe maître (Argon2id + XChaCha20-Poly1305), verrouillage auto après 15 min, mot de passe copié tenu hors de l'historique Windows (Win+V) et effacé après 30 s ou à la fermeture. |
-| **Reprendre RDM** | Import des exports Remote Desktop Manager (`.rdm`/XML, CSV) avec aperçu et gestion des doublons, puis récupération des mots de passe directement dans RDM, vers le coffre. |
-| **Outiller** | Ping, ports TCP, DNS, Wake-on-LAN, sous-réseau, générateur de mots de passe. Tout est intégré : aucun logiciel tiers à installer. |
-| **Surveiller le poste** | Barre du bas : CPU (et sa température quand le PC la donne sans droits administrateur, sinon celle de la puce graphique), RAM, disque système, débit réseau entrant et sortant. |
-| **Régler chaque fiche comme dans RDM** | Toutes les options RDP en sous-onglets : affichage, ressources locales, programmes (shell alternatif, RemoteApp), expérience, authentification (NLA, Remote Credential Guard, admin restreint), RD Gateway, avancé (agitateur de souris). Statut, expiration, couleur et priorité des fiches. |
-| **Surveiller le réseau** | Multi-ping (intervalle réglable, statistiques, courbes) et scanner de plages : équipements, nom, MAC, fabricant, ports ouverts, version des services, titre des pages web, création de fiche en un clic. |
-| **Mesurer** | Benchmark intégré aux réglages : six épreuves expliquées, score global (1000 = poste de référence), et cinq optimisations au choix. |
-| **Choisir son ambiance** | Onze thèmes : clair, sombre, OLED, couleurs, rétro, contraste élevé, ou calqué sur Windows. |
+### Se connecter
 
-## Installation portable
+RDP, SSH, VNC, PowerShell à distance et pages web s'ouvrent **dans Hublot**, un
+onglet par entrée, côte à côte si tu veux. Un clic montre la fiche, un
+double-clic la remplace par la session. « Ouvrir en externe » reste possible.
 
-1. Télécharge `hublot.exe` depuis la page **Releases** du dépôt.
-2. Range-le où tu veux : un dossier perso, une clé USB, un partage.
-3. Lance-le. C'est tout.
+- **Palette Ctrl+K** : `srvad` trouve `SRV-AD01`.
+- **RDP complet** : affichage, ressources locales, RemoteApp, NLA, passerelle RD
+  Gateway, fichiers `.rdp` signés conservés à l'octet près.
+- **SFTP** à côté du terminal SSH : parcourir, envoyer, télécharger.
+- **iLO et iDRAC** : la page s'ouvre et les identifiants se remplissent, seulement
+  à l'adresse de la fiche.
+- **Navigateur au choix** pour chaque fiche web : Hublot, Chrome, Edge, Firefox ou
+  celui de Windows.
 
-`data.json` (le carnet) et `vault.bin` (le coffre) sont créés **à côté de
-l'exe**. Copier le dossier suffit à tout emporter. L'exe n'utilise que des DLL
-système de Windows.
+<p align="center">
+  <img src="docs/assets/palette.png" alt="La palette Ctrl+K : la recherche « prox » trouve les hyperviseurs Proxmox" width="100%">
+</p>
 
-> Tu viens de Relais (l'ancien nom) ? Place `hublot.exe` dans le même dossier
-> que `relais.exe` : il reprend `data.json` et `vault.bin` tels quels.
+### Lancer un client entier
+
+Un **groupe de lancement** se range dans le dossier du client. Clic droit sur le
+dossier, « Nouveau groupe de lancement… », coche les fiches : un double-clic
+ouvre ensuite les bureaux, les pages web et les terminaux d'un coup.
+
+<p align="center">
+  <img src="docs/assets/groupe.png" alt="Éditeur d'un groupe de lancement : fiches cochées et ordre d'ouverture" width="100%">
+</p>
+
+### Surveiller et explorer le réseau
+
+Tout est intégré, sans logiciel tiers ni droits administrateur.
+
+- **Multi-ping** : temps, TTL, pourcentage d'échec et courbe pour chaque hôte.
+  Export CSV.
+- **Scanner** : équipements d'une plage avec nom, adresse MAC, fabricant, ports
+  ouverts et version des services. Un clic en fait une fiche.
+- **Modèles** : enregistre un réglage, relance-le d'un clic.
+- **Outils rapides** : ping, ports, DNS, Wake-on-LAN, sous-réseau, mot de passe.
+
+<p align="center">
+  <img src="docs/assets/multiping.png" alt="Multi-ping : état, temps de réponse, compteurs et courbes" width="49%">
+  <img src="docs/assets/scanner.png" alt="Scanner réseau : équipements découverts avec leurs ports ouverts" width="49%">
+</p>
+
+<p align="center">
+  <img src="docs/assets/outils.png" alt="Outils réseau : test des ports d'un serveur" width="100%">
+</p>
+
+### Garder ses secrets et ses données
+
+- **Coffre** chiffré par un mot de passe maître, verrouillé seul après 15 minutes.
+- **Bitwarden** : identifiants fournis par la CLI officielle `bw`, gardés en mémoire.
+- **Mot de passe copié** : absent de l'historique Windows (Win+V), effacé après 30 s.
+- **Sauvegardes planifiées** vers un ou plusieurs dossiers, chacun avec sa fréquence
+  et son nombre de copies.
+
+### Régler Hublot à sa main
+
+Onze thèmes, panneaux déplaçables, icônes et couleurs par fiche. Le benchmark
+explique chaque épreuve, et cinq optimisations annoncent ce qu'elles font et ce
+qu'elles coûtent avant que tu les coches.
+
+<p align="center">
+  <img src="docs/assets/themes.png" alt="Réglages, Apparence : les onze thèmes en vignettes" width="49%">
+  <img src="docs/assets/benchmark.png" alt="Réglages, Performances : score du benchmark expliqué" width="49%">
+</p>
 
 ## Raccourcis
+
+<details>
+<summary>Voir les raccourcis clavier et souris</summary>
 
 | Touches | Action |
 |---|---|
@@ -74,55 +130,9 @@ système de Windows.
 | <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>K</kbd> | Palette depuis un terminal ou un bureau VNC (les autres raccourcis vont au serveur) |
 | <kbd>Ctrl</kbd>+clic ou clic molette | Ouvrir la fiche dans un nouvel onglet |
 
-<p align="center">
-  <img src="docs/assets/palette.png" alt="La palette Ctrl+K : la recherche « prox » trouve les hyperviseurs Proxmox" width="80%">
-</p>
+</details>
 
-## Outils réseau
-
-**Multi-ping** : colle une liste d'adresses (ou ajoute un dossier du carnet),
-choisis l'intervalle et le délai d'attente, puis **Démarrer**. Chaque hôte est
-pingé dans son propre fil, sans droits administrateur, avec temps, TTL,
-compteurs, pourcentage d'échec, derniers succès et échec, et une courbe.
-Export CSV.
-
-<p align="center">
-  <img src="docs/assets/multiping.png" alt="Multi-ping : tableau des hôtes avec état, temps de réponse, compteurs et courbes" width="80%">
-</p>
-
-**Scanner réseau** : une plage par ligne (`192.168.1.0/24`, `10.0.0.1-10.0.0.50`,
-`10.0.0.1-50`), une liste de ports (préréglages Courants, Web, Windows). Le
-scanner sonde 64 adresses à la fois et liste chaque équipement trouvé avec son
-nom, son adresse MAC et son fabricant (sous-réseau local), son temps de réponse
-et ses ports ouverts. Un clic crée la fiche (RDP, SSH, Web ou VNC selon les
-ports) ou ajoute l'équipement au multi-ping. Il affiche aussi ce que les
-services annoncent (version SSH, titre des pages web…), teste les 65 535 ports
-d'un équipement et prépare un réveil Wake-on-LAN. Depuis une fiche : **Scanner
-les ports**.
-
-<p align="center">
-  <img src="docs/assets/scanner.png" alt="Scanner réseau : équipements découverts avec nom, MAC, fabricant et ports ouverts" width="80%">
-</p>
-
-## Benchmark
-
-**Réglages › Performances › Lancer le benchmark** : recherche floue, JSON,
-arbre des dossiers, génération de fichiers `.rdp`, coffre chiffré (Argon2id
-réel) et analyse d'un export RDM, sur des données fictives. Chaque épreuve
-donne un score (1000 = poste de référence, plus c'est haut plus c'est rapide),
-le score global est leur moyenne géométrique. Le dernier résultat est gardé.
-Chaque épreuve dit ce qu'elle mesure et où on le ressent.
-
-Dessous, cinq **optimisations** à cocher une par une : priorité de Hublot, pleine
-vitesse en arrière-plan, carte graphique puissante, animations, fréquence des
-mesures. Chacune indique ce qu'elle fait et ce qu'elle coûte. Rien n'est activé
-d'office, rien ne change dans Windows, et un bouton rend les réglages d'origine.
-
-<p align="center">
-  <img src="docs/assets/benchmark.png" alt="Benchmark : score global et score de chaque épreuve" width="80%">
-</p>
-
-## Importer ses connexions Remote Desktop Manager
+## Venir de Remote Desktop Manager
 
 1. Dans RDM : **Fichier › Exporter › Exporter toutes les entrées**, format
    `.rdm` (XML) ou CSV.
@@ -149,8 +159,11 @@ plusieurs entrées du même nom ont des mots de passe différents, la fiche est
 laissée vide et signalée.
 
 <p align="center">
-  <img src="docs/assets/import.png" alt="Aperçu d'import d'un export RDM : synthèse, options de doublons et arborescence" width="80%">
+  <img src="docs/assets/import.png" alt="Aperçu d'import d'un export RDM : synthèse, doublons et arborescence" width="100%">
 </p>
+
+<details>
+<summary>Ce que devient chaque entrée</summary>
 
 ```mermaid
 flowchart LR
@@ -174,6 +187,8 @@ flowchart LR
 | `WebBrowser` | Web |
 | `PowerShellRemoteConsole` | PowerShell |
 | `Group` | Dossier |
+
+</details>
 
 ## Sécurité
 
@@ -257,15 +272,15 @@ Outils de développement :
 
 - `cargo run -p icongen` régénère `assets/hublot.ico` et les PNG à partir des SVG du logo.
 - `hublot.exe --demo --theme dark|light --screenshot fichier.png` produit les
-  captures de ce README (`--palette "texte"` et `--import fichier` pour les
-  autres écrans).
+  captures de ce README (`--palette "texte"`, `--import fichier`, `--tools`,
+  `--dialog groupe`… pour les autres écrans).
 
 ```
 crates/
   hublot-core/   logique sans interface : modèle, carnet, coffre, import, recherche, lanceurs, outils
   hublot/        interface egui/eframe, produit hublot.exe
 assets/          logo (SVG), icône .ico
-docs/            captures, bannière, spécification et plan de la refonte
+docs/            captures, bannière, plans et audit de l'interface
 tools/icongen/   rendu des icônes
 ```
 

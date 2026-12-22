@@ -224,6 +224,7 @@ impl HublotApp {
                             ui.set_clip_rect(left.intersect(ui.clip_rect()));
                             ui.spacing_mut().item_spacing.x = theme::SPACE_M;
                             ui.label(small(format!("v{}", env!("CARGO_PKG_VERSION")))).on_hover_text("Version de Hublot");
+                            self.update_badge(ui, &p);
                             sep(ui, &p);
                             ui.label(small(format!("{} connexions", self.db.entries.len())));
                             sep(ui, &p);

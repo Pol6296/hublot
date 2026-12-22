@@ -143,6 +143,7 @@ pub struct HublotApp {
     pub settings_page: crate::settings_ui::SettingsPage,
     /// Carte graphique choisie au démarrage : elle ne change pas en cours de route.
     pub gpu_at_start: bool,
+    pub updates: crate::update_ui::UpdateState,
     launch_tx: Sender<Launched>,
     launch_rx: Receiver<Launched>,
 }
@@ -206,6 +207,11 @@ impl HublotApp {
             }
             Some("accueil") => app.welcome = Some(Welcome::new(Page::Intro)),
             Some("migration") => app.open_migration(),
+            Some("maj") => {
+                let notes = "Hublot 9.9 : exemple de nouveautés.\n\n• Avis de mise à jour\n• Corrections".into();
+                app.updates.found = Some(hublot_core::update::Release { version: "9.9.0".into(), notes });
+                app.updates.open = true;
+            }
             Some("groupe") => {
                 if let Some(g) = app.db.groups.first().map(|g| g.id) {
                     app.edit_group(g);
@@ -332,6 +338,7 @@ impl HublotApp {
             bench: Default::default(),
             settings_page: Default::default(),
             gpu_at_start,
+            updates: Default::default(),
             launch_tx,
             launch_rx,
         }
@@ -941,6 +948,7 @@ impl HublotApp {
     fn background(&mut self, ctx: &egui::Context) {
         self.poll_launches();
         self.poll_backups(ctx);
+        self.poll_updates(ctx);
         self.poll_clipboard(false);
         self.auto_lock(ctx);
         self.auto_lock_bitwarden(ctx);
@@ -977,6 +985,7 @@ impl HublotApp {
         self.rdm_window(&ctx);
         self.poll_bitwarden(&ctx);
         self.confirm_delete_modal(&ctx);
+        self.update_modal(&ctx);
         self.toasts.show(&ctx);
         if let Some(c) = self.capture.as_mut() {
             // Un onglet masqué n'est plus suivi : seul celui à l'écran compte.

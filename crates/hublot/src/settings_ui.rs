@@ -239,6 +239,9 @@ impl HublotApp {
                 changed = true;
             }
         });
+        let hint = "Vérifié au démarrage puis une fois par jour, sur la page publique des versions. \
+                    Rien de ton carnet n'est envoyé, rien ne s'installe tout seul.";
+        block(ui, p, "Mises à jour", hint, |ui| changed |= self.update_settings_ui(ui));
         block(ui, p, "Fichiers", "À copier ensemble pour emporter Hublot ailleurs.", |ui| {
             egui::Grid::new("files").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
                 for (label, path) in [("Carnet", &self.db_path), ("Coffre", &self.vault_path)] {
