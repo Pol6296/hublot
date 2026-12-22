@@ -25,6 +25,6 @@ pub mod vault;
 pub mod vnc;
 pub mod wincred;
 
-pub use model::{CredentialMode, Entry, EntryIcon, EntryStatus, OpenMode, Protocol, RdpOptions};
+pub use model::{Browser, CredentialMode, Entry, EntryIcon, EntryStatus, OpenMode, Protocol, RdpOptions, WebKind};
 pub use store::{Database, FolderMeta, Settings, SshTerminal, ThemeChoice};
 pub use vault::Vault;

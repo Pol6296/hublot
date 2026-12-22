@@ -22,6 +22,11 @@ pub fn bitwarden() -> hublot_core::bitwarden::Bitwarden {
 }
 
 pub fn database() -> Database {
+    let board = |name: &str, folder: &str, kind, host: &str, user: &str| {
+        let mut x = e(name, folder, Protocol::Web, host, user, false);
+        x.web_kind = kind;
+        x
+    };
     let mut db = Database::default();
     let mut ad = e("SRV-AD01", "Clients/Armateur du Nord", Protocol::Rdp, "srv-ad01.armateur.lan", "admin", true);
     ad.domain = "ARMATEUR".into();
@@ -31,6 +36,8 @@ pub fn database() -> Database {
         ad,
         e("SRV-TS02", "Clients/Armateur du Nord", Protocol::Rdp, "10.20.0.12", "admin", false),
         e("pare-feu", "Clients/Armateur du Nord", Protocol::Web, "https://10.20.0.1:4444", "admin", true),
+        board("iLO SRV-AD01", "Clients/Armateur du Nord", hublot_core::WebKind::Ilo, "10.20.0.110", "Administrator"),
+        board("iDRAC SRV-FICHIERS", "Clients/Chantier Naval", hublot_core::WebKind::Idrac, "10.30.0.110", "root"),
         e("NAS-SAUVEGARDE", "Clients/Chantier Naval", Protocol::Web, "https://nas.chantier.lan:5001", "", false),
         e("SRV-FICHIERS", "Clients/Chantier Naval", Protocol::Rdp, "srv-fic.chantier.lan", "support", false),
         e("proxmox-01", "Infra/Hyperviseurs", Protocol::Ssh, "192.168.10.5", "root", true),

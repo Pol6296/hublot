@@ -1,7 +1,8 @@
 //! Onglet d'édition d'une connexion.
 use eframe::egui::{self, RichText};
 use hublot_core::model::valid_date;
-use hublot_core::{pwcheck, rdpfile, CredentialMode, Entry, EntryStatus, OpenMode, Protocol};
+use hublot_core::model::{type_label, ENTRY_TYPES};
+use hublot_core::{pwcheck, rdpfile, Browser, CredentialMode, Entry, EntryStatus, OpenMode, Protocol, WebKind};
 use zeroize::Zeroizing;
 
 use crate::app::{HublotApp, Tab};
@@ -113,8 +114,12 @@ impl HublotApp {
             ui.label("Type");
             let before = e.protocol;
             ui.horizontal(|ui| {
-                for proto in Protocol::ALL {
-                    ui.selectable_value(&mut e.protocol, proto, proto.label());
+                for (proto, kind) in ENTRY_TYPES {
+                    let on = e.protocol == proto && (proto != Protocol::Web || e.web_kind == kind);
+                    if ui.selectable_label(on, type_label(proto, kind)).clicked() {
+                        e.protocol = proto;
+                        e.web_kind = kind;
+                    }
                 }
             });
             if before != e.protocol && e.port == before.default_port() {
@@ -122,23 +127,35 @@ impl HublotApp {
             }
             ui.end_row();
 
-            ui.label("Ouverture");
-            ui.horizontal(|ui| {
-                let embeddable = matches!(e.protocol, Protocol::Rdp | Protocol::Ssh | Protocol::Web);
-                ui.add_enabled_ui(embeddable, |ui| {
-                    ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, OpenMode::Integrated.label())
-                        .on_hover_text("Dans un onglet de Hublot, à côté de tes autres sessions")
-                        .on_disabled_hover_text("RDP, SSH et Web s'affichent dans Hublot ; ce protocole s'ouvre dans son client");
-                });
-                ui.selectable_value(&mut e.open_mode, OpenMode::External, OpenMode::External.label())
-                    .on_hover_text("Dans le client de Windows : mstsc, terminal, navigateur…");
-                if e.protocol == Protocol::Rdp && e.open_mode == OpenMode::Integrated {
-                    if let Some(why) = crate::rdp_embed::external_only(e) {
-                        ui.label(RichText::new(format!("({why})")).small().color(p.muted));
+            if e.protocol == Protocol::Web {
+                ui.label("Navigateur");
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, "Hublot")
+                        .on_hover_text("Dans un onglet, identifiants remplis automatiquement");
+                    for b in Browser::ALL {
+                        let on = e.open_mode == OpenMode::External && e.browser == b;
+                        if ui.selectable_label(on, b.label()).on_hover_text("Mot de passe copié 30 s, à coller dans la page").clicked() {
+                            e.open_mode = OpenMode::External;
+                            e.browser = b;
+                        }
                     }
-                }
-            });
-            ui.end_row();
+                });
+                ui.end_row();
+            } else {
+                ui.label("Ouverture");
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, OpenMode::Integrated.label())
+                        .on_hover_text("Dans un onglet de Hublot, à côté de tes autres sessions");
+                    ui.selectable_value(&mut e.open_mode, OpenMode::External, OpenMode::External.label())
+                        .on_hover_text("Dans le client de Windows : mstsc, terminal, navigateur…");
+                    if e.protocol == Protocol::Rdp && e.open_mode == OpenMode::Integrated {
+                        if let Some(why) = crate::rdp_embed::external_only(e) {
+                            ui.label(RichText::new(format!("({why})")).small().color(p.muted));
+                        }
+                    }
+                });
+                ui.end_row();
+            }
 
             if e.rdp_file.is_some() && e.protocol == Protocol::Rdp {
                 ui.label("Fichier .rdp");
@@ -162,12 +179,13 @@ impl HublotApp {
 
             ui.label(if e.protocol == Protocol::Web { "URL" } else { "Hôte" });
             ui.horizontal(|ui| {
-                ui.add(
-                    egui::TextEdit::singleline(&mut e.host)
-                        .font(egui::TextStyle::Monospace)
-                        .desired_width(260.0)
-                        .hint_text("srv01.domaine.lan ou 10.0.0.5"),
-                );
+                ui.add(egui::TextEdit::singleline(&mut e.host).font(egui::TextStyle::Monospace).desired_width(260.0).hint_text(
+                    match (e.protocol, e.web_kind) {
+                        (Protocol::Web, WebKind::Site) => "https://intranet.domaine.lan",
+                        (Protocol::Web, _) => "10.0.0.5 ou https://ilo-srv01.domaine.lan",
+                        _ => "srv01.domaine.lan ou 10.0.0.5",
+                    },
+                ));
                 if e.protocol != Protocol::Web {
                     ui.label("Port");
                     ui.add(egui::DragValue::new(&mut e.port).range(1..=65535));
@@ -192,7 +210,12 @@ impl HublotApp {
             ui.end_row();
 
             ui.label("Utilisateur");
-            ui.add(egui::TextEdit::singleline(&mut e.username).desired_width(320.0));
+            let user_hint = match (e.protocol, e.web_kind) {
+                (Protocol::Web, WebKind::Ilo) => "Administrator",
+                (Protocol::Web, WebKind::Idrac) => "root",
+                _ => "",
+            };
+            ui.add(egui::TextEdit::singleline(&mut e.username).hint_text(user_hint).desired_width(320.0));
             ui.end_row();
 
             ui.label("Domaine");
@@ -320,7 +343,7 @@ impl HublotApp {
             Page::Interface => {
                 ui.scope(|ui| {
                     ui.set_max_width(460.0);
-                    let fallback = theme::protocol_icon(e.protocol);
+                    let fallback = theme::entry_glyph(e);
                     if let icon_ui::PickerAction::Import = icon_ui::picker(ui, &p, &self.icon_cache, &mut e.icon, &mut e.color, fallback) {
                         import_icon = true;
                     }

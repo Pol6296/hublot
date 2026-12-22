@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 /// Version de schéma produite par ce programme.
-pub const LATEST: u32 = 6;
+pub const LATEST: u32 = 7;
 
 /// Version d'un JSON brut (`1` si absente).
 pub fn version_of(v: &Value) -> u32 {
@@ -53,12 +53,23 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
             3 => migrate_3_to_4(value),
             4 => migrate_4_to_5(value),
             5 => migrate_5_to_6(value),
+            6 => migrate_6_to_7(value),
             _ => bail!("aucune migration depuis le schéma {v}"),
         }
         v += 1;
         value["version"] = json!(v);
     }
     Ok(())
+}
+
+/// v7 : nature (site, iLO, iDRAC) et navigateur des fiches web.
+fn migrate_6_to_7(value: &mut Value) {
+    for e in value.get_mut("entries").and_then(Value::as_array_mut).into_iter().flatten() {
+        if let Some(e) = e.as_object_mut() {
+            e.entry("web_kind").or_insert_with(|| json!("Site"));
+            e.entry("browser").or_insert_with(|| json!("System"));
+        }
+    }
 }
 
 /// v6 : plus d'outils tiers. PuTTY laisse la place au terminal par défaut, et
@@ -241,6 +252,14 @@ mod tests {
         assert_eq!(s["command_templates"]["Vnc"], "\"C:\\VNC\\v.exe\" {host}::{port}");
         assert_eq!(s["theme"], "Dark");
         let db: crate::Database = serde_json::from_value(v).unwrap();
-        assert_eq!(db.version, 6);
+        assert_eq!(db.version, LATEST);
+    }
+
+    #[test]
+    fn v6_gets_web_defaults() {
+        let mut v = json!({"version": 6, "entries": [{"name": "a"}], "settings": {}});
+        migrate_value(&mut v).unwrap();
+        assert_eq!(v["entries"][0]["web_kind"], "Site");
+        assert_eq!(v["entries"][0]["browser"], "System");
     }
 }

@@ -1,8 +1,8 @@
 //! Barre latérale : filtre, favoris, récents et arbre des dossiers, avec
 //! glisser-déposer d'une fiche vers un dossier et renommage sur place (F2).
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke};
-use hublot_core::model::tree_cmp;
-use hublot_core::{fuzzy, Entry, EntryStatus, FolderMeta, Protocol};
+use hublot_core::model::{tree_cmp, type_label, ENTRY_TYPES};
+use hublot_core::{fuzzy, Entry, EntryStatus, FolderMeta, Protocol, WebKind};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
@@ -23,7 +23,7 @@ enum Act {
     CopyPassword(Uuid),
     Move(Uuid, String),
     Delete(Uuid),
-    NewIn(Protocol, String),
+    NewIn(Protocol, WebKind, String),
     RenameFolder(String),
     FolderLook(String),
 }
@@ -84,7 +84,7 @@ fn entry_row(ui: &mut egui::Ui, p: &Palette, icons: &IconCache, e: &Entry, selec
             painter,
             icons,
             e.icon.as_ref(),
-            theme::protocol_icon(e.protocol),
+            theme::entry_glyph(e),
             egui::pos2(x, rect.center().y),
             14.0,
             HublotApp::entry_tint(p, e),
@@ -109,7 +109,7 @@ fn entry_row(ui: &mut egui::Ui, p: &Palette, icons: &IconCache, e: &Entry, selec
         }
     }
     let status = if e.status == EntryStatus::Normal { String::new() } else { format!("\n{}", e.status.label()) };
-    resp.on_hover_text(format!("{} · {}:{}{status}", e.protocol.label(), e.host, e.port))
+    resp.on_hover_text(format!("{} · {}:{}{status}", e.type_label(), e.host, e.port))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -395,9 +395,9 @@ impl HublotApp {
                     }
                     resp.context_menu(|ui| {
                         ui.menu_button("Nouvelle connexion ici", |ui| {
-                            for proto in Protocol::ALL {
-                                if ui.button(proto.label()).clicked() {
-                                    act = Some(Act::NewIn(proto, f.clone()));
+                            for (proto, kind) in ENTRY_TYPES {
+                                if ui.button(type_label(proto, kind)).clicked() {
+                                    act = Some(Act::NewIn(proto, kind, f.clone()));
                                     ui.close();
                                 }
                             }
@@ -465,7 +465,7 @@ impl HublotApp {
             Some(Act::CopyPassword(id)) => self.copy_password(&ui.ctx().clone(), id),
             Some(Act::Move(id, folder)) => self.move_entry(id, &folder),
             Some(Act::Delete(id)) => self.confirm_delete = Some(id),
-            Some(Act::NewIn(proto, folder)) => self.new_entry(proto, Some(folder)),
+            Some(Act::NewIn(proto, kind, folder)) => self.new_entry(proto, kind, Some(folder)),
             Some(Act::RenameFolder(f)) => self.folder_rename = Some((f.clone(), f)),
             Some(Act::FolderLook(f)) => self.folder_look = Some((f.clone(), self.db.folder_meta(&f))),
         }

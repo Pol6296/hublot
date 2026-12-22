@@ -10,7 +10,7 @@ use crate::theme::{self, ic, Palette};
 pub fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
     match t {
         Tab::Entry(id) => (
-            app.db.get(*id).map(|e| theme::protocol_icon(e.protocol)).unwrap_or(ic::DESKTOP),
+            app.db.get(*id).map(theme::entry_glyph).unwrap_or(ic::DESKTOP),
             app.db.get(*id).map(|e| e.title().to_string()).unwrap_or_else(|| "(supprimée)".into()),
         ),
         Tab::Editor(ed) => (ic::EDIT, if ed.is_new { "Nouvelle connexion".into() } else { format!("Modifier {}", ed.entry.name) }),
@@ -71,7 +71,7 @@ impl HublotApp {
                     let w = 380.0;
                     ui.add_space(((ui.available_width() - w) / 2.0).max(0.0));
                     if theme::primary_button(ui, ic::ADD, "Nouvelle connexion").clicked() {
-                        self.new_entry(hublot_core::Protocol::Rdp, None);
+                        self.new_entry(hublot_core::Protocol::Rdp, hublot_core::WebKind::Site, None);
                     }
                     if theme::icon_button(ui, ic::IMPORT, "Importer des connexions").clicked() {
                         self.start_import();
@@ -139,7 +139,7 @@ impl HublotApp {
                 ui.painter(),
                 &self.icon_cache,
                 e.icon.as_ref(),
-                theme::protocol_icon(e.protocol),
+                theme::entry_glyph(&e),
                 egui::pos2(rect.center().x - 11.0, rect.center().y),
                 22.0,
                 color,
@@ -162,7 +162,7 @@ impl HublotApp {
                     }
                 });
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(e.protocol.label()).color(color).strong());
+                    ui.label(RichText::new(e.type_label()).color(color).strong());
                     let addr = if e.protocol == hublot_core::Protocol::Web { e.host.clone() } else { format!("{}:{}", e.host, e.port) };
                     ui.label(RichText::new(addr).monospace().color(p.muted));
                     if !e.folder.is_empty() {
@@ -223,6 +223,10 @@ impl HublotApp {
                         None => String::new(),
                     };
                     line(ui, "Mot de passe", pw, false);
+                    if e.protocol == hublot_core::Protocol::Web {
+                        let nav = if e.open_mode == hublot_core::OpenMode::Integrated { "Hublot (onglet)" } else { e.browser.label() };
+                        line(ui, "Navigateur", nav.to_string(), false);
+                    }
                     line(ui, "Tags", e.tags.join(", "), false);
                     line(ui, "Dernière connexion", e.last_used.map(fmt_when).unwrap_or_default(), false);
                     if e.status != EntryStatus::Normal {

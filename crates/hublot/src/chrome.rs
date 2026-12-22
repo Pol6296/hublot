@@ -1,6 +1,7 @@
 //! Barre du haut, barre d'état (poste + coffre) et raccourcis clavier.
 use eframe::egui::{self, Align2, CornerRadius, FontId, Key, Modifiers, RichText, Sense, Stroke};
-use hublot_core::Protocol;
+use hublot_core::model::{type_label, ENTRY_TYPES};
+use hublot_core::{Protocol, WebKind};
 
 use crate::app::{HublotApp, Tab};
 use crate::palette::PaletteState;
@@ -129,12 +130,13 @@ impl HublotApp {
                             self.open_tab(Tab::Tools);
                         }
                         ui.menu_button(RichText::new("+  Nouvelle").strong(), |ui| {
-                            for proto in Protocol::ALL {
+                            for (proto, kind) in ENTRY_TYPES {
                                 if ui
                                     .button(format!(
                                         "{}  {}",
-                                        proto.label(),
+                                        type_label(proto, kind),
                                         match proto {
+                                            Protocol::Web if kind != WebKind::Site => "Carte de gestion",
                                             Protocol::Rdp => "Bureau à distance",
                                             Protocol::Ssh => "Terminal sécurisé",
                                             Protocol::Vnc => "Écran partagé",
@@ -145,7 +147,7 @@ impl HublotApp {
                                     .clicked()
                                 {
                                     ui.close();
-                                    self.new_entry(proto, None);
+                                    self.new_entry(proto, kind, None);
                                 }
                             }
                         });
@@ -268,7 +270,7 @@ impl HublotApp {
             return;
         }
         if pressed(Modifiers::CTRL, Key::N) {
-            self.new_entry(Protocol::Rdp, None);
+            self.new_entry(Protocol::Rdp, WebKind::Site, None);
         }
         // Ctrl+W ne ferme pas un éditeur : on ne jette pas une saisie en cours.
         let editing = matches!(self.tabs.get(self.active), Some(Tab::Editor(_)));

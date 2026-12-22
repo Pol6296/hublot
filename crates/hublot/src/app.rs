@@ -549,7 +549,9 @@ impl HublotApp {
             self.toasts.error(format!("{} : hôte ou utilisateur contenant des caractères interdits", entry.name));
             return;
         }
-        let wants_password = entry.credentials == CredentialMode::Stored && bw_password.is_none();
+        // Une page web liée à Bitwarden est remplie par Bitwarden, sans ouvrir le coffre.
+        let web_bitwarden = entry.protocol == Protocol::Web && entry.bitwarden_item.is_some();
+        let wants_password = entry.credentials == CredentialMode::Stored && bw_password.is_none() && !web_bitwarden;
         if wants_password && self.vault.is_none() && Vault::exists(&self.vault_path) {
             self.pending_connect = Some(id);
             self.ask_vault();
@@ -558,6 +560,16 @@ impl HublotApp {
         let password: Option<Zeroizing<String>> = bw_password
             .or_else(|| self.vault.as_ref().filter(|_| wants_password).and_then(|v| v.get(id)).map(|p| Zeroizing::new(p.to_string())));
         let integrated = !force_external && entry.open_mode == OpenMode::Integrated;
+        // Navigateur externe : Hublot ne peut pas y remplir la page, le mot de passe est mis au presse-papiers.
+        if !integrated && entry.protocol == Protocol::Web {
+            let linked =
+                entry.bitwarden_item.as_deref().and_then(|b| self.bw.vault.get(b)).map(|it| Zeroizing::new(it.password.to_string()));
+            if let Some(pw) = password.as_ref().or(linked.as_ref()).filter(|p| !p.is_empty()) {
+                self.ctx.copy_text(pw.to_string());
+                self.clipboard_clear = Some(Instant::now() + Duration::from_secs(30));
+                self.toasts.ok("Mot de passe copié : colle-le dans la page, effacé dans 30 s");
+            }
+        }
         // Client externe SSH ou modèle : le mot de passe Bitwarden est mis au presse-papiers.
         if !integrated && entry.protocol == Protocol::Ssh && entry.bitwarden_item.is_some() {
             if let Some(pw) = password.as_ref().filter(|p| !p.is_empty()) {
@@ -615,8 +627,9 @@ impl HublotApp {
         }
     }
 
-    pub fn new_entry(&mut self, protocol: Protocol, folder: Option<String>) {
+    pub fn new_entry(&mut self, protocol: Protocol, kind: hublot_core::WebKind, folder: Option<String>) {
         let mut e = Entry::new("Nouvelle connexion", protocol);
+        e.web_kind = kind;
         e.folder = folder.unwrap_or_else(|| self.selected.and_then(|id| self.db.get(id)).map(|s| s.folder.clone()).unwrap_or_default());
         self.open_tab(Tab::Editor(Box::new(Editor::new(e, true))));
     }

@@ -1,7 +1,8 @@
 //! Palette de commandes (Ctrl+K) : chercher une connexion ou une action et la
 //! lancer au clavier. Recherche floue, ↑/↓, Entrée, Ctrl+Entrée, Échap.
 use eframe::egui::{self, Align2, CornerRadius, FontId, Key, RichText, Sense};
-use hublot_core::{fuzzy, Protocol};
+use hublot_core::model::{type_label, ENTRY_TYPES};
+use hublot_core::{fuzzy, Protocol, WebKind};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
@@ -15,7 +16,7 @@ pub struct PaletteState {
 
 #[derive(Clone, Copy)]
 enum Cmd {
-    New(Protocol),
+    New(Protocol, WebKind),
     Import,
     Export,
     Tools,
@@ -38,7 +39,7 @@ enum Item {
 impl HublotApp {
     fn commands(&self) -> Vec<(Cmd, String, &'static str)> {
         let mut v: Vec<(Cmd, String, &'static str)> =
-            Protocol::ALL.iter().map(|p| (Cmd::New(*p), format!("Nouvelle connexion {}", p.label()), ic::ADD)).collect();
+            ENTRY_TYPES.iter().map(|&(p, k)| (Cmd::New(p, k), format!("Nouvelle connexion {}", type_label(p, k)), ic::ADD)).collect();
         v.push((Cmd::Import, "Importer des connexions (Remote Desktop Manager, CSV, JSON)".into(), ic::IMPORT));
         v.push((Cmd::Export, "Exporter le carnet (JSON, sans mots de passe)".into(), ic::EXPORT));
         v.push((Cmd::Tools, "Outils réseau : ping, ports, DNS, Wake-on-LAN".into(), ic::NETWORK));
@@ -137,7 +138,7 @@ impl HublotApp {
                             Item::Entry(id) => {
                                 let e = self.db.get(*id).unwrap();
                                 let sub = if e.folder.is_empty() { e.host.clone() } else { format!("{}  ·  {}", e.host, e.folder) };
-                                (theme::protocol_icon(e.protocol), e.name.clone(), sub, HublotApp::entry_tint(&p, e))
+                                (theme::entry_glyph(e), e.name.clone(), sub, HublotApp::entry_tint(&p, e))
                             }
                             Item::Cmd(c) => {
                                 let (_, label, g) = commands
@@ -232,7 +233,7 @@ impl HublotApp {
 
     fn run_cmd(&mut self, ctx: &egui::Context, c: Cmd) {
         match c {
-            Cmd::New(p) => self.new_entry(p, None),
+            Cmd::New(p, k) => self.new_entry(p, k, None),
             Cmd::Import => self.start_import(),
             Cmd::Export => self.export_json(),
             Cmd::Tools => self.open_tab(Tab::Tools),
@@ -256,7 +257,7 @@ impl HublotApp {
 
 fn matches_cmd(a: &Cmd, b: &Cmd) -> bool {
     match (a, b) {
-        (Cmd::New(x), Cmd::New(y)) => x == y,
+        (Cmd::New(x, k), Cmd::New(y, l)) => x == y && k == l,
         _ => true,
     }
 }

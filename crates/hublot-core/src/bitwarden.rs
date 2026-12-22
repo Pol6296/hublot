@@ -278,26 +278,48 @@ pub fn same_origin(item_uri: &str, page: &str) -> bool {
     matches!((origin(item_uri), origin(page)), (Some(a), Some(b)) if a == b)
 }
 
-/// Script de remplissage : champ mot de passe visible et champ texte qui le précède.
+/// Page où le mot de passe du coffre d'une fiche peut aller : même origine que
+/// la fiche, ou passage de `http` à `https` sur le même hôte (ports standard).
+pub fn entry_page(entry_url: &str, page: &str) -> bool {
+    match (origin(entry_url), origin(page)) {
+        (Some(a), Some(b)) => a == b || (a.0 == "http" && a.2 == 80 && b.0 == "https" && b.2 == 443 && a.1 == b.1),
+        _ => false,
+    }
+}
+
+/// Script de remplissage : champ mot de passe visible et champ texte qui le
+/// précède, dans la page ou dans ses cadres de même origine (iLO). Les
+/// formulaires affichés après coup (iDRAC) sont attendus 20 s.
+/// `auto` : ne remplit que des champs vides, et seulement une page de
+/// connexion (un seul mot de passe), jamais un formulaire de changement.
 /// Les valeurs sont encodées en JSON (aucune injection possible dans le script).
-pub fn fill_script(username: &str, password: &str) -> Zeroizing<String> {
+pub fn fill_script(username: &str, password: &str, auto: bool) -> Zeroizing<String> {
     let u = serde_json::to_string(username).unwrap_or_else(|_| "\"\"".into());
     let p = Zeroizing::new(serde_json::to_string(password).unwrap_or_else(|_| "\"\"".into()));
     Zeroizing::new(format!(
         r#"(function(){{
-  var u={u}, p={p};
-  function set(el,v){{ if(!el) return; var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value'); d.set.call(el,v);
+  var u={u}, p={p}, auto={auto}, home=location.origin, tries=0;
+  function set(el,v){{ if(!el||!v||(auto&&el.value)) return; var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value'); d.set.call(el,v);
     el.dispatchEvent(new Event('input',{{bubbles:true}})); el.dispatchEvent(new Event('change',{{bubbles:true}})); }}
-  function vis(el){{ return el.offsetParent!==null && !el.disabled && !el.readOnly; }}
-  var pw=[].slice.call(document.querySelectorAll('input[type=password]')).filter(vis)[0];
-  var all=[].slice.call(document.querySelectorAll('input')).filter(vis);
-  var user=null;
-  for(var i=0;i<all.length;i++){{ var t=(all[i].type||'text').toLowerCase();
-    if(all[i]===pw) break;
-    if(t==='text'||t==='email'||t==='tel'||t==='') user=all[i]; }}
-  if(!user) user=document.querySelector('input[autocomplete=username],input[type=email]');
-  if(u) set(user,u);
-  if(pw) set(pw,p);
+  function vis(el){{ return el.getClientRects().length>0 && !el.disabled && !el.readOnly; }}
+  function docs(w,out){{ try{{ if(w.location.origin!==home) return out; out.push(w.document);
+    for(var i=0;i<w.frames.length;i++) docs(w.frames[i],out); }}catch(e){{}} return out; }}
+  function fill(doc){{
+    var all=[].slice.call(doc.querySelectorAll('input')).filter(vis);
+    var pws=all.filter(function(e){{ return e.type==='password'; }}), pw=pws[0], user=null;
+    if(auto&&pws.length>1) return false;
+    if(pw) for(var i=0;i<all.length&&all[i]!==pw;i++){{ var t=(all[i].type||'text').toLowerCase();
+      if(t==='text'||t==='email'||t==='tel') user=all[i]; }}
+    if(!user) user=all.filter(function(e){{ return e.autocomplete==='username'||e.type==='email'; }})[0];
+    set(user,u);
+    set(pw,p);
+    return !!pw;
+  }}
+  (function step(){{
+    if(location.origin!==home) return;
+    if(docs(window,[]).some(fill)||++tries>=50) {{ p=u=''; return; }}
+    setTimeout(step,400);
+  }})();
 }})();"#,
         p = p.as_str()
     ))
@@ -347,10 +369,19 @@ mod tests {
 
     #[test]
     fn script_sans_injection() {
-        let s = fill_script("a\"b", "x');alert(1);//\u{2028}");
+        let s = fill_script("a\"b", "x');alert(1);//\u{2028}", true);
         assert!(s.contains(r#"var u="a\"b""#));
         // La valeur reste enfermée dans une chaîne JSON entre guillemets doubles.
         assert!(s.contains("p=\"x');alert(1);//"));
+    }
+
+    #[test]
+    fn page_de_la_fiche() {
+        assert!(entry_page("https://10.0.0.9", "https://10.0.0.9/restgui/start.html"));
+        assert!(entry_page("http://ilo.lan", "https://ilo.lan/"));
+        assert!(!entry_page("https://ilo.lan", "http://ilo.lan/"));
+        assert!(!entry_page("http://ilo.lan:8080", "https://ilo.lan/"));
+        assert!(!entry_page("https://ilo.lan", "https://ilo.lan.piege.com/"));
     }
 
     #[test]
