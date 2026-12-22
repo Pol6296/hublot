@@ -109,16 +109,6 @@ impl HublotApp {
     }
 
     pub fn bench_section(&mut self, ui: &mut egui::Ui, p: &Palette) {
-        ui.label(RichText::new("Performances").strong());
-        ui.label(
-            RichText::new(
-                "Six épreuves sur des données fictives, quelques secondes. 1000 = poste de référence ; plus c'est haut, plus c'est rapide.",
-            )
-            .small()
-            .color(p.muted),
-        );
-        ui.add_space(theme::SPACE_M);
-
         let running = self.bench.running();
         ui.horizontal(|ui| {
             if running {

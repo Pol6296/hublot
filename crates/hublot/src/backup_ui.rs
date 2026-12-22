@@ -120,19 +120,10 @@ impl HublotApp {
         let mut changed = false;
         let mut run_now: Option<String> = None;
         let mut remove: Option<usize> = None;
-        ui.label(RichText::new("Sauvegardes").strong());
-        ui.label(
-            RichText::new(
-                "Copie de la base, du coffre (toujours chiffré) et des icônes dans un dossier : autre disque, OneDrive, Google Drive… \
-                 Une sauvegarde manquée (PC éteint) est faite au démarrage suivant.",
-            )
-            .small()
-            .color(p.muted),
-        );
-        ui.add_space(theme::SPACE_M);
         let running: Vec<bool> = self.db.settings.backups.iter().map(|d| self.backups_running(&d.path)).collect();
         for (i, d) in self.db.settings.backups.iter_mut().enumerate() {
             egui::Frame::new()
+                .fill(p.surface)
                 .stroke(egui::Stroke::new(1.0, p.border))
                 .corner_radius(egui::CornerRadius::same(8))
                 .inner_margin(egui::Margin::same(12))
@@ -142,7 +133,7 @@ impl HublotApp {
                 });
             ui.add_space(theme::SPACE_M);
         }
-        if ui.button(RichText::new(format!("{}  Ajouter une destination", ic::ADD))).clicked() {
+        if theme::icon_button(ui, ic::ADD, "Ajouter une destination").clicked() {
             if let Some(dir) = rfd::FileDialog::new().set_title("Dossier de sauvegarde").pick_folder() {
                 self.db.settings.backups.push(Destination { path: dir.display().to_string(), ..Default::default() });
                 changed = true;
@@ -172,7 +163,8 @@ fn destination_ui(
     egui::Grid::new(("backup-dest", i)).num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
         ui.label("Dossier");
         ui.horizontal(|ui| {
-            changed |= ui.add(egui::TextEdit::singleline(&mut d.path).desired_width(420.0)).changed();
+            changed |=
+                ui.add(egui::TextEdit::singleline(&mut d.path).desired_width((ui.available_width() - 110.0).clamp(160.0, 420.0))).changed();
             if ui.button("Parcourir…").clicked() {
                 if let Some(dir) = rfd::FileDialog::new().set_title("Dossier de sauvegarde").pick_folder() {
                     d.path = dir.display().to_string();

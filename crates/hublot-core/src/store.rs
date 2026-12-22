@@ -119,6 +119,26 @@ impl ThemeChoice {
     }
 }
 
+/// Multi-ping enregistré, à relancer quand on veut.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PingTemplate {
+    pub name: String,
+    /// Un hôte par ligne.
+    pub hosts: String,
+    pub interval_s: u32,
+    pub timeout_ms: u32,
+}
+
+/// Scan réseau enregistré, à relancer quand on veut.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScanTemplate {
+    pub name: String,
+    /// Une plage par ligne.
+    pub ranges: String,
+    pub ports: String,
+    pub timeout_ms: u32,
+}
+
 /// Réglages globaux de l'application.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -142,6 +162,8 @@ pub struct Settings {
     /// Empêche la mise en veille du PC tant que Hublot est ouvert.
     #[serde(default)]
     pub keep_awake: bool,
+    pub ping_templates: Vec<PingTemplate>,
+    pub scan_templates: Vec<ScanTemplate>,
 }
 
 /// Terminal de l'ouverture SSH externe.
@@ -176,6 +198,8 @@ impl Default for Settings {
             bitwarden_exe: String::new(),
             bitwarden_lock_minutes: 15,
             keep_awake: false,
+            ping_templates: Vec::new(),
+            scan_templates: Vec::new(),
         }
     }
 }

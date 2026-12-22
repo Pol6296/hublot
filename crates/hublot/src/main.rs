@@ -22,6 +22,7 @@ mod palette;
 mod rdm_ui;
 mod rdp_embed;
 mod session;
+mod settings_ui;
 mod sidebar;
 mod ssh_ui;
 mod sysmon;

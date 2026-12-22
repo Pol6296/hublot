@@ -30,6 +30,8 @@ pub struct Args {
     pub look: bool,
     /// Ouvre les réglages au démarrage.
     pub settings: bool,
+    /// Catégorie des réglages à montrer (`--page Sauvegardes`).
+    pub page: Option<crate::settings_ui::SettingsPage>,
     /// Ouvre la session de cette fiche au démarrage (essais sur une copie de base) ;
     /// la capture attend la fin de la connexion RDP.
     pub connect: Option<String>,
@@ -58,6 +60,7 @@ impl Args {
                 "--edit" => a.edit = it.next(),
                 "--look" => a.look = true,
                 "--settings" => a.settings = true,
+                "--page" => a.page = it.next().as_deref().and_then(crate::settings_ui::SettingsPage::from_label),
                 "--connect" => a.connect = it.next(),
                 "--dialog" => a.dialog = it.next(),
                 "--size" => {

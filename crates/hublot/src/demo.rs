@@ -102,6 +102,22 @@ signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server 
     }
     let folder = "Clients/Armateur du Nord";
     let entries = db.entries.iter().filter(|e| e.folder == folder).map(|e| e.id).collect();
+    let ping = |name: &str, hosts: &str, interval_s| hublot_core::PingTemplate {
+        name: name.into(),
+        hosts: hosts.into(),
+        interval_s,
+        timeout_ms: 1000,
+    };
+    db.settings.ping_templates =
+        vec![ping("Tour du matin", "192.168.10.1\n192.168.10.20", 5), ping("Passerelles clients", "10.0.0.1\n10.1.0.1", 30)];
+    let scan = |name: &str, ranges: &str, ports: &str| hublot_core::ScanTemplate {
+        name: name.into(),
+        ranges: ranges.into(),
+        ports: ports.into(),
+        timeout_ms: 300,
+    };
+    db.settings.scan_templates =
+        vec![scan("Armateur du Nord", "192.168.10.0/24", "22,80,443,3389"), scan("Imprimantes", "192.168.20.0/24", "80,443,9100")];
     db.upsert_group(hublot_core::LaunchGroup { id: uuid::Uuid::new_v4(), name: "Régie du lundi".into(), folder: folder.into(), entries });
     db
 }

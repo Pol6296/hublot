@@ -138,6 +138,7 @@ pub struct HublotApp {
     /// Fiche à amener à l'écran dans l'arbre.
     pub tree_scroll: Option<Uuid>,
     pub bench: crate::bench_ui::BenchState,
+    pub settings_page: crate::settings_ui::SettingsPage,
     launch_tx: Sender<Launched>,
     launch_rx: Receiver<Launched>,
 }
@@ -178,8 +179,12 @@ impl HublotApp {
         if args.bench {
             // Captures du README : réglages ouverts, benchmark court lancé.
             app.open_tab(Tab::Settings);
+            app.settings_page = crate::settings_ui::SettingsPage::Performance;
             app.bench.reveal = true;
             app.bench.start(ctx, hublot_core::bench::Sizes::QUICK);
+        }
+        if let Some(page) = args.page {
+            app.settings_page = page;
         }
         if args.settings {
             app.open_tab(Tab::Settings);
@@ -309,6 +314,7 @@ impl HublotApp {
             tree: Default::default(),
             tree_scroll: None,
             bench: Default::default(),
+            settings_page: Default::default(),
             launch_tx,
             launch_rx,
         }
@@ -1261,6 +1267,63 @@ mod tests {
         app.cancel_launch();
         app.poll_launch_queue();
         assert!(app.vault_dialog.is_none() && app.tabs.is_empty());
+    }
+
+    /// Les modèles s'enregistrent depuis les champs, se relancent d'un clic et survivent au redémarrage.
+    #[test]
+    fn modele_de_scan_enregistre_puis_relance() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.open_scanner();
+        step(&mut app, vec![]);
+        click(&mut app, "+ Enregistrer ces champs comme modèle");
+        for _ in 0..4 {
+            step(&mut app, vec![]);
+        }
+        step(&mut app, vec![egui::Event::Text("Client A".into())]);
+        click(&mut app, "Enregistrer");
+        let saved = app.db.settings.scan_templates.clone();
+        assert_eq!(saved.len(), 1);
+        assert_eq!((saved[0].name.as_str(), saved[0].ranges.as_str()), ("Client A", "192.168.10.0/24"));
+        app.db.settings.scan_templates[0].ranges = "10.9.8.0/30".into();
+        for _ in 0..60 {
+            step(&mut app, vec![]);
+        }
+        click(&mut app, "Client A");
+        let out = step(&mut app, vec![]);
+        text_at(&out, "10.9.8.0/30");
+        assert!(out
+            .shapes
+            .iter()
+            .any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text().starts_with("Démo : résultats fictifs"))));
+    }
+
+    #[test]
+    fn reglages_par_categories() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.open_tab(Tab::Settings);
+        step(&mut app, vec![]);
+        for (page, inside) in [
+            ("Connexions", "Commandes d'ouverture externe"),
+            ("Mots de passe", "Bitwarden"),
+            ("Sauvegardes", "Ajouter une destination"),
+            ("Système", "Veille"),
+            ("Performances", "Lancer le benchmark"),
+            ("Apparence", "Thème"),
+        ] {
+            // « Connexions » est aussi le titre du volet : on vise la dernière, dans la page.
+            let out = step(&mut app, vec![]);
+            let pos = out.shapes.iter().rev().find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text() == page && t.pos.x > 320.0 => Some(t.visual_bounding_rect().center()),
+                _ => None,
+            });
+            let pos = pos.expect(page);
+            step(&mut app, vec![egui::Event::PointerMoved(pos)]);
+            step(&mut app, vec![button(pos, true)]);
+            step(&mut app, vec![button(pos, false)]);
+            text_at(&step(&mut app, vec![]), inside);
+        }
     }
 
     /// Seules les lignes visibles sont dessinées, même avec un gros carnet.

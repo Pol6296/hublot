@@ -195,21 +195,15 @@ impl HublotApp {
     /// Section « Bitwarden » des réglages.
     pub fn bitwarden_settings_ui(&mut self, ui: &mut egui::Ui, p: &Palette) -> bool {
         let mut changed = false;
-        ui.label(RichText::new("Bitwarden").strong());
-        ui.label(
-            RichText::new(
-                "Identifiants fournis par la CLI officielle bw : remplissage des pages web et identifiants des fiches liées. \
-                 Rien n'est écrit sur le disque ; un compte doit être connecté une fois avec « bw login ».",
-            )
-            .small()
-            .color(p.muted),
-        );
-        ui.add_space(theme::SPACE_M);
         let s = &mut self.db.settings;
         ui.horizontal(|ui| {
             ui.label("CLI bw");
             changed |= ui
-                .add(egui::TextEdit::singleline(&mut s.bitwarden_exe).desired_width(360.0).hint_text("bw.exe (cherché dans le PATH)"))
+                .add(
+                    egui::TextEdit::singleline(&mut s.bitwarden_exe)
+                        .desired_width((ui.available_width() - 110.0).clamp(140.0, 360.0))
+                        .hint_text("bw.exe (cherché dans le PATH)"),
+                )
                 .changed();
             if ui.button("Parcourir…").clicked() {
                 if let Some(path) = rfd::FileDialog::new().add_filter("Programme", &["exe"]).pick_file() {
