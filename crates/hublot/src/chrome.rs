@@ -68,6 +68,10 @@ impl HublotApp {
                                 ui.close();
                                 self.start_import();
                             }
+                            if ui.button("Migrer depuis RDM…").clicked() {
+                                ui.close();
+                                self.open_migration();
+                            }
                             if ui.button("Exporter le carnet (JSON)…").clicked() {
                                 ui.close();
                                 self.export_json();

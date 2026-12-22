@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use eframe::egui::{self, CornerRadius, RichText, Stroke};
 use hublot_core::import::{self, DupPolicy, ImportResult, Report};
+use hublot_core::{Database, Vault};
 
 use crate::app::{HublotApp, Tab};
 use crate::theme::{self, ic, Palette};
@@ -15,8 +16,8 @@ type Parsed = Arc<Mutex<Option<Result<ImportResult, String>>>>;
 pub struct ImportState {
     pub path: PathBuf,
     parsed: Parsed,
-    result: Option<ImportResult>,
-    error: Option<String>,
+    pub result: Option<ImportResult>,
+    pub error: Option<String>,
     /// Une case par entrée lue : importer ou non.
     include: Vec<bool>,
     /// Déjà présentes dans le carnet, et taille du carnet lors du calcul.
@@ -24,7 +25,7 @@ pub struct ImportState {
     policy: DupPolicy,
     /// Dossier parent facultatif (ex. « RDM ») pour ranger l'import à part.
     prefix: String,
-    report: Option<Report>,
+    pub report: Option<Report>,
     /// Fiches importées dont le mot de passe est resté chiffré dans le fichier.
     encrypted: usize,
 }
@@ -56,7 +57,7 @@ impl ImportState {
         self.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
     }
 
-    fn poll(&mut self) {
+    pub fn poll(&mut self) {
         if self.result.is_some() || self.error.is_some() {
             return;
         }
@@ -69,6 +70,41 @@ impl ImportState {
             Err(e) => self.error = Some(e),
         }
     }
+
+    /// Importe les entrées cochées ; rend le nombre de fiches ajoutées ou complétées.
+    pub fn apply(&mut self, db: &mut Database, vault: Option<&mut Vault>) -> anyhow::Result<usize> {
+        let Some(res) = self.result.as_ref() else { return Ok(0) };
+        let prefix = import::folder_path(&self.prefix);
+        let items: Vec<_> = res
+            .items
+            .iter()
+            .zip(&self.include)
+            .filter(|(_, keep)| **keep)
+            .map(|(it, _)| {
+                let mut it = it.clone();
+                if !prefix.is_empty() {
+                    it.entry.folder = if it.entry.folder.is_empty() { prefix.clone() } else { format!("{prefix}/{}", it.entry.folder) };
+                }
+                it
+            })
+            .collect();
+        self.encrypted = items.iter().filter(|i| i.encrypted_password).count();
+        let report = import::apply(db, vault, items, self.policy)?;
+        let n = report.added + report.merged;
+        self.report = Some(report);
+        Ok(n)
+    }
+}
+
+pub const EXPORT_HELP: &str =
+    "Dans Remote Desktop Manager : Fichier › Exporter › Exporter toutes les entrées, au format .rdm (XML) ou CSV.";
+
+/// Demande le fichier à importer ; `None` si annulé.
+pub fn pick_file() -> Option<PathBuf> {
+    rfd::FileDialog::new()
+        .set_title("Importer des connexions")
+        .add_filter("Remote Desktop Manager, CSV, export Hublot, fichier .rdp", &["rdm", "xml", "csv", "json", "rdp"])
+        .pick_file()
 }
 
 /// Carte chiffre + libellé. Taille connue d'avance : la rangée passe à la
@@ -92,13 +128,7 @@ impl HublotApp {
             self.toasts.info("Import désactivé en mode démo");
             return;
         }
-        let Some(path) = rfd::FileDialog::new()
-            .set_title("Importer des connexions")
-            .add_filter("Remote Desktop Manager, CSV, export Hublot, fichier .rdp", &["rdm", "xml", "csv", "json", "rdp"])
-            .pick_file()
-        else {
-            return;
-        };
+        let Some(path) = pick_file() else { return };
         let ctx = self.ctx.clone();
         self.open_tab(Tab::Import(Box::new(ImportState::start(&ctx, path))));
     }
@@ -121,12 +151,7 @@ impl HublotApp {
                 ui.label(RichText::new(e).color(p.danger));
             });
             ui.add_space(8.0);
-            ui.label(
-                RichText::new(
-                    "Dans Remote Desktop Manager : Fichier › Exporter › Exporter toutes les entrées, au format .rdm (XML) ou CSV.",
-                )
-                .color(p.muted),
-            );
+            ui.label(RichText::new(EXPORT_HELP).color(p.muted));
             return;
         }
         let Some(res) = &st.result else {
@@ -330,31 +355,10 @@ impl HublotApp {
 
     fn run_import(&mut self, tab_index: usize) {
         let Some(Tab::Import(st)) = self.tabs.get_mut(tab_index) else { return };
-        let Some(res) = st.result.as_ref() else { return };
-        let prefix = import::folder_path(&st.prefix);
-        let items: Vec<_> = res
-            .items
-            .iter()
-            .zip(&st.include)
-            .filter(|(_, keep)| **keep)
-            .map(|(it, _)| {
-                let mut it = it.clone();
-                if !prefix.is_empty() {
-                    it.entry.folder = if it.entry.folder.is_empty() { prefix.clone() } else { format!("{prefix}/{}", it.entry.folder) };
-                }
-                it
-            })
-            .collect();
-        let policy = st.policy;
-        let encrypted = items.iter().filter(|i| i.encrypted_password).count();
-        match import::apply(&mut self.db, self.vault.as_mut(), items, policy) {
-            Ok(report) => {
+        match st.apply(&mut self.db, self.vault.as_mut()) {
+            Ok(n) => {
                 self.save();
-                self.toasts.ok(format!("{} connexion(s) importée(s)", report.added + report.merged));
-                if let Some(Tab::Import(st)) = self.tabs.get_mut(tab_index) {
-                    st.report = Some(report);
-                    st.encrypted = encrypted;
-                }
+                self.toasts.ok(format!("{n} connexion(s) importée(s)"));
             }
             Err(e) => self.toasts.error(format!("Import interrompu : {e:#}")),
         }
