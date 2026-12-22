@@ -30,6 +30,8 @@ pub enum Tab {
     Import(Box<crate::import_ui::ImportState>),
     MultiPing(Box<crate::netui::MultiPingState>),
     Scanner(Box<crate::netui::ScannerState>),
+    Journal(Box<crate::journal_ui::JournalState>),
+    Report(Box<crate::report_ui::ReportState>),
     /// Session affichée dans Hublot (RDP, SSH, VNC, PowerShell, Web).
     Session(Box<crate::session::Session>),
 }
@@ -55,6 +57,7 @@ impl Tab {
             (Tab::Editor(a), Tab::Editor(b)) => a.entry.id == b.entry.id,
             (Tab::Tools, Tab::Tools) | (Tab::Settings, Tab::Settings) => true,
             (Tab::MultiPing(_), Tab::MultiPing(_)) | (Tab::Scanner(_), Tab::Scanner(_)) => true,
+            (Tab::Journal(_), Tab::Journal(_)) | (Tab::Report(_), Tab::Report(_)) => true,
             _ => false,
         }
     }
@@ -143,7 +146,12 @@ pub struct HublotApp {
     pub settings_page: crate::settings_ui::SettingsPage,
     /// Carte graphique choisie au démarrage : elle ne change pas en cours de route.
     pub gpu_at_start: bool,
-    pub updates: crate::update_ui::UpdateState,
+    /// Compte partagé en cours d'édition.
+    pub account_editor: Option<crate::accounts_ui::AccountEditor>,
+    /// Dossier dont on modifie les réglages repris par ses fiches.
+    pub folder_settings: Option<crate::accounts_ui::FolderSettings>,
+    /// Sessions en cours, pour le journal.
+    pub live: crate::journal_ui::Live,
     launch_tx: Sender<Launched>,
     launch_rx: Receiver<Launched>,
 }
@@ -207,11 +215,14 @@ impl HublotApp {
             }
             Some("accueil") => app.welcome = Some(Welcome::new(Page::Intro)),
             Some("migration") => app.open_migration(),
-            Some("maj") => {
-                let notes = "Hublot 9.9 : exemple de nouveautés.\n\n• Avis de mise à jour\n• Corrections".into();
-                app.updates.found = Some(hublot_core::update::Release { version: "9.9.0".into(), notes });
-                app.updates.open = true;
+            Some("compte") => {
+                if let Some(id) = app.db.credentials.first().map(|c| c.id) {
+                    app.edit_account(id);
+                }
             }
+            Some("dossier") => app.open_folder_settings("Clients/Armateur du Nord"),
+            Some("journal") => app.open_journal(),
+            Some("bilan") => app.open_report(),
             Some("groupe") => {
                 if let Some(g) = app.db.groups.first().map(|g| g.id) {
                     app.edit_group(g);
@@ -338,7 +349,9 @@ impl HublotApp {
             bench: Default::default(),
             settings_page: Default::default(),
             gpu_at_start,
-            updates: Default::default(),
+            account_editor: None,
+            folder_settings: None,
+            live: Default::default(),
             launch_tx,
             launch_rx,
         }
@@ -468,6 +481,8 @@ impl HublotApp {
             || self.folder_rename.is_some()
             || self.group_editor.is_some()
             || self.folder_look.is_some()
+            || self.folder_settings.is_some()
+            || self.account_editor.is_some()
             || self.signature_prompt.is_some()
             || self.bw.prompt.is_some()
             || self.rdm.is_some()
@@ -478,6 +493,7 @@ impl HublotApp {
     /// Ouvre une session dans l'onglet de la fiche, ou dans un nouvel onglet.
     fn open_session(&mut self, entry: Entry, password: Option<Zeroizing<String>>) {
         use crate::session::{Session, SessionKind};
+        let record = hublot_core::journal::Record::new(&entry, false);
         let kind = match entry.protocol {
             Protocol::Ssh => {
                 let target = hublot_core::ssh::Target::new(&entry.host, entry.port, &entry.username, password);
@@ -499,7 +515,7 @@ impl HublotApp {
         };
         self.db.touch(entry.id);
         self.save();
-        let tab = Tab::Session(Box::new(Session { entry_id: entry.id, kind }));
+        let tab = Tab::Session(Box::new(Session { entry_id: entry.id, kind, record }));
         match self.entry_tab(entry.id) {
             Some(i) => self.put_tab(i, tab),
             None => self.open_tab(tab),
@@ -524,7 +540,9 @@ impl HublotApp {
     /// Enregistre le `.rdp` de la fiche : fichier d'origine (signé intact) ou
     /// fichier produit par Hublot, au format de mstsc.
     pub fn export_rdp(&mut self, id: Uuid) {
-        let Some(e) = self.db.get(id).cloned() else { return };
+        let Some(e) = self.db.get(id) else { return };
+        // Un fichier importé repart tel quel ; sinon, avec les réglages du dossier.
+        let e = if e.rdp_file.is_some() { e.clone() } else { self.effective(e).entry };
         if self.demo {
             self.toasts.info("Mode démo : export désactivé");
             return;
@@ -560,7 +578,9 @@ impl HublotApp {
     }
 
     fn connect_with(&mut self, id: Uuid, force_external: bool) {
-        let Some(mut entry) = self.db.get(id).cloned() else { return };
+        let Some(eff) = self.db.get(id).map(|e| self.effective(e)) else { return };
+        let secret = eff.secret_id();
+        let mut entry = eff.entry;
         if entry.status == EntryStatus::Locked {
             let why = if entry.status_message.trim().is_empty() { String::new() } else { format!(" : {}", entry.status_message.trim()) };
             self.toasts.error(format!("{} est verrouillée{why}", entry.name));
@@ -615,7 +635,7 @@ impl HublotApp {
             return;
         }
         let password: Option<Zeroizing<String>> = bw_password
-            .or_else(|| self.vault.as_ref().filter(|_| wants_password).and_then(|v| v.get(id)).map(|p| Zeroizing::new(p.to_string())));
+            .or_else(|| self.vault.as_ref().filter(|_| wants_password).and_then(|v| v.get(secret)).map(|p| Zeroizing::new(p.to_string())));
         let integrated = !force_external && entry.open_mode == OpenMode::Integrated;
         // Navigateur externe : Hublot ne peut pas y remplir la page, le mot de passe est mis au presse-papiers.
         if !integrated && entry.protocol == Protocol::Web {
@@ -646,16 +666,28 @@ impl HublotApp {
         }
         let settings = self.db.settings.clone();
         let tx = self.launch_tx.clone();
+        let record = hublot_core::journal::Record::new(&entry, true);
+        let journal = hublot_core::journal::path_for(&self.db_path);
         std::thread::spawn(move || {
             let result = launch::launch(&entry, &settings, password.as_deref().map(|s| s.as_str())).map_err(|e| format!("{e:#}"));
             let (result, child) = match result {
                 Ok(child) => (Ok(()), child),
                 Err(e) => (Err(e), None),
             };
+            let logged = if result.is_ok() { hublot_core::journal::begin(&journal, &record) } else { Ok(()) };
             let _ = tx.send(Launched { name: entry.name.clone(), result });
-            // Agitateur de souris : tourne dans ce thread tant que mstsc vit.
-            if let (Some(child), true) = (child, entry.rdp.jiggler) {
-                crate::jiggler::run(child, entry.rdp.jiggler_interval());
+            if let Err(e) = logged {
+                let _ = tx.send(Launched { name: "Journal des connexions".into(), result: Err(format!("{e:#}")) });
+            }
+            // Seul mstsc est suivi : la fin des autres programmes n'est pas connue.
+            if let Some(mut child) = child {
+                if entry.rdp.jiggler {
+                    // Agitateur de souris : tourne dans ce thread tant que mstsc vit.
+                    crate::jiggler::run(child, entry.rdp.jiggler_interval());
+                } else {
+                    let _ = child.wait();
+                }
+                let _ = hublot_core::journal::end(&journal, record.id);
             }
         });
         self.db.touch(id);
@@ -685,7 +717,8 @@ impl HublotApp {
     }
 
     pub fn copy_password(&mut self, id: Uuid) {
-        match self.vault.as_ref().map(|v| v.get(id)) {
+        let secret = self.db.get(id).map_or(id, |e| self.effective(e).secret_id());
+        match self.vault.as_ref().map(|v| v.get(secret)) {
             Some(Some(p)) => {
                 let p = Zeroizing::new(p.to_string());
                 self.copy_secret(&p);
@@ -867,7 +900,7 @@ impl HublotApp {
                 self.last_activity = Instant::now();
                 let db = &self.db;
                 // Base illisible ou absente : ne surtout pas purger les mots de passe « orphelins ».
-                let purged = if self.read_only || db.entries.is_empty() { 0 } else { vault.retain(|id| db.get(id).is_some()).unwrap_or(0) };
+                let purged = if self.read_only || db.entries.is_empty() { 0 } else { vault.retain(|id| db.owns_secret(id)).unwrap_or(0) };
                 self.vault = Some(vault);
                 match purged {
                     0 => self.toasts.ok("Coffre ouvert"),
@@ -940,6 +973,7 @@ impl eframe::App for HublotApp {
 
     fn on_exit(&mut self) {
         self.poll_clipboard(true);
+        self.close_journal();
         self.write_layout();
     }
 }
@@ -948,7 +982,7 @@ impl HublotApp {
     fn background(&mut self, ctx: &egui::Context) {
         self.poll_launches();
         self.poll_backups(ctx);
-        self.poll_updates(ctx);
+        self.poll_journal(ctx);
         self.poll_clipboard(false);
         self.auto_lock(ctx);
         self.auto_lock_bitwarden(ctx);
@@ -985,7 +1019,6 @@ impl HublotApp {
         self.rdm_window(&ctx);
         self.poll_bitwarden(&ctx);
         self.confirm_delete_modal(&ctx);
-        self.update_modal(&ctx);
         self.toasts.show(&ctx);
         if let Some(c) = self.capture.as_mut() {
             // Un onglet masqué n'est plus suivi : seul celui à l'écran compte.
@@ -1126,6 +1159,12 @@ mod tests {
 
     fn button(pos: egui::Pos2, pressed: bool) -> egui::Event {
         egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }
+    }
+
+    fn click_at(app: &mut HublotApp, pos: egui::Pos2) {
+        step(app, vec![egui::Event::PointerMoved(pos)]);
+        step(app, vec![button(pos, true)]);
+        step(app, vec![button(pos, false)]);
     }
 
     #[test]
@@ -1465,6 +1504,131 @@ mod tests {
                 println!("{n} fiches, filtre « {filter} » : {:.2} ms par image", t.elapsed().as_secs_f64() * 50.0);
             }
         }
+    }
+
+    fn vault(dir: &std::path::Path) -> Vault {
+        let params = hublot_core::vault::KdfParams { m_cost: 64, t_cost: 1, p_cost: 1 };
+        Vault::create_with(&dir.join("vault.bin"), "maître-fictif", params).unwrap()
+    }
+
+    /// Le compte du dossier sert à la fiche ; supprimé, il ne laisse rien derrière lui.
+    #[test]
+    fn compte_partage_du_dossier() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        app.vault = Some(vault(dir.path()));
+        let account = hublot_core::Credential { name: "Admin".into(), username: "adm".into(), ..hublot_core::Credential::new() };
+        let id = account.id;
+        app.vault.as_mut().unwrap().set(id, "secret-fictif").unwrap();
+        app.db.upsert_credential(account);
+        app.db.entries[0].folder = "Clients/Acme".into();
+        let defaults = hublot_core::FolderDefaults { credential: Some(id), ..Default::default() };
+        app.db.set_folder_meta("Clients", hublot_core::FolderMeta { defaults, ..Default::default() });
+        let entry = app.db.entries[0].id;
+        app.connect(entry);
+        let Tab::Session(s) = &app.tabs[0] else { panic!("pas de session") };
+        assert_eq!(s.record.account, "adm");
+        assert!(!s.connected(), "rien au journal tant que la connexion n'est pas faite");
+        app.poll_journal(&app.ctx.clone());
+        assert!(!dir.path().join("journal.jsonl").exists());
+        app.close_tab(0);
+        app.show_entry(entry);
+        let out = step(&mut app, vec![]);
+        text_at(&out, "Admin, défini par le dossier Clients");
+        // Purge à l'ouverture du coffre : le compte n'est pas un orphelin.
+        let db = &app.db;
+        assert_eq!(app.vault.as_mut().unwrap().retain(|x| db.owns_secret(x)).unwrap(), 0);
+        app.open_folder_settings("Clients");
+        step(&mut app, vec![]);
+        text_at(&step(&mut app, vec![]), "RD Gateway");
+        app.folder_settings = None;
+        app.edit_account(id);
+        step(&mut app, vec![]);
+        let out = step(&mut app, vec![]);
+        click_at(&mut app, text_at(&out, "Supprimer…"));
+        // La fenêtre grandit puis se recentre.
+        step(&mut app, vec![]);
+        let out = step(&mut app, vec![]);
+        assert!(app.db.credential(id).is_some(), "confirmation demandée");
+        click_at(&mut app, text_at(&out, "Supprimer"));
+        assert!(app.db.credential(id).is_none() && app.vault.as_ref().unwrap().get(id).is_none());
+    }
+
+    #[test]
+    fn fiche_transformee_en_compte_partage() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        app.vault = Some(vault(dir.path()));
+        let id = app.db.entries[0].id;
+        app.db.entries[0].username = "adm".into();
+        app.db.entries[0].folder = "Clients/Acme".into();
+        app.vault.as_mut().unwrap().set(id, "secret-fictif").unwrap();
+        app.edit(id);
+        app.new_account_from(0);
+        let out = step(&mut app, vec![]);
+        text_at(&out, "Admin Acme");
+        // Le dernier « Enregistrer » est celui de la fenêtre, dessinée par-dessus l'éditeur.
+        let pos = out.shapes.iter().rev().find_map(|s| match &s.shape {
+            egui::Shape::Text(t) if t.galley.text().ends_with("Enregistrer") => Some(t.visual_bounding_rect().center()),
+            _ => None,
+        });
+        click_at(&mut app, pos.unwrap());
+        assert!(app.account_editor.is_none());
+        let account = app.db.credentials[0].id;
+        assert_eq!(app.vault.as_ref().unwrap().get(account), Some("secret-fictif"));
+        app.save_editor(0);
+        assert_eq!(app.db.get(id).unwrap().credential, Some(account));
+        let saved = std::fs::read_to_string(dir.path().join("data.json")).unwrap();
+        assert!(saved.contains("Admin Acme") && !saved.contains("secret-fictif"));
+    }
+
+    #[test]
+    fn journal_et_bilan() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        let path = dir.path().join("journal.jsonl");
+        let mut r = hublot_core::journal::Record::new(&app.db.entries[0], false);
+        r.start -= 3_700;
+        hublot_core::journal::begin(&path, &r).unwrap();
+        hublot_core::journal::end(&path, r.id).unwrap();
+        app.open_journal();
+        text_at(&step(&mut app, vec![]), "1:01:40");
+        app.open_report();
+        text_at(&step(&mut app, vec![]), "Le coffre est verrouillé.");
+        let mut v = vault(dir.path());
+        v.set(app.db.entries[1].id, "azerty").unwrap();
+        app.vault = Some(v);
+        for _ in 0..200 {
+            step(&mut app, vec![]);
+            std::thread::sleep(Duration::from_millis(10));
+            if matches!(&app.tabs[1], Tab::Report(r) if r.ready()) {
+                break;
+            }
+        }
+        let out = step(&mut app, vec![]);
+        text_at(&out, "Faibles (1)");
+        text_at(&out, "Portail");
+        app.lock();
+        text_at(&step(&mut app, vec![]), "Le coffre est verrouillé.");
+    }
+
+    #[test]
+    fn commandes_enregistrees_au_dessus_du_terminal() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        let mut e = Entry::new("linux", Protocol::Ssh);
+        e.host = "127.0.0.1".into();
+        e.port = 1;
+        let id = e.id;
+        app.db.upsert(e);
+        app.db.settings.ssh_commands = vec![hublot_core::SavedCommand { name: "Espace disque".into(), command: "df -h".into() }];
+        app.connect(id);
+        step(&mut app, vec![]);
+        text_at(&step(&mut app, vec![]), "Espace disque");
     }
 
     #[test]

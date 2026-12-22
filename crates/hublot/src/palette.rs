@@ -30,6 +30,9 @@ enum Cmd {
     CollapseAll,
     Vault,
     RdmPasswords,
+    Journal,
+    Report,
+    Account,
 }
 
 #[derive(Clone, Copy)]
@@ -66,6 +69,9 @@ impl HublotApp {
         };
         v.push((Cmd::Vault, vault.into(), ic::LOCK));
         v.push((Cmd::RdmPasswords, "Récupérer les mots de passe depuis Remote Desktop Manager".into(), ic::KEY));
+        v.push((Cmd::Journal, "Journal des connexions : qui, quand, combien de temps".into(), ic::RECENT));
+        v.push((Cmd::Report, "Bilan des mots de passe : faibles, réutilisés, anciens".into(), ic::KEY));
+        v.push((Cmd::Account, "Nouveau compte partagé".into(), ic::ADD));
         v
     }
 
@@ -270,6 +276,9 @@ impl HublotApp {
                 }
             }
             Cmd::RdmPasswords => self.ask_rdm(),
+            Cmd::Journal => self.open_journal(),
+            Cmd::Report => self.open_report(),
+            Cmd::Account => self.new_account(),
         }
     }
 }

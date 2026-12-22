@@ -1,6 +1,7 @@
 // Pas de console derrière la fenêtre en release.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod accounts_ui;
 mod app;
 mod backup_ui;
 mod bench_ui;
@@ -16,12 +17,14 @@ mod groups;
 mod icon_ui;
 mod import_ui;
 mod jiggler;
+mod journal_ui;
 mod layout;
 mod netui;
 mod palette;
 mod perf_ui;
 mod rdm_ui;
 mod rdp_embed;
+mod report_ui;
 mod session;
 mod settings_ui;
 mod sidebar;
@@ -32,7 +35,6 @@ mod term_embed;
 mod theme;
 mod toast;
 mod tools_ui;
-mod update_ui;
 mod vault_ui;
 mod vnc_ui;
 mod web_embed;

@@ -2,6 +2,7 @@
 //! volet de fichiers SFTP sur la même connexion.
 use eframe::egui::{self, CornerRadius, RichText, Stroke};
 use hublot_core::ssh::{self, FileCmd, Question, RemoteFile, Status, Target};
+use hublot_core::SavedCommand;
 use zeroize::Zeroizing;
 
 use crate::term_embed::Terminal;
@@ -89,13 +90,20 @@ impl SshHost {
         self.files_open = true;
     }
 
+    /// Connectée, terminal ouvert.
+    pub fn ready(&self) -> bool {
+        self.client().status() == Status::Ready
+    }
+
     fn reconnect(&mut self, ctx: &egui::Context) {
         let open = self.files_open;
         *self = Self::new(ctx, self.target.clone());
         self.files_open = open;
     }
 
-    pub fn ui(&mut self, ui: &mut egui::Ui) {
+    /// `commands` : commandes enregistrées, un clic les exécute. Renvoie `true` pour ouvrir leur réglage.
+    pub fn ui(&mut self, ui: &mut egui::Ui, commands: &[SavedCommand]) -> bool {
+        let mut manage = false;
         let p = theme::palette(ui.ctx());
         let status = self.client().status();
         let mut reconnect = false;
@@ -112,6 +120,20 @@ impl SshHost {
                         reconnect = ui.button("Reconnecter").clicked();
                         ui.label(RichText::new("Session terminée").color(p.muted));
                     }
+                    manage = theme::ghost_icon(ui, ic::ADD, "Ajouter ou modifier les commandes enregistrées").clicked();
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.add_space(theme::SPACE_M);
+                        egui::ScrollArea::horizontal().id_salt("ssh-commands").show(ui, |ui| {
+                            for (i, c) in commands.iter().enumerate().filter(|(_, c)| !c.keys().is_empty()) {
+                                let label = if c.name.trim().is_empty() { &c.command } else { &c.name };
+                                let label: String = label.trim().chars().take(24).collect();
+                                let b = ui.push_id(i, |ui| ui.add_enabled(status == Status::Ready, egui::Button::new(label))).inner;
+                                if b.on_hover_text(&c.command).clicked() {
+                                    self.client().write(c.keys());
+                                }
+                            }
+                        });
+                    });
                 });
             });
         });
@@ -156,6 +178,7 @@ impl SshHost {
             let ctx = ui.ctx().clone();
             self.reconnect(&ctx);
         }
+        manage
     }
 
     fn question_ui(&mut self, ui: &mut egui::Ui, rect: egui::Rect, p: &Palette, q: Question) {

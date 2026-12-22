@@ -98,7 +98,12 @@ pub struct Recovered {
 pub fn wanted(db: &Database, vault: &Vault) -> Vec<Uuid> {
     db.entries
         .iter()
-        .filter(|e| e.credentials == crate::CredentialMode::Stored && e.bitwarden_item.is_none() && vault.get(e.id).is_none())
+        .filter(|e| {
+            e.credentials == crate::CredentialMode::Stored
+                && e.bitwarden_item.is_none()
+                && vault.get(e.id).is_none()
+                && db.effective(e, false).account.is_none()
+        })
         .map(|e| e.id)
         .collect()
 }

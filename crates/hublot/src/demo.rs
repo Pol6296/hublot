@@ -28,13 +28,21 @@ pub fn database() -> Database {
         x
     };
     let mut db = Database::default();
+    let mut account = hublot_core::Credential::new();
+    (account.name, account.username, account.domain) = ("Admin Armateur".into(), "admin".into(), "ARMATEUR".into());
+    let command = |name: &str, command: &str| hublot_core::SavedCommand { name: name.into(), command: command.into() };
+    db.settings.ssh_commands = vec![
+        command("Espace disque", "df -h"),
+        command("Journal système", "journalctl -n 50 --no-pager"),
+        command("Mises à jour", "apt list --upgradable"),
+    ];
     let mut ad = e("SRV-AD01", "Clients/Armateur du Nord", Protocol::Rdp, "srv-ad01.armateur.lan", "admin", true);
     ad.domain = "ARMATEUR".into();
     ad.tags = vec!["prod".into(), "AD".into()];
     ad.notes = "Contrôleur de domaine principal. Sauvegarde Veeam à 22 h.".into();
     for x in [
         ad,
-        e("SRV-TS02", "Clients/Armateur du Nord", Protocol::Rdp, "10.20.0.12", "admin", false),
+        e("SRV-TS02", "Clients/Armateur du Nord", Protocol::Rdp, "10.20.0.12", "", false),
         e("pare-feu", "Clients/Armateur du Nord", Protocol::Web, "https://10.20.0.1:4444", "admin", true),
         board("iLO SRV-AD01", "Clients/Armateur du Nord", hublot_core::WebKind::Ilo, "10.20.0.110", "Administrator"),
         board("iDRAC SRV-FICHIERS", "Clients/Chantier Naval", hublot_core::WebKind::Idrac, "10.30.0.110", "root"),
@@ -98,9 +106,19 @@ signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server 
         };
     }
     for (folder, icon, color) in [("Clients/Armateur du Nord", "home", "#3B82C4"), ("Infra/Hyperviseurs", "cpu", "#2E8B78")] {
-        db.set_folder_meta(folder, FolderMeta { icon: Some(EntryIcon::Builtin(icon.into())), color: Some(color.into()) });
+        db.set_folder_meta(
+            folder,
+            FolderMeta { icon: Some(EntryIcon::Builtin(icon.into())), color: Some(color.into()), ..Default::default() },
+        );
     }
     let folder = "Clients/Armateur du Nord";
+    let mut meta = db.folder_meta(folder);
+    let mut rdp = hublot_core::shared::base_rdp();
+    rdp.gateway_usage = hublot_core::rdp_options::GatewayUsage::Use;
+    rdp.gateway_host = "passerelle.armateur.lan".into();
+    meta.defaults = hublot_core::FolderDefaults { credential: Some(account.id), domain: "ARMATEUR".into(), rdp: Some(rdp) };
+    db.set_folder_meta(folder, meta);
+    db.upsert_credential(account);
     let entries = db.entries.iter().filter(|e| e.folder == folder).map(|e| e.id).collect();
     let ping = |name: &str, hosts: &str, interval_s| hublot_core::PingTemplate {
         name: name.into(),

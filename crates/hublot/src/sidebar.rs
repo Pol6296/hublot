@@ -30,6 +30,7 @@ enum Act {
     NewIn(Protocol, WebKind, String),
     RenameFolder(String),
     FolderLook(String),
+    FolderSettings(String),
     NewGroup(String, Vec<Uuid>),
     AddToGroup(Uuid, Uuid),
     EditGroup(Uuid),
@@ -587,6 +588,11 @@ impl HublotApp {
                             act = Some(Act::NewGroup(f.clone(), Vec::new()));
                             ui.close();
                         }
+                        if ui.button("Réglages du dossier…").on_hover_text("Compte, domaine et options RDP repris par ses fiches").clicked()
+                        {
+                            act = Some(Act::FolderSettings(f.clone()));
+                            ui.close();
+                        }
                         if ui.button("Renommer le dossier…").clicked() {
                             act = Some(Act::RenameFolder(f.clone()));
                             ui.close();
@@ -648,6 +654,7 @@ impl HublotApp {
             Some(Act::EditGroup(id)) => self.edit_group(id),
             Some(Act::LaunchGroup(id)) => self.launch_group(id),
             Some(Act::DeleteGroup(id)) => self.delete_group(id),
+            Some(Act::FolderSettings(f)) => self.open_folder_settings(&f),
             Some(Act::FolderLook(f)) => self.folder_look = Some((f.clone(), self.db.folder_meta(&f))),
         }
     }
@@ -669,6 +676,8 @@ impl HublotApp {
     pub fn side_modals(&mut self, ctx: &egui::Context) {
         self.folder_rename_modal(ctx);
         self.folder_look_modal(ctx);
+        self.folder_settings_modal(ctx);
+        self.account_modal(ctx);
         self.group_modal(ctx);
         self.signature_modal(ctx);
     }

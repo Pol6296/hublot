@@ -52,6 +52,13 @@ impl Editor {
 }
 
 impl Editor {
+    /// Le compte partagé `id` n'existe plus.
+    pub fn forget_account(&mut self, id: uuid::Uuid) {
+        for e in [&mut self.entry, &mut self.base] {
+            e.credential = e.credential.filter(|c| *c != id);
+        }
+    }
+
     /// Ouvre directement le sous-onglet Interface (captures de la démo).
     pub fn show_interface_page(&mut self) {
         self.page = Page::Interface;
@@ -71,6 +78,11 @@ impl HublotApp {
         let mut done = None;
         let mut import_icon = false;
         let mut unlock_bw = false;
+        let mut new_account = false;
+        // Ce que la fiche reçoit de son compte partagé et de ses dossiers.
+        let own = ed.password_touched || self.vault.as_ref().is_some_and(|v| v.get(ed.entry.id).is_some());
+        let given = self.db.effective(&ed.entry, own);
+        let linked = ed.entry.credentials == CredentialMode::Stored && ed.entry.credential.is_some_and(|c| self.db.credential(c).is_some());
         // Mot de passe à analyser : celui saisi, sinon celui du coffre (s'il est ouvert).
         let current: Option<Zeroizing<String>> = if ed.password_touched {
             Some(ed.password.clone())
@@ -213,40 +225,74 @@ impl HublotApp {
             ui.end_row();
 
             ui.label("Utilisateur");
+            let from_folder = given.account_folder.as_ref().map(|f| format!("{} (dossier {f})", given.entry.full_username()));
             let user_hint = match (e.protocol, e.web_kind) {
+                _ if from_folder.is_some() => from_folder.as_deref().unwrap_or_default(),
                 (Protocol::Web, WebKind::Ilo) => "Administrator",
                 (Protocol::Web, WebKind::Idrac) => "root",
                 _ => "",
             };
-            ui.add(egui::TextEdit::singleline(&mut e.username).hint_text(user_hint).desired_width(320.0));
+            if linked {
+                ui.label(RichText::new(given.entry.full_username()).monospace());
+            } else {
+                ui.add(egui::TextEdit::singleline(&mut e.username).hint_text(user_hint).desired_width(320.0));
+            }
             ui.end_row();
 
-            ui.label("Domaine");
-            ui.add(egui::TextEdit::singleline(&mut e.domain).desired_width(320.0));
-            ui.end_row();
+            if !linked {
+                ui.label("Domaine");
+                ui.add(egui::TextEdit::singleline(&mut e.domain).hint_text(&given.entry.domain).desired_width(320.0));
+                ui.end_row();
+            }
 
             ui.label("Identifiants");
-            egui::ComboBox::from_id_salt("credentials").selected_text(e.credentials.label()).width(320.0).show_ui(ui, |ui| {
+            let account = |id: uuid::Uuid| self.db.credential(id).map(|c| format!("Compte partagé : {}", c.name));
+            let shown = e.credential.filter(|_| linked).and_then(account).unwrap_or_else(|| e.credentials.label().into());
+            egui::ComboBox::from_id_salt("credentials").selected_text(shown).width(320.0).show_ui(ui, |ui| {
                 for c in CredentialMode::ALL {
-                    ui.selectable_value(&mut e.credentials, c, c.label());
-                }
-            });
-            ui.end_row();
-
-            ui.label("Mot de passe");
-            ui.add_enabled_ui(e.credentials == CredentialMode::Stored, |ui| {
-                ui.horizontal(|ui| {
-                    let hint = if ed.is_new { "" } else { "inchangé" };
-                    if ui.add(egui::TextEdit::singleline(&mut *ed.password).password(true).hint_text(hint).desired_width(260.0)).changed() {
-                        ed.password_touched = true;
+                    if ui.selectable_label(!linked && e.credentials == c, c.label()).clicked() {
+                        e.credentials = c;
+                        e.credential = None;
                     }
-                    ui.label(theme::icon(ic::LOCK, 12.0).color(p.muted));
-                    ui.label(RichText::new("chiffré dans le coffre").small().color(p.muted));
-                })
+                }
+                ui.separator();
+                for c in &self.db.credentials {
+                    let label = format!("Compte partagé : {}", c.name);
+                    if ui.selectable_label(linked && e.credential == Some(c.id), label).on_hover_text(c.full_username()).clicked() {
+                        e.credentials = CredentialMode::Stored;
+                        e.credential = Some(c.id);
+                    }
+                }
+                new_account = ui.selectable_label(false, "Nouveau compte partagé…").clicked();
             });
             ui.end_row();
 
-            if e.credentials == CredentialMode::Stored {
+            if e.rdp_file.is_none() && !e.folder.is_empty() {
+                ui.label("");
+                ui.checkbox(&mut e.inherit, "Compléter avec les réglages du dossier")
+                    .on_hover_text("Compte, domaine et options RDP du dossier, pour ce que la fiche ne précise pas");
+                ui.end_row();
+            }
+
+            if !linked {
+                ui.label("Mot de passe");
+                ui.add_enabled_ui(e.credentials == CredentialMode::Stored, |ui| {
+                    ui.horizontal(|ui| {
+                        let hint = if ed.is_new { "" } else { "inchangé" };
+                        if ui
+                            .add(egui::TextEdit::singleline(&mut *ed.password).password(true).hint_text(hint).desired_width(260.0))
+                            .changed()
+                        {
+                            ed.password_touched = true;
+                        }
+                        ui.label(theme::icon(ic::LOCK, 12.0).color(p.muted));
+                        ui.label(RichText::new("chiffré dans le coffre").small().color(p.muted));
+                    })
+                });
+                ui.end_row();
+            }
+
+            if e.credentials == CredentialMode::Stored && !linked {
                 // Libellé en haut de la ligne, au niveau de la jauge, pas au milieu des conseils.
                 ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.add_space(2.0);
@@ -381,6 +427,9 @@ impl HublotApp {
         if unlock_bw {
             self.ask_bitwarden(crate::bw_ui::BwPending::Nothing);
         }
+        if new_account {
+            self.new_account_from(tab_index);
+        }
         if import_icon {
             if let Some(icon) = self.import_icon_file() {
                 if let Some(Tab::Editor(ed)) = self.tabs.get_mut(tab_index) {
@@ -407,7 +456,8 @@ impl HublotApp {
             self.toasts.error("Date d'expiration invalide : format AAAA-MM-JJ");
             return;
         }
-        if ed.password_touched && self.vault.is_none() {
+        let linked = ed.entry.credential.is_some();
+        if ed.password_touched && !linked && self.vault.is_none() {
             self.toasts.info("Ouvre ou crée le coffre pour enregistrer le mot de passe");
             self.ask_vault();
             return;
@@ -446,10 +496,11 @@ impl HublotApp {
             }
         }
         let mut vault_err = None;
-        if ed.password_touched {
+        if ed.password_touched && !linked {
             if let Some(v) = self.vault.as_mut() {
-                if let Err(err) = v.set(id, &ed.password) {
-                    vault_err = Some(format!("{err:#}"));
+                match v.set(id, &ed.password) {
+                    Ok(()) => ed.entry.password_since = Some(crate::backup_ui::now_unix()),
+                    Err(err) => vault_err = Some(format!("{err:#}")),
                 }
             }
         }

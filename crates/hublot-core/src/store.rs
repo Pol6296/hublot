@@ -17,6 +17,9 @@ pub struct FolderMeta {
     pub icon: Option<EntryIcon>,
     #[serde(default)]
     pub color: Option<String>,
+    /// Réglages repris par les fiches du dossier.
+    #[serde(default)]
+    pub defaults: crate::shared::FolderDefaults,
 }
 
 /// Normalise un chemin de dossier : `\` → `/`, segments vides et espaces
@@ -35,7 +38,7 @@ pub(crate) fn write_durable(tmp: &Path, path: &Path, bytes: &[u8]) -> Result<()>
     fs::rename(tmp, path).with_context(|| format!("écriture de {}", path.display()))
 }
 
-fn now_secs() -> u64 {
+pub(crate) fn now_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
@@ -176,8 +179,8 @@ pub struct Settings {
     pub ping_templates: Vec<PingTemplate>,
     pub scan_templates: Vec<ScanTemplate>,
     pub perf: PerfSettings,
-    /// Signale une nouvelle version de Hublot.
-    pub check_updates: bool,
+    /// Commandes proposées dans les terminaux SSH.
+    pub ssh_commands: Vec<SavedCommand>,
 }
 
 /// Terminal de l'ouverture SSH externe.
@@ -215,7 +218,7 @@ impl Default for Settings {
             ping_templates: Vec::new(),
             scan_templates: Vec::new(),
             perf: PerfSettings::default(),
-            check_updates: true,
+            ssh_commands: Vec::new(),
         }
     }
 }
@@ -247,11 +250,35 @@ pub struct Database {
     /// Groupes de lancement.
     #[serde(default)]
     pub groups: Vec<LaunchGroup>,
+    /// Comptes partagés entre plusieurs fiches.
+    #[serde(default)]
+    pub credentials: Vec<crate::shared::Credential>,
+}
+
+/// Commande envoyée dans un terminal SSH en un clic.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SavedCommand {
+    pub name: String,
+    pub command: String,
+}
+
+impl SavedCommand {
+    /// Ce que le terminal reçoit : une touche Entrée après chaque ligne.
+    pub fn keys(&self) -> Vec<u8> {
+        self.command.trim_end().lines().flat_map(|l| [l.trim_end(), "\r"]).collect::<String>().into_bytes()
+    }
 }
 
 impl Default for Database {
     fn default() -> Self {
-        Self { version: DB_VERSION, entries: Vec::new(), settings: Settings::default(), folders: BTreeMap::new(), groups: Vec::new() }
+        Self {
+            version: DB_VERSION,
+            entries: Vec::new(),
+            settings: Settings::default(),
+            folders: BTreeMap::new(),
+            groups: Vec::new(),
+            credentials: Vec::new(),
+        }
     }
 }
 
@@ -464,6 +491,14 @@ mod tests {
     use crate::model::Protocol;
 
     #[test]
+    fn saved_command_presses_enter_after_each_line() {
+        let keys = |c: &str| String::from_utf8(SavedCommand { name: String::new(), command: c.into() }.keys()).unwrap();
+        assert_eq!(keys("df -h"), "df -h\r");
+        assert_eq!(keys("cd /var\r\nls\n\n"), "cd /var\rls\r");
+        assert_eq!(keys("  "), "");
+    }
+
+    #[test]
     fn save_and_load_roundtrip() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("sub").join("data.json");
@@ -626,9 +661,9 @@ mod tests {
         let mut e = Entry::new("srv", crate::model::Protocol::Rdp);
         e.folder = "Clients/Acme/Prod".into();
         db.upsert(e);
-        let meta = FolderMeta { icon: Some(EntryIcon::Builtin("server".into())), color: Some("#2E8B78".into()) };
+        let meta = FolderMeta { icon: Some(EntryIcon::Builtin("server".into())), color: Some("#2E8B78".into()), ..Default::default() };
         db.set_folder_meta("Clients/Acme", meta.clone());
-        db.set_folder_meta("Clients/Acme/Prod", FolderMeta { color: Some("#B9472A".into()), icon: None });
+        db.set_folder_meta("Clients/Acme/Prod", FolderMeta { color: Some("#B9472A".into()), ..Default::default() });
         db.set_folder_meta("Clients/Acmeville", meta.clone());
         db.rename_folder("Clients/Acme", "Partenaires/Acme");
         assert_eq!(db.folder_meta("Partenaires/Acme"), meta);

@@ -221,6 +221,14 @@ impl RdpHost {
         ui.ctx().request_repaint_after(Duration::from_millis(wait));
     }
 
+    /// Relit l'état d'un bureau dont l'onglet n'est pas dessiné.
+    pub fn poll_hidden(&mut self) {
+        if self.last_poll.elapsed() >= Duration::from_secs(4) {
+            self.last_poll = Instant::now();
+            self.poll();
+        }
+    }
+
     fn poll(&mut self) {
         let Some(c) = self.control.as_ref() else { return };
         let Ok(v) = get(c, "Connected") else { return };

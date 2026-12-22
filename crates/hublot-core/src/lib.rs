@@ -9,23 +9,28 @@ pub mod fuzzy;
 pub mod icmp;
 pub mod icons;
 pub mod import;
+pub mod journal;
 pub mod launch;
 pub mod migrate;
 pub mod model;
 pub mod multiping;
 pub mod netscan;
 pub mod pwcheck;
+pub mod pwreport;
 pub mod rdm;
 pub mod rdp_options;
 pub mod rdpfile;
+pub mod shared;
 pub mod ssh;
 pub mod store;
 pub mod tools;
-pub mod update;
 pub mod vault;
 pub mod vnc;
 pub mod wincred;
 
 pub use model::{Browser, CredentialMode, Entry, EntryIcon, EntryStatus, OpenMode, Protocol, RdpOptions, WebKind};
-pub use store::{Database, FolderMeta, LaunchGroup, PerfSettings, PingTemplate, ScanTemplate, Settings, SshTerminal, ThemeChoice};
+pub use shared::{Credential, FolderDefaults};
+pub use store::{
+    Database, FolderMeta, LaunchGroup, PerfSettings, PingTemplate, SavedCommand, ScanTemplate, Settings, SshTerminal, ThemeChoice,
+};
 pub use vault::Vault;
