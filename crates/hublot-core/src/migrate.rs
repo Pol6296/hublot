@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 /// Version de schéma produite par ce programme.
-pub const LATEST: u32 = 3;
+pub const LATEST: u32 = 4;
 
 /// Version d'un JSON brut (`1` si absente).
 pub fn version_of(v: &Value) -> u32 {
@@ -50,12 +50,23 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
         match v {
             1 => migrate_1_to_2(value),
             2 => migrate_2_to_3(value),
+            3 => migrate_3_to_4(value),
             _ => bail!("aucune migration depuis le schéma {v}"),
         }
         v += 1;
         value["version"] = json!(v);
     }
     Ok(())
+}
+
+/// v4 : destinations des sauvegardes planifiées.
+fn migrate_3_to_4(value: &mut Value) {
+    if let Some(obj) = value.as_object_mut() {
+        let settings = obj.entry("settings").or_insert_with(|| json!({}));
+        if let Some(s) = settings.as_object_mut() {
+            s.entry("backups").or_insert_with(|| json!([]));
+        }
+    }
 }
 
 /// v3 : mode d'ouverture et fichier `.rdp` d'origine par fiche ; terminal
@@ -124,6 +135,14 @@ mod tests {
         assert_eq!(db.settings.ssh_terminal, crate::store::SshTerminal::Console);
         assert!(db.settings.command_templates.is_empty());
         assert_eq!(fs::read_to_string(backup_path(&path, 2)).unwrap(), v2);
+    }
+
+    #[test]
+    fn v3_gets_an_empty_backup_list() {
+        let mut v = json!({"version": 3, "entries": [], "settings": {"theme": "Dark"}});
+        migrate_value(&mut v).unwrap();
+        assert_eq!(v["settings"]["backups"], json!([]));
+        assert_eq!(v["settings"]["theme"], "Dark");
     }
 
     #[test]
