@@ -26,6 +26,7 @@ mod session;
 mod settings_ui;
 mod sidebar;
 mod ssh_ui;
+mod supervision;
 mod sysmon;
 mod tabs;
 mod term_embed;
