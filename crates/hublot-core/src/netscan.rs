@@ -19,12 +19,15 @@ use crate::tools::Subnet;
 pub const MAX_ADDRESSES: usize = 65_536;
 /// Fils de découverte simultanés.
 pub const THREADS: usize = 64;
+/// Connexions simultanées vers un seul hôte.
+pub const HOST_THREADS: usize = 256;
 
 /// Préréglages de ports (libellé, liste).
-pub const PRESETS: [(&str, &str); 3] = [
+pub const PRESETS: [(&str, &str); 4] = [
     ("Courants", "21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443"),
     ("Web", "80, 443, 8000, 8008, 8080, 8443, 8888, 9443"),
     ("Windows", "135, 139, 445, 3389, 5985, 5986"),
+    ("Tous (un seul hôte)", "1-65535"),
 ];
 
 /// Liste de ports par défaut.
@@ -165,6 +168,81 @@ pub struct Device {
     /// Temps de réponse (ping, sinon connexion TCP), en ms.
     pub rtt: Option<u32>,
     pub open_ports: Vec<u16>,
+    /// Ce que le service annonce de lui-même (port, texte) : version SSH,
+    /// titre de page web…
+    pub banners: Vec<(u16, String)>,
+}
+
+impl Device {
+    pub fn banner(&self, port: u16) -> Option<&str> {
+        self.banners.iter().find(|(p, _)| *p == port).map(|(_, b)| b.as_str())
+    }
+}
+
+/// Ports où un serveur HTTP est attendu : les seuls à qui l'on envoie une requête
+/// (écrire sur un port inconnu peut, par exemple, faire imprimer une page).
+const HTTP_PORTS: [u16; 7] = [80, 5985, 8000, 8008, 8080, 8081, 8888];
+/// Ports où le serveur parle le premier : on ne fait qu'écouter.
+const TALKING_PORTS: [u16; 10] = [21, 22, 23, 25, 110, 143, 587, 2222, 3306, 5900];
+
+/// Lit ce que le service d'un port ouvert annonce.
+fn identify(stream: &mut TcpStream, ip: Ipv4Addr, port: u16, timeout: Duration) -> Option<String> {
+    use std::io::{Read, Write};
+    let http = HTTP_PORTS.contains(&port);
+    if !http && !TALKING_PORTS.contains(&port) {
+        return None;
+    }
+    let limit = Instant::now() + timeout.max(Duration::from_millis(800));
+    if http {
+        stream.set_write_timeout(Some(timeout)).ok()?;
+        stream.write_all(format!("GET / HTTP/1.0\r\nHost: {ip}\r\nConnection: close\r\n\r\n").as_bytes()).ok()?;
+    }
+    let mut data = Vec::new();
+    let mut buf = [0u8; 2048];
+    while data.len() < 16_384 {
+        let left = limit.saturating_duration_since(Instant::now());
+        if left.is_zero() || stream.set_read_timeout(Some(left)).is_err() {
+            break;
+        }
+        match stream.read(&mut buf) {
+            Ok(n) if n > 0 => data.extend_from_slice(&buf[..n]),
+            _ => break,
+        }
+        // Une annonce tient en une ligne ; une page se lit jusqu'au titre.
+        if !http || data.windows(8).any(|w| w.eq_ignore_ascii_case(b"</title>")) {
+            break;
+        }
+    }
+    let text = String::from_utf8_lossy(&data);
+    if http {
+        http_summary(&text)
+    } else {
+        clean(text.lines().next().unwrap_or_default())
+    }
+}
+
+/// « Titre (serveur) » d'une réponse HTTP.
+fn http_summary(resp: &str) -> Option<String> {
+    let (head, body) = resp.split_once("\r\n\r\n").unwrap_or((resp, ""));
+    let server =
+        head.lines().find_map(|l| l.split_once(':').filter(|(k, _)| k.trim().eq_ignore_ascii_case("server"))).and_then(|(_, v)| clean(v));
+    let lower = body.to_ascii_lowercase();
+    let title = lower.find("<title").and_then(|i| {
+        let start = i + lower[i..].find('>')? + 1;
+        let end = start + lower[start..].find("</title")?;
+        clean(&body[start..end])
+    });
+    match (title, server) {
+        (Some(t), Some(s)) => Some(format!("{t} ({s})")),
+        (t, s) => t.or(s),
+    }
+}
+
+/// Une ligne affichable, bornée : le texte vient d'une machine inconnue.
+fn clean(s: &str) -> Option<String> {
+    let s: String = s.chars().map(|c| if c.is_control() || c == '\u{fffd}' { ' ' } else { c }).collect();
+    let s: String = s.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+    (!s.is_empty()).then_some(s)
 }
 
 /// Nom du service habituel d'un port.
@@ -241,10 +319,19 @@ pub fn fmt_ports(ports: &[u16]) -> String {
     ports.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(", ")
 }
 
+/// Texte venu du réseau : jamais interprété comme une formule par un tableur.
+fn csv_text(s: &str) -> String {
+    if s.starts_with(['=', '+', '-', '@']) {
+        format!("'{s}")
+    } else {
+        s.to_string()
+    }
+}
+
 /// Export CSV (séparateur `;` pour Excel en français).
 pub fn devices_csv(devices: &[Device]) -> Result<String> {
     let mut w = csv::WriterBuilder::new().delimiter(b';').from_writer(Vec::new());
-    w.write_record(["IP", "Nom", "MAC", "Fabricant", "Temps (ms)", "Ports ouverts"])?;
+    w.write_record(["IP", "Nom", "MAC", "Fabricant", "Temps (ms)", "Ports ouverts", "Services"])?;
     for d in devices {
         w.write_record([
             d.ip.to_string(),
@@ -253,6 +340,7 @@ pub fn devices_csv(devices: &[Device]) -> Result<String> {
             d.vendor.unwrap_or_default().to_string(),
             d.rtt.map(|r| r.to_string()).unwrap_or_default(),
             d.open_ports.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(" "),
+            csv_text(&d.banners.iter().map(|(p, b)| format!("{p} : {b}")).collect::<Vec<_>>().join(" | ")),
         ])?;
     }
     Ok(String::from_utf8(w.into_inner()?)?)
@@ -263,14 +351,16 @@ pub fn probe(ip: Ipv4Addr, ports: &[u16], timeout: Duration, cancel: &AtomicBool
     let echo = icmp::ping(IpAddr::V4(ip), timeout).ok().flatten();
     let mut rtt = echo.map(|e| e.rtt_ms);
     let mut open_ports = Vec::new();
+    let mut banners = Vec::new();
     for &port in ports {
         if cancel.load(Ordering::Relaxed) {
             return None;
         }
         let t = Instant::now();
-        if TcpStream::connect_timeout(&SocketAddr::new(IpAddr::V4(ip), port), timeout).is_ok() {
+        if let Ok(mut s) = TcpStream::connect_timeout(&SocketAddr::new(IpAddr::V4(ip), port), timeout) {
             open_ports.push(port);
             rtt.get_or_insert(t.elapsed().as_millis() as u32);
+            banners.extend(identify(&mut s, ip, port, timeout).map(|b| (port, b)));
         }
     }
     if echo.is_none() && open_ports.is_empty() {
@@ -279,7 +369,7 @@ pub fn probe(ip: Ipv4Addr, ports: &[u16], timeout: Duration, cancel: &AtomicBool
     open_ports.sort_unstable();
     open_ports.dedup();
     let mac = icmp::mac_address(ip);
-    Some(Device { ip, name: icmp::reverse_dns(IpAddr::V4(ip)), vendor: mac.as_ref().and_then(vendor), mac, rtt, open_ports })
+    Some(Device { ip, name: icmp::reverse_dns(IpAddr::V4(ip)), vendor: mac.as_ref().and_then(vendor), mac, rtt, open_ports, banners })
 }
 
 /// Rappel appelé à chaque progrès (ex. : redessiner l'interface).
@@ -334,7 +424,44 @@ impl Scan {
         Self { rx, total, started: Instant::now(), done, cancel, finished }
     }
 
-    /// Adresses déjà sondées.
+    /// Scan de tous les `ports` d'une seule adresse, en parallèle ; `total` et
+    /// `done` comptent des ports. L'équipement arrive sur `rx` à la fin.
+    pub fn start_host(ip: Ipv4Addr, ports: Vec<u16>, timeout: Duration, notify: Notify) -> Self {
+        let (tx, rx) = channel();
+        let total = ports.len();
+        let done = Arc::new(AtomicUsize::new(0));
+        let cancel = Arc::new(AtomicBool::new(false));
+        let finished = Arc::new(AtomicBool::new(false));
+        let (d, c, f) = (done.clone(), cancel.clone(), finished.clone());
+        std::thread::spawn(move || {
+            let next = AtomicUsize::new(0);
+            let open = std::sync::Mutex::new(Vec::new());
+            std::thread::scope(|s| {
+                for _ in 0..HOST_THREADS.min(total) {
+                    s.spawn(|| {
+                        while let (false, Some(&port)) = (c.load(Ordering::Relaxed), ports.get(next.fetch_add(1, Ordering::Relaxed))) {
+                            if TcpStream::connect_timeout(&SocketAddr::new(IpAddr::V4(ip), port), timeout).is_ok() {
+                                open.lock().unwrap().push(port);
+                            }
+                            if d.fetch_add(1, Ordering::Relaxed) % 64 == 0 {
+                                notify();
+                            }
+                        }
+                    });
+                }
+            });
+            // Nom, MAC et annonces des seuls ports ouverts. Un scan annulé garde ce qu'il a trouvé.
+            let open = open.into_inner().unwrap();
+            if let Some(dev) = probe(ip, &open, timeout.max(Duration::from_millis(500)), &AtomicBool::new(false)) {
+                let _ = tx.send(dev);
+            }
+            f.store(true, Ordering::SeqCst);
+            notify();
+        });
+        Self { rx, total, started: Instant::now(), done, cancel, finished }
+    }
+
+    /// Adresses (ou ports, pour un seul hôte) déjà sondées.
     pub fn done(&self) -> usize {
         self.done.load(Ordering::Relaxed).min(self.total)
     }
@@ -444,6 +571,7 @@ mod tests {
             vendor: Some("Synology"),
             rtt: Some(1),
             open_ports: vec![80, 443],
+            banners: Vec::new(),
         };
         let e = d.to_entry("Scanner");
         assert_eq!(e.protocol, Protocol::Web);
@@ -465,11 +593,12 @@ mod tests {
             vendor: None,
             rtt: Some(3),
             open_ports: vec![22, 445],
+            banners: vec![(22, "SSH-2.0-x".into())],
         };
         let csv = devices_csv(&[d]).unwrap();
         let mut lines = csv.lines();
-        assert_eq!(lines.next().unwrap(), "IP;Nom;MAC;Fabricant;Temps (ms);Ports ouverts");
-        assert_eq!(lines.next().unwrap(), "10.0.0.1;\"nas; \"\"cave\"\"\";AA-BB-CC-00-01-02;;3;22 445");
+        assert_eq!(lines.next().unwrap(), "IP;Nom;MAC;Fabricant;Temps (ms);Ports ouverts;Services");
+        assert_eq!(lines.next().unwrap(), "10.0.0.1;\"nas; \"\"cave\"\"\";AA-BB-CC-00-01-02;;3;22 445;22 : SSH-2.0-x");
     }
 
     #[cfg(windows)]
@@ -512,5 +641,48 @@ mod tests {
         }
         assert!(scan.is_finished() && scan.is_cancelled());
         assert!(scan.done() < 254);
+    }
+
+    #[test]
+    fn resume_http_et_texte_hostile() {
+        let r = "HTTP/1.0 200 OK\r\nServer: nginx/1.26\r\n\r\n<html><TITLE>\n Portail\u{7} NAS </title>";
+        assert_eq!(http_summary(r).unwrap(), "Portail NAS (nginx/1.26)");
+        assert_eq!(http_summary("HTTP/1.0 401 x\r\nserver: IIS\r\n\r\n").unwrap(), "IIS");
+        assert_eq!(http_summary("n'importe quoi"), None);
+        assert_eq!(clean(&"a".repeat(500)).unwrap().len(), 80);
+        assert_eq!(csv_text("=cmd()"), "'=cmd()");
+    }
+
+    #[test]
+    fn scan_complet_d_un_hote_trouve_le_port_et_son_annonce() {
+        use std::io::Write;
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || l.incoming().for_each(|s| drop(s.unwrap().write_all(b"x"))));
+        let ports: Vec<u16> = (port.saturating_sub(20)..=port).collect();
+        let scan = Scan::start_host(Ipv4Addr::LOCALHOST, ports.clone(), Duration::from_millis(300), Arc::new(|| {}));
+        let dev = scan.rx.recv_timeout(Duration::from_secs(20)).unwrap();
+        assert!(dev.open_ports.contains(&port));
+        assert_eq!(scan.done(), ports.len());
+        // Port hors liste : rien ne lui est envoyé ni demandé.
+        assert_eq!(dev.banner(port), None);
+    }
+
+    #[test]
+    fn annonce_ssh_lue_sans_rien_envoyer() {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap();
+        let t = std::thread::spawn(move || {
+            let mut s = l.accept().unwrap().0;
+            s.write_all(b"SSH-2.0-OpenSSH_9.9\r\n").unwrap();
+            let mut b = Vec::new();
+            let _ = s.read_to_end(&mut b);
+            b
+        });
+        let mut s = TcpStream::connect(addr).unwrap();
+        assert_eq!(identify(&mut s, Ipv4Addr::LOCALHOST, 22, Duration::from_millis(300)).unwrap(), "SSH-2.0-OpenSSH_9.9");
+        drop(s);
+        assert!(t.join().unwrap().is_empty());
     }
 }

@@ -27,15 +27,16 @@ côté de l'exe.
 |---|---|
 | **Trouver vite** | Palette **Ctrl+K** avec recherche floue (`srvad` trouve `SRV-AD01`), filtre de l'arbre, favoris et récents. |
 | **Ranger** | Dossiers imbriqués, glisser-déposer d'une fiche vers un dossier, renommage sur place avec **F2**, tags et notes. |
-| **Se connecter** | `mstsc` pour RDP, toujours en fenêtre externe, avec les options d'une fiche RDM (affichage, ressources locales, RemoteApp, expérience, authentification, RD Gateway, console Hyper-V, agitateur de souris…), OpenSSH et PowerShell dans Windows Terminal, navigateur par défaut, client VNC au choix. |
+| **Se connecter** | Un onglet par entrée : un clic montre la fiche, un double-clic la remplace par la session. RDP (contrôle Bureau à distance de Windows, avec les options d'une fiche RDM), SSH, VNC, PowerShell et Web s'ouvrent **dans Hublot**, côte à côte si tu veux. « Ouvrir en externe » reste possible. |
+| **Transférer** | Fichiers SFTP à côté du terminal SSH : parcourir, envoyer, télécharger, renommer, créer, supprimer. |
 | **Garder ses secrets** | Coffre `vault.bin` chiffré par mot de passe maître (Argon2id + XChaCha20-Poly1305), verrouillage auto après 15 min, mot de passe copié effacé du presse-papiers après 30 s. |
-| **Reprendre RDM** | Import des exports Remote Desktop Manager (`.rdm`/XML, CSV) avec aperçu, gestion des doublons et mots de passe envoyés au coffre. |
-| **Outiller** | Ping, ports TCP, DNS, Wake-on-LAN, sous-réseau, générateur de mots de passe ; WinSCP, PuTTY, MobaXterm, Wireshark, Angry IP Scanner, Advanced Port Scanner lancés sur l'hôte de la fiche. |
+| **Reprendre RDM** | Import des exports Remote Desktop Manager (`.rdm`/XML, CSV) avec aperçu et gestion des doublons, puis récupération des mots de passe directement dans RDM, vers le coffre. |
+| **Outiller** | Ping, ports TCP, DNS, Wake-on-LAN, sous-réseau, générateur de mots de passe. Tout est intégré : aucun logiciel tiers à installer. |
 | **Surveiller le poste** | Barre du bas : CPU (et température quand Windows la fournit), RAM, disque système, débit réseau entrant et sortant. |
 | **Régler chaque fiche comme dans RDM** | Toutes les options RDP en sous-onglets : affichage, ressources locales, programmes (shell alternatif, RemoteApp), expérience, authentification (NLA, Remote Credential Guard, admin restreint), RD Gateway, avancé (agitateur de souris). Statut, expiration, couleur et priorité des fiches. |
-| **Surveiller le réseau** | Multi-ping façon PingInfoView (intervalle réglable, statistiques, courbes) et scanner de plages : équipements, nom, MAC, fabricant, ports ouverts, création de fiche en un clic. |
+| **Surveiller le réseau** | Multi-ping (intervalle réglable, statistiques, courbes) et scanner de plages : équipements, nom, MAC, fabricant, ports ouverts, version des services, titre des pages web, création de fiche en un clic. |
 | **Mesurer** | Benchmark intégré aux réglages : six épreuves, score global (1000 = poste de référence). |
-| **Choisir son ambiance** | Thème clair, sombre ou calqué sur Windows. |
+| **Choisir son ambiance** | Onze thèmes : clair, sombre, OLED, couleurs, rétro, contraste élevé, ou calqué sur Windows. |
 
 ## Installation portable
 
@@ -89,7 +90,10 @@ Export CSV.
 scanner sonde 64 adresses à la fois et liste chaque équipement trouvé avec son
 nom, son adresse MAC et son fabricant (sous-réseau local), son temps de réponse
 et ses ports ouverts. Un clic crée la fiche (RDP, SSH, Web ou VNC selon les
-ports) ou ajoute l'équipement au multi-ping.
+ports) ou ajoute l'équipement au multi-ping. Il affiche aussi ce que les
+services annoncent (version SSH, titre des pages web…), teste les 65 535 ports
+d'un équipement et prépare un réveil Wake-on-LAN. Depuis une fiche : **Scanner
+les ports**.
 
 <p align="center">
   <img src="docs/assets/scanner.png" alt="Scanner réseau : équipements découverts avec nom, MAC, fabricant et ports ouverts" width="80%">
@@ -110,13 +114,28 @@ le score global est leur moyenne géométrique. Le dernier résultat est gardé.
 ## Importer ses connexions Remote Desktop Manager
 
 1. Dans RDM : **Fichier › Exporter › Exporter toutes les entrées**, format
-   `.rdm` (XML) ou CSV. Pour reprendre les mots de passe, coche l'option qui
-   les exporte **en clair** et garde ce fichier en lieu sûr.
+   `.rdm` (XML) ou CSV.
 2. Dans Hublot : **≡ › Importer des connexions…** (ou <kbd>Ctrl</kbd>+<kbd>K</kbd> « importer »).
 3. Vérifie l'aperçu : arborescence, doublons, mots de passe, entrées non reconnues.
    Choisis quoi faire des doublons et, si tu veux, un dossier où tout ranger.
-4. Ouvre le coffre si l'export contient des mots de passe, puis **Importer**.
-5. Supprime l'export en clair une fois l'import vérifié.
+4. **Importer**.
+5. Récupère les mots de passe (ci-dessous).
+
+### Récupérer les mots de passe
+
+Un export `.rdm` ne contient que des mots de passe **chiffrés par RDM**
+(`SafePassword`), illisibles hors de RDM. Hublot les demande donc à RDM, sur le
+même PC, avec le module officiel `Devolutions.PowerShell` :
+
+1. Dans PowerShell 7, installe le module :
+   `Install-Module -Name Devolutions.PowerShell -Scope CurrentUser -Force`
+2. Dans Hublot : <kbd>Ctrl</kbd>+<kbd>K</kbd> « mots de passe », ou **Réglages › Mots
+   de passe**, puis **Récupérer**.
+
+Seules les fiches sans mot de passe sont complétées. Rien n'est écrit en clair :
+les mots de passe passent de RDM à la mémoire de Hublot, puis au coffre. Si
+plusieurs entrées du même nom ont des mots de passe différents, la fiche est
+laissée vide et signalée.
 
 <p align="center">
   <img src="docs/assets/import.png" alt="Aperçu d'import d'un export RDM : synthèse, options de doublons et arborescence" width="80%">
@@ -133,7 +152,7 @@ flowchart LR
     F -->|Compléter| H[Champs vides<br/>de la fiche existante]
     F -->|Nouvelle| I[Fiche ajoutée<br/>dans data.json]
     D -->|mot de passe en clair| J[(Coffre chiffré<br/>vault.bin)]
-    D -.->|SafePassword RDM| K[Signalé :<br/>non lisible]
+    D -.->|SafePassword RDM| K[Récupéré dans RDM<br/>après l'import]
 ```
 
 | RDM | Hublot |
@@ -155,12 +174,16 @@ flowchart LR
 ```
 
 - Les mots de passe ne sont **jamais** écrits dans `data.json`, dans un journal
-  ou dans le fichier `.rdp` : pour RDP, ils sont confiés à Windows par `cmdkey`.
+  ou dans le fichier `.rdp` : pour RDP, ils vont
+  directement au contrôle Bureau à distance ; pour `mstsc`, au Gestionnaire
+  d'identification de Windows, nettoyé ensuite.
+- SSH : l'empreinte d'un serveur inconnu est affichée avant tout envoi de mot de
+  passe ; un serveur dont la clé a changé est refusé.
 - Sans le mot de passe maître, le coffre est irrécupérable. Pas de porte dérobée.
 - Le coffre se verrouille seul après 15 minutes d'inactivité (<kbd>Ctrl</kbd>+<kbd>L</kbd> pour le faire tout de suite).
 - Hôte, utilisateur et domaine sont validés avant tout lancement : une fiche
   importée ne peut pas injecter de commande dans `mstsc`, `ssh`, PowerShell ou
-  un outil externe.
+  une commande externe.
 
 ## Comment ça marche
 
@@ -174,11 +197,10 @@ flowchart TB
         VAULT[Coffre chiffré<br/>vault.bin]
         IMP[Import RDM<br/>XML · CSV · JSON]
         FUZ[Recherche floue]
-        LAU[Lanceurs<br/>RDP · SSH · VNC · Web · PowerShell]
-        EXT[Outils externes]
+        LAU[Clients SSH, SFTP, VNC<br/>lanceurs externes]
         NET[Outils réseau]
     end
-    UI --> MOD & VAULT & IMP & FUZ & LAU & EXT & NET
+    UI --> MOD & VAULT & IMP & FUZ & LAU & NET
 ```
 
 Parcours d'une connexion :
@@ -197,8 +219,7 @@ sequenceDiagram
         H->>C: Déverrouille (en tâche de fond)
     end
     C-->>H: Mot de passe de la fiche
-    H->>W: cmdkey TERMSRV/hôte + fichier .rdp sans secret
-    H->>W: mstsc
+    H->>W: Contrôle Bureau à distance, dans l'onglet de la fiche
     W-->>Toi: Bureau à distance
 ```
 
@@ -239,9 +260,8 @@ tools/icongen/   rendu des icônes
 
 ## Feuille de route
 
-- Sessions RDP intégrées dans un onglet (IronRDP) et terminal SSH embarqué
 - Import mRemoteNG et KeePass
-- Identifiants partagés entre plusieurs fiches, rebond SSH et passerelle RD
+- Identifiants partagés entre plusieurs fiches, tunnels et rebond SSH
 - Journal des connexions, scripts par fiche
 
 ## Licence

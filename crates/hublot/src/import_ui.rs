@@ -23,6 +23,8 @@ pub struct ImportState {
     /// Dossier parent facultatif (ex. « RDM ») pour ranger l'import à part.
     prefix: String,
     report: Option<Report>,
+    /// Fiches importées dont le mot de passe est resté chiffré dans le fichier.
+    encrypted: usize,
 }
 
 impl ImportState {
@@ -34,7 +36,17 @@ impl ImportState {
             *out.lock().unwrap() = Some(r);
             ctx.request_repaint();
         });
-        Self { path, parsed, result: None, error: None, include: Vec::new(), policy: DupPolicy::Skip, prefix: String::new(), report: None }
+        Self {
+            path,
+            parsed,
+            result: None,
+            error: None,
+            include: Vec::new(),
+            policy: DupPolicy::Skip,
+            prefix: String::new(),
+            report: None,
+            encrypted: 0,
+        }
     }
 
     pub fn file_name(&self) -> String {
@@ -137,7 +149,21 @@ impl HublotApp {
                     stat(ui, p, r.passwords_skipped, "mots de passe non importés", p.warn);
                 }
             });
+            let encrypted = st.encrypted;
             ui.add_space(theme::SPACE_L);
+            if encrypted > 0 {
+                ui.label(
+                    RichText::new(format!(
+                        "{encrypted} mot(s) de passe sont chiffrés par RDM dans ce fichier : ils n'ont pas été importés."
+                    ))
+                    .color(p.warn),
+                );
+                ui.add_space(theme::SPACE_M);
+                if theme::primary_button(ui, ic::KEY, "Récupérer les mots de passe depuis RDM").clicked() {
+                    self.ask_rdm();
+                }
+                ui.add_space(theme::SPACE_M);
+            }
             if theme::icon_button(ui, ic::CLOSE, "Fermer").clicked() {
                 self.close_tab(tab_index);
             }
@@ -200,7 +226,7 @@ impl HublotApp {
         if n_enc > 0 {
             ui.add_space(theme::SPACE_M);
             ui.label(RichText::new(format!(
-                "{n_enc} mot(s) de passe sont chiffrés par RDM et ne peuvent pas être lus. Pour les reprendre, refais l'export en cochant l'option des mots de passe en clair."
+                "{n_enc} mot(s) de passe sont chiffrés par RDM : ce fichier ne permet pas de les lire. Après l'import, Hublot pourra les récupérer directement dans RDM."
             )).small().color(p.warn));
         }
         if n_pw > 0 && !vault_open {
@@ -261,7 +287,7 @@ impl HublotApp {
                                     .on_hover_text("Mot de passe en clair : ira dans le coffre");
                             } else if it.encrypted_password {
                                 ui.label(theme::icon(ic::KEY, 11.0).color(p.warn))
-                                    .on_hover_text("Mot de passe chiffré par RDM : non importable");
+                                    .on_hover_text("Mot de passe chiffré par RDM : à récupérer dans RDM après l'import");
                             }
                             if dups[i] {
                                 ui.label(RichText::new("déjà présente").small().color(p.warn));
@@ -314,12 +340,14 @@ impl HublotApp {
             })
             .collect();
         let policy = st.policy;
+        let encrypted = items.iter().filter(|i| i.encrypted_password).count();
         match import::apply(&mut self.db, self.vault.as_mut(), items, policy) {
             Ok(report) => {
                 self.save();
                 self.toasts.ok(format!("{} connexion(s) importée(s)", report.added + report.merged));
                 if let Some(Tab::Import(st)) = self.tabs.get_mut(tab_index) {
                     st.report = Some(report);
+                    st.encrypted = encrypted;
                 }
             }
             Err(e) => self.toasts.error(format!("Import interrompu : {e:#}")),

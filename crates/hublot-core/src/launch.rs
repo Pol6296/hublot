@@ -6,7 +6,6 @@ use std::process::{Child, Command};
 
 use anyhow::{bail, Context, Result};
 
-use crate::external::{safe_target, ExtTool};
 use crate::model::{CredentialMode, Entry, Protocol};
 use crate::rdp_options::{RdpType, HYPERV_PORT};
 use crate::store::{Settings, SshTerminal};
@@ -195,33 +194,27 @@ pub fn plan(e: &Entry, settings: &Settings) -> Result<Plan> {
     Ok(match e.protocol {
         Protocol::Ssh => {
             let target = if e.username.is_empty() { e.host.clone() } else { format!("{}@{}", e.username, e.host) };
-            match settings.ssh_terminal {
-                SshTerminal::PuTTY => {
-                    if !safe_target(e) {
-                        bail!("hôte ou utilisateur refusé pour PuTTY (caractère spécial ou « - » en tête)");
-                    }
-                    let exe = ExtTool::Putty.detect(settings).context("PuTTY introuvable : indique son chemin dans les Réglages")?;
-                    ExtTool::Putty.plan(e, &exe)
-                }
-                t => terminal(e.title(), &["ssh", "-p", &port, &target], t == SshTerminal::WindowsTerminal),
-            }
+            terminal(e.title(), &["ssh", "-p", &port, &target], settings.ssh_terminal == SshTerminal::WindowsTerminal)
         }
         Protocol::PowerShell => {
-            let mut cmd = format!("Enter-PSSession -ComputerName {} -Port {}", e.host, e.port);
-            if !e.username.is_empty() {
-                cmd.push_str(&format!(" -Credential '{}'", e.full_username()));
-            }
-            terminal(e.title(), &["powershell.exe", "-NoExit", "-Command", &cmd], settings.use_windows_terminal)
+            terminal(e.title(), &["powershell.exe", "-NoExit", "-Command", &pssession(e)], settings.use_windows_terminal)
         }
         Protocol::Web => Plan::new("rundll32.exe", &["url.dll,FileProtocolHandler", &web_url(e)]),
         Protocol::Vnc => {
-            if settings.vnc_viewer.trim().is_empty() {
-                bail!("aucun client VNC configuré (Réglages)");
-            }
-            Plan::new(&settings.vnc_viewer, &[&format!("{}::{}", e.host, e.port)])
+            bail!("VNC s'ouvre dans Hublot ; pour un autre client, indique sa commande dans les Réglages")
         }
         Protocol::Rdp => Plan::new("mstsc.exe", &[]),
     })
+}
+
+/// Commande de session PowerShell à distance. L'appelant a validé la fiche
+/// avec `safe_target` : aucune valeur ne peut sortir de sa place.
+pub fn pssession(e: &Entry) -> String {
+    let mut cmd = format!("Enter-PSSession -ComputerName {} -Port {}", e.host, e.port);
+    if !e.username.is_empty() {
+        cmd.push_str(&format!(" -Credential '{}'", e.full_username()));
+    }
+    cmd
 }
 
 pub fn web_url(e: &Entry) -> String {
@@ -433,14 +426,6 @@ mod tests {
         let mut s2 = no_wt();
         s2.command_templates.insert(Protocol::Ssh, "evil.exe".into());
         assert_eq!(plan(&e, &s2).unwrap().program, "cmd.exe");
-        let mut putty = no_wt();
-        putty.ssh_terminal = SshTerminal::PuTTY;
-        putty.tool_paths.insert("putty".into(), std::env::current_exe().unwrap().to_string_lossy().into_owned());
-        let p = plan(&e, &putty).unwrap();
-        assert!(p.args.contains(&"-ssh".to_string()));
-        assert!(!p.args.iter().any(|a| a.contains("-pw")), "jamais de mot de passe en argument");
-        e.host = "-oProxyCommand=calc".into();
-        assert!(plan(&e, &putty).is_err());
     }
 
     #[test]
@@ -463,11 +448,12 @@ mod tests {
     }
 
     #[test]
-    fn vnc_requires_viewer() {
+    fn vnc_external_needs_a_template() {
         let mut e = Entry::new("x", Protocol::Vnc);
         e.host = "pc".into();
         assert!(plan(&e, &no_wt()).is_err());
-        let s = Settings { vnc_viewer: "C:\\vnc.exe".into(), ..no_wt() };
+        let mut s = no_wt();
+        s.command_templates.insert(Protocol::Vnc, "vnc.exe {host}::{port}".into());
         assert_eq!(plan(&e, &s).unwrap().args, ["pc::5900"]);
     }
 }

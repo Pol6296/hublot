@@ -1,4 +1,4 @@
-//! Sessions affichées dans Hublot : terminal SSH (ConPTY) et bureau RDP (contrôle ActiveX).
+//! Sessions affichées dans Hublot : SSH, VNC, PowerShell, web et bureau RDP (contrôle ActiveX).
 use eframe::egui;
 use uuid::Uuid;
 
@@ -8,7 +8,10 @@ use crate::web_embed::WebAction;
 use hublot_core::bitwarden::{fill_script, same_origin};
 
 pub enum SessionKind {
-    Ssh(Box<crate::term_embed::Terminal>),
+    Ssh(Box<crate::ssh_ui::SshHost>),
+    /// PowerShell à distance, dans une pseudo-console.
+    Shell(Box<crate::term_embed::Terminal>),
+    Vnc(Box<crate::vnc_ui::VncHost>),
     Rdp(Box<crate::rdp_embed::RdpHost>),
     Web(Box<crate::web_embed::WebHost>),
 }
@@ -21,9 +24,22 @@ pub struct Session {
 impl Session {
     pub fn glyph(&self) -> &'static str {
         match self.kind {
-            SessionKind::Ssh(_) => ic::TERMINAL,
-            SessionKind::Rdp(_) => ic::DESKTOP,
+            SessionKind::Ssh(_) | SessionKind::Shell(_) => ic::TERMINAL,
+            SessionKind::Rdp(_) | SessionKind::Vnc(_) => ic::DESKTOP,
             SessionKind::Web(_) => ic::GLOBE,
+        }
+    }
+}
+
+impl Session {
+    /// Session finie : l'onglet peut reprendre la fiche ou se reconnecter.
+    pub fn ended(&self) -> bool {
+        match &self.kind {
+            SessionKind::Ssh(h) => h.ended(),
+            SessionKind::Shell(t) => t.exited(),
+            SessionKind::Vnc(v) => v.ended(),
+            SessionKind::Rdp(r) => r.ended(),
+            SessionKind::Web(_) => false,
         }
     }
 }
@@ -40,7 +56,15 @@ impl HublotApp {
         let can_fill = self.web_can_fill(i);
         let Some(Tab::Session(s)) = self.tabs.get_mut(i) else { return };
         let actions = match &mut s.kind {
-            SessionKind::Ssh(t) => {
+            SessionKind::Ssh(h) => {
+                h.ui(ui);
+                Vec::new()
+            }
+            SessionKind::Vnc(v) => {
+                v.ui(ui);
+                Vec::new()
+            }
+            SessionKind::Shell(t) => {
                 t.ui(ui);
                 Vec::new()
             }

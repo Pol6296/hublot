@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 /// Version de schéma produite par ce programme.
-pub const LATEST: u32 = 5;
+pub const LATEST: u32 = 6;
 
 /// Version d'un JSON brut (`1` si absente).
 pub fn version_of(v: &Value) -> u32 {
@@ -52,12 +52,29 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
             2 => migrate_2_to_3(value),
             3 => migrate_3_to_4(value),
             4 => migrate_4_to_5(value),
+            5 => migrate_5_to_6(value),
             _ => bail!("aucune migration depuis le schéma {v}"),
         }
         v += 1;
         value["version"] = json!(v);
     }
     Ok(())
+}
+
+/// v6 : plus d'outils tiers. PuTTY laisse la place au terminal par défaut, et
+/// un client VNC déjà réglé devient une commande d'ouverture externe.
+fn migrate_5_to_6(value: &mut Value) {
+    let Some(s) = value.get_mut("settings").and_then(Value::as_object_mut) else { return };
+    s.remove("tool_paths");
+    if s.get("ssh_terminal").and_then(Value::as_str) == Some("PuTTY") {
+        s.insert("ssh_terminal".into(), json!("WindowsTerminal"));
+    }
+    let viewer = s.remove("vnc_viewer").and_then(|v| v.as_str().map(|v| v.trim().to_string())).unwrap_or_default();
+    if !viewer.is_empty() {
+        if let Some(t) = s.entry("command_templates").or_insert_with(|| json!({})).as_object_mut() {
+            t.entry("Vnc").or_insert_with(|| json!(format!("\"{viewer}\" {{host}}::{{port}}")));
+        }
+    }
 }
 
 /// v5 : élément Bitwarden lié par fiche ; CLI et délai de verrouillage.
@@ -167,7 +184,7 @@ mod tests {
     fn v4_gets_bitwarden_defaults() {
         let mut v = json!({"version": 4, "entries": [{"name": "a"}], "settings": {"theme": "Dark", "backups": []}});
         migrate_value(&mut v).unwrap();
-        assert_eq!(v["version"], 5);
+        assert_eq!(v["version"], LATEST);
         assert_eq!(v["entries"][0]["bitwarden_item"], Value::Null);
         assert_eq!(v["settings"]["bitwarden_lock_minutes"], 15);
         assert_eq!(v["settings"]["keep_awake"], false);
@@ -209,5 +226,21 @@ mod tests {
         Database::default().save(&path).unwrap();
         Database::load(&path).unwrap();
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn v5_drops_third_party_tools() {
+        let mut v = json!({
+            "version": 5, "entries": [],
+            "settings": { "ssh_terminal": "PuTTY", "vnc_viewer": "C:\\VNC\\v.exe", "tool_paths": { "putty": "C:\\p.exe" }, "theme": "Dark" }
+        });
+        migrate_value(&mut v).unwrap();
+        let s = &v["settings"];
+        assert_eq!(s["ssh_terminal"], "WindowsTerminal");
+        assert!(s.get("tool_paths").is_none() && s.get("vnc_viewer").is_none());
+        assert_eq!(s["command_templates"]["Vnc"], "\"C:\\VNC\\v.exe\" {host}::{port}");
+        assert_eq!(s["theme"], "Dark");
+        let db: crate::Database = serde_json::from_value(v).unwrap();
+        assert_eq!(db.version, 6);
     }
 }

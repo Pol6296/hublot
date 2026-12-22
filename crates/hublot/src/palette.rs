@@ -1,7 +1,7 @@
 //! Palette de commandes (Ctrl+K) : chercher une connexion ou une action et la
 //! lancer au clavier. Recherche floue, ↑/↓, Entrée, Ctrl+Entrée, Échap.
 use eframe::egui::{self, Align2, CornerRadius, FontId, Key, RichText, Sense};
-use hublot_core::{fuzzy, ExtTool, Protocol};
+use hublot_core::{fuzzy, Protocol};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
@@ -26,7 +26,7 @@ enum Cmd {
     ExpandAll,
     CollapseAll,
     Vault,
-    Tool(ExtTool),
+    RdmPasswords,
 }
 
 #[derive(Clone, Copy)]
@@ -42,7 +42,7 @@ impl HublotApp {
         v.push((Cmd::Import, "Importer des connexions (Remote Desktop Manager, CSV, JSON)".into(), ic::IMPORT));
         v.push((Cmd::Export, "Exporter le carnet (JSON, sans mots de passe)".into(), ic::EXPORT));
         v.push((Cmd::Tools, "Outils réseau : ping, ports, DNS, Wake-on-LAN".into(), ic::NETWORK));
-        v.push((Cmd::MultiPing, "Multi-ping : surveiller plusieurs hôtes (façon PingInfoView)".into(), ic::NETWORK));
+        v.push((Cmd::MultiPing, "Multi-ping : surveiller plusieurs hôtes".into(), ic::NETWORK));
         v.push((Cmd::Scanner, "Scanner réseau : équipements et ports ouverts d'une plage".into(), ic::SEARCH));
         v.push((Cmd::Settings, "Réglages".into(), ic::SETTINGS));
         v.push((Cmd::Theme, "Basculer thème clair / sombre".into(), ic::SUN));
@@ -56,11 +56,7 @@ impl HublotApp {
             "Créer le coffre"
         };
         v.push((Cmd::Vault, vault.into(), ic::LOCK));
-        for t in ExtTool::ALL.into_iter().filter(|t| !t.per_entry()) {
-            if self.tool_path(t).is_some() {
-                v.push((Cmd::Tool(t), format!("Ouvrir {}", t.label()), ic::TOOLS));
-            }
-        }
+        v.push((Cmd::RdmPasswords, "Récupérer les mots de passe depuis Remote Desktop Manager".into(), ic::KEY));
         v
     }
 
@@ -253,7 +249,7 @@ impl HublotApp {
                     self.ask_vault();
                 }
             }
-            Cmd::Tool(t) => self.launch_tool(t, None),
+            Cmd::RdmPasswords => self.ask_rdm(),
         }
     }
 }
@@ -261,7 +257,6 @@ impl HublotApp {
 fn matches_cmd(a: &Cmd, b: &Cmd) -> bool {
     match (a, b) {
         (Cmd::New(x), Cmd::New(y)) => x == y,
-        (Cmd::Tool(x), Cmd::Tool(y)) => x == y,
         _ => true,
     }
 }

@@ -15,14 +15,16 @@ pub mod model;
 pub mod multiping;
 pub mod netscan;
 pub mod pwcheck;
+pub mod rdm;
 pub mod rdp_options;
 pub mod rdpfile;
+pub mod ssh;
 pub mod store;
 pub mod tools;
 pub mod vault;
+pub mod vnc;
 pub mod wincred;
 
-pub use external::ExtTool;
 pub use model::{CredentialMode, Entry, EntryIcon, EntryStatus, OpenMode, Protocol, RdpOptions};
 pub use store::{Database, FolderMeta, Settings, SshTerminal, ThemeChoice};
 pub use vault::Vault;

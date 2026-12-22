@@ -108,6 +108,12 @@ pub fn fmt_local_time(unix: u64) -> String {
     format!("{h:02}:{mi:02}:{s:02}")
 }
 
+/// « 22/12/2026 14:05 » en heure locale.
+pub fn fmt_local_date(unix: u64) -> String {
+    let [y, mo, d, h, mi, _] = local_parts(unix);
+    format!("{d:02}/{mo:02}/{y} {h:02}:{mi:02}")
+}
+
 #[cfg(windows)]
 pub(crate) fn local_parts(unix: u64) -> [u16; 6] {
     #[link(name = "kernel32")]

@@ -105,6 +105,11 @@ impl RdpHost {
         matches!(self.state, State::Waiting | State::Connecting)
     }
 
+    /// Déconnectée ou en échec.
+    pub fn ended(&self) -> bool {
+        matches!(self.state, State::Closed(_) | State::Failed(_))
+    }
+
     pub fn hide(&self) {
         if let Some(h) = self.child {
             unsafe {

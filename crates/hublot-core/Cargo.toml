@@ -9,14 +9,19 @@ anyhow = "1.0.105"
 argon2 = "0.6.0"
 chacha20poly1305 = "0.11.0"
 csv = "1.4.0"
+des = "0.9"
+flate2 = "1"
 getrandom = "0.4.4"
 rand = "0.10.5"
 roxmltree = "0.21.3"
+russh = { version = "0.66", default-features = false, features = ["ring", "rsa", "flate2", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "kex-mlkem", "key-ecdsa", "key-rsa", "key-encryption", "hash-sha1"] }
+russh-sftp = "4"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync", "io-util", "fs", "macros"] }
 uuid = { version = "1.29.3", features = ["v4", "serde"] }
-zeroize = "1.9.2"
+zeroize = { version = "1.9.2", features = ["serde"] }
 zxcvbn = "3.1.2"
 
 [dev-dependencies]
