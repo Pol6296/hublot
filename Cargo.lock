@@ -2082,7 +2082,7 @@ dependencies = [
 
 [[package]]
 name = "hublot"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "alacritty_terminal",
  "anyhow",
@@ -2104,7 +2104,7 @@ dependencies = [
 
 [[package]]
 name = "hublot-core"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "argon2",
