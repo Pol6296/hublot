@@ -123,6 +123,14 @@ pub fn tree_cmp(a: &Entry, b: &Entry) -> std::cmp::Ordering {
 }
 
 /// Une entrée du carnet de connexions.
+/// Icône d'une fiche ou d'un dossier : glyphe du jeu intégré (clé) ou image
+/// importée (nom de fichier dans `icons/` à côté de l'exe).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EntryIcon {
+    Builtin(String),
+    Custom(String),
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
     pub id: Uuid,
@@ -168,6 +176,9 @@ pub struct Entry {
     /// Titre de l'onglet et de la fenêtre de terminal ; vide = nom.
     #[serde(default)]
     pub tab_title: String,
+    /// Icône ; `None` = icône du protocole.
+    #[serde(default)]
+    pub icon: Option<EntryIcon>,
 }
 
 impl Entry {
@@ -194,6 +205,7 @@ impl Entry {
             color: None,
             priority: 0,
             tab_title: String::new(),
+            icon: None,
         }
     }
 
