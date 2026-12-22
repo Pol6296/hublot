@@ -2,6 +2,11 @@
 use uuid::Uuid;
 
 pub mod http;
+pub mod settings;
+pub mod state;
+pub mod tv;
+pub mod view;
+pub mod wall;
 
 /// Au-delà, un relevé réussi ne dit plus rien de l'état actuel.
 pub const STALE_AFTER: i64 = 150;
