@@ -18,6 +18,7 @@ pub struct PaletteState {
 enum Cmd {
     New(Protocol, WebKind),
     Import,
+    Migrate,
     Export,
     Tools,
     MultiPing,
@@ -41,6 +42,7 @@ impl HublotApp {
         let mut v: Vec<(Cmd, String, &'static str)> =
             ENTRY_TYPES.iter().map(|&(p, k)| (Cmd::New(p, k), format!("Nouvelle connexion {}", type_label(p, k)), ic::ADD)).collect();
         v.push((Cmd::Import, "Importer des connexions (Remote Desktop Manager, CSV, JSON)".into(), ic::IMPORT));
+        v.push((Cmd::Migrate, "Migrer depuis Remote Desktop Manager : connexions et mots de passe".into(), ic::IMPORT));
         v.push((Cmd::Export, "Exporter le carnet (JSON, sans mots de passe)".into(), ic::EXPORT));
         v.push((Cmd::Tools, "Outils réseau : ping, ports, DNS, Wake-on-LAN".into(), ic::NETWORK));
         v.push((Cmd::MultiPing, "Multi-ping : surveiller plusieurs hôtes".into(), ic::NETWORK));
@@ -235,6 +237,7 @@ impl HublotApp {
         match c {
             Cmd::New(p, k) => self.new_entry(p, k, None),
             Cmd::Import => self.start_import(),
+            Cmd::Migrate => self.open_migration(),
             Cmd::Export => self.export_json(),
             Cmd::Tools => self.open_tab(Tab::Tools),
             Cmd::MultiPing => self.open_multiping(),

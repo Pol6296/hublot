@@ -15,6 +15,7 @@ use crate::sysmon::SysMon;
 use crate::toast::Toasts;
 use crate::tools_ui::ToolsState;
 use crate::vault_ui::{Mode, Outcome, VaultDialog};
+use crate::welcome::{Page, Welcome};
 use crate::{capture, demo, theme};
 
 /// Verrouillage automatique du coffre après cette durée sans activité.
@@ -93,6 +94,8 @@ pub struct HublotApp {
     /// Dernier onglet mis au premier plan dans le dock.
     pub dock_synced: Option<u64>,
     pub show_status_bar: bool,
+    /// Accueil du premier démarrage ou assistant de migration, à la place de l'interface.
+    pub welcome: Option<Welcome>,
     /// Fenêtre principale, parente des bureaux RDP intégrés.
     pub hwnd: Option<isize>,
     /// Dernière disposition écrite dans `layout.json`.
@@ -149,11 +152,13 @@ impl HublotApp {
                 },
                 Err(e) => (Database::default(), PathBuf::from("data.json"), Some(format!("{e:#}"))),
             };
+            let first_start = error.is_none() && !db_path.exists();
             let vault_path = Vault::default_path().unwrap_or_else(|_| PathBuf::from("vault.bin"));
             let read_only = error.is_some();
             let mut app = Self::open(ctx, db, db_path, error, vault_path);
             app.read_only = read_only;
             app.load_layout();
+            app.welcome = first_start.then(|| Welcome::new(Page::Intro));
             app
         };
         app.demo = args.demo;
@@ -184,6 +189,8 @@ impl HublotApp {
                 app.bw.prompt =
                     Some(crate::bw_ui::BwPrompt { password: Default::default(), error: Some("Mot de passe maître incorrect".into()) })
             }
+            Some("accueil") => app.welcome = Some(Welcome::new(Page::Intro)),
+            Some("migration") => app.open_migration(),
             Some("supprimer") => app.confirm_delete = app.db.entries.first().map(|e| e.id),
             Some("renommer") => app.folder_rename = Some(("Clients/Armateur du Nord".into(), "Armateur du Nord".into())),
             _ => {}
@@ -263,6 +270,7 @@ impl HublotApp {
             dock: crate::dock::default_layout(),
             dock_synced: None,
             show_status_bar: true,
+            welcome: None,
             hwnd: None,
             layout_saved: String::new(),
             layout_check: Instant::now(),
@@ -815,8 +823,8 @@ impl HublotApp {
                 self.vault_dialog = None;
                 self.last_activity = Instant::now();
                 let db = &self.db;
-                // Base illisible : ne surtout pas purger les mots de passe « orphelins ».
-                let purged = if self.read_only { 0 } else { vault.retain(|id| db.get(id).is_some()).unwrap_or(0) };
+                // Base illisible ou absente : ne surtout pas purger les mots de passe « orphelins ».
+                let purged = if self.read_only || db.entries.is_empty() { 0 } else { vault.retain(|id| db.get(id).is_some()).unwrap_or(0) };
                 self.vault = Some(vault);
                 match purged {
                     0 => self.toasts.ok("Coffre ouvert"),
@@ -910,15 +918,19 @@ impl HublotApp {
         }
         self.load_icons(&ctx);
         self.poll_bench();
-        self.shortcuts(&ctx);
-        self.top_bar(ui);
-        if self.show_status_bar {
-            self.status_bar(ui);
-        }
         if self.hwnd.is_none() {
             self.hwnd = crate::rdp_embed::main_window();
         }
-        self.center(ui);
+        if self.welcome.is_some() {
+            self.welcome_ui(ui);
+        } else {
+            self.shortcuts(&ctx);
+            self.top_bar(ui);
+            if self.show_status_bar {
+                self.status_bar(ui);
+            }
+            self.center(ui);
+        }
         self.hide_hidden_sessions();
         self.persist_layout();
         self.side_modals(&ctx);
@@ -1055,7 +1067,9 @@ mod tests {
         out.shapes
             .iter()
             .find_map(|s| match &s.shape {
-                egui::Shape::Text(t) if t.galley.text() == text => Some(t.visual_bounding_rect().center()),
+                egui::Shape::Text(t) if t.galley.text().trim_start_matches(|c: char| !c.is_ascii() && !c.is_alphabetic()) == text => {
+                    Some(t.visual_bounding_rect().center())
+                }
                 _ => None,
             })
             .unwrap_or_else(|| panic!("« {text} » n'est pas à l'écran"))
@@ -1095,6 +1109,60 @@ mod tests {
         app.save_editor(i);
         let e = app.db.get(id).unwrap();
         assert_eq!((e.favorite, e.folder.as_str(), e.host.as_str()), (true, "Clients", "192.0.2.9"));
+    }
+
+    fn click(app: &mut HublotApp, text: &str) {
+        let out = step(app, vec![]);
+        let pos = text_at(&out, text);
+        step(app, vec![egui::Event::PointerMoved(pos)]);
+        step(app, vec![button(pos, true)]);
+        step(app, vec![button(pos, false)]);
+    }
+
+    #[test]
+    fn accueil_puis_hublot() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.welcome = Some(Welcome::new(Page::Intro));
+        click(&mut app, "Continuer");
+        assert_eq!(app.welcome.as_ref().map(|w| w.page), Some(Page::Rdm));
+        click(&mut app, "Passer cette étape");
+        assert!(app.welcome.is_none());
+        // Le carnet est écrit : l'accueil ne revient pas au démarrage suivant.
+        app.demo = false;
+        app.db_path = dir.path().join("neuf.json");
+        app.finish_welcome();
+        assert!(app.db_path.exists());
+    }
+
+    /// Export avec un mot de passe lisible et un autre chiffré par RDM.
+    #[test]
+    fn assistant_reprend_connexions_et_mots_de_passe() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.db = Database::default();
+        app.vault = Some(Vault::create(&dir.path().join("coffre-test.bin"), "maitre-fictif").unwrap());
+        let file = dir.path().join("export.rdm");
+        let rdm = r#"<ArrayOfConnection>
+            <Connection><ConnectionType>RDPConfigured</ConnectionType><Name>A</Name><Group>Clients\Acme</Group><Url>192.0.2.1</Url><Password>fictif-1</Password></Connection>
+            <Connection><ConnectionType>RDPConfigured</ConnectionType><Name>B</Name><Url>192.0.2.2</Url><SafePassword>xxxx</SafePassword></Connection>
+        </ArrayOfConnection>"#;
+        std::fs::write(&file, rdm).unwrap();
+        app.open_migration();
+        app.welcome.as_mut().unwrap().import = Some(crate::import_ui::ImportState::start(&app.ctx, file));
+        let limit = Instant::now() + Duration::from_secs(10);
+        while app.welcome.as_ref().unwrap().import.as_ref().unwrap().result.is_none() {
+            assert!(Instant::now() < limit, "export jamais lu");
+            std::thread::sleep(Duration::from_millis(10));
+            step(&mut app, vec![]);
+        }
+        click(&mut app, "Importer");
+        assert_eq!(app.db.entries.len(), 2);
+        let v = app.vault.as_ref().unwrap();
+        assert_eq!(v.get(app.db.entries[0].id), Some("fictif-1"));
+        assert_eq!(hublot_core::rdm::wanted(&app.db, v), [app.db.entries[1].id]);
+        // L'étape 3 devient disponible pour la fiche restante.
+        text_at(&step(&mut app, vec![]), "Récupérer dans RDM");
     }
 
     /// Seules les lignes visibles sont dessinées, même avec un gros carnet.

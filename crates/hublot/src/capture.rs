@@ -37,7 +37,8 @@ pub struct Args {
     pub size: Option<[f32; 2]>,
     /// Mise à l'échelle simulée (`--scale 1.5` ≈ Windows à 150 %).
     pub scale: Option<f32>,
-    /// Démo : ouvre une boîte de dialogue (`coffre`, `bitwarden`, `supprimer`, `renommer`).
+    /// Démo : ouvre une boîte de dialogue (`coffre`, `bitwarden`, `supprimer`, `renommer`)
+    /// ou une page du premier démarrage (`accueil`, `migration`).
     pub dialog: Option<String>,
 }
 

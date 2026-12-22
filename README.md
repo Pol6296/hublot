@@ -26,6 +26,7 @@ côté de l'exe.
 | | |
 |---|---|
 | **Trouver vite** | Palette **Ctrl+K** avec recherche floue (`srvad` trouve `SRV-AD01`), filtre de l'arbre, favoris et récents. |
+| **Démarrer** | Au premier lancement, une page présente Hublot, puis un assistant reprend connexions, dossiers et mots de passe de Remote Desktop Manager. À rouvrir dans le menu, « Migrer depuis RDM ». |
 | **Ranger** | Dossiers imbriqués, glisser-déposer d'une fiche vers un dossier, renommage sur place avec **F2**, tags et notes. |
 | **Se connecter** | Un onglet par entrée : un clic montre la fiche, un double-clic la remplace par la session. RDP (contrôle Bureau à distance de Windows, avec les options d'une fiche RDM), SSH, VNC, PowerShell et Web s'ouvrent **dans Hublot**, côte à côte si tu veux. « Ouvrir en externe » reste possible. |
 | **Transférer** | Fichiers SFTP à côté du terminal SSH : parcourir, envoyer, télécharger, renommer, créer, supprimer. |
