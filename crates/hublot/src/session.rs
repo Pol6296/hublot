@@ -33,6 +33,15 @@ impl Session {
 }
 
 impl Session {
+    /// Connexion lancée. Un bureau RDP ou une page web attend que son onglet soit dessiné.
+    pub fn started(&self) -> bool {
+        match &self.kind {
+            SessionKind::Rdp(r) => r.launched(),
+            SessionKind::Web(w) => w.launched(),
+            _ => true,
+        }
+    }
+
     /// Session finie : l'onglet peut reprendre la fiche ou se reconnecter.
     pub fn ended(&self) -> bool {
         match &self.kind {

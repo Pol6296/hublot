@@ -6,7 +6,7 @@ use std::hash::{Hash, Hasher};
 
 use hublot_core::model::{type_label, ENTRY_TYPES};
 use hublot_core::store::normalize_folder;
-use hublot_core::{fuzzy, Database, Entry, EntryStatus, FolderMeta, Protocol, WebKind};
+use hublot_core::{fuzzy, Database, Entry, EntryStatus, FolderMeta, LaunchGroup, Protocol, WebKind};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
@@ -30,6 +30,11 @@ enum Act {
     NewIn(Protocol, WebKind, String),
     RenameFolder(String),
     FolderLook(String),
+    NewGroup(String, Vec<Uuid>),
+    AddToGroup(Uuid, Uuid),
+    EditGroup(Uuid),
+    LaunchGroup(Uuid),
+    DeleteGroup(Uuid),
 }
 
 const ROW_H: f32 = 28.0;
@@ -46,6 +51,11 @@ enum Row {
     },
     /// Position dans `Database::entries`.
     Entry {
+        index: usize,
+        depth: usize,
+    },
+    /// Position dans `Database::groups`.
+    Group {
         index: usize,
         depth: usize,
     },
@@ -69,6 +79,9 @@ impl TreeCache {
         for e in &db.entries {
             (e.id, &e.name, &e.folder, e.priority, &e.host, &e.username, &e.tags).hash(&mut h);
         }
+        for g in &db.groups {
+            (g.id, &g.name, &g.folder).hash(&mut h);
+        }
         let key = h.finish();
         if self.key == Some(key) {
             return;
@@ -81,11 +94,17 @@ impl TreeCache {
 
 fn filter_rows(db: &Database, filter: &str) -> Vec<Row> {
     let index: HashMap<Uuid, usize> = db.entries.iter().enumerate().map(|(i, e)| (e.id, i)).collect();
-    fuzzy::rank(filter, &db.entries, |e| e.search_key()).into_iter().map(|(e, _)| Row::Entry { index: index[&e.id], depth: 0 }).collect()
+    let groups = db.groups.iter().enumerate().filter(|(_, g)| fuzzy::score(filter, &format!("{} {}", g.name, g.folder)).is_some());
+    let entries = fuzzy::rank(filter, &db.entries, |e| e.search_key()).into_iter();
+    groups
+        .map(|(index, _)| Row::Group { index, depth: 0 })
+        .chain(entries.map(|(e, _)| Row::Entry { index: index[&e.id], depth: 0 }))
+        .collect()
 }
 
 /// Dossiers dans l'ordre de l'arbre, chacun suivi de ses fiches ; un dossier
-/// fermé masque ses descendants. Les fiches sans dossier viennent à la fin.
+/// fermé masque ses descendants. Les groupes de lancement précèdent les fiches,
+/// et les fiches sans dossier viennent à la fin.
 fn tree_rows(db: &Database, folders: &[String], open: &BTreeSet<String>) -> Vec<Row> {
     let mut order: Vec<usize> = (0..db.entries.len()).collect();
     order.sort_by_cached_key(|&i| (std::cmp::Reverse(db.entries[i].priority), db.entries[i].name.to_lowercase()));
@@ -98,6 +117,12 @@ fn tree_rows(db: &Database, folders: &[String], open: &BTreeSet<String>) -> Vec<
         }
         content.entry(folder).or_default().push(i);
     }
+    let mut groups: Vec<usize> = (0..db.groups.len()).collect();
+    groups.sort_by_cached_key(|&i| db.groups[i].name.to_lowercase());
+    let groups_in = |folder: &str, depth: usize| {
+        let here: Vec<Row> = groups.iter().filter(|&&i| db.groups[i].folder == folder).map(|&index| Row::Group { index, depth }).collect();
+        here
+    };
     let mut rows = Vec::new();
     let mut hidden: Option<String> = None;
     for f in folders {
@@ -109,9 +134,11 @@ fn tree_rows(db: &Database, folders: &[String], open: &BTreeSet<String>) -> Vec<
         rows.push(Row::Folder { path: f.clone(), depth, count: count.get(f).copied().unwrap_or(0), open: is_open });
         hidden = (!is_open).then(|| format!("{f}/"));
         if is_open {
+            rows.extend(groups_in(f, depth + 1));
             rows.extend(content.get(f).into_iter().flatten().map(|&index| Row::Entry { index, depth: depth + 1 }));
         }
     }
+    rows.extend(groups_in("", 0));
     rows.extend(content.get("").into_iter().flatten().map(|&index| Row::Entry { index, depth: 0 }));
     rows
 }
@@ -260,7 +287,50 @@ fn folder_row(
     resp
 }
 
-fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], act: &mut Option<Act>) {
+/// Ligne d'un groupe de lancement ; une fiche glissée dessus y est ajoutée.
+fn group_row(ui: &mut egui::Ui, p: &Palette, db: &Database, g: &LaunchGroup, indent: f32, act: &mut Option<Act>) {
+    let (_, rect) = ui.allocate_space(egui::vec2(ui.available_width(), ROW_H));
+    let resp = ui.interact(rect, ui.scope_id().with(("groupe", g.id)), Sense::click());
+    let painter = ui.painter();
+    if resp.dnd_hover_payload::<Uuid>().is_some() {
+        painter.rect(rect, CornerRadius::same(5), p.accent_soft, Stroke::new(1.0, p.accent), egui::StrokeKind::Inside);
+    } else if resp.hovered() {
+        painter.rect_filled(rect, CornerRadius::same(5), p.raised);
+    }
+    let (x, y) = (rect.left() + 10.0 + indent, rect.center().y);
+    painter.text(egui::pos2(x, y), Align2::LEFT_CENTER, ic::PLAY, FontId::new(13.0, egui::FontFamily::Name("icons".into())), p.accent);
+    let galley = one_line(painter, &g.name, FontId::new(14.0, theme::semibold()), p.text, rect.right() - (x + 22.0) - 34.0);
+    painter.galley(egui::pos2(x + 22.0, y - galley.size().y / 2.0), galley, p.text);
+    let count = g.entries.len().to_string();
+    painter.text(egui::pos2(rect.right() - 10.0, y), Align2::RIGHT_CENTER, count, FontId::proportional(11.5), p.muted);
+    if let Some(id) = resp.dnd_release_payload::<Uuid>() {
+        *act = Some(Act::AddToGroup(g.id, *id));
+    }
+    if resp.double_clicked() {
+        *act = Some(Act::LaunchGroup(g.id));
+    }
+    resp.context_menu(|ui| {
+        for (label, a) in [("Tout lancer", Act::LaunchGroup(g.id)), ("Modifier le groupe…", Act::EditGroup(g.id))] {
+            if ui.button(label).clicked() {
+                *act = Some(a);
+                ui.close();
+            }
+        }
+        ui.separator();
+        if ui.button(RichText::new("Supprimer le groupe").color(ui.visuals().error_fg_color)).clicked() {
+            *act = Some(Act::DeleteGroup(g.id));
+            ui.close();
+        }
+    });
+    resp.on_hover_ui(|ui| {
+        ui.label("Double-clic : tout lancer");
+        for e in g.entries.iter().filter_map(|id| db.get(*id)).take(15) {
+            ui.label(RichText::new(&e.name).small().color(p.muted));
+        }
+    });
+}
+
+fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], groups: &[LaunchGroup], act: &mut Option<Act>) {
     let mut item = |ui: &mut egui::Ui, glyph: &str, label: &str, hint: &str, a: Act| {
         let mut job = egui::text::LayoutJob::default();
         job.append(
@@ -307,6 +377,18 @@ fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], act: &mut Option
         item(ui, ic::EXPORT, "Exporter en .rdp…", "", Act::ExportRdp(e.id));
     }
     item(ui, ic::KEY, "Copier le mot de passe", "", Act::CopyPassword(e.id));
+    ui.menu_button("Ajouter à un groupe", |ui| {
+        for g in groups {
+            if ui.add_enabled(!g.entries.contains(&e.id), egui::Button::new(&g.name)).on_hover_text(&g.folder).clicked() {
+                *act = Some(Act::AddToGroup(g.id, e.id));
+                ui.close();
+            }
+        }
+        if ui.button("Nouveau groupe…").clicked() {
+            *act = Some(Act::NewGroup(e.folder.clone(), vec![e.id]));
+            ui.close();
+        }
+    });
     ui.menu_button("Déplacer vers", |ui| {
         egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
             if ui.add_enabled(!e.folder.is_empty(), egui::Button::new("(racine)")).clicked() {
@@ -402,7 +484,7 @@ impl HublotApp {
                     } else if resp.middle_clicked() {
                         *act = Some(Act::OpenNewTab(e.id));
                     }
-                    resp.context_menu(|ui| entry_menu(ui, e, folders, act));
+                    resp.context_menu(|ui| entry_menu(ui, e, folders, &self.db.groups, act));
                 };
 
             if self.db.entries.is_empty() {
@@ -477,6 +559,10 @@ impl HublotApp {
                             row(ui, &self.db.entries[*index], *depth as f32 * 14.0, "arbre", &mut self.renaming, &mut act);
                             continue;
                         }
+                        Row::Group { index, depth } => {
+                            group_row(ui, &p, &self.db, &self.db.groups[*index], *depth as f32 * 14.0, &mut act);
+                            continue;
+                        }
                         Row::Folder { path, depth, count, open } => (path, *depth, *count, *open),
                     };
                     let name = f.rsplit('/').next().unwrap_or(f);
@@ -497,6 +583,10 @@ impl HublotApp {
                                 }
                             }
                         });
+                        if ui.button("Nouveau groupe de lancement…").clicked() {
+                            act = Some(Act::NewGroup(f.clone(), Vec::new()));
+                            ui.close();
+                        }
                         if ui.button("Renommer le dossier…").clicked() {
                             act = Some(Act::RenameFolder(f.clone()));
                             ui.close();
@@ -553,6 +643,11 @@ impl HublotApp {
             Some(Act::Delete(id)) => self.confirm_delete = Some(id),
             Some(Act::NewIn(proto, kind, folder)) => self.new_entry(proto, kind, Some(folder)),
             Some(Act::RenameFolder(f)) => self.folder_rename = Some((f.clone(), f)),
+            Some(Act::NewGroup(folder, entries)) => self.new_group(&folder, entries),
+            Some(Act::AddToGroup(group, entry)) => self.add_to_group(group, entry),
+            Some(Act::EditGroup(id)) => self.edit_group(id),
+            Some(Act::LaunchGroup(id)) => self.launch_group(id),
+            Some(Act::DeleteGroup(id)) => self.delete_group(id),
             Some(Act::FolderLook(f)) => self.folder_look = Some((f.clone(), self.db.folder_meta(&f))),
         }
     }
@@ -574,6 +669,7 @@ impl HublotApp {
     pub fn side_modals(&mut self, ctx: &egui::Context) {
         self.folder_rename_modal(ctx);
         self.folder_look_modal(ctx);
+        self.group_modal(ctx);
         self.signature_modal(ctx);
     }
 

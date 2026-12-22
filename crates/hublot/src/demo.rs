@@ -100,5 +100,8 @@ signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server 
     for (folder, icon, color) in [("Clients/Armateur du Nord", "home", "#3B82C4"), ("Infra/Hyperviseurs", "cpu", "#2E8B78")] {
         db.set_folder_meta(folder, FolderMeta { icon: Some(EntryIcon::Builtin(icon.into())), color: Some(color.into()) });
     }
+    let folder = "Clients/Armateur du Nord";
+    let entries = db.entries.iter().filter(|e| e.folder == folder).map(|e| e.id).collect();
+    db.upsert_group(hublot_core::LaunchGroup { id: uuid::Uuid::new_v4(), name: "Régie du lundi".into(), folder: folder.into(), entries });
     db
 }

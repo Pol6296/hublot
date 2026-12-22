@@ -19,6 +19,7 @@ enum Cmd {
     New(Protocol, WebKind),
     Import,
     Migrate,
+    Group(Uuid),
     Export,
     Tools,
     MultiPing,
@@ -41,6 +42,11 @@ impl HublotApp {
     fn commands(&self) -> Vec<(Cmd, String, &'static str)> {
         let mut v: Vec<(Cmd, String, &'static str)> =
             ENTRY_TYPES.iter().map(|&(p, k)| (Cmd::New(p, k), format!("Nouvelle connexion {}", type_label(p, k)), ic::ADD)).collect();
+        let group = |g: &hublot_core::LaunchGroup| {
+            let at = if g.folder.is_empty() { String::new() } else { format!("  ·  {}", g.folder) };
+            (Cmd::Group(g.id), format!("Lancer {} ({}){at}", g.name, g.entries.len()), ic::PLAY)
+        };
+        v.splice(0..0, self.db.groups.iter().map(group));
         v.push((Cmd::Import, "Importer des connexions (Remote Desktop Manager, CSV, JSON)".into(), ic::IMPORT));
         v.push((Cmd::Migrate, "Migrer depuis Remote Desktop Manager : connexions et mots de passe".into(), ic::IMPORT));
         v.push((Cmd::Export, "Exporter le carnet (JSON, sans mots de passe)".into(), ic::EXPORT));
@@ -81,8 +87,17 @@ impl HublotApp {
             }
             items.extend(commands.iter().take(8).map(|(c, _, _)| Item::Cmd(*c)));
         } else {
+            // Un groupe dont le nom contient la recherche passe avant les fiches.
+            let named = |c: &Cmd| matches!(c, Cmd::Group(id) if self.db.group(*id).is_some_and(|g| fuzzy::contains(&query, &g.name)));
+            items.extend(commands.iter().filter(|(c, _, _)| named(c)).map(|(c, _, _)| Item::Cmd(*c)));
             items.extend(fuzzy::rank(&query, &self.db.entries, |e| e.search_key()).into_iter().take(8).map(|(e, _)| Item::Entry(e.id)));
-            items.extend(fuzzy::rank(&query, &commands, |c| c.1.clone()).into_iter().take(5).map(|(c, _)| Item::Cmd(c.0)));
+            items.extend(
+                fuzzy::rank(&query, &commands, |c| c.1.clone())
+                    .into_iter()
+                    .filter(|(c, _)| !named(&c.0))
+                    .take(5)
+                    .map(|(c, _)| Item::Cmd(c.0)),
+            );
         }
 
         let state = self.palette.as_mut().unwrap();
@@ -237,6 +252,7 @@ impl HublotApp {
         match c {
             Cmd::New(p, k) => self.new_entry(p, k, None),
             Cmd::Import => self.start_import(),
+            Cmd::Group(id) => self.launch_group(id),
             Cmd::Migrate => self.open_migration(),
             Cmd::Export => self.export_json(),
             Cmd::Tools => self.open_tab(Tab::Tools),
@@ -261,6 +277,7 @@ impl HublotApp {
 fn matches_cmd(a: &Cmd, b: &Cmd) -> bool {
     match (a, b) {
         (Cmd::New(x, k), Cmd::New(y, l)) => x == y && k == l,
+        (Cmd::Group(x), Cmd::Group(y)) => x == y,
         _ => true,
     }
 }

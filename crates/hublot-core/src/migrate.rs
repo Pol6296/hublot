@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 /// Version de schéma produite par ce programme.
-pub const LATEST: u32 = 7;
+pub const LATEST: u32 = 8;
 
 /// Version d'un JSON brut (`1` si absente).
 pub fn version_of(v: &Value) -> u32 {
@@ -54,12 +54,20 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
             4 => migrate_4_to_5(value),
             5 => migrate_5_to_6(value),
             6 => migrate_6_to_7(value),
+            7 => migrate_7_to_8(value),
             _ => bail!("aucune migration depuis le schéma {v}"),
         }
         v += 1;
         value["version"] = json!(v);
     }
     Ok(())
+}
+
+/// v8 : groupes de lancement.
+fn migrate_7_to_8(value: &mut Value) {
+    if let Some(obj) = value.as_object_mut() {
+        obj.entry("groups").or_insert_with(|| json!([]));
+    }
 }
 
 /// v7 : nature (site, iLO, iDRAC) et navigateur des fiches web.
@@ -253,6 +261,14 @@ mod tests {
         assert_eq!(s["theme"], "Dark");
         let db: crate::Database = serde_json::from_value(v).unwrap();
         assert_eq!(db.version, LATEST);
+    }
+
+    #[test]
+    fn v7_gets_an_empty_group_list() {
+        let mut v = json!({"version": 7, "entries": []});
+        migrate_value(&mut v).unwrap();
+        assert_eq!(v["groups"], json!([]));
+        assert_eq!(v["version"], LATEST);
     }
 
     #[test]

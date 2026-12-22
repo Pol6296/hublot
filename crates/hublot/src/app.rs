@@ -113,6 +113,8 @@ pub struct HublotApp {
     pub palette: Option<crate::palette::PaletteState>,
     pub renaming: Option<(Uuid, String)>,
     pub folder_rename: Option<(String, String)>,
+    pub group_editor: Option<crate::groups::GroupEditor>,
+    pub launch_queue: crate::groups::LaunchQueue,
     /// Dossier dont on modifie l'icône et la couleur.
     pub folder_look: Option<(String, hublot_core::FolderMeta)>,
     /// Fiche dont l'enregistrement ferait perdre la signature du `.rdp`, et clés en cause.
@@ -191,6 +193,11 @@ impl HublotApp {
             }
             Some("accueil") => app.welcome = Some(Welcome::new(Page::Intro)),
             Some("migration") => app.open_migration(),
+            Some("groupe") => {
+                if let Some(g) = app.db.groups.first().map(|g| g.id) {
+                    app.edit_group(g);
+                }
+            }
             Some("supprimer") => app.confirm_delete = app.db.entries.first().map(|e| e.id),
             Some("renommer") => app.folder_rename = Some(("Clients/Armateur du Nord".into(), "Armateur du Nord".into())),
             _ => {}
@@ -198,6 +205,8 @@ impl HublotApp {
         if let Some(name) = args.connect.filter(|_| !app.demo) {
             if let Some(id) = app.db.entries.iter().find(|e| e.name == name).map(|e| e.id) {
                 app.connect(id);
+            } else if let Some(id) = app.db.groups.iter().find(|g| g.name == name).map(|g| g.id) {
+                app.launch_group(id);
             }
         }
         if args.multiping {
@@ -283,6 +292,8 @@ impl HublotApp {
             palette: None,
             renaming: None,
             folder_rename: None,
+            group_editor: None,
+            launch_queue: Default::default(),
             folder_look: None,
             signature_prompt: None,
             backups: Default::default(),
@@ -425,6 +436,7 @@ impl HublotApp {
             || self.vault_dialog.is_some()
             || self.confirm_delete.is_some()
             || self.folder_rename.is_some()
+            || self.group_editor.is_some()
             || self.folder_look.is_some()
             || self.signature_prompt.is_some()
             || self.bw.prompt.is_some()
@@ -738,7 +750,7 @@ impl HublotApp {
             self.reveal(parent);
         }
         self.save();
-        self.toasts.ok(format!("Dossier renommé ({n} connexion(s))"));
+        self.toasts.ok("Dossier renommé");
     }
 
     /// Renommage sur place (F2) : la ligne doit être visible dans l'arbre.
@@ -814,6 +826,7 @@ impl HublotApp {
                 self.pending_connect = None;
                 self.pending_copy = None;
                 self.pending_rdm = false;
+                self.cancel_launch();
             }
             Some(Outcome::Changed) => {
                 self.vault_dialog = None;
@@ -925,6 +938,7 @@ impl HublotApp {
             self.welcome_ui(ui);
         } else {
             self.shortcuts(&ctx);
+            self.poll_launch_queue();
             self.top_bar(ui);
             if self.show_status_bar {
                 self.status_bar(ui);
@@ -941,16 +955,18 @@ impl HublotApp {
         self.confirm_delete_modal(&ctx);
         self.toasts.show(&ctx);
         if let Some(c) = self.capture.as_mut() {
-            let connecting = self.tabs.iter().any(|t| match t {
-                Tab::Session(s) => match &s.kind {
-                    crate::session::SessionKind::Rdp(r) => r.connecting(),
-                    crate::session::SessionKind::Web(w) => w.loading(),
-                    crate::session::SessionKind::Ssh(h) => h.connecting(),
-                    crate::session::SessionKind::Vnc(v) => v.connecting(),
-                    crate::session::SessionKind::Shell(_) => false,
-                },
-                _ => false,
-            });
+            // Un onglet masqué n'est plus suivi : seul celui à l'écran compte.
+            let connecting = self.launch_queue.busy()
+                || self.tabs.get(self.active).is_some_and(|t| match t {
+                    Tab::Session(s) => match &s.kind {
+                        crate::session::SessionKind::Rdp(r) => r.connecting(),
+                        crate::session::SessionKind::Web(w) => w.loading(),
+                        crate::session::SessionKind::Ssh(h) => h.connecting(),
+                        crate::session::SessionKind::Vnc(v) => v.connecting(),
+                        crate::session::SessionKind::Shell(_) => false,
+                    },
+                    _ => false,
+                });
             c.tick(&ctx, !self.bench.running() && !connecting);
         }
     }
@@ -1163,6 +1179,88 @@ mod tests {
         assert_eq!(hublot_core::rdm::wanted(&app.db, v), [app.db.entries[1].id]);
         // L'étape 3 devient disponible pour la fiche restante.
         text_at(&step(&mut app, vec![]), "Récupérer dans RDM");
+    }
+
+    #[test]
+    fn groupe_cree_puis_lance() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        for e in &mut app.db.entries {
+            e.folder = "Clients".into();
+        }
+        app.new_group("Clients", vec![]);
+        // Une fenêtre se mesure puis se recentre pendant ses premières images.
+        for _ in 0..4 {
+            step(&mut app, vec![]);
+        }
+        // La seconde cochée s'ouvre en second.
+        let rows = ["Portail", "SRV-HV-01"];
+        for name in rows {
+            let out = step(&mut app, vec![]);
+            // Dernier texte trouvé : celui de la fenêtre, dessinée par-dessus l'arbre.
+            let pos = out.shapes.iter().rev().find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text() == name => Some(t.visual_bounding_rect().center()),
+                _ => None,
+            });
+            let pos = pos.expect("fiche proposée");
+            step(&mut app, vec![egui::Event::PointerMoved(pos)]);
+            step(&mut app, vec![button(pos, true)]);
+            step(&mut app, vec![button(pos, false)]);
+        }
+        click(&mut app, "Enregistrer");
+        let ids: Vec<Uuid> = rows.iter().map(|n| app.db.entries.iter().find(|e| e.name == *n).unwrap().id).collect();
+        assert_eq!(app.db.groups.len(), 1);
+        assert_eq!((app.db.groups[0].name.as_str(), &app.db.groups[0].entries), ("Régie Clients", &ids));
+        // Assez d'images pour que le clic précédent ne compte pas dans le double-clic.
+        for _ in 0..60 {
+            step(&mut app, vec![]);
+        }
+        let pos = text_at(&step(&mut app, vec![]), "Régie Clients");
+        step(&mut app, vec![egui::Event::PointerMoved(pos)]);
+        for pressed in [true, false, true, false] {
+            step(&mut app, vec![button(pos, pressed)]);
+        }
+        // Mode démo : chaque connexion est simulée et annoncée.
+        let mut seen = String::new();
+        for _ in 0..6 {
+            for s in step(&mut app, vec![]).shapes {
+                if let egui::Shape::Text(t) = &s.shape {
+                    seen.push_str(t.galley.text());
+                }
+            }
+        }
+        for n in rows {
+            assert!(seen.contains(&format!("connexion à {n} simulée")), "{n} : {seen}");
+        }
+    }
+
+    /// Coffre verrouillé : demandé une seule fois, et un refus arrête tout le groupe.
+    #[test]
+    fn groupe_attend_le_coffre() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.vault_path = dir.path().join("coffre-test.bin");
+        Vault::create(&app.vault_path, "maitre-fictif").unwrap();
+        for e in &mut app.db.entries {
+            e.credentials = CredentialMode::Stored;
+        }
+        let g = hublot_core::LaunchGroup {
+            id: Uuid::new_v4(),
+            name: "G".into(),
+            folder: String::new(),
+            entries: app.db.entries.iter().map(|e| e.id).collect(),
+        };
+        app.db.upsert_group(g.clone());
+        app.demo = false;
+        app.launch_group(g.id);
+        app.poll_launch_queue();
+        assert!(app.vault_dialog.is_some());
+        app.poll_launch_queue();
+        assert_eq!(app.pending_connect, Some(g.entries[0]), "la seconde fiche attend");
+        app.vault_dialog = None;
+        app.cancel_launch();
+        app.poll_launch_queue();
+        assert!(app.vault_dialog.is_none() && app.tabs.is_empty());
     }
 
     /// Seules les lignes visibles sont dessinées, même avec un gros carnet.

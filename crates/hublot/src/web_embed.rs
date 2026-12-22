@@ -80,6 +80,11 @@ impl WebHost {
         !self.loaded && self.failed.is_none()
     }
 
+    /// Page créée : elle se charge même onglet masqué.
+    pub fn launched(&self) -> bool {
+        self.view.is_some() || self.failed.is_some()
+    }
+
     pub fn hide(&self) {
         if let Some(v) = &self.view {
             let _ = v.set_visible(false);

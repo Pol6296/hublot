@@ -105,6 +105,11 @@ impl RdpHost {
         matches!(self.state, State::Waiting | State::Connecting)
     }
 
+    /// Contrôle créé : la connexion avance même onglet masqué.
+    pub fn launched(&self) -> bool {
+        self.state != State::Waiting
+    }
+
     /// Déconnectée ou en échec.
     pub fn ended(&self) -> bool {
         matches!(self.state, State::Closed(_) | State::Failed(_))
