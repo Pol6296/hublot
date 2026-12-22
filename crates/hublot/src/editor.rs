@@ -120,12 +120,19 @@ impl HublotApp {
 
             ui.label("Ouverture");
             ui.horizontal(|ui| {
+                let embeddable = matches!(e.protocol, Protocol::Rdp | Protocol::Ssh);
+                ui.add_enabled_ui(embeddable, |ui| {
+                    ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, OpenMode::Integrated.label())
+                        .on_hover_text("Dans un onglet de Hublot, à côté de tes autres sessions")
+                        .on_disabled_hover_text("Seuls RDP et SSH s'affichent dans Hublot ; ce protocole s'ouvre dans son client");
+                });
                 ui.selectable_value(&mut e.open_mode, OpenMode::External, OpenMode::External.label())
                     .on_hover_text("Dans le client de Windows : mstsc, terminal, navigateur…");
-                ui.add_enabled_ui(false, |ui| {
-                    ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, OpenMode::Integrated.label())
-                        .on_disabled_hover_text("Sessions dans un onglet de Hublot : prévu avec la vue côte à côte");
-                });
+                if e.protocol == Protocol::Rdp && e.open_mode == OpenMode::Integrated {
+                    if let Some(why) = crate::rdp_embed::external_only(e) {
+                        ui.label(RichText::new(format!("({why})")).small().color(p.muted));
+                    }
+                }
             });
             ui.end_row();
 
@@ -360,10 +367,7 @@ impl HublotApp {
             self.signature_prompt = Some((ed.entry.id, broken));
             return;
         }
-        let Tab::Editor(mut ed) = self.tabs.remove(tab_index) else { unreachable!() };
-        if self.active >= self.tabs.len() {
-            self.active = self.tabs.len().saturating_sub(1);
-        }
+        let Tab::Editor(mut ed) = self.take_tab(tab_index) else { unreachable!() };
         ed.entry.name = ed.entry.name.trim().to_string();
         ed.entry.tags = ed.tags.split(',').map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
         ed.entry.folder = ed.entry.folder.trim().replace('\\', "/").trim_matches('/').to_string();

@@ -76,6 +76,22 @@ impl HublotApp {
                                 self.open_scanner();
                             }
                             ui.separator();
+                            ui.menu_button("Disposition", |ui| {
+                                use crate::sidebar::SidePane;
+                                for (pane, label) in [(SidePane::Tree, "Volet Connexions"), (SidePane::Favorites, "Volet Favoris")] {
+                                    let mut on = self.side_visible(pane);
+                                    if ui.checkbox(&mut on, label).clicked() {
+                                        self.toggle_side(pane);
+                                    }
+                                }
+                                ui.checkbox(&mut self.show_status_bar, "Barre d'état");
+                                ui.separator();
+                                if ui.button("Réinitialiser la disposition").clicked() {
+                                    ui.close();
+                                    self.reset_layout();
+                                }
+                            });
+                            ui.separator();
                             if self.vault.is_some() && ui.button("Changer le mot de passe maître…").clicked() {
                                 ui.close();
                                 self.vault_dialog = Some(VaultDialog::new(Mode::ChangeMaster));

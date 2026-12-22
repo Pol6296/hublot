@@ -74,7 +74,7 @@ fn migrate_3_to_4(value: &mut Value) {
 fn migrate_2_to_3(value: &mut Value) {
     if let Some(entries) = value.get_mut("entries").and_then(Value::as_array_mut) {
         for e in entries.iter_mut().filter_map(Value::as_object_mut) {
-            e.entry("open_mode").or_insert_with(|| json!("External"));
+            e.entry("open_mode").or_insert_with(|| json!("Integrated"));
             e.entry("rdp_file").or_insert(Value::Null);
         }
     }
@@ -122,7 +122,7 @@ mod tests {
         let raw: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(version_of(&raw), LATEST);
         assert!(raw["folders"].is_object());
-        assert_eq!(raw["entries"][0]["open_mode"], "External");
+        assert_eq!(raw["entries"][0]["open_mode"], "Integrated");
     }
 
     #[test]

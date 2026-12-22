@@ -1,0 +1,257 @@
+//! Sauvegarde de la disposition (`layout.json` à côté de l'exe) : volets,
+//! zones, tailles et onglets durables. Les éditeurs, imports et sessions
+//! ne sont pas restaurés. Un fichier illisible ramène la disposition par défaut.
+use std::path::{Path, PathBuf};
+
+use eframe::egui;
+use egui_dock::DockState;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use crate::app::{HublotApp, Tab};
+use crate::dock::Pane;
+use crate::sidebar::SidePane;
+
+pub const VERSION: u32 = 1;
+
+/// Onglet tel qu'il est enregistré.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SavedPane {
+    Tree,
+    Favorites,
+    Home,
+    Entry(Uuid),
+    Tools,
+    Settings,
+    MultiPing,
+    Scanner,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct LayoutFile {
+    pub version: u32,
+    pub status_bar: bool,
+    pub dock: DockState<SavedPane>,
+}
+
+/// Les rectangles d'affichage sont recalculés à chaque image ; non dessinés,
+/// ils valent l'infini, que JSON ne sait pas relire : on les remet à zéro.
+fn clear_rects(dock: &mut DockState<SavedPane>) {
+    for surface in dock.iter_surfaces_mut() {
+        if let Some(tree) = surface.node_tree_mut() {
+            for node in tree.iter_mut() {
+                match node {
+                    egui_dock::Node::Leaf(leaf) => {
+                        leaf.rect = egui::Rect::ZERO;
+                        leaf.viewport = egui::Rect::ZERO;
+                        leaf.scroll = 0.0;
+                    }
+                    n => n.set_rect(egui::Rect::ZERO),
+                }
+            }
+        }
+    }
+}
+
+pub fn to_json(file: &LayoutFile) -> String {
+    serde_json::to_string_pretty(file).unwrap_or_default()
+}
+
+/// `None` si le fichier est illisible ou d'une autre version.
+pub fn from_json(text: &str) -> Option<LayoutFile> {
+    let f: LayoutFile = serde_json::from_str(text).ok()?;
+    (f.version == VERSION && is_sound(&f.dock)).then_some(f)
+}
+
+/// Retire les fiches qui n'existent plus.
+pub fn prune(dock: &DockState<SavedPane>, exists: impl Fn(Uuid) -> bool) -> DockState<SavedPane> {
+    let mut d = dock.map_tabs(|p| *p);
+    let gone: Vec<SavedPane> = d.iter_all_tabs().map(|(_, p)| *p).filter(|p| matches!(p, SavedPane::Entry(id) if !exists(*id))).collect();
+    for p in gone {
+        crate::dock::remove_pane(&mut d, &p);
+    }
+    d
+}
+
+/// Arbre cohérent : chaque zone a des onglets et chaque séparation deux enfants.
+pub fn is_sound<T>(dock: &DockState<T>) -> bool {
+    let tree = dock.main_surface();
+    let nodes: Vec<&egui_dock::Node<T>> = tree.iter().collect();
+    if nodes.is_empty() {
+        return false;
+    }
+    nodes.iter().enumerate().all(|(i, n)| {
+        let child = |j: usize| nodes.get(j).is_some_and(|c| !c.is_empty());
+        match n {
+            egui_dock::Node::Leaf(l) => !l.tabs.is_empty(),
+            egui_dock::Node::Empty => i != 0,
+            _ => child(2 * i + 1) && child(2 * i + 2),
+        }
+    })
+}
+
+pub fn path_for(db_path: &Path) -> PathBuf {
+    db_path.with_file_name("layout.json")
+}
+
+impl HublotApp {
+    fn saved_layout(&self) -> LayoutFile {
+        // Les onglets non durables (éditeurs, imports, sessions) deviennent l'accueil :
+        // la structure des zones reste intacte.
+        let dock = self.dock.map_tabs(|p| match *p {
+            Pane::Side(SidePane::Tree) => SavedPane::Tree,
+            Pane::Side(SidePane::Favorites) => SavedPane::Favorites,
+            Pane::Home => SavedPane::Home,
+            Pane::Doc(k) => match self.tab_keys.iter().position(|x| *x == k).and_then(|i| self.tabs.get(i)) {
+                Some(Tab::Entry(id)) => SavedPane::Entry(*id),
+                Some(Tab::Tools) => SavedPane::Tools,
+                Some(Tab::Settings) => SavedPane::Settings,
+                Some(Tab::MultiPing(_)) => SavedPane::MultiPing,
+                Some(Tab::Scanner(_)) => SavedPane::Scanner,
+                _ => SavedPane::Home,
+            },
+        });
+        let mut dock = dock;
+        clear_rects(&mut dock);
+        LayoutFile { version: VERSION, status_bar: self.show_status_bar, dock }
+    }
+
+    /// Restaure la disposition enregistrée (au démarrage, hors démo).
+    pub fn load_layout(&mut self) {
+        let Ok(text) = std::fs::read_to_string(path_for(&self.db_path)) else { return };
+        let Some(file) = from_json(&text) else {
+            self.toasts.warn("Disposition illisible : disposition par défaut");
+            return;
+        };
+        let dock = prune(&file.dock, |id| self.db.get(id).is_some());
+        let demo = self.demo;
+        let mut tabs = Vec::new();
+        let mut keys = Vec::new();
+        let mut next = self.next_key;
+        let restored = dock.map_tabs(|p| match *p {
+            SavedPane::Tree => Pane::Side(SidePane::Tree),
+            SavedPane::Favorites => Pane::Side(SidePane::Favorites),
+            SavedPane::Home => Pane::Home,
+            other => {
+                let tab = match other {
+                    SavedPane::Entry(id) => Tab::Entry(id),
+                    SavedPane::Tools => Tab::Tools,
+                    SavedPane::Settings => Tab::Settings,
+                    SavedPane::MultiPing => Tab::MultiPing(Box::new(crate::netui::MultiPingState::new(false))),
+                    _ => Tab::Scanner(Box::new(crate::netui::ScannerState::new(demo))),
+                };
+                next += 1;
+                tabs.push(tab);
+                keys.push(next);
+                Pane::Doc(next)
+            }
+        });
+        self.tabs = tabs;
+        self.tab_keys = keys;
+        self.next_key = next;
+        self.active = 0;
+        self.dock = restored;
+        self.dock_synced = None;
+        self.show_status_bar = file.status_bar;
+        self.layout_saved = to_json(&self.saved_layout());
+    }
+
+    /// Écrit la disposition quand elle a changé (vérifié toutes les 2 s).
+    pub fn persist_layout(&mut self) {
+        if self.demo || self.layout_check.elapsed() < std::time::Duration::from_secs(2) {
+            return;
+        }
+        self.layout_check = std::time::Instant::now();
+        let json = to_json(&self.saved_layout());
+        if json == self.layout_saved {
+            return;
+        }
+        let path = path_for(&self.db_path);
+        let tmp = path.with_extension("json.tmp");
+        if std::fs::write(&tmp, &json).and_then(|_| std::fs::rename(&tmp, &path)).is_ok() {
+            self.layout_saved = json;
+        } else {
+            let _ = std::fs::remove_file(&tmp);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui_dock::NodeIndex;
+
+    fn sample() -> LayoutFile {
+        let a = Uuid::from_u128(1);
+        let b = Uuid::from_u128(2);
+        let mut dock = DockState::new(vec![SavedPane::Favorites]);
+        let tree = dock.main_surface_mut();
+        tree.split_below(NodeIndex::root(), 0.3, vec![SavedPane::Tree]);
+        let [_, right] = tree.split_right(NodeIndex::root(), 0.25, vec![SavedPane::Entry(a), SavedPane::Settings]);
+        tree.split_below(right, 0.6, vec![SavedPane::Entry(b), SavedPane::MultiPing]);
+        clear_rects(&mut dock);
+        LayoutFile { version: VERSION, status_bar: false, dock }
+    }
+
+    fn tabs(d: &DockState<SavedPane>) -> Vec<SavedPane> {
+        d.iter_all_tabs().map(|(_, t)| *t).collect()
+    }
+
+    #[test]
+    fn aller_retour_sans_perte() {
+        let f = sample();
+        let json = to_json(&f);
+        let back = from_json(&json).expect("relu");
+        assert_eq!(to_json(&back), json);
+        assert_eq!(tabs(&back.dock), tabs(&f.dock));
+        assert!(!back.status_bar);
+        assert_eq!(back.dock.main_surface().num_tabs(), 6);
+    }
+
+    #[test]
+    fn fichier_illisible_ou_autre_version() {
+        assert!(from_json("pas du json").is_none());
+        assert!(from_json("{}").is_none());
+        let mut f = sample();
+        f.version = VERSION + 1;
+        assert!(from_json(&to_json(&f)).is_none());
+    }
+
+    #[test]
+    fn fiches_disparues_retirees() {
+        let f = sample();
+        let kept = prune(&f.dock, |id| id == Uuid::from_u128(1));
+        let t = tabs(&kept);
+        assert!(t.contains(&SavedPane::Entry(Uuid::from_u128(1))));
+        assert!(!t.contains(&SavedPane::Entry(Uuid::from_u128(2))));
+        assert!(t.contains(&SavedPane::MultiPing));
+        assert!(is_sound(&kept));
+    }
+
+    #[test]
+    fn zone_videe_supprimee_proprement() {
+        // Zone de droite vidée : l'arbre reste cohérent (cas réel d'egui_dock 0.23).
+        let mut f = sample();
+        crate::dock::remove_pane(&mut f.dock, &SavedPane::Entry(Uuid::from_u128(2)));
+        crate::dock::remove_pane(&mut f.dock, &SavedPane::MultiPing);
+        assert!(is_sound(&f.dock));
+        crate::dock::remove_pane(&mut f.dock, &SavedPane::Entry(Uuid::from_u128(1)));
+        crate::dock::remove_pane(&mut f.dock, &SavedPane::Settings);
+        assert!(is_sound(&f.dock));
+        assert_eq!(tabs(&f.dock), vec![SavedPane::Favorites, SavedPane::Tree]);
+        let back = from_json(&to_json(&f)).expect("relu");
+        assert!(is_sound(&back.dock));
+    }
+
+    #[test]
+    fn arbre_corrompu_refuse() {
+        // Racine séparée dont les enfants sont vides et les feuilles orphelines plus bas.
+        assert!(from_json(&to_json(&sample())).is_some());
+        let bad = r#"{"version":1,"status_bar":true,"dock":{"surfaces":[{"Main":{"nodes":[{"Vertical":{"rect":{"min":{"x":0.0,"y":0.0},"max":{"x":0.0,"y":0.0}},"fraction":0.3,"fully_collapsed":false,"collapsed_leaf_count":0}},"Empty","Empty",{"Leaf":{"rect":{"min":{"x":0.0,"y":0.0},"max":{"x":0.0,"y":0.0}},"viewport":{"min":{"x":0.0,"y":0.0},"max":{"x":0.0,"y":0.0}},"tabs":["Favorites"],"active":0,"scroll":0.0,"collapsed":false,"tab_bar_hidden":false}}],"focused_node":2,"collapsed":false,"collapsed_leaf_count":0}}],"focused_surface":null,"translations":null}}"#;
+        let parsed: Result<LayoutFile, _> = serde_json::from_str(bad);
+        if let Ok(f) = parsed {
+            assert!(!is_sound(&f.dock));
+        }
+        assert!(from_json(bad).is_none());
+    }
+}
