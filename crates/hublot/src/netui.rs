@@ -106,7 +106,8 @@ fn sparkline(ui: &mut egui::Ui, p: &Palette, history: &std::collections::VecDequ
 
 fn notifier(ctx: &egui::Context) -> Notify {
     let ctx = ctx.clone();
-    Arc::new(move || ctx.request_repaint())
+    // Des centaines de réponses par seconde : dix images suffisent.
+    Arc::new(move || ctx.request_repaint_after(Duration::from_millis(100)))
 }
 
 fn save_csv(name: &str, content: anyhow::Result<String>) -> Option<Result<String, String>> {

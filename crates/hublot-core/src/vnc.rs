@@ -16,6 +16,8 @@ use zeroize::Zeroizing;
 pub type Notify = Arc<dyn Fn() + Send + Sync>;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// Souris et clavier partent du fil de l'interface : un serveur bloqué ne doit pas la figer.
+const WRITE_TIMEOUT: Duration = Duration::from_secs(3);
 /// Bornes sur ce qu'annonce le serveur, qui n'est pas de confiance.
 const MAX_PIXELS: usize = 8192 * 8192;
 const MAX_TEXT: usize = 1 << 20;
@@ -107,7 +109,10 @@ impl Shared {
     }
     fn send(&self, bytes: &[u8]) {
         if let Some(s) = self.out.lock().unwrap().as_mut() {
-            let _ = s.write_all(bytes);
+            // Message coupé en route : le flux n'est plus lisible, on ferme.
+            if s.write_all(bytes).is_err() {
+                let _ = s.shutdown(Shutdown::Both);
+            }
         }
     }
 }
@@ -252,6 +257,7 @@ fn run(host: &str, port: u16, password: Option<Zeroizing<String>>, shared: &Shar
         .with_context(|| format!("connexion à {host}:{port}{}", last.map(|e| format!(" : {e}")).unwrap_or_default()))?;
     let _ = stream.set_nodelay(true);
     stream.set_read_timeout(Some(CONNECT_TIMEOUT))?;
+    stream.set_write_timeout(Some(WRITE_TIMEOUT))?;
     let mut w = stream.try_clone()?;
     let mut r = Reader(BufReader::with_capacity(1 << 16, stream));
 

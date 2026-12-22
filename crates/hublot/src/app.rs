@@ -126,8 +126,12 @@ pub struct HublotApp {
     pub ctx: egui::Context,
     /// Base illisible au démarrage : on n'écrit rien pour ne pas l'écraser.
     pub read_only: bool,
-    /// Mot de passe copié : effacé du presse-papiers après ce délai.
-    pub clipboard_clear: Option<Instant>,
+    /// Mot de passe copié : effacé du presse-papiers à cette heure, s'il y est encore.
+    pub clipboard_clear: Option<(Instant, Zeroizing<String>)>,
+    /// Lignes de l'arbre, recalculées seulement quand le carnet ou le filtre change.
+    pub tree: crate::sidebar::TreeCache,
+    /// Fiche à amener à l'écran dans l'arbre.
+    pub tree_scroll: Option<Uuid>,
     pub bench: crate::bench_ui::BenchState,
     launch_tx: Sender<Launched>,
     launch_rx: Receiver<Launched>,
@@ -283,6 +287,8 @@ impl HublotApp {
             ctx: ctx.clone(),
             read_only: false,
             clipboard_clear: None,
+            tree: Default::default(),
+            tree_scroll: None,
             bench: Default::default(),
             launch_tx,
             launch_rx,
@@ -390,6 +396,7 @@ impl HublotApp {
             self.reveal(&folder);
         }
         self.selected = Some(id);
+        self.tree_scroll = Some(id);
         if !self.focus_entry(id) {
             self.open_tab(Tab::Entry(id));
         }
@@ -565,16 +572,16 @@ impl HublotApp {
             let linked =
                 entry.bitwarden_item.as_deref().and_then(|b| self.bw.vault.get(b)).map(|it| Zeroizing::new(it.password.to_string()));
             if let Some(pw) = password.as_ref().or(linked.as_ref()).filter(|p| !p.is_empty()) {
-                self.ctx.copy_text(pw.to_string());
-                self.clipboard_clear = Some(Instant::now() + Duration::from_secs(30));
+                let pw = pw.clone();
+                self.copy_secret(&pw);
                 self.toasts.ok("Mot de passe copié : colle-le dans la page, effacé dans 30 s");
             }
         }
         // Client externe SSH ou modèle : le mot de passe Bitwarden est mis au presse-papiers.
         if !integrated && entry.protocol == Protocol::Ssh && entry.bitwarden_item.is_some() {
             if let Some(pw) = password.as_ref().filter(|p| !p.is_empty()) {
-                self.ctx.copy_text(pw.to_string());
-                self.clipboard_clear = Some(Instant::now() + Duration::from_secs(30));
+                let pw = pw.clone();
+                self.copy_secret(&pw);
                 self.toasts.ok("Mot de passe Bitwarden copié, effacé du presse-papiers dans 30 s");
             }
         }
@@ -606,11 +613,32 @@ impl HublotApp {
         self.toasts.info(format!("Ouverture de {}…", self.db.get(id).map(|e| e.name.as_str()).unwrap_or("")));
     }
 
-    pub fn copy_password(&mut self, ctx: &egui::Context, id: Uuid) {
+    /// Met un mot de passe au presse-papiers pour 30 s.
+    fn copy_secret(&mut self, secret: &str) {
+        if !crate::clip::copy_secret(secret) {
+            self.toasts.error("Presse-papiers occupé par un autre programme : rien n'a été copié");
+            return;
+        }
+        self.clipboard_clear = Some((Instant::now() + Duration::from_secs(30), Zeroizing::new(secret.to_string())));
+    }
+
+    /// Efface le mot de passe copié, à l'heure prévue ou tout de suite (fermeture).
+    fn poll_clipboard(&mut self, now: bool) {
+        let Some((at, _)) = &self.clipboard_clear else { return };
+        if now || Instant::now() >= *at {
+            if let Some((_, secret)) = self.clipboard_clear.take() {
+                crate::clip::clear_secret(&secret);
+            }
+        } else {
+            self.ctx.request_repaint_after(at.saturating_duration_since(Instant::now()));
+        }
+    }
+
+    pub fn copy_password(&mut self, id: Uuid) {
         match self.vault.as_ref().map(|v| v.get(id)) {
             Some(Some(p)) => {
-                ctx.copy_text(p.to_string());
-                self.clipboard_clear = Some(Instant::now() + Duration::from_secs(30));
+                let p = Zeroizing::new(p.to_string());
+                self.copy_secret(&p);
                 self.toasts.ok("Mot de passe copié, effacé du presse-papiers dans 30 s");
             }
             Some(None) => self.toasts.info("Aucun mot de passe enregistré pour cette connexion"),
@@ -680,6 +708,45 @@ impl HublotApp {
         }
     }
 
+    /// Renomme un dossier et ses sous-dossiers ; ils restent dépliés s'ils l'étaient.
+    pub fn rename_folder(&mut self, from: &str, to: &str) {
+        use hublot_core::store::normalize_folder;
+        let n = self.db.rename_folder(from, to);
+        if n == 0 {
+            return;
+        }
+        let (from, to) = (normalize_folder(from), normalize_folder(to));
+        let below = format!("{from}/");
+        self.open_folders = std::mem::take(&mut self.open_folders)
+            .into_iter()
+            .map(|f| match f.strip_prefix(&below) {
+                Some(rest) => normalize_folder(&format!("{to}/{rest}")),
+                None if f == from => to.clone(),
+                None => f,
+            })
+            .filter(|f| !f.is_empty())
+            .collect();
+        if let Some((parent, _)) = to.rsplit_once('/') {
+            self.reveal(parent);
+        }
+        self.save();
+        self.toasts.ok(format!("Dossier renommé ({n} connexion(s))"));
+    }
+
+    /// Renommage sur place (F2) : la ligne doit être visible dans l'arbre.
+    pub fn start_rename(&mut self, id: Uuid) {
+        let Some((name, folder, key)) = self.db.get(id).map(|e| (e.name.clone(), e.folder.clone(), e.search_key())) else { return };
+        if !self.side_visible(crate::sidebar::SidePane::Tree) {
+            self.toggle_side(crate::sidebar::SidePane::Tree);
+        }
+        if hublot_core::fuzzy::score(&self.filter, &key).is_none() {
+            self.filter.clear();
+        }
+        self.reveal(&folder);
+        self.tree_scroll = Some(id);
+        self.renaming = Some((id, name));
+    }
+
     pub fn commit_rename(&mut self) {
         if let Some((id, name)) = self.renaming.take() {
             if self.db.rename(id, &name) {
@@ -718,10 +785,8 @@ impl HublotApp {
         }
     }
 
-    fn vault_window(&mut self, ctx: &egui::Context) {
-        if ctx.input(|i| !i.events.is_empty() || i.pointer.is_moving()) {
-            self.last_activity = Instant::now();
-        }
+    /// Verrouille le coffre après 15 min sans activité.
+    fn auto_lock(&mut self, ctx: &egui::Context) {
         if self.vault.is_some() {
             if self.last_activity.elapsed() >= AUTO_LOCK {
                 self.vault = None;
@@ -730,7 +795,9 @@ impl HublotApp {
                 ctx.request_repaint_after(Duration::from_secs(30));
             }
         }
+    }
 
+    fn vault_window(&mut self, ctx: &egui::Context) {
         let Some(dialog) = self.vault_dialog.as_mut() else { return };
         match dialog.show(ctx, &self.vault_path, self.vault.as_mut()) {
             None => {}
@@ -762,7 +829,7 @@ impl HublotApp {
                     self.ask_rdm();
                 }
                 if let Some(id) = self.pending_copy.take() {
-                    self.copy_password(ctx, id);
+                    self.copy_password(id);
                 }
             }
         }
@@ -811,18 +878,38 @@ impl HublotApp {
 }
 
 impl eframe::App for HublotApp {
+    /// Ce qui dépend de l'heure. Contrairement à `ui`, appelé aussi quand la fenêtre est réduite.
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.background(ctx);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        let ctx = ui.ctx().clone();
+        self.draw(ui);
+    }
+
+    fn on_exit(&mut self) {
+        self.poll_clipboard(true);
+        self.write_layout();
+    }
+}
+
+impl HublotApp {
+    fn background(&mut self, ctx: &egui::Context) {
         self.poll_launches();
-        self.load_icons(&ctx);
-        self.poll_backups(&ctx);
-        self.poll_bench();
-        if self.clipboard_clear.is_some_and(|t| Instant::now() >= t) {
-            self.clipboard_clear = None;
-            ctx.copy_text(String::new());
-        } else if self.clipboard_clear.is_some() {
-            ctx.request_repaint_after(Duration::from_secs(1));
+        self.poll_backups(ctx);
+        self.poll_clipboard(false);
+        self.auto_lock(ctx);
+        self.auto_lock_bitwarden(ctx);
+    }
+
+    /// Une image complète de l'interface.
+    fn draw(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        if ctx.input(|i| !i.events.is_empty() || i.pointer.is_moving()) {
+            self.last_activity = Instant::now();
         }
+        self.load_icons(&ctx);
+        self.poll_bench();
         self.shortcuts(&ctx);
         self.top_bar(ui);
         if self.show_status_bar {
@@ -893,6 +980,162 @@ mod tests {
             app.db.upsert(e);
         }
         app
+    }
+
+    /// Dessine une image avec ces événements, comme le ferait la fenêtre.
+    fn step(app: &mut HublotApp, events: Vec<egui::Event>) -> egui::FullOutput {
+        let ctx = app.ctx.clone();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
+        let input = egui::RawInput { screen_rect: Some(screen), events, focused: true, ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| app.draw(ui));
+        out.textures_delta.clear();
+        out
+    }
+
+    fn key(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
+        egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }
+    }
+
+    /// Application prête à dessiner (polices et thème chargés).
+    fn drawn_app(dir: &std::path::Path) -> HublotApp {
+        let mut app = app(dir);
+        theme::install_fonts(&app.ctx.clone());
+        theme::apply(&app.ctx.clone(), app.db.settings.theme);
+        app.demo = true;
+        step(&mut app, vec![]);
+        app
+    }
+
+    #[test]
+    fn f2_renomme_dans_l_arbre() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        let id = app.db.entries[0].id;
+        app.selected = Some(id);
+        step(&mut app, vec![key(egui::Key::F2, egui::Modifiers::NONE)]);
+        step(&mut app, vec![]);
+        step(&mut app, vec![egui::Event::Text("-bis".into())]);
+        step(&mut app, vec![key(egui::Key::Enter, egui::Modifiers::NONE)]);
+        step(&mut app, vec![]);
+        assert!(app.renaming.is_none(), "Entrée valide le renommage");
+        assert_eq!(app.db.get(id).unwrap().name, "SRV-HV-01-bis");
+        assert!(app.tabs.iter().all(|t| !t.is_session()), "Entrée ne lance pas la connexion");
+    }
+
+    #[test]
+    fn renommer_un_dossier_le_garde_ouvert() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.db.entries[0].folder = "Clients/Acme/Paris".into();
+        app.open_folders = ["Clients", "Clients/Acme", "Clients/Acme/Paris"].map(String::from).into();
+        app.rename_folder("Clients/Acme", "Clients/Beta");
+        assert_eq!(app.db.entries[0].folder, "Clients/Beta/Paris");
+        assert_eq!(app.open_folders, ["Clients", "Clients/Beta", "Clients/Beta/Paris"].map(String::from).into());
+    }
+
+    /// Ctrl+L vide l'écran d'un terminal : le coffre et la palette n'y touchent pas.
+    #[test]
+    fn raccourcis_laisses_a_la_session() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        let id = egui::Id::unique("session-test");
+        app.ctx.memory_mut(|m| m.request_focus(id));
+        crate::session::take_keyboard(&app.ctx, id);
+        assert!(crate::session::keyboard_taken(&app.ctx));
+        step(&mut app, vec![key(egui::Key::K, egui::Modifiers::CTRL)]);
+        assert!(app.palette.is_none(), "Ctrl+K va au serveur");
+        app.ctx.memory_mut(|m| m.surrender_focus(id));
+        assert!(!crate::session::keyboard_taken(&app.ctx), "sans focus, les raccourcis reviennent");
+        step(&mut app, vec![key(egui::Key::K, egui::Modifiers::CTRL)]);
+        assert!(app.palette.is_some());
+    }
+
+    /// Milieu du texte affiché, pour cliquer dessus.
+    fn text_at(out: &egui::FullOutput, text: &str) -> egui::Pos2 {
+        out.shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text() == text => Some(t.visual_bounding_rect().center()),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("« {text} » n'est pas à l'écran"))
+    }
+
+    fn button(pos: egui::Pos2, pressed: bool) -> egui::Event {
+        egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }
+    }
+
+    #[test]
+    fn glisser_une_fiche_dans_un_dossier() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.db.entries[1].folder = "Clients".into();
+        let out = step(&mut app, vec![]);
+        let (from, to) = (text_at(&out, "SRV-HV-01"), text_at(&out, "Clients"));
+        step(&mut app, vec![egui::Event::PointerMoved(from)]);
+        step(&mut app, vec![button(from, true)]);
+        step(&mut app, vec![egui::Event::PointerMoved(from.lerp(to, 0.5))]);
+        step(&mut app, vec![egui::Event::PointerMoved(to)]);
+        step(&mut app, vec![button(to, false)]);
+        assert_eq!(app.db.entries[0].folder, "Clients");
+    }
+
+    /// Déplacer ou mettre en favori pendant l'édition ne doit pas être annulé à l'enregistrement.
+    #[test]
+    fn editeur_garde_les_changements_de_l_arbre() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        let id = app.db.entries[0].id;
+        app.edit(id);
+        let i = app.active;
+        app.db.entries[0].favorite = true;
+        app.db.entries[0].folder = "Clients".into();
+        let Some(Tab::Editor(ed)) = app.tabs.get_mut(i) else { panic!("éditeur attendu") };
+        ed.entry.host = "192.0.2.9".into();
+        app.save_editor(i);
+        let e = app.db.get(id).unwrap();
+        assert_eq!((e.favorite, e.folder.as_str(), e.host.as_str()), (true, "Clients", "192.0.2.9"));
+    }
+
+    /// Seules les lignes visibles sont dessinées, même avec un gros carnet.
+    #[test]
+    fn arbre_dessine_seulement_le_visible() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        let few = step(&mut app, vec![]).shapes.len();
+        for i in 0..3000 {
+            app.db.entries.push(Entry::new(format!("SRV-{i:05}"), Protocol::Rdp));
+        }
+        let many = step(&mut app, vec![]).shapes.len();
+        assert!(many < few + 400, "{few} puis {many} formes");
+    }
+
+    /// Temps d'une image, arbre entièrement déplié. À lancer en version optimisée :
+    /// `cargo test --release -- --ignored --nocapture mesure`.
+    #[test]
+    #[ignore = "mesure, sans critère de réussite"]
+    fn mesure_image_arbre() {
+        for n in [150, 5000] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = drawn_app(dir.path());
+            for i in 0..n {
+                let mut e = Entry::new(format!("SRV-{i:05}"), Protocol::Rdp);
+                e.folder = format!("Clients/Client {:02}/Site {}", i % 40, i % 5);
+                e.host = format!("10.0.{}.{}", i / 250, i % 250);
+                app.db.entries.push(e);
+            }
+            app.expand_all();
+            for filter in ["", "srv 12"] {
+                app.filter = filter.into();
+                step(&mut app, vec![]);
+                let t = Instant::now();
+                for _ in 0..20 {
+                    let out = step(&mut app, vec![]);
+                    app.ctx.tessellate(out.shapes, 1.0);
+                }
+                println!("{n} fiches, filtre « {filter} » : {:.2} ms par image", t.elapsed().as_secs_f64() * 50.0);
+            }
+        }
     }
 
     #[test]

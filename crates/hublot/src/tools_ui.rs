@@ -22,9 +22,10 @@ enum Tab {
 /// Résultat d'une tâche de fond, partagé avec le thread qui la calcule.
 type Job = Arc<Mutex<Option<String>>>;
 
-fn run(ctx: &egui::Context, job: &Job, f: impl FnOnce() -> String + Send + 'static) {
-    *job.lock().unwrap() = Some("…".into());
-    let job = job.clone();
+/// Lance une tâche. La précédente, si elle tourne encore, écrira dans le vide.
+fn run(ctx: &egui::Context, slot: &mut Job, f: impl FnOnce() -> String + Send + 'static) {
+    *slot = Arc::new(Mutex::new(Some("…".into())));
+    let job = slot.clone();
     let ctx = ctx.clone();
     std::thread::spawn(move || {
         let out = f();
@@ -77,7 +78,7 @@ impl ToolsState {
     pub fn prefill_host(&mut self, host: &str) {
         self.host = host.to_string();
         self.tab = Tab::Ping;
-        *self.job.lock().unwrap() = None;
+        self.job = Job::default();
     }
 
     /// Prépare un Wake-on-LAN pour une machine vue par le scanner.
@@ -85,7 +86,7 @@ impl ToolsState {
         self.mac = mac;
         self.tab = Tab::Wol;
         self.note.clear();
-        *self.job.lock().unwrap() = None;
+        self.job = Job::default();
     }
 
     /// Contenu de l'onglet « Outils réseau ».
@@ -100,7 +101,7 @@ impl ToolsState {
                 (Tab::Password, "Mot de passe"),
             ] {
                 if ui.selectable_value(&mut self.tab, t, label).clicked() {
-                    *self.job.lock().unwrap() = None;
+                    self.job = Job::default();
                     self.note.clear();
                 }
             }
@@ -130,7 +131,7 @@ impl ToolsState {
             let enter = self.host_field(ui);
             if (ui.button("Ping").clicked() || enter) && !self.host.is_empty() {
                 let host = self.host.clone();
-                run(ui.ctx(), &self.job, move || tools::ping(&host, 4).unwrap_or_else(|e| format!("{e:#}")));
+                run(ui.ctx(), &mut self.job, move || tools::ping(&host, 4).unwrap_or_else(|e| format!("{e:#}")));
             }
         });
         show_job(ui, &self.job);
@@ -146,7 +147,7 @@ impl ToolsState {
             if ui.button("Tester").clicked() && !self.host.is_empty() {
                 let host = self.host.clone();
                 let spec = self.ports.clone();
-                run(ui.ctx(), &self.job, move || {
+                run(ui.ctx(), &mut self.job, move || {
                     let res = tools::parse_ports(&spec).and_then(|p| tools::check_ports(&host, &p, Duration::from_millis(800)));
                     match res {
                         Ok(list) => list
@@ -167,7 +168,7 @@ impl ToolsState {
             let enter = self.host_field(ui);
             if (ui.button("Résoudre").clicked() || enter) && !self.host.is_empty() {
                 let host = self.host.clone();
-                run(ui.ctx(), &self.job, move || match tools::resolve(&host) {
+                run(ui.ctx(), &mut self.job, move || match tools::resolve(&host) {
                     Ok(ips) => ips.iter().map(|ip| ip.to_string()).collect::<Vec<_>>().join("\n"),
                     Err(e) => format!("{e:#}"),
                 });

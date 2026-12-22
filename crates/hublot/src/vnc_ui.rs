@@ -95,7 +95,7 @@ impl VncHost {
     fn screen(&mut self, ui: &mut egui::Ui) {
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
         ui.painter().rect_filled(rect, 0.0, egui::Color32::from_rgb(0x10, 0x12, 0x16));
-        let image = self.client.frame(self.seen, |f| (f.version, egui::ColorImage::from_rgba_unmultiplied([f.width, f.height], &f.rgba)));
+        let image = self.client.frame(self.seen, |f| (f.version, egui::ColorImage::from_rgba_premultiplied([f.width, f.height], &f.rgba)));
         if let Some((version, img)) = image {
             self.seen = version;
             self.size = egui::vec2(img.width() as f32, img.height() as f32);
@@ -138,6 +138,7 @@ impl VncHost {
             }
         }
         if resp.has_focus() {
+            crate::session::take_keyboard(ui.ctx(), resp.id);
             ui.memory_mut(|m| {
                 let keep = egui::EventFilter { tab: true, horizontal_arrows: true, vertical_arrows: true, escape: true };
                 m.set_focus_lock_filter(resp.id, keep);

@@ -147,12 +147,12 @@ fn duplicate_detected() {
     e.username = "Admin".into();
     db.upsert(e.clone());
     let same = item("autre nom", Protocol::Rdp, "srv-ad01.EXEMPLE.lan", "admin");
-    assert_eq!(find_duplicate(&db, &same.entry), Some(e.id));
     let other_proto = item("x", Protocol::Ssh, "srv-ad01.exemple.lan", "admin");
-    assert_eq!(find_duplicate(&db, &other_proto.entry), None);
     let mut other_port = item("x", Protocol::Rdp, "srv-ad01.exemple.lan", "admin");
     other_port.entry.port = 3390;
-    assert_eq!(find_duplicate(&db, &other_port.entry), None);
+    let items = [same, other_proto, other_port];
+    assert_eq!(duplicates(&db, &items), [true, false, false]);
+    let [same, ..] = items;
 
     let report = apply(&mut db, None, vec![same], DupPolicy::Skip).unwrap();
     assert_eq!((report.added, report.skipped), (0, 1));

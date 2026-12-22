@@ -1,10 +1,13 @@
 //! État du poste pour la barre du bas : CPU (et température si Windows
 //! l'expose), RAM, disque système, débit réseau. Mesuré dans un thread.
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use sysinfo::{Components, Disks, Networks, System};
+use sysinfo::{Components, Networks, System};
+use windows::core::HSTRING;
+use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Snapshot {
@@ -20,22 +23,38 @@ pub struct Snapshot {
 
 pub struct SysMon {
     latest: Arc<Mutex<Option<Snapshot>>>,
+    /// La barre d'état a été dessinée depuis la dernière mesure.
+    seen: Arc<AtomicBool>,
 }
 
 const PERIOD: Duration = Duration::from_secs(2);
+/// Fenêtre à l'arrière-plan : on mesure moins souvent.
+const PERIOD_BACK: Duration = Duration::from_secs(6);
 
 impl SysMon {
     pub fn start(ctx: &egui::Context) -> Self {
         let latest = Arc::new(Mutex::new(None));
         let out = latest.clone();
         let ctx = ctx.clone();
-        std::thread::Builder::new().name("sysmon".into()).spawn(move || run(out, ctx)).ok();
-        Self { latest }
+        let seen = Arc::new(AtomicBool::new(true));
+        let shown = seen.clone();
+        std::thread::Builder::new().name("sysmon".into()).spawn(move || run(out, shown, ctx)).ok();
+        Self { latest, seen }
     }
 
     pub fn latest(&self) -> Option<Snapshot> {
+        self.seen.store(true, Ordering::Relaxed);
         *self.latest.lock().unwrap()
     }
+}
+
+/// (libre, total) du disque système, sans interroger les lecteurs réseau.
+fn system_disk() -> (u64, u64) {
+    let root = HSTRING::from(format!("{}\\", std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into())));
+    let (mut free, mut total) = (0, 0);
+    // SAFETY : les deux entiers vivent pendant l'appel.
+    let _ = unsafe { GetDiskFreeSpaceExW(&root, Some(&mut free), Some(&mut total), None) };
+    (free, total)
 }
 
 fn cpu_temperature(components: &Components) -> Option<f32> {
@@ -43,13 +62,12 @@ fn cpu_temperature(components: &Components) -> Option<f32> {
     temps.iter().copied().reduce(f32::max)
 }
 
-fn run(out: Arc<Mutex<Option<Snapshot>>>, ctx: egui::Context) {
+fn run(out: Arc<Mutex<Option<Snapshot>>>, seen: Arc<AtomicBool>, ctx: egui::Context) {
     let Ok(mut sys) = System::new() else { return };
     let mut networks = Networks::new_with_refreshed_list().ok();
-    let mut disks = Disks::new_with_refreshed_list().ok();
-    // La température passe par WMI, souvent refusé sans droits admin.
+    // La température passe par WMI, souvent refusé sans droits admin : on n'insiste pas.
     let mut components = Components::new_with_refreshed_list().ok();
-    let system_drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+    let has_temp = components.as_ref().and_then(cpu_temperature).is_some();
     let mut last = Instant::now();
     let mut tick: u32 = 0;
     sys.refresh_cpu_usage();
@@ -57,7 +75,12 @@ fn run(out: Arc<Mutex<Option<Snapshot>>>, ctx: egui::Context) {
     let mut wait = Duration::from_millis(500);
     loop {
         std::thread::sleep(wait);
-        wait = PERIOD;
+        // Barre masquée ou fenêtre réduite : personne ne lit la mesure.
+        if !seen.swap(false, Ordering::Relaxed) {
+            wait = PERIOD;
+            continue;
+        }
+        wait = if ctx.input(|i| i.focused) { PERIOD } else { PERIOD_BACK };
         sys.refresh_cpu_usage();
         sys.refresh_memory();
         let elapsed = last.elapsed().as_secs_f64().max(0.001);
@@ -71,15 +94,8 @@ fn run(out: Arc<Mutex<Option<Snapshot>>>, ctx: egui::Context) {
                 tx += data.transmitted();
             }
         }
-        let (mut free, mut total) = (0, 0);
-        if let Some(d) = disks.as_mut() {
-            d.refresh(true);
-            if let Some(disk) = d.iter().find(|d| d.mount_point().to_string_lossy().starts_with(&system_drive)) {
-                free = disk.available_space();
-                total = disk.total_space();
-            }
-        }
-        if tick.is_multiple_of(5) {
+        let (free, total) = system_disk();
+        if has_temp && tick.is_multiple_of(5) {
             components = Components::new_with_refreshed_list().ok();
         }
         tick = tick.wrapping_add(1);

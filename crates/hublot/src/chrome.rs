@@ -239,24 +239,28 @@ impl HublotApp {
 
     pub fn shortcuts(&mut self, ctx: &egui::Context) {
         let typing = ctx.memory(|m| m.focused().is_some());
-        let modal = self.palette.is_some()
-            || self.vault_dialog.is_some()
-            || self.confirm_delete.is_some()
-            || self.folder_rename.is_some()
-            || self.folder_look.is_some()
-            || self.signature_prompt.is_some();
         let pressed = |m: Modifiers, k: Key| ctx.input_mut(|i| i.consume_key(m, k));
 
         let dialog = self.vault_dialog.is_some()
             || self.confirm_delete.is_some()
             || self.folder_rename.is_some()
             || self.folder_look.is_some()
-            || self.signature_prompt.is_some();
+            || self.signature_prompt.is_some()
+            || self.bw.prompt.is_some()
+            || self.rdm.is_some();
+        // Dans un terminal ou un bureau VNC, le clavier est au serveur (Ctrl+L, Ctrl+K,
+        // Ctrl+F… y servent) : seule Ctrl+Maj+K reste à Hublot.
+        if !dialog && self.palette.is_none() && crate::session::keyboard_taken(ctx) {
+            if pressed(Modifiers::CTRL | Modifiers::SHIFT, Key::K) {
+                self.palette = Some(PaletteState::default());
+            }
+            return;
+        }
         if !dialog && (pressed(Modifiers::CTRL, Key::K) || pressed(Modifiers::CTRL, Key::P)) {
             self.palette = if self.palette.is_some() { None } else { Some(PaletteState::default()) };
             return;
         }
-        if modal {
+        if dialog || self.palette.is_some() {
             return;
         }
         // Raccourcis sûrs même pendant la saisie.
@@ -297,7 +301,7 @@ impl HublotApp {
             self.connect(id);
         }
         if pressed(Modifiers::NONE, Key::F2) {
-            self.renaming = self.db.get(id).map(|e| (id, e.name.clone()));
+            self.start_rename(id);
         }
         if pressed(Modifiers::NONE, Key::Delete) {
             self.confirm_delete = Some(id);

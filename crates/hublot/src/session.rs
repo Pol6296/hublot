@@ -45,6 +45,17 @@ impl Session {
     }
 }
 
+/// À appeler par une session qui a le focus : ses touches ne sont pas des raccourcis.
+pub fn take_keyboard(ctx: &egui::Context, id: egui::Id) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique("session-keyboard"), id));
+}
+
+/// Le focus est-il dans une session (terminal, VNC) ?
+pub fn keyboard_taken(ctx: &egui::Context) -> bool {
+    let session = ctx.data(|d| d.get_temp::<egui::Id>(egui::Id::unique("session-keyboard")));
+    session.is_some() && ctx.memory(|m| m.focused()) == session
+}
+
 impl HublotApp {
     /// Contenu d'un onglet de session, sans marge.
     pub fn session_ui(&mut self, ui: &mut egui::Ui, i: usize) {

@@ -160,8 +160,7 @@ impl Vault {
             fs::create_dir_all(dir)?;
         }
         let tmp = self.path.with_extension("bin.tmp");
-        fs::write(&tmp, &out)?;
-        fs::rename(&tmp, &self.path).with_context(|| format!("écriture de {}", self.path.display()))
+        crate::store::write_durable(&tmp, &self.path, &out)
     }
 
     pub fn get(&self, id: Uuid) -> Option<&str> {

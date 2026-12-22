@@ -45,24 +45,36 @@ pub fn check_ports(host: &str, ports: &[u16], timeout: Duration) -> Result<Vec<(
         bail!("1025 ports au plus ici ; pour tous les ports d'un hôte, utilise le Scanner réseau");
     }
     let ip = resolve(host)?.into_iter().next().context("aucune adresse")?;
-    Ok(ports.iter().map(|&p| (p, TcpStream::connect_timeout(&SocketAddr::new(ip, p), timeout).is_ok())).collect())
+    let test = |p: u16| (p, TcpStream::connect_timeout(&SocketAddr::new(ip, p), timeout).is_ok());
+    // En parallèle : un port filtré coûte tout le délai.
+    let chunk = ports.len().div_ceil(64).max(1);
+    Ok(std::thread::scope(|s| {
+        let jobs: Vec<_> = ports.chunks(chunk).map(|c| s.spawn(move || c.iter().map(|&p| test(p)).collect::<Vec<_>>())).collect();
+        jobs.into_iter().flat_map(|j| j.join().expect("test de port")).collect()
+    }))
 }
 
-/// `"22, 80,443-445"` → `[22, 80, 443, 444, 445]`.
+/// `"22, 80,443-445"` → `[22, 80, 443, 444, 445]`, sans doublon.
 pub fn parse_ports(s: &str) -> Result<Vec<u16>> {
+    let port = |t: &str| match t.trim().parse::<u16>() {
+        Ok(p) if p > 0 => Ok(p),
+        _ => bail!("port invalide : « {} » (1 à 65535)", t.trim()),
+    };
     let mut out = Vec::new();
     for part in s.split(',').map(str::trim).filter(|p| !p.is_empty()) {
         match part.split_once('-') {
             Some((a, b)) => {
-                let (a, b): (u16, u16) = (a.trim().parse()?, b.trim().parse()?);
-                if a > b || a == 0 {
+                let (a, b) = (port(a)?, port(b)?);
+                if a > b {
                     bail!("plage invalide : {part}");
                 }
                 out.extend(a..=b);
             }
-            None => out.push(part.parse()?),
+            None => out.push(port(part)?),
         }
     }
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|p| seen.insert(*p));
     Ok(out)
 }
 
@@ -71,7 +83,8 @@ pub fn parse_ports(s: &str) -> Result<Vec<u16>> {
 pub fn resolve(host: &str) -> Result<Vec<IpAddr>> {
     let mut ips: Vec<IpAddr> =
         (host, 0).to_socket_addrs().with_context(|| format!("résolution de {host} impossible"))?.map(|a| a.ip()).collect();
-    ips.dedup();
+    let mut seen = std::collections::HashSet::new();
+    ips.retain(|ip| seen.insert(*ip));
     Ok(ips)
 }
 
@@ -124,16 +137,16 @@ impl Subnet {
     pub fn parse(s: &str) -> Result<Self> {
         let s = s.trim();
         let (ip, rest) = s.split_once(['/', ' ']).context("format attendu : 192.168.1.0/24")?;
-        let ip: Ipv4Addr = ip.trim().parse()?;
+        let ip: Ipv4Addr = ip.trim().parse().ok().with_context(|| format!("adresse invalide : « {} »", ip.trim()))?;
         let rest = rest.trim();
         let prefix: u8 = if rest.contains('.') {
-            let m = u32::from(rest.parse::<Ipv4Addr>()?);
+            let m = u32::from(rest.parse::<Ipv4Addr>().ok().with_context(|| format!("masque invalide : « {rest} »"))?);
             if m.leading_ones() + m.trailing_zeros() != 32 {
                 bail!("masque non contigu");
             }
             m.leading_ones() as u8
         } else {
-            rest.parse()?
+            rest.parse().ok().with_context(|| format!("préfixe invalide : « {rest} » (0 à 32)"))?
         };
         if prefix > 32 {
             bail!("préfixe > 32");
@@ -239,6 +252,24 @@ mod tests {
         assert_eq!(Subnet::parse("10.0.0.0/31").unwrap().hosts, 2);
         assert!(Subnet::parse("10.0.0.0 255.0.255.0").is_err());
         assert!(Subnet::parse("10.0.0.0/33").is_err());
+    }
+
+    #[test]
+    fn ports_sans_zero_ni_doublon() {
+        assert_eq!(parse_ports("80, 22, 79-81").unwrap(), vec![80, 22, 79, 81]);
+        for bad in ["0", "0-5", "70000", "abc"] {
+            let err = parse_ports(bad).unwrap_err().to_string();
+            assert!(err.contains("port invalide"), "{bad} : {err}");
+        }
+    }
+
+    #[test]
+    fn ports_testes_dans_l_ordre() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let open = l.local_addr().unwrap().port();
+        let ports = [1, open, 2];
+        let r = check_ports("127.0.0.1", &ports, Duration::from_millis(500)).unwrap();
+        assert_eq!(r, vec![(1, false), (open, true), (2, false)]);
     }
 
     #[test]

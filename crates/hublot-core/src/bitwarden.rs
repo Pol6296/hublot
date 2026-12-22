@@ -146,7 +146,8 @@ impl Bitwarden {
             if !self.exe.as_os_str().is_empty() {
                 let mut c = self.command();
                 c.arg("lock").env("BW_SESSION", s.as_str());
-                let _ = c.status();
+                // Sans attendre : `bw` met une à deux secondes à répondre.
+                let _ = c.spawn();
             }
         }
         self.items.clear();

@@ -187,8 +187,7 @@ impl HublotApp {
                 self.toasts.ok("Hôte copié");
             }
             if theme::icon_button(ui, ic::KEY, "Copier le mot de passe").clicked() {
-                let ctx = ui.ctx().clone();
-                self.copy_password(&ctx, id);
+                self.copy_password(id);
             }
         });
         ui.add_space(theme::SPACE_L + 4.0);

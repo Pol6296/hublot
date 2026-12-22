@@ -118,7 +118,8 @@ pub struct Transfer {
 #[derive(Debug, Clone, Default)]
 pub struct Files {
     pub path: String,
-    pub entries: Vec<RemoteFile>,
+    /// Partagé : l'interface relit cette vue à chaque image.
+    pub entries: Arc<Vec<RemoteFile>>,
     pub busy: bool,
     pub error: Option<String>,
     /// Dernière opération réussie.
@@ -389,6 +390,7 @@ async fn authenticate(h: &mut Handle<Checker>, shared: &Shared, t: Target) -> Re
         AuthResult::Success => return Ok(()),
         AuthResult::Failure { remaining_methods, .. } => remaining_methods,
     };
+    let had_password = t.password.is_some();
     let mut stored = t.password;
     let mut keys = t.keys.into_iter();
     let mut prompts = 0;
@@ -415,7 +417,7 @@ async fn authenticate(h: &mut Handle<Checker>, shared: &Shared, t: Target) -> Re
             let pw = match stored.take() {
                 Some(p) => p,
                 None => {
-                    let q = Question::Secret { prompt: format!("Mot de passe de {user}"), echo: false, retry: prompts > 1 };
+                    let q = Question::Secret { prompt: format!("Mot de passe de {user}"), echo: false, retry: had_password || prompts > 1 };
                     shared.ask(q).await.context("connexion annulée")?
                 }
             };
@@ -537,7 +539,7 @@ async fn list(s: &SftpSession, path: &str, shared: &Shared) -> Result<()> {
     entries.sort_by_key(|e| (!e.dir, e.name.to_lowercase()));
     shared.files(|f| {
         f.path = path;
-        f.entries = entries;
+        f.entries = Arc::new(entries);
     });
     Ok(())
 }

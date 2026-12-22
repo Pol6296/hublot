@@ -19,6 +19,8 @@ pub struct Editor {
     focus_done: bool,
     /// Sous-onglet affiché sous la fiche.
     page: Page,
+    /// Fiche telle qu'à l'ouverture de l'éditeur.
+    base: Entry,
     /// Date d'expiration en cours de saisie (`AAAA-MM-JJ`, vide = aucune).
     expires: String,
     /// Dernière analyse du mot de passe : (mot de passe analysé, résultat,
@@ -36,6 +38,7 @@ impl Editor {
             tags: entry.tags.join(", "),
             page: if entry.protocol == Protocol::Rdp { Page::General } else { Page::Description },
             expires: entry.expires.clone().unwrap_or_default(),
+            base: entry.clone(),
             entry,
             password: Zeroizing::new(String::new()),
             password_touched: false,
@@ -418,7 +421,7 @@ impl HublotApp {
         let Tab::Editor(mut ed) = self.take_tab(tab_index) else { unreachable!() };
         ed.entry.name = ed.entry.name.trim().to_string();
         ed.entry.tags = ed.tags.split(',').map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
-        ed.entry.folder = ed.entry.folder.trim().replace('\\', "/").trim_matches('/').to_string();
+        ed.entry.folder = hublot_core::store::normalize_folder(&ed.entry.folder);
         ed.entry.expires = (!expires.is_empty()).then_some(expires);
         ed.entry.tab_title = ed.entry.tab_title.trim().to_string();
         if ed.signature_ok {
@@ -431,6 +434,16 @@ impl HublotApp {
         // Ce que l'éditeur ne gère pas reste celui de la base (connexion récente…).
         if let Some(cur) = self.db.get(id) {
             ed.entry.last_used = cur.last_used;
+            // Changé dans l'arbre pendant l'édition, et pas ici : l'arbre a raison.
+            if ed.entry.folder == ed.base.folder {
+                ed.entry.folder = cur.folder.clone();
+            }
+            if ed.entry.favorite == ed.base.favorite {
+                ed.entry.favorite = cur.favorite;
+            }
+            if ed.entry.name == ed.base.name {
+                ed.entry.name = cur.name.clone();
+            }
         }
         let mut vault_err = None;
         if ed.password_touched {
