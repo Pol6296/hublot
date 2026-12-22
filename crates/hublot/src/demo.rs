@@ -30,6 +30,16 @@ pub fn database() -> Database {
     ] {
         db.upsert(x);
     }
+    // Fiche importée d'un .rdp de broker signé (fictif, signature factice).
+    let signed = "full address:s:rds-broker.exemple.lan\r\ngatewayhostname:s:passerelle.exemple.fr\r\n\
+loadbalanceinfo:s:tsv://MS Terminal Services Plugin.1.Bureau\r\nuse redirection server name:i:1\r\n\
+signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server Name\r\nsignature:s:AQABAAEAAAD=\r\n";
+    let mut bytes = vec![0xFF, 0xFE];
+    bytes.extend(signed.encode_utf16().flat_map(u16::to_le_bytes));
+    if let Ok(mut rds) = hublot_core::rdpfile::import("Bureau RDS", &bytes) {
+        rds.folder = "Clients/Chantier Naval".into();
+        db.upsert(rds);
+    }
     // Icônes et couleurs, pour montrer l'apparence personnalisée.
     let look = |icon: &str, color: &str| (Some(EntryIcon::Builtin(icon.into())), Some(color.to_string()));
     for e in &mut db.entries {

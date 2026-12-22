@@ -74,6 +74,8 @@ pub struct HublotApp {
     pub folder_rename: Option<(String, String)>,
     /// Dossier dont on modifie l'icône et la couleur.
     pub folder_look: Option<(String, hublot_core::FolderMeta)>,
+    /// Fiche dont l'enregistrement ferait perdre la signature du `.rdp`, et clés en cause.
+    pub signature_prompt: Option<(Uuid, Vec<String>)>,
     /// Images d'icônes importées, chargées en textures.
     pub icon_cache: crate::icon_ui::IconCache,
     pub confirm_delete: Option<Uuid>,
@@ -190,6 +192,7 @@ impl HublotApp {
             renaming: None,
             folder_rename: None,
             folder_look: None,
+            signature_prompt: None,
             icon_cache: Default::default(),
             confirm_delete: None,
             toasts,
@@ -278,6 +281,47 @@ impl HublotApp {
     }
 
     // ---------- Actions sur les entrées ----------
+
+    /// « Ouvrir en externe » : client de Windows, quel que soit le réglage
+    /// d'ouverture de la fiche. Les sessions intégrées arrivent en phase 4 :
+    /// d'ici là, toute ouverture est externe.
+    pub fn connect_external(&mut self, id: Uuid) {
+        self.connect(id);
+    }
+
+    /// Enregistre le `.rdp` de la fiche : fichier d'origine (signé intact) ou
+    /// fichier produit par Hublot, au format de mstsc.
+    pub fn export_rdp(&mut self, id: Uuid) {
+        let Some(e) = self.db.get(id).cloned() else { return };
+        if self.demo {
+            self.toasts.info("Mode démo : export désactivé");
+            return;
+        }
+        let bytes = match hublot_core::rdpfile::file_bytes(&e) {
+            Ok(b) => b,
+            Err(err) => {
+                self.toasts.error(format!("Export impossible : {err:#}"));
+                return;
+            }
+        };
+        let name = format!("{}.rdp", hublot_core::launch::safe_title(&e.name));
+        let Some(path) =
+            rfd::FileDialog::new().set_title("Exporter en .rdp").set_file_name(name).add_filter("Bureau à distance", &["rdp"]).save_file()
+        else {
+            return;
+        };
+        let tmp = path.with_extension("rdp.tmp");
+        match std::fs::write(&tmp, &bytes).and_then(|_| std::fs::rename(&tmp, &path)) {
+            Ok(()) => {
+                let signed = if hublot_core::rdpfile::is_signed(&e) { " (fichier signé d'origine)" } else { "" };
+                self.toasts.ok(format!("{} exportée{signed}", e.name));
+            }
+            Err(err) => {
+                let _ = std::fs::remove_file(&tmp);
+                self.toasts.error(format!("Export impossible : {err}"));
+            }
+        }
+    }
 
     pub fn connect(&mut self, id: Uuid) {
         let Some(entry) = self.db.get(id).cloned() else { return };

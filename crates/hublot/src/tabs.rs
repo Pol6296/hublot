@@ -1,6 +1,6 @@
 //! Zone centrale : barre d'onglets, fiche de connexion, état vide, réglages.
 use eframe::egui::{self, Align2, CornerRadius, FontId, RichText, Sense, Stroke};
-use hublot_core::{CredentialMode, EntryStatus, ExtTool, ThemeChoice};
+use hublot_core::{CredentialMode, EntryStatus, ExtTool, Protocol, SshTerminal, ThemeChoice};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
@@ -412,7 +412,15 @@ impl HublotApp {
         });
         ui.add_space(theme::SPACE_L);
         ui.label(RichText::new("Connexions").strong());
-        changed |= ui.checkbox(&mut s.use_windows_terminal, "Ouvrir SSH et PowerShell dans Windows Terminal").changed();
+        ui.horizontal(|ui| {
+            ui.label("Terminal SSH");
+            egui::ComboBox::from_id_salt("ssh-terminal").selected_text(s.ssh_terminal.label()).width(200.0).show_ui(ui, |ui| {
+                for t in SshTerminal::ALL {
+                    changed |= ui.selectable_value(&mut s.ssh_terminal, t, t.label()).changed();
+                }
+            });
+        });
+        changed |= ui.checkbox(&mut s.use_windows_terminal, "Ouvrir PowerShell dans Windows Terminal").changed();
         ui.horizontal(|ui| {
             ui.label("Client VNC");
             changed |= ui
@@ -425,6 +433,28 @@ impl HublotApp {
                 }
             }
         });
+        ui.add_space(theme::SPACE_L);
+        ui.label(RichText::new("Commandes d'ouverture externe").strong());
+        ui.label(
+            RichText::new("Programme et arguments, avec {host}, {port} et {user}. Lancé sans shell ; vide = ouverture habituelle.")
+                .small()
+                .color(p.muted),
+        );
+        ui.add_space(4.0);
+        egui::Grid::new("command-templates").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
+            for (proto, hint) in [
+                (Protocol::Vnc, "\"C:\\Program Files\\RealVNC\\vncviewer.exe\" {host}:{port}"),
+                (Protocol::Web, "\"C:\\Program Files\\Mozilla Firefox\\firefox.exe\" -new-tab {host}"),
+                (Protocol::PowerShell, "pwsh.exe -NoExit -Command Enter-PSSession {host}"),
+            ] {
+                ui.label(proto.label());
+                let t = s.command_templates.entry(proto).or_default();
+                changed |=
+                    ui.add(egui::TextEdit::singleline(t).font(egui::TextStyle::Monospace).desired_width(460.0).hint_text(hint)).changed();
+                ui.end_row();
+            }
+        });
+        s.command_templates.retain(|_, t| !t.trim().is_empty());
         ui.add_space(theme::SPACE_L);
         ui.label(RichText::new("Outils externes").strong());
         ui.label(RichText::new("Détectés automatiquement ; indique un chemin pour forcer un autre emplacement.").small().color(p.muted));

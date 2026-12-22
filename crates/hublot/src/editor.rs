@@ -1,7 +1,7 @@
 //! Onglet d'édition d'une connexion.
 use eframe::egui::{self, RichText};
 use hublot_core::model::valid_date;
-use hublot_core::{pwcheck, CredentialMode, Entry, EntryStatus, Protocol};
+use hublot_core::{pwcheck, rdpfile, CredentialMode, Entry, EntryStatus, OpenMode, Protocol};
 use zeroize::Zeroizing;
 
 use crate::app::{HublotApp, Tab};
@@ -23,6 +23,8 @@ pub struct Editor {
     /// Dernière analyse du mot de passe : (mot de passe analysé, résultat,
     /// fiches qui le réutilisent). Recalculée seulement quand il change.
     pw_check: Option<(Zeroizing<String>, Option<pwcheck::Analysis>, Vec<String>)>,
+    /// L'utilisateur a accepté de perdre la signature du `.rdp` d'origine.
+    pub signature_ok: bool,
 }
 
 impl Editor {
@@ -37,6 +39,7 @@ impl Editor {
             is_new,
             focus_done: false,
             pw_check: None,
+            signature_ok: false,
         }
     }
 }
@@ -114,6 +117,37 @@ impl HublotApp {
                 e.port = e.protocol.default_port();
             }
             ui.end_row();
+
+            ui.label("Ouverture");
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut e.open_mode, OpenMode::External, OpenMode::External.label())
+                    .on_hover_text("Dans le client de Windows : mstsc, terminal, navigateur…");
+                ui.add_enabled_ui(false, |ui| {
+                    ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, OpenMode::Integrated.label())
+                        .on_disabled_hover_text("Sessions dans un onglet de Hublot : prévu avec la vue côte à côte");
+                });
+            });
+            ui.end_row();
+
+            if e.rdp_file.is_some() && e.protocol == Protocol::Rdp {
+                ui.label("Fichier .rdp");
+                let broken = rdpfile::broken_signature(e);
+                let signed = rdpfile::is_signed(e);
+                ui.horizontal_wrapped(|ui| {
+                    if !broken.is_empty() {
+                        ui.label(theme::icon(ic::WARNING, 12.0).color(p.danger));
+                        ui.label(
+                            RichText::new(format!("Signature perdue à l'enregistrement : {} modifié.", broken.join(", "))).color(p.danger),
+                        );
+                    } else if signed {
+                        ui.label(theme::icon(ic::LOCK, 12.0).color(p.ok));
+                        ui.label(RichText::new("Importé, signé : le fichier d'origine est utilisé tel quel.").color(p.muted));
+                    } else {
+                        ui.label(RichText::new("Importé : les clés inconnues et l'ordre du fichier sont gardés.").color(p.muted));
+                    }
+                });
+                ui.end_row();
+            }
 
             ui.label(if e.protocol == Protocol::Web { "URL" } else { "Hôte" });
             ui.horizontal(|ui| {
@@ -303,7 +337,7 @@ impl HublotApp {
         }
     }
 
-    fn save_editor(&mut self, tab_index: usize) {
+    pub(crate) fn save_editor(&mut self, tab_index: usize) {
         let Some(Tab::Editor(ed)) = self.tabs.get(tab_index) else { return };
         if ed.entry.name.trim().is_empty() {
             self.toasts.error("Donne un nom à la connexion");
@@ -320,6 +354,12 @@ impl HublotApp {
             self.ask_vault();
             return;
         }
+        // Champ signé modifié : on prévient avant d'enregistrer.
+        let broken = rdpfile::broken_signature(&ed.entry);
+        if !broken.is_empty() && !ed.signature_ok {
+            self.signature_prompt = Some((ed.entry.id, broken));
+            return;
+        }
         let Tab::Editor(mut ed) = self.tabs.remove(tab_index) else { unreachable!() };
         if self.active >= self.tabs.len() {
             self.active = self.tabs.len().saturating_sub(1);
@@ -329,6 +369,11 @@ impl HublotApp {
         ed.entry.folder = ed.entry.folder.trim().replace('\\', "/").trim_matches('/').to_string();
         ed.entry.expires = (!expires.is_empty()).then_some(expires);
         ed.entry.tab_title = ed.entry.tab_title.trim().to_string();
+        if ed.signature_ok {
+            if let Err(err) = rdpfile::drop_signature(&mut ed.entry) {
+                self.toasts.error(format!("Fichier .rdp : {err:#}"));
+            }
+        }
         let id = ed.entry.id;
         let name = ed.entry.name.clone();
         // Ce que l'éditeur ne gère pas reste celui de la base (connexion récente…).
@@ -381,4 +426,53 @@ fn strength_ui(ui: &mut egui::Ui, p: &theme::Palette, a: &pwcheck::Analysis, reu
             ui.label(RichText::new(format!("• {advice}")).small().color(p.muted));
         }
     });
+}
+
+impl HublotApp {
+    /// « La signature sera perdue » : confirmation avant d'enregistrer.
+    pub fn signature_modal(&mut self, ctx: &egui::Context) {
+        let Some((id, keys)) = self.signature_prompt.clone() else { return };
+        let p = theme::palette(ctx);
+        let mut done = None;
+        let resp = egui::Modal::new(egui::Id::unique("rdp-signature")).show(ctx, |ui| {
+            ui.set_width(440.0);
+            ui.label(RichText::new("La signature du fichier .rdp sera perdue").heading());
+            ui.add_space(theme::SPACE_M);
+            ui.label(format!("Ces champs sont couverts par la signature et ont été modifiés : {}.", keys.join(", ")));
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new(
+                    "Sans signature, mstsc affiche un avertissement d'éditeur inconnu et un broker RDS peut refuser la connexion.",
+                )
+                .small()
+                .color(p.muted),
+            );
+            ui.add_space(theme::SPACE_L);
+            ui.horizontal(|ui| {
+                if ui.add(egui::Button::new(RichText::new("Enregistrer sans signature").color(p.on_accent)).fill(p.danger)).clicked() {
+                    done = Some(true);
+                }
+                if ui.button("Revenir à l'éditeur").clicked() {
+                    done = Some(false);
+                }
+            });
+        });
+        if resp.should_close() {
+            done.get_or_insert(false);
+        }
+        match done {
+            Some(true) => {
+                self.signature_prompt = None;
+                let found = self.tabs.iter_mut().position(|t| matches!(t, Tab::Editor(ed) if ed.entry.id == id));
+                if let Some(i) = found {
+                    if let Tab::Editor(ed) = &mut self.tabs[i] {
+                        ed.signature_ok = true;
+                    }
+                    self.save_editor(i);
+                }
+            }
+            Some(false) => self.signature_prompt = None,
+            None => {}
+        }
+    }
 }

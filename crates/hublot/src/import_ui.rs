@@ -80,7 +80,7 @@ impl HublotApp {
         }
         let Some(path) = rfd::FileDialog::new()
             .set_title("Importer des connexions")
-            .add_filter("Remote Desktop Manager, CSV, export Hublot", &["rdm", "xml", "csv", "json"])
+            .add_filter("Remote Desktop Manager, CSV, export Hublot, fichier .rdp", &["rdm", "xml", "csv", "json", "rdp"])
             .pick_file()
         else {
             return;

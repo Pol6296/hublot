@@ -13,6 +13,8 @@ enum Act {
     Open(Uuid),
     OpenNewTab(Uuid),
     Connect(Uuid),
+    External(Uuid),
+    ExportRdp(Uuid),
     Edit(Uuid),
     Rename(Uuid),
     Duplicate(Uuid),
@@ -176,6 +178,7 @@ fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], tools: &[(ExtToo
         }
     };
     item(ui, ic::PLAY, "Se connecter", "Entrée", Act::Connect(e.id));
+    item(ui, ic::EXPORT, "Ouvrir en externe", "", Act::External(e.id));
     item(ui, ic::INFO, "Ouvrir dans un nouvel onglet", "Ctrl+clic", Act::OpenNewTab(e.id));
     item(ui, ic::EDIT, "Modifier", "Ctrl+E", Act::Edit(e.id));
     item(ui, ic::RENAME, "Renommer", "F2", Act::Rename(e.id));
@@ -189,6 +192,9 @@ fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], tools: &[(ExtToo
     );
     ui.separator();
     item(ui, ic::COPY, "Copier l'hôte", "", Act::CopyHost(e.id));
+    if e.protocol == Protocol::Rdp {
+        item(ui, ic::EXPORT, "Exporter en .rdp…", "", Act::ExportRdp(e.id));
+    }
     item(ui, ic::KEY, "Copier le mot de passe", "", Act::CopyPassword(e.id));
     let usable: Vec<ExtTool> = tools.iter().filter(|(t, found)| *found && t.applies_to(e.protocol)).map(|(t, _)| *t).collect();
     if !usable.is_empty() {
@@ -398,6 +404,7 @@ impl HublotApp {
 
         self.folder_rename_modal(ui.ctx());
         self.folder_look_modal(ui.ctx());
+        self.signature_modal(ui.ctx());
 
         match act {
             None => {}
@@ -407,6 +414,11 @@ impl HublotApp {
                 self.selected = Some(id);
                 self.connect(id);
             }
+            Some(Act::External(id)) => {
+                self.selected = Some(id);
+                self.connect_external(id);
+            }
+            Some(Act::ExportRdp(id)) => self.export_rdp(id),
             Some(Act::Edit(id)) => self.edit(id),
             Some(Act::Rename(id)) if id.is_nil() => self.commit_rename(),
             Some(Act::Rename(id)) => {
