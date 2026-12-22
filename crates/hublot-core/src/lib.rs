@@ -20,6 +20,7 @@ pub mod rdp_options;
 pub mod rdpfile;
 pub mod ssh;
 pub mod store;
+pub mod supervision;
 pub mod tools;
 pub mod update;
 pub mod vault;
