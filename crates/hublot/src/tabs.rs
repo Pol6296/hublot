@@ -1,5 +1,5 @@
 //! Zone centrale : barre d'onglets, fiche de connexion, état vide, réglages.
-use eframe::egui::{self, Align2, CornerRadius, FontId, RichText, Sense, Stroke};
+use eframe::egui::{self, CornerRadius, RichText, Sense, Stroke};
 use hublot_core::{CredentialMode, EntryStatus, ExtTool, Protocol, SshTerminal, ThemeChoice};
 use uuid::Uuid;
 
@@ -7,7 +7,7 @@ use crate::app::{HublotApp, Tab};
 use crate::icon_ui;
 use crate::theme::{self, ic, Palette};
 
-fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
+pub fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
     match t {
         Tab::Entry(id) => (
             app.db.get(*id).map(|e| theme::protocol_icon(e.protocol)).unwrap_or(ic::DESKTOP),
@@ -19,6 +19,7 @@ fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
         Tab::Import(st) => (ic::IMPORT, format!("Import {}", st.file_name())),
         Tab::MultiPing(_) => (ic::NETWORK, "Multi-ping".into()),
         Tab::Scanner(_) => (ic::SEARCH, "Scanner réseau".into()),
+        Tab::Session(sess) => (sess.glyph(), app.db.get(sess.entry_id).map(|e| e.title().to_string()).unwrap_or_else(|| "Session".into())),
     }
 }
 
@@ -35,123 +36,27 @@ pub fn keycap(ui: &mut egui::Ui, p: &Palette, key: &str) {
 }
 
 impl HublotApp {
-    pub fn center(&mut self, ui: &mut egui::Ui) {
-        let p = theme::palette(ui.ctx());
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(p.bg).inner_margin(egui::Margin::ZERO)).show(ui, |ui| {
-            if !self.tabs.is_empty() {
-                self.tab_bar(ui, &p);
+    /// Contenu d'un onglet de document (hors sessions intégrées).
+    pub fn doc_ui(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize) {
+        match &self.tabs[i] {
+            Tab::Entry(id) => {
+                let id = *id;
+                self.card(ui, p, id);
             }
-            egui::Frame::new().inner_margin(egui::Margin::symmetric(28, 22)).show(ui, |ui| {
-                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                    if self.tabs.is_empty() {
-                        self.empty_state(ui, &p);
-                        return;
-                    }
-                    let i = self.active.min(self.tabs.len() - 1);
-                    match &self.tabs[i] {
-                        Tab::Entry(id) => {
-                            let id = *id;
-                            self.card(ui, &p, id);
-                        }
-                        Tab::Editor(_) => self.editor_ui(ui, i),
-                        Tab::Tools => {
-                            self.net_tool_cards(ui);
-                            self.tools.ui(ui);
-                        }
-                        Tab::Settings => self.settings_ui(ui, &p),
-                        Tab::Import(_) => self.import_ui(ui, &p, i),
-                        Tab::MultiPing(_) => self.multiping_ui(ui, &p, i),
-                        Tab::Scanner(_) => self.scanner_ui(ui, &p, i),
-                    }
-                });
-            });
-        });
-    }
-
-    fn tab_bar(&mut self, ui: &mut egui::Ui, p: &Palette) {
-        let mut close = None;
-        let mut activate = None;
-        egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin { left: 8, right: 8, top: 6, bottom: 0 }).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            egui::ScrollArea::horizontal().id_salt("tabs").show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 2.0;
-                    for (i, t) in self.tabs.iter().enumerate() {
-                        let (glyph, title) = tab_title(self, t);
-                        let active = i == self.active;
-                        let title: String =
-                            if title.chars().count() > 26 { title.chars().take(25).collect::<String>() + "…" } else { title };
-                        let font = FontId::proportional(13.5);
-                        // Couleur personnalisée de la fiche, atténuée si l'onglet est inactif.
-                        let custom = match t {
-                            Tab::Entry(id) => self.db.get(*id).filter(|e| e.color_rgb().is_some()).map(|e| theme::entry_color(p, e)),
-                            _ => None,
-                        };
-                        let text_color = match (custom, active) {
-                            (Some(c), true) => c,
-                            (Some(c), false) => c.gamma_multiply(0.75),
-                            (None, true) => p.text,
-                            (None, false) => p.muted,
-                        };
-                        let galley = ui.painter().layout_no_wrap(title, font, text_color);
-                        let w = galley.size().x + 64.0;
-                        let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, 34.0), Sense::click());
-                        let painter = ui.painter();
-                        if active {
-                            painter.rect_filled(rect, CornerRadius { nw: 7, ne: 7, sw: 0, se: 0 }, p.bg);
-                            painter.rect_filled(
-                                egui::Rect::from_min_size(rect.min, egui::vec2(rect.width(), 2.0)),
-                                CornerRadius::ZERO,
-                                p.accent,
-                            );
-                        } else if resp.hovered() {
-                            painter.rect_filled(rect, CornerRadius { nw: 7, ne: 7, sw: 0, se: 0 }, p.raised);
-                        }
-                        let icons = egui::FontFamily::Name("icons".into());
-                        let tab_pos = egui::pos2(rect.left() + 12.0, rect.center().y);
-                        let tab_tint = if active { p.accent } else { p.muted };
-                        match t {
-                            // Icône et couleur de la fiche, comme dans l'arbre.
-                            Tab::Entry(id) if self.db.get(*id).is_some() => {
-                                let e = self.db.get(*id).unwrap();
-                                let tint = if e.color.is_some() { HublotApp::entry_tint(p, e) } else { tab_tint };
-                                icon_ui::paint(painter, &self.icon_cache, e.icon.as_ref(), glyph, tab_pos, 13.0, tint);
-                            }
-                            _ => {
-                                painter.text(tab_pos, Align2::LEFT_CENTER, glyph, FontId::new(12.0, icons.clone()), tab_tint);
-                            }
-                        }
-                        painter.galley(egui::pos2(rect.left() + 32.0, rect.center().y - galley.size().y / 2.0), galley, p.text);
-                        let close_rect =
-                            egui::Rect::from_center_size(egui::pos2(rect.right() - 16.0, rect.center().y), egui::vec2(20.0, 20.0));
-                        let close_resp = ui.interact(close_rect, ui.scope_id().with(("tab-close", i)), Sense::click());
-                        if close_resp.hovered() {
-                            ui.painter().rect_filled(close_rect, CornerRadius::same(4), p.raised);
-                        }
-                        if active || resp.hovered() || close_resp.hovered() {
-                            ui.painter().text(close_rect.center(), Align2::CENTER_CENTER, ic::CLOSE, FontId::new(9.0, icons), p.muted);
-                        }
-                        if close_resp.clicked() || resp.middle_clicked() {
-                            close = Some(i);
-                        } else if resp.clicked() {
-                            activate = Some(i);
-                        }
-                    }
-                });
-            });
-        });
-        if let Some(i) = activate {
-            self.active = i;
-            if let Some(Tab::Entry(id)) = self.tabs.get(i) {
-                self.selected = Some(*id);
+            Tab::Editor(_) => self.editor_ui(ui, i),
+            Tab::Tools => {
+                self.net_tool_cards(ui);
+                self.tools.ui(ui);
             }
-        }
-        if let Some(i) = close {
-            self.close_tab(i);
+            Tab::Settings => self.settings_ui(ui, p),
+            Tab::Import(_) => self.import_ui(ui, p, i),
+            Tab::MultiPing(_) => self.multiping_ui(ui, p, i),
+            Tab::Scanner(_) => self.scanner_ui(ui, p, i),
+            Tab::Session(_) => {}
         }
     }
 
-    fn empty_state(&mut self, ui: &mut egui::Ui, p: &Palette) {
+    pub fn empty_state(&mut self, ui: &mut egui::Ui, p: &Palette) {
         let logo = self.logo_texture(ui.ctx());
         ui.add_space((ui.available_height() * 0.18).max(30.0));
         ui.vertical_centered(|ui| {

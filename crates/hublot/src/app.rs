@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use hublot_core::external::safe_target;
-use hublot_core::{launch, CredentialMode, Database, Entry, EntryStatus, ExtTool, Protocol, Vault};
+use hublot_core::{launch, CredentialMode, Database, Entry, EntryStatus, ExtTool, OpenMode, Protocol, Vault};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
@@ -29,9 +29,16 @@ pub enum Tab {
     Import(Box<crate::import_ui::ImportState>),
     MultiPing(Box<crate::netui::MultiPingState>),
     Scanner(Box<crate::netui::ScannerState>),
+    /// Session RDP ou SSH affichée dans Hublot.
+    Session(Box<crate::session::Session>),
 }
 
 impl Tab {
+    /// Session intégrée : dessinée sans marge ni défilement.
+    pub fn is_session(&self) -> bool {
+        matches!(self, Tab::Session(_))
+    }
+
     pub fn same_kind(&self, other: &Tab) -> bool {
         match (self, other) {
             (Tab::Entry(a), Tab::Entry(b)) => a == b,
@@ -65,7 +72,20 @@ pub struct HublotApp {
     pub capture: Option<capture::Capture>,
 
     pub tabs: Vec<Tab>,
+    /// Clé de chaque onglet dans le dock (même ordre que `tabs`).
+    pub tab_keys: Vec<u64>,
+    pub next_key: u64,
     pub active: usize,
+    /// Disposition des volets et des onglets.
+    pub dock: egui_dock::DockState<crate::dock::Pane>,
+    /// Dernier onglet mis au premier plan dans le dock.
+    pub dock_synced: Option<u64>,
+    pub show_status_bar: bool,
+    /// Fenêtre principale, parente des bureaux RDP intégrés.
+    pub hwnd: Option<isize>,
+    /// Dernière disposition écrite dans `layout.json`.
+    pub layout_saved: String,
+    pub layout_check: Instant,
     pub selected: Option<Uuid>,
     pub filter: String,
     pub focus_filter: bool,
@@ -113,6 +133,7 @@ impl HublotApp {
             let read_only = error.is_some();
             let mut app = Self::open(ctx, db, db_path, error, vault_path);
             app.read_only = read_only;
+            app.load_layout();
             app
         };
         app.refresh_tools();
@@ -129,6 +150,11 @@ impl HublotApp {
         }
         if args.settings {
             app.open_tab(Tab::Settings);
+        }
+        if let Some(name) = args.connect.filter(|_| !app.demo) {
+            if let Some(id) = app.db.entries.iter().find(|e| e.name == name).map(|e| e.id) {
+                app.connect(id);
+            }
         }
         if args.multiping {
             app.open_multiping();
@@ -189,7 +215,15 @@ impl HublotApp {
             demo: false,
             capture: None,
             tabs: Vec::new(),
+            tab_keys: Vec::new(),
+            next_key: 0,
             active: 0,
+            dock: crate::dock::default_layout(),
+            dock_synced: None,
+            show_status_bar: true,
+            hwnd: None,
+            layout_saved: String::new(),
+            layout_check: Instant::now(),
             selected: None,
             filter: String::new(),
             focus_filter: false,
@@ -271,12 +305,7 @@ impl HublotApp {
 
     pub fn close_tab(&mut self, i: usize) {
         if i < self.tabs.len() {
-            self.tabs.remove(i);
-            if self.active >= self.tabs.len() {
-                self.active = self.tabs.len().saturating_sub(1);
-            } else if self.active > i {
-                self.active -= 1;
-            }
+            self.take_tab(i);
         }
     }
 
@@ -289,10 +318,60 @@ impl HublotApp {
     // ---------- Actions sur les entrées ----------
 
     /// « Ouvrir en externe » : client de Windows, quel que soit le réglage
-    /// d'ouverture de la fiche. Les sessions intégrées arrivent en phase 4 :
-    /// d'ici là, toute ouverture est externe.
+    /// d'ouverture de la fiche.
     pub fn connect_external(&mut self, id: Uuid) {
-        self.connect(id);
+        self.connect_with(id, true);
+    }
+
+    /// Une fenêtre, un menu ou la palette passe au-dessus des onglets : les
+    /// bureaux RDP (fenêtres Windows) se masquent pour ne pas les recouvrir.
+    pub fn overlay_open(&self) -> bool {
+        self.palette.is_some()
+            || self.vault_dialog.is_some()
+            || self.confirm_delete.is_some()
+            || self.folder_rename.is_some()
+            || self.folder_look.is_some()
+            || self.signature_prompt.is_some()
+            || self.ctx.any_popup_open()
+            || self.ctx.dragged_id().is_some()
+    }
+
+    /// Ouvre une session dans un onglet de Hublot (RDP, SSH).
+    fn open_session(&mut self, entry: Entry, password: Option<Zeroizing<String>>) {
+        use crate::session::{Session, SessionKind};
+        let kind = match entry.protocol {
+            Protocol::Ssh => {
+                let target = if entry.username.is_empty() { entry.host.clone() } else { format!("{}@{}", entry.username, entry.host) };
+                let args = vec!["-p".to_string(), entry.port.to_string(), target];
+                match crate::term_embed::Terminal::spawn(&self.ctx, "ssh.exe".into(), args) {
+                    Ok(t) => SessionKind::Ssh(Box::new(t)),
+                    Err(e) => {
+                        self.toasts.error(format!("{} : terminal impossible ({e:#})", entry.name));
+                        return;
+                    }
+                }
+            }
+            _ => SessionKind::Rdp(Box::new(crate::rdp_embed::RdpHost::new(entry.clone(), password))),
+        };
+        self.db.touch(entry.id);
+        self.save();
+        self.tabs.push(Tab::Session(Box::new(Session { entry_id: entry.id, kind })));
+        self.active = self.tabs.len() - 1;
+        self.toasts.ok(format!("Connexion à {}", entry.name));
+    }
+
+    /// Masque les bureaux RDP dont l'onglet n'a pas été dessiné cette image.
+    pub fn hide_hidden_sessions(&mut self) {
+        let frame = self.ctx.cumulative_frame_nr();
+        for t in &self.tabs {
+            if let Tab::Session(s) = t {
+                if let crate::session::SessionKind::Rdp(r) = &s.kind {
+                    if r.shown_frame != frame {
+                        r.hide();
+                    }
+                }
+            }
+        }
     }
 
     /// Enregistre le `.rdp` de la fiche : fichier d'origine (signé intact) ou
@@ -330,6 +409,10 @@ impl HublotApp {
     }
 
     pub fn connect(&mut self, id: Uuid) {
+        self.connect_with(id, false);
+    }
+
+    fn connect_with(&mut self, id: Uuid, force_external: bool) {
         let Some(entry) = self.db.get(id).cloned() else { return };
         if entry.status == EntryStatus::Locked {
             let why = if entry.status_message.trim().is_empty() { String::new() } else { format!(" : {}", entry.status_message.trim()) };
@@ -357,6 +440,15 @@ impl HublotApp {
         }
         let password: Option<Zeroizing<String>> =
             self.vault.as_ref().filter(|_| wants_password).and_then(|v| v.get(id)).map(|p| Zeroizing::new(p.to_string()));
+        let integrated = !force_external && entry.open_mode == OpenMode::Integrated;
+        match entry.protocol {
+            Protocol::Ssh if integrated => return self.open_session(entry, None),
+            Protocol::Rdp if integrated => match crate::rdp_embed::external_only(&entry) {
+                None => return self.open_session(entry, password),
+                Some(why) => self.toasts.info(format!("{} : {why}", entry.name)),
+            },
+            _ => {}
+        }
         let settings = self.db.settings.clone();
         let tx = self.launch_tx.clone();
         std::thread::spawn(move || {
@@ -614,15 +706,26 @@ impl eframe::App for HublotApp {
         }
         self.shortcuts(&ctx);
         self.top_bar(ui);
-        self.status_bar(ui);
-        self.sidebar(ui);
+        if self.show_status_bar {
+            self.status_bar(ui);
+        }
+        if self.hwnd.is_none() {
+            self.hwnd = crate::rdp_embed::main_window();
+        }
         self.center(ui);
+        self.hide_hidden_sessions();
+        self.persist_layout();
+        self.side_modals(&ctx);
         self.palette_ui(&ctx);
         self.vault_window(&ctx);
         self.confirm_delete_modal(&ctx);
         self.toasts.show(&ctx);
         if let Some(c) = self.capture.as_mut() {
-            c.tick(&ctx, !self.bench.running());
+            let connecting = self.tabs.iter().any(|t| match t {
+                Tab::Session(s) => matches!(&s.kind, crate::session::SessionKind::Rdp(r) if r.connecting()),
+                _ => false,
+            });
+            c.tick(&ctx, !self.bench.running() && !connecting);
         }
     }
 }

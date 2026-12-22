@@ -30,6 +30,9 @@ pub struct Args {
     pub look: bool,
     /// Ouvre les réglages au démarrage.
     pub settings: bool,
+    /// Ouvre la session de cette fiche au démarrage (essais sur une copie de base) ;
+    /// la capture attend la fin de la connexion RDP.
+    pub connect: Option<String>,
 }
 
 impl Args {
@@ -54,6 +57,7 @@ impl Args {
                 "--edit" => a.edit = it.next(),
                 "--look" => a.look = true,
                 "--settings" => a.settings = true,
+                "--connect" => a.connect = it.next(),
                 "--palette" => a.palette = Some(it.next().unwrap_or_default()),
                 _ => {}
             }

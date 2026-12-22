@@ -31,6 +31,17 @@ enum Act {
 
 const ROW_H: f32 = 28.0;
 
+/// Volets latéraux déplaçables dans le dock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SidePane {
+    Tree,
+    Favorites,
+}
+
+fn favs_empty_hint(db: &hublot_core::Database) -> bool {
+    !db.entries.iter().any(|e| e.favorite) && db.recent(1).is_empty()
+}
+
 fn section(ui: &mut egui::Ui, p: &Palette, glyph: &str, title: &str) -> egui::Response {
     ui.add_space(theme::SPACE_M);
     let r = ui
@@ -230,7 +241,9 @@ fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], tools: &[(ExtToo
 }
 
 impl HublotApp {
-    pub fn sidebar(&mut self, ui: &mut egui::Ui) {
+    /// Volet « Connexions » (filtre et arbre) ou « Favoris » (favoris et récents),
+    /// affiché dans un onglet du dock.
+    pub fn side_pane(&mut self, ui: &mut egui::Ui, pane: SidePane) {
         let p = theme::palette(ui.ctx());
         let mut act: Option<Act> = None;
         let folders = self.db.folder_tree();
@@ -238,13 +251,10 @@ impl HublotApp {
             ExtTool::ALL.iter().filter(|t| t.per_entry()).map(|t| (*t, self.tool_path(*t).is_some())).collect();
         let selected = self.selected;
 
-        egui::Panel::left("sidebar")
-            .resizable(true)
-            .default_size(272.0)
-            .size_range(200.0..=460.0)
-            .frame(egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 10)))
-            .show(ui, |ui| {
-                // Filtre
+        egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 10)).show(ui, |ui| {
+            ui.set_min_size(ui.available_size());
+            // Filtre
+            if pane == SidePane::Tree {
                 ui.horizontal(|ui| {
                     ui.label(theme::icon(ic::SEARCH, 13.0).color(p.muted));
                     let r =
@@ -257,58 +267,60 @@ impl HublotApp {
                         self.filter.clear();
                     }
                 });
+            }
 
-                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 1.0;
-                    let row = |ui: &mut egui::Ui, e: &Entry, indent: f32, renaming: &mut Option<(Uuid, String)>, act: &mut Option<Act>| {
-                        if let Some((rid, buf)) = renaming.as_mut() {
-                            if *rid == e.id {
-                                let r = ui.add(egui::TextEdit::singleline(buf).desired_width(f32::INFINITY));
-                                r.request_focus();
-                                if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                                    *renaming = None;
-                                } else if r.lost_focus() {
-                                    *act = Some(Act::Rename(Uuid::nil()));
-                                }
-                                return;
+            egui::ScrollArea::vertical().id_salt(pane).auto_shrink([false, false]).show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                let row = |ui: &mut egui::Ui, e: &Entry, indent: f32, renaming: &mut Option<(Uuid, String)>, act: &mut Option<Act>| {
+                    if let Some((rid, buf)) = renaming.as_mut() {
+                        if *rid == e.id {
+                            let r = ui.add(egui::TextEdit::singleline(buf).desired_width(f32::INFINITY));
+                            r.request_focus();
+                            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                                *renaming = None;
+                            } else if r.lost_focus() {
+                                *act = Some(Act::Rename(Uuid::nil()));
                             }
+                            return;
                         }
-                        let resp = entry_row(ui, &p, &self.icon_cache, e, selected == Some(e.id), indent);
-                        if resp.drag_started() || resp.dragged() {
-                            resp.dnd_set_drag_payload(e.id);
-                        }
-                        if resp.double_clicked() {
-                            *act = Some(Act::Connect(e.id));
-                        } else if resp.clicked() {
-                            *act = Some(if ui.input(|i| i.modifiers.ctrl) { Act::OpenNewTab(e.id) } else { Act::Open(e.id) });
-                        } else if resp.middle_clicked() {
-                            *act = Some(Act::OpenNewTab(e.id));
-                        }
-                        resp.context_menu(|ui| entry_menu(ui, e, &folders, &tools, act));
-                    };
-
-                    if !self.filter.trim().is_empty() {
-                        let ranked = fuzzy::rank(&self.filter, &self.db.entries, |e| e.search_key());
-                        section(ui, &p, ic::SEARCH, &format!("{} résultat(s)", ranked.len()));
-                        if ranked.is_empty() {
-                            ui.add_space(theme::SPACE_L);
-                            ui.vertical_centered(|ui| ui.label(RichText::new("Aucune connexion ne correspond.").color(p.muted)));
-                        }
-                        for (e, _) in ranked {
-                            row(ui, e, 0.0, &mut self.renaming, &mut act);
-                        }
-                        return;
                     }
-
-                    if self.db.entries.is_empty() {
-                        ui.add_space(40.0);
-                        ui.vertical_centered(|ui| {
-                            ui.label(RichText::new("Ton carnet est vide").strong());
-                            ui.label(RichText::new("Crée une connexion avec Ctrl+N ou importe tes entrées.").small().color(p.muted));
-                        });
-                        return;
+                    let resp = entry_row(ui, &p, &self.icon_cache, e, selected == Some(e.id), indent);
+                    if resp.drag_started() || resp.dragged() {
+                        resp.dnd_set_drag_payload(e.id);
                     }
+                    if resp.double_clicked() {
+                        *act = Some(Act::Connect(e.id));
+                    } else if resp.clicked() {
+                        *act = Some(if ui.input(|i| i.modifiers.ctrl) { Act::OpenNewTab(e.id) } else { Act::Open(e.id) });
+                    } else if resp.middle_clicked() {
+                        *act = Some(Act::OpenNewTab(e.id));
+                    }
+                    resp.context_menu(|ui| entry_menu(ui, e, &folders, &tools, act));
+                };
 
+                if pane == SidePane::Tree && !self.filter.trim().is_empty() {
+                    let ranked = fuzzy::rank(&self.filter, &self.db.entries, |e| e.search_key());
+                    section(ui, &p, ic::SEARCH, &format!("{} résultat(s)", ranked.len()));
+                    if ranked.is_empty() {
+                        ui.add_space(theme::SPACE_L);
+                        ui.vertical_centered(|ui| ui.label(RichText::new("Aucune connexion ne correspond.").color(p.muted)));
+                    }
+                    for (e, _) in ranked {
+                        row(ui, e, 0.0, &mut self.renaming, &mut act);
+                    }
+                    return;
+                }
+
+                if self.db.entries.is_empty() {
+                    ui.add_space(40.0);
+                    ui.vertical_centered(|ui| {
+                        ui.label(RichText::new("Ton carnet est vide").strong());
+                        ui.label(RichText::new("Crée une connexion avec Ctrl+N ou importe tes entrées.").small().color(p.muted));
+                    });
+                    return;
+                }
+
+                if pane == SidePane::Favorites {
                     let favs: Vec<&Entry> = self.db.entries.iter().filter(|e| e.favorite).collect();
                     if !favs.is_empty() {
                         section(ui, &p, ic::STAR, "Favoris");
@@ -324,87 +336,84 @@ impl HublotApp {
                             row(ui, e, 0.0, &mut None, &mut act);
                         }
                     }
-
-                    // Racine : cible de dépôt pour sortir une fiche de son dossier.
-                    let root = section(ui, &p, ic::DESKTOP, "Connexions");
-                    if root.dnd_hover_payload::<Uuid>().is_some() {
-                        ui.painter().rect_stroke(root.rect, CornerRadius::same(5), Stroke::new(1.0, p.accent), egui::StrokeKind::Inside);
+                    if favs_empty_hint(&self.db) {
+                        ui.add_space(theme::SPACE_L);
+                        ui.label(RichText::new("Ajoute des favoris avec l'étoile d'une fiche.").small().color(p.muted));
                     }
-                    if let Some(id) = root.dnd_release_payload::<Uuid>() {
-                        act = Some(Act::Move(*id, String::new()));
-                    }
+                    return;
+                }
 
-                    let mut by_name: Vec<&Entry> = self.db.entries.iter().collect();
-                    by_name.sort_by(|a, b| tree_cmp(a, b));
+                // Racine : cible de dépôt pour sortir une fiche de son dossier.
+                let root = section(ui, &p, ic::DESKTOP, "Connexions");
+                if root.dnd_hover_payload::<Uuid>().is_some() {
+                    ui.painter().rect_stroke(root.rect, CornerRadius::same(5), Stroke::new(1.0, p.accent), egui::StrokeKind::Inside);
+                }
+                if let Some(id) = root.dnd_release_payload::<Uuid>() {
+                    act = Some(Act::Move(*id, String::new()));
+                }
 
-                    // Dossiers, dans l'ordre de l'arbre ; un dossier fermé masque ses descendants.
-                    let mut hidden_prefix: Option<String> = None;
-                    for f in &folders {
-                        if let Some(h) = &hidden_prefix {
-                            if f.starts_with(&format!("{h}/")) {
-                                continue;
-                            }
-                            hidden_prefix = None;
-                        }
-                        let depth = f.matches('/').count() as f32;
-                        let name = f.rsplit('/').next().unwrap_or(f);
-                        let count = self.db.entries.iter().filter(|e| e.folder == *f || e.folder.starts_with(&format!("{f}/"))).count();
-                        let open_id = egui::Id::unique(("folder-open", f.as_str()));
-                        let open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(true);
-                        let drop_target = ui.ctx().dragged_id().is_some();
-                        let meta = self.db.folder_meta(f);
-                        let resp = folder_row(ui, &p, &self.icon_cache, &meta, name, count, open, depth * 14.0, false);
-                        let hovering = drop_target && resp.dnd_hover_payload::<Uuid>().is_some();
-                        if hovering {
-                            ui.painter().rect_stroke(
-                                resp.rect,
-                                CornerRadius::same(5),
-                                Stroke::new(1.5, p.accent),
-                                egui::StrokeKind::Inside,
-                            );
-                        }
-                        if let Some(id) = resp.dnd_release_payload::<Uuid>() {
-                            act = Some(Act::Move(*id, f.clone()));
-                        }
-                        if resp.clicked() {
-                            ui.data_mut(|d| d.insert_temp(open_id, !open));
-                        }
-                        resp.context_menu(|ui| {
-                            ui.menu_button("Nouvelle connexion ici", |ui| {
-                                for proto in Protocol::ALL {
-                                    if ui.button(proto.label()).clicked() {
-                                        act = Some(Act::NewIn(proto, f.clone()));
-                                        ui.close();
-                                    }
-                                }
-                            });
-                            if ui.button("Renommer le dossier…").clicked() {
-                                act = Some(Act::RenameFolder(f.clone()));
-                                ui.close();
-                            }
-                            if ui.button("Icône et couleur…").clicked() {
-                                act = Some(Act::FolderLook(f.clone()));
-                                ui.close();
-                            }
-                        });
-                        if !open {
-                            hidden_prefix = Some(f.clone());
+                let mut by_name: Vec<&Entry> = self.db.entries.iter().collect();
+                by_name.sort_by(|a, b| tree_cmp(a, b));
+
+                // Dossiers, dans l'ordre de l'arbre ; un dossier fermé masque ses descendants.
+                let mut hidden_prefix: Option<String> = None;
+                for f in &folders {
+                    if let Some(h) = &hidden_prefix {
+                        if f.starts_with(&format!("{h}/")) {
                             continue;
                         }
-                        for e in by_name.iter().filter(|e| e.folder == *f) {
-                            row(ui, e, (depth + 1.0) * 14.0, &mut self.renaming, &mut act);
+                        hidden_prefix = None;
+                    }
+                    let depth = f.matches('/').count() as f32;
+                    let name = f.rsplit('/').next().unwrap_or(f);
+                    let count = self.db.entries.iter().filter(|e| e.folder == *f || e.folder.starts_with(&format!("{f}/"))).count();
+                    let open_id = egui::Id::unique(("folder-open", f.as_str()));
+                    let open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(true);
+                    let drop_target = ui.ctx().dragged_id().is_some();
+                    let meta = self.db.folder_meta(f);
+                    let resp = folder_row(ui, &p, &self.icon_cache, &meta, name, count, open, depth * 14.0, false);
+                    let hovering = drop_target && resp.dnd_hover_payload::<Uuid>().is_some();
+                    if hovering {
+                        ui.painter().rect_stroke(resp.rect, CornerRadius::same(5), Stroke::new(1.5, p.accent), egui::StrokeKind::Inside);
+                    }
+                    if let Some(id) = resp.dnd_release_payload::<Uuid>() {
+                        act = Some(Act::Move(*id, f.clone()));
+                    }
+                    if resp.clicked() {
+                        ui.data_mut(|d| d.insert_temp(open_id, !open));
+                    }
+                    resp.context_menu(|ui| {
+                        ui.menu_button("Nouvelle connexion ici", |ui| {
+                            for proto in Protocol::ALL {
+                                if ui.button(proto.label()).clicked() {
+                                    act = Some(Act::NewIn(proto, f.clone()));
+                                    ui.close();
+                                }
+                            }
+                        });
+                        if ui.button("Renommer le dossier…").clicked() {
+                            act = Some(Act::RenameFolder(f.clone()));
+                            ui.close();
                         }
+                        if ui.button("Icône et couleur…").clicked() {
+                            act = Some(Act::FolderLook(f.clone()));
+                            ui.close();
+                        }
+                    });
+                    if !open {
+                        hidden_prefix = Some(f.clone());
+                        continue;
                     }
-                    for e in by_name.iter().filter(|e| e.folder.is_empty()) {
-                        row(ui, e, 0.0, &mut self.renaming, &mut act);
+                    for e in by_name.iter().filter(|e| e.folder == *f) {
+                        row(ui, e, (depth + 1.0) * 14.0, &mut self.renaming, &mut act);
                     }
-                    ui.add_space(theme::SPACE_L);
-                });
+                }
+                for e in by_name.iter().filter(|e| e.folder.is_empty()) {
+                    row(ui, e, 0.0, &mut self.renaming, &mut act);
+                }
+                ui.add_space(theme::SPACE_L);
             });
-
-        self.folder_rename_modal(ui.ctx());
-        self.folder_look_modal(ui.ctx());
-        self.signature_modal(ui.ctx());
+        });
 
         match act {
             None => {}
@@ -453,6 +462,13 @@ impl HublotApp {
         } else {
             self.open_tab(Tab::Entry(id));
         }
+    }
+
+    /// Fenêtres de l'arbre, dessinées une fois par image quel que soit l'état des volets.
+    pub fn side_modals(&mut self, ctx: &egui::Context) {
+        self.folder_rename_modal(ctx);
+        self.folder_look_modal(ctx);
+        self.signature_modal(ctx);
     }
 
     fn folder_rename_modal(&mut self, ctx: &egui::Context) {
