@@ -33,6 +33,12 @@ pub struct Palette {
     pub ok: Color32,
     pub warn: Color32,
     pub danger: Color32,
+    /// Fond des champs de saisie.
+    pub field: Color32,
+    /// Survol des boutons et des lignes.
+    pub hover: Color32,
+    /// Fond du texte sélectionné.
+    pub selection: Color32,
 }
 
 const fn hex(rgb: u32) -> Color32 {
@@ -54,6 +60,9 @@ pub const DARK: Palette = Palette {
     ok: hex(0x4FB8A3),
     warn: hex(0xE0A84A),
     danger: hex(0xE05A4F),
+    field: hex(0x0D151D),
+    hover: hex(0x2A3C4E),
+    selection: hex(0x5A2E1F),
 };
 
 pub const LIGHT: Palette = Palette {
@@ -71,10 +80,218 @@ pub const LIGHT: Palette = Palette {
     ok: hex(0x2E8B78),
     warn: hex(0xA8711A),
     danger: hex(0xC0392B),
+    field: hex(0xFFFFFF),
+    hover: hex(0xE6ECF1),
+    selection: hex(0xF2CDBE),
 };
+
+/// Noir pur : les pixels éteints d'un écran OLED, l'anneau rouille en accent.
+const OLED: Palette = Palette {
+    bg: hex(0x000000),
+    sidebar: hex(0x000000),
+    surface: hex(0x0A0A0A),
+    raised: hex(0x151515),
+    border: hex(0x272727),
+    text: hex(0xE6E6E6),
+    muted: hex(0x8C8C8C),
+    accent: hex(0xD2643A),
+    accent_hover: hex(0xE27A50),
+    on_accent: hex(0xFFF7F2),
+    accent_soft: hex(0x2A140C),
+    ok: hex(0x4FB8A3),
+    warn: hex(0xE0A84A),
+    danger: hex(0xE05A4F),
+    field: hex(0x000000),
+    hover: hex(0x1C1C1C),
+    selection: hex(0x4A2414),
+};
+
+/// Eau claire des hauts-fonds, accent turquoise.
+const LAGON: Palette = Palette {
+    bg: hex(0xE8F3F2),
+    sidebar: hex(0xDAECEA),
+    surface: hex(0xFFFFFF),
+    raised: hex(0xF2F9F8),
+    border: hex(0xBCD8D4),
+    text: hex(0x10302D),
+    muted: hex(0x4D6C69),
+    accent: hex(0x0B7F7A),
+    accent_hover: hex(0x086864),
+    on_accent: hex(0xFFFFFF),
+    accent_soft: hex(0xCDEBE8),
+    ok: hex(0x2E8B57),
+    warn: hex(0x9A6510),
+    danger: hex(0xBC3428),
+    field: hex(0xFFFFFF),
+    hover: hex(0xDDEFED),
+    selection: hex(0xB3E0DB),
+};
+
+/// Sable et corail rose.
+const CORAIL: Palette = Palette {
+    bg: hex(0xF7F0EC),
+    sidebar: hex(0xEFE4DE),
+    surface: hex(0xFFFFFF),
+    raised: hex(0xFBF7F4),
+    border: hex(0xE0CFC5),
+    text: hex(0x2B1C17),
+    muted: hex(0x76605A),
+    accent: hex(0xC43E5E),
+    accent_hover: hex(0xA9334F),
+    on_accent: hex(0xFFFFFF),
+    accent_soft: hex(0xF7DCE2),
+    ok: hex(0x2E8B78),
+    warn: hex(0x9A6510),
+    danger: hex(0xB3261E),
+    field: hex(0xFFFFFF),
+    hover: hex(0xF1E5DF),
+    selection: hex(0xF2C4CF),
+};
+
+/// Fond d'algues, accent laiton des instruments de bord.
+const ALGUE: Palette = Palette {
+    bg: hex(0x132019),
+    sidebar: hex(0x0E1914),
+    surface: hex(0x1A2A21),
+    raised: hex(0x22362A),
+    border: hex(0x2D4636),
+    text: hex(0xDCE8DF),
+    muted: hex(0x88A091),
+    accent: hex(0xC9A227),
+    accent_hover: hex(0xD8B43E),
+    on_accent: hex(0x1A1300),
+    accent_soft: hex(0x3A3214),
+    ok: hex(0x5DBB8A),
+    warn: hex(0xE0A84A),
+    danger: hex(0xE05A4F),
+    field: hex(0x0A140F),
+    hover: hex(0x263C2F),
+    selection: hex(0x4A4018),
+};
+
+/// Nuit violette et vert d'aurore boréale.
+const NUIT_POLAIRE: Palette = Palette {
+    bg: hex(0x17152A),
+    sidebar: hex(0x121024),
+    surface: hex(0x1E1B36),
+    raised: hex(0x272343),
+    border: hex(0x363058),
+    text: hex(0xE2E0F0),
+    muted: hex(0x9A95BA),
+    accent: hex(0x4FD1A5),
+    accent_hover: hex(0x6FE0BA),
+    on_accent: hex(0x0B1F18),
+    accent_soft: hex(0x1C3A35),
+    ok: hex(0x7FD17F),
+    warn: hex(0xE8B04A),
+    danger: hex(0xEF6A7A),
+    field: hex(0x0F0D1E),
+    hover: hex(0x2D2950),
+    selection: hex(0x24504A),
+};
+
+/// Écran cathodique à phosphore ambre.
+const RETRO_AMBRE: Palette = Palette {
+    bg: hex(0x0D0A05),
+    sidebar: hex(0x0A0804),
+    surface: hex(0x15100A),
+    raised: hex(0x1F180E),
+    border: hex(0x4A3816),
+    text: hex(0xFFB547),
+    muted: hex(0xB57E2C),
+    accent: hex(0xFFB000),
+    accent_hover: hex(0xFFC640),
+    on_accent: hex(0x1A1000),
+    accent_soft: hex(0x3A2800),
+    ok: hex(0xFFD27A),
+    warn: hex(0xFF8C1A),
+    danger: hex(0xFF5A36),
+    field: hex(0x080603),
+    hover: hex(0x2A1F0E),
+    selection: hex(0x5A3F00),
+};
+
+/// Écran cathodique à phosphore vert.
+const RETRO_VERT: Palette = Palette {
+    bg: hex(0x050B06),
+    sidebar: hex(0x040904),
+    surface: hex(0x0A140B),
+    raised: hex(0x102012),
+    border: hex(0x1F4A26),
+    text: hex(0x5CFF7A),
+    muted: hex(0x34B04B),
+    accent: hex(0x33FF66),
+    accent_hover: hex(0x70FF95),
+    on_accent: hex(0x001A08),
+    accent_soft: hex(0x0C3A18),
+    ok: hex(0x33FF66),
+    warn: hex(0xD8FF4A),
+    danger: hex(0xFF5A4A),
+    field: hex(0x020502),
+    hover: hex(0x133018),
+    selection: hex(0x145A26),
+};
+
+/// Noir, blanc et jaune : lisibilité maximale.
+const CONTRASTE: Palette = Palette {
+    bg: hex(0x000000),
+    sidebar: hex(0x000000),
+    surface: hex(0x000000),
+    raised: hex(0x101010),
+    border: hex(0xFFFFFF),
+    text: hex(0xFFFFFF),
+    muted: hex(0xD6D6D6),
+    accent: hex(0xFFD400),
+    accent_hover: hex(0xFFE24D),
+    on_accent: hex(0x000000),
+    accent_soft: hex(0x3A3000),
+    ok: hex(0x3DFF8C),
+    warn: hex(0xFFD400),
+    danger: hex(0xFF6B6B),
+    field: hex(0x000000),
+    hover: hex(0x2A2A2A),
+    selection: hex(0x665500),
+};
+
+/// Thème au-delà du simple clair/sombre.
+#[derive(Clone, Copy)]
+pub struct Look {
+    pub palette: Palette,
+    pub dark: bool,
+    /// Angles droits (thèmes rétro).
+    pub square: bool,
+    /// Toute l'interface en police à chasse fixe (thèmes rétro).
+    pub mono: bool,
+}
+
+/// Réglages d'un thème ; `None` pour Comme Windows, qui suit le système.
+pub fn look(choice: ThemeChoice) -> Option<Look> {
+    let l = |palette, dark| Some(Look { palette, dark, square: false, mono: false });
+    let retro = |palette| Some(Look { palette, dark: true, square: true, mono: true });
+    match choice {
+        ThemeChoice::System => None,
+        ThemeChoice::Light => l(LIGHT, false),
+        ThemeChoice::Dark => l(DARK, true),
+        ThemeChoice::Oled => l(OLED, true),
+        ThemeChoice::Lagon => l(LAGON, false),
+        ThemeChoice::Corail => l(CORAIL, false),
+        ThemeChoice::Algue => l(ALGUE, true),
+        ThemeChoice::NuitPolaire => l(NUIT_POLAIRE, true),
+        ThemeChoice::RetroAmbre => retro(RETRO_AMBRE),
+        ThemeChoice::RetroVert => retro(RETRO_VERT),
+        ThemeChoice::Contraste => l(CONTRASTE, true),
+    }
+}
+
+fn palette_id() -> egui::Id {
+    egui::Id::unique("hublot-palette")
+}
 
 /// Palette du thème effectivement affiché.
 pub fn palette(ctx: &egui::Context) -> Palette {
+    if let Some(p) = ctx.data(|d| d.get_temp::<Palette>(palette_id())) {
+        return p;
+    }
     match ctx.theme() {
         Theme::Dark => DARK,
         Theme::Light => LIGHT,
@@ -111,6 +328,9 @@ pub mod ic {
     pub const MENU: &str = "\u{E700}";
     pub const CHEVRON_RIGHT: &str = "\u{E76C}";
     pub const CHEVRON_DOWN: &str = "\u{E70D}";
+    /// Tout déplier / tout replier.
+    pub const EXPAND_ALL: &str = "\u{E70D}";
+    pub const COLLAPSE_ALL: &str = "\u{E70E}";
     pub const CPU: &str = "\u{EEA1}";
     pub const RAM: &str = "\u{E950}";
     pub const DISK: &str = "\u{EDA2}";
@@ -150,14 +370,23 @@ fn load(defs: &mut FontDefinitions, name: &str, files: &[&str]) -> bool {
 /// Charge Segoe UI, Consolas et Segoe Fluent Icons depuis Windows (rien n'est
 /// embarqué dans l'exe) ; sans ces polices, egui garde ses polices par défaut.
 pub fn install_fonts(ctx: &egui::Context) {
+    ctx.set_fonts(font_defs(false));
+    style_and_visuals(ctx);
+}
+
+/// `mono` : les thèmes rétro mettent la police à chasse fixe partout.
+fn font_defs(mono: bool) -> FontDefinitions {
     let mut defs = FontDefinitions::default();
     let mut front = Vec::new();
+    let has_mono = load(&mut defs, "mono", &["CascadiaMono.ttf", "consola.ttf"]);
+    if mono && has_mono {
+        front.push("mono".to_owned());
+    }
     if load(&mut defs, "ui", &["segoeui.ttf"]) {
         front.push("ui".to_owned());
     }
     let has_icons = load(&mut defs, "icons", &["SegoeIcons.ttf", "segmdl2.ttf"]);
-    let has_sb = load(&mut defs, "ui-semibold", &["seguisb.ttf", "segoeuib.ttf"]);
-    let has_mono = load(&mut defs, "mono", &["CascadiaMono.ttf", "consola.ttf"]);
+    let has_sb = load(&mut defs, "ui-semibold", &["seguisb.ttf", "segoeuib.ttf"]) && !(mono && has_mono);
 
     let prop = defs.families.entry(FontFamily::Proportional).or_default();
     for (i, f) in front.iter().enumerate() {
@@ -185,8 +414,10 @@ pub fn install_fonts(ctx: &egui::Context) {
     if has_mono {
         defs.families.entry(FontFamily::Monospace).or_default().insert(0, "mono".into());
     }
-    ctx.set_fonts(defs);
+    defs
+}
 
+fn style_and_visuals(ctx: &egui::Context) {
     for theme in [Theme::Dark, Theme::Light] {
         ctx.style_mut_of(theme, |s| {
             s.text_styles = [
@@ -205,27 +436,27 @@ pub fn install_fonts(ctx: &egui::Context) {
             s.spacing.indent = 14.0;
         });
         let p = if theme == Theme::Dark { DARK } else { LIGHT };
-        ctx.set_visuals_of(theme, visuals(p, theme == Theme::Dark));
+        ctx.set_visuals_of(theme, visuals(p, theme == Theme::Dark, false));
     }
 }
 
-fn visuals(p: Palette, dark: bool) -> egui::Visuals {
+fn visuals(p: Palette, dark: bool, square: bool) -> egui::Visuals {
     let mut v = if dark { egui::Visuals::dark() } else { egui::Visuals::light() };
-    let r = CornerRadius::same(RADIUS);
+    let r = CornerRadius::same(if square { 0 } else { RADIUS });
     v.panel_fill = p.bg;
     v.window_fill = p.surface;
     v.window_stroke = Stroke::new(1.0, p.border);
-    v.window_corner_radius = CornerRadius::same(10);
-    v.menu_corner_radius = CornerRadius::same(8);
+    v.window_corner_radius = CornerRadius::same(if square { 0 } else { 10 });
+    v.menu_corner_radius = CornerRadius::same(if square { 0 } else { 8 });
     v.window_shadow = Shadow { offset: [0, 8], blur: 24, spread: 0, color: Color32::from_black_alpha(if dark { 110 } else { 40 }) };
     v.popup_shadow = Shadow { offset: [0, 4], blur: 14, spread: 0, color: Color32::from_black_alpha(if dark { 90 } else { 30 }) };
     v.faint_bg_color = p.raised;
-    v.extreme_bg_color = if dark { hex(0x0D151D) } else { hex(0xFFFFFF) };
+    v.extreme_bg_color = p.field;
     v.override_text_color = None;
     v.hyperlink_color = p.accent;
     v.warn_fg_color = p.warn;
     v.error_fg_color = p.danger;
-    v.selection.bg_fill = if dark { hex(0x5A2E1F) } else { hex(0xF2CDBE) };
+    v.selection.bg_fill = p.selection;
     v.selection.stroke = Stroke::new(1.0, p.text);
     v.collapsing_header_frame = false;
     v.indent_has_left_vline = false;
@@ -243,7 +474,7 @@ fn visuals(p: Palette, dark: bool) -> egui::Visuals {
     w.inactive.fg_stroke = Stroke::new(1.0, p.text);
     w.inactive.corner_radius = r;
 
-    w.hovered.bg_fill = if dark { hex(0x2A3C4E) } else { hex(0xE6ECF1) };
+    w.hovered.bg_fill = p.hover;
     w.hovered.weak_bg_fill = w.hovered.bg_fill;
     w.hovered.bg_stroke = Stroke::new(1.0, p.accent);
     w.hovered.fg_stroke = Stroke::new(1.5, p.text);
@@ -266,11 +497,36 @@ fn visuals(p: Palette, dark: bool) -> egui::Visuals {
 
 /// Applique le choix de thème de l'utilisateur.
 pub fn apply(ctx: &egui::Context, choice: ThemeChoice) {
-    ctx.set_theme(match choice {
-        ThemeChoice::System => ThemePreference::System,
-        ThemeChoice::Light => ThemePreference::Light,
-        ThemeChoice::Dark => ThemePreference::Dark,
-    });
+    ctx.set_visuals_of(Theme::Dark, visuals(DARK, true, false));
+    ctx.set_visuals_of(Theme::Light, visuals(LIGHT, false, false));
+    let l = look(choice);
+    match l {
+        Some(l) => {
+            let theme = if l.dark { Theme::Dark } else { Theme::Light };
+            ctx.set_visuals_of(theme, visuals(l.palette, l.dark, l.square));
+            ctx.data_mut(|d| d.insert_temp(palette_id(), l.palette));
+            ctx.set_theme(if l.dark { ThemePreference::Dark } else { ThemePreference::Light });
+        }
+        None => {
+            ctx.data_mut(|d| d.remove::<Palette>(palette_id()));
+            ctx.set_theme(ThemePreference::System);
+        }
+    }
+    // Les polices ne se rechargent que si on entre dans un thème rétro ou qu'on en sort.
+    let mono = l.is_some_and(|l| l.mono);
+    let mono_id = egui::Id::unique("hublot-mono");
+    if ctx.data(|d| d.get_temp::<bool>(mono_id)).unwrap_or(false) != mono {
+        ctx.set_fonts(font_defs(mono));
+        ctx.data_mut(|d| d.insert_temp(mono_id, mono));
+    }
+}
+
+/// Aperçu d'un thème : sa palette, et la palette sombre en plus pour Comme Windows.
+pub fn preview(choice: ThemeChoice) -> (Palette, Option<Palette>) {
+    match look(choice) {
+        Some(l) => (l.palette, None),
+        None => (LIGHT, Some(DARK)),
+    }
 }
 
 /// Bouton d'action principale (fond rouille).

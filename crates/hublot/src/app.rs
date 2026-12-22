@@ -90,6 +90,8 @@ pub struct HublotApp {
     pub bw: crate::bw_ui::BwState,
     /// Profil WebView2 partagé par les onglets web (`webview/` à côté de l'exe).
     pub web_context: Option<wry::WebContext>,
+    /// Dossiers dépliés dans l'arbre ; les autres sont repliés (enregistré dans la disposition).
+    pub open_folders: std::collections::BTreeSet<String>,
     pub selected: Option<Uuid>,
     pub filter: String,
     pub focus_filter: bool,
@@ -147,6 +149,7 @@ impl HublotApp {
         }
         if app.demo {
             app.bw.vault = demo::bitwarden();
+            app.expand_all();
         }
         app.capture = args.screenshot.map(capture::Capture::new);
         if let Some(path) = args.import {
@@ -237,6 +240,7 @@ impl HublotApp {
             layout_check: Instant::now(),
             bw: crate::bw_ui::BwState::new(crate::bw_ui::resolve_exe(&bw_exe), bw_minutes),
             web_context: None,
+            open_folders: Default::default(),
             selected: None,
             filter: String::new(),
             focus_filter: false,
@@ -322,8 +326,33 @@ impl HublotApp {
         }
     }
 
+    /// Déplie tous les dossiers de l'arbre.
+    pub fn expand_all(&mut self) {
+        self.open_folders = self.db.folder_tree().into_iter().collect();
+    }
+
+    /// Replie tous les dossiers de l'arbre.
+    pub fn collapse_all(&mut self) {
+        self.open_folders.clear();
+    }
+
+    /// Déplie un dossier et ses parents, pour que sa fiche soit visible dans l'arbre.
+    pub fn reveal(&mut self, folder: &str) {
+        let mut path = String::new();
+        for seg in folder.split('/').filter(|s| !s.is_empty()) {
+            if !path.is_empty() {
+                path.push('/');
+            }
+            path.push_str(seg);
+            self.open_folders.insert(path.clone());
+        }
+    }
+
     /// Ouvre (ou ramène au premier plan) la fiche d'une entrée.
     pub fn show_entry(&mut self, id: Uuid) {
+        if let Some(folder) = self.db.get(id).map(|e| e.folder.clone()) {
+            self.reveal(&folder);
+        }
         self.selected = Some(id);
         self.open_tab(Tab::Entry(id));
     }
