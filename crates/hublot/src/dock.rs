@@ -410,6 +410,11 @@ impl TabViewer for Viewer<'_> {
                     self.app.session_ui(ui, i);
                     return;
                 }
+                if matches!(self.app.tabs[i], Tab::Supervision) {
+                    // Le tableau a son propre défilement.
+                    egui::Frame::new().inner_margin(egui::Margin::symmetric(24, 24)).show(ui, |ui| self.app.supervision_ui(ui, &p));
+                    return;
+                }
                 egui::Frame::new().inner_margin(egui::Margin::symmetric(24, 24)).show(ui, |ui| {
                     egui::ScrollArea::vertical().id_salt(("doc", k)).auto_shrink([false, false]).show(ui, |ui| {
                         self.app.doc_ui(ui, &p, i);

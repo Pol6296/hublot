@@ -13,11 +13,13 @@ pub enum SettingsPage {
     Passwords,
     Backups,
     System,
+    Supervision,
     Performance,
 }
 
 impl SettingsPage {
-    pub const ALL: [SettingsPage; 6] = [Self::Look, Self::Connections, Self::Passwords, Self::Backups, Self::System, Self::Performance];
+    pub const ALL: [SettingsPage; 7] =
+        [Self::Look, Self::Connections, Self::Passwords, Self::Backups, Self::System, Self::Supervision, Self::Performance];
 
     fn label(self) -> &'static str {
         match self {
@@ -26,6 +28,7 @@ impl SettingsPage {
             Self::Passwords => "Mots de passe",
             Self::Backups => "Sauvegardes",
             Self::System => "Système",
+            Self::Supervision => "Supervision",
             Self::Performance => "Performances",
         }
     }
@@ -37,6 +40,7 @@ impl SettingsPage {
             Self::Passwords => ic::KEY,
             Self::Backups => ic::DISK,
             Self::System => ic::SETTINGS,
+            Self::Supervision => ic::BOARD,
             Self::Performance => ic::CPU,
         }
     }
@@ -51,6 +55,7 @@ impl SettingsPage {
                  Une sauvegarde manquée (PC éteint) est faite au démarrage suivant."
             }
             Self::System => "Comportement du PC et emplacement de tes fichiers.",
+            Self::Supervision => "Serveurs Zabbix et Grafana. Leurs jetons sont dans le coffre.",
             Self::Performance => {
                 "Six épreuves sur des données fictives, quelques secondes. 1000 = poste de référence ; plus c'est haut, plus c'est rapide."
             }
@@ -151,6 +156,10 @@ impl HublotApp {
             SettingsPage::Passwords => self.passwords_page(ui, p),
             SettingsPage::Backups => self.backup_settings_ui(ui, p),
             SettingsPage::System => self.system_page(ui, p),
+            SettingsPage::Supervision => {
+                self.supervision_settings_ui(ui, p);
+                false
+            }
             SettingsPage::Performance => {
                 self.bench_section(ui, p);
                 ui.add_space(theme::SPACE_L);

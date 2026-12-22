@@ -40,9 +40,17 @@ pub struct Args {
     pub size: Option<[f32; 2]>,
     /// Mise à l'échelle simulée (`--scale 1.5` ≈ Windows à 150 %).
     pub scale: Option<f32>,
-    /// Démo : ouvre une boîte de dialogue (`coffre`, `bitwarden`, `supprimer`, `renommer`, `groupe`)
+    /// Démo : ouvre une boîte de dialogue (`coffre`, `bitwarden`, `supprimer`, `renommer`, `groupe`, `serveur`)
     /// ou une page du premier démarrage (`accueil`, `migration`).
     pub dialog: Option<String>,
+    /// Ouvre l'onglet Supervision (`problemes`, `dashboards` ou `tv`).
+    pub supervision: Option<crate::supervision::view::Section>,
+    /// Ouvre le coffre existant avec la ligne lue sur l'entrée standard, jamais en argument.
+    pub unlock_stdin: bool,
+    /// Avec `--screenshot` : capture de la TV à cette taille (`--tv 1920x1080`), sans la fenêtre principale.
+    pub tv: Option<[i32; 2]>,
+    /// Page de la playlist à capturer, à partir de 0.
+    pub tv_page: usize,
 }
 
 impl Args {
@@ -71,6 +79,15 @@ impl Args {
                         Some([w.parse().ok()?, h.parse().ok()?])
                     })
                 }
+                "--supervision" => a.supervision = it.next().as_deref().and_then(crate::supervision::view::Section::from_arg),
+                "--unlock-stdin" => a.unlock_stdin = true,
+                "--tv" => {
+                    a.tv = it.next().and_then(|s| {
+                        let (w, h) = s.split_once('x')?;
+                        Some([w.parse().ok()?, h.parse().ok()?]).filter(|s: &[i32; 2]| s.iter().all(|v| (1..=16_384).contains(v)))
+                    })
+                }
+                "--tv-page" => a.tv_page = it.next().and_then(|s| s.parse().ok()).unwrap_or(0),
                 "--scale" => a.scale = it.next().and_then(|s| s.parse().ok()).filter(|f: &f32| (0.5..=3.0).contains(f)),
                 "--palette" => a.palette = Some(it.next().unwrap_or_default()),
                 _ => {}
@@ -78,6 +95,23 @@ impl Args {
         }
         a
     }
+}
+
+/// Première ligne de l'entrée standard, lue sans passer par le tampon de `std`, qui garderait le secret.
+pub fn secret_line() -> Option<zeroize::Zeroizing<String>> {
+    use std::io::Read;
+    use std::os::windows::io::{AsHandle, OwnedHandle};
+    let handle: OwnedHandle = std::io::stdin().as_handle().try_clone_to_owned().ok()?;
+    let mut input = std::fs::File::from(handle);
+    // Capacité fixe : aucune copie laissée par un agrandissement.
+    let mut line = zeroize::Zeroizing::new(Vec::with_capacity(1024));
+    let mut byte = [0u8; 1];
+    while line.len() < line.capacity() && input.read(&mut byte).is_ok_and(|n| n == 1) && byte[0] != b'\n' {
+        line.push(byte[0]);
+    }
+    zeroize::Zeroize::zeroize(&mut byte);
+    let text = std::str::from_utf8(&line).ok()?.trim_end_matches('\r');
+    Some(zeroize::Zeroizing::new(text.to_string()))
 }
 
 /// Prend une capture de la fenêtre 2,5 s après le démarrage (barre système mesurée)

@@ -111,7 +111,8 @@ impl HublotApp {
             Pane::Doc(k) => match self.tab_keys.iter().position(|x| *x == k).and_then(|i| self.tabs.get(i)) {
                 Some(Tab::Entry(id)) => SavedPane::Entry(*id),
                 // Une session se retrouve en fiche : rien ne se connecte au démarrage.
-                Some(Tab::Session(s)) => SavedPane::Entry(s.entry_id),
+                // Un dashboard n'a pas de fiche : il devient l'accueil.
+                Some(Tab::Session(s)) if self.db.get(s.entry_id).is_some() => SavedPane::Entry(s.entry_id),
                 Some(Tab::Tools) => SavedPane::Tools,
                 Some(Tab::Settings) => SavedPane::Settings,
                 Some(Tab::MultiPing(_)) => SavedPane::MultiPing,

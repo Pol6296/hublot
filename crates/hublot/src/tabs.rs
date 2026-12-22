@@ -19,7 +19,15 @@ pub fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
         Tab::Import(st) => (ic::IMPORT, format!("Import {}", st.file_name())),
         Tab::MultiPing(_) => (ic::NETWORK, "Multi-ping".into()),
         Tab::Scanner(_) => (ic::SEARCH, "Scanner réseau".into()),
-        Tab::Session(sess) => (sess.glyph(), app.db.get(sess.entry_id).map(|e| e.title().to_string()).unwrap_or_else(|| "Session".into())),
+        Tab::Session(sess) => (
+            sess.glyph(),
+            app.db
+                .get(sess.entry_id)
+                .map(|e| e.title().to_string())
+                .or_else(|| app.supervision.dashboard_title(sess.entry_id))
+                .unwrap_or_else(|| "Session".into()),
+        ),
+        Tab::Supervision => (ic::BOARD, "Supervision".into()),
     }
 }
 
@@ -52,7 +60,8 @@ impl HublotApp {
             Tab::Import(_) => self.import_ui(ui, p, i),
             Tab::MultiPing(_) => self.multiping_ui(ui, p, i),
             Tab::Scanner(_) => self.scanner_ui(ui, p, i),
-            Tab::Session(_) => {}
+            // Dessinés par le dock, sans marge ou sans défilement.
+            Tab::Session(_) | Tab::Supervision => {}
         }
     }
 
@@ -281,6 +290,8 @@ impl HublotApp {
                     }
                 });
             });
+
+        self.supervision_card(ui, p, &e);
 
         if !e.notes.is_empty() {
             ui.add_space(theme::SPACE_L);

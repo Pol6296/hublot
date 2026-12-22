@@ -182,7 +182,17 @@ fn entry_row_id(ui: &egui::Ui, list: &str, id: Uuid) -> egui::Id {
     ui.scope_id().with((list, id))
 }
 
-fn entry_row(ui: &mut egui::Ui, p: &Palette, icons: &IconCache, e: &Entry, selected: bool, indent: f32, list: &str) -> egui::Response {
+#[allow(clippy::too_many_arguments)]
+fn entry_row(
+    ui: &mut egui::Ui,
+    p: &Palette,
+    icons: &IconCache,
+    e: &Entry,
+    selected: bool,
+    indent: f32,
+    list: &str,
+    zabbix: Option<&crate::supervision::state::EntryState>,
+) -> egui::Response {
     let id = entry_row_id(ui, list, e.id);
     let (_, rect) = ui.allocate_space(egui::vec2(ui.available_width(), ROW_H));
     let resp = ui.interact(rect, id, Sense::click_and_drag());
@@ -210,8 +220,9 @@ fn entry_row(ui: &mut egui::Ui, p: &Palette, icons: &IconCache, e: &Entry, selec
             HublotApp::entry_tint(p, e),
         );
         let name_color = theme::entry_color(p, e);
-        // Place gardée à droite pour l'étoile et la pastille d'état.
-        let name_galley = one_line(painter, &e.name, FontId::proportional(14.0), name_color, rect.right() - (x + 22.0) - 34.0);
+        // Place gardée à droite pour l'étoile et la pastille d'état, puis pour celle de Zabbix.
+        let kept = if zabbix.is_some() { 54.0 } else { 34.0 };
+        let name_galley = one_line(painter, &e.name, FontId::proportional(14.0), name_color, rect.right() - (x + 22.0) - kept);
         let mut end = x + 22.0 + name_galley.size().x;
         painter.galley(egui::pos2(x + 22.0, rect.center().y - name_galley.size().y / 2.0), name_galley, name_color);
         if e.favorite {
@@ -227,9 +238,13 @@ fn entry_row(ui: &mut egui::Ui, p: &Palette, icons: &IconCache, e: &Entry, selec
         if let Some(c) = theme::status_color(p, e.status) {
             painter.circle_filled(egui::pos2(end + 9.0, rect.center().y), 3.5, c);
         }
+        if let Some(s) = zabbix {
+            crate::supervision::view::mark(painter, p, egui::pos2(rect.right() - 12.0, rect.center().y), s.health);
+        }
     }
     let status = if e.status == EntryStatus::Normal { String::new() } else { format!("\n{}", e.status.label()) };
-    resp.on_hover_text(format!("{} · {}:{}{status}", e.type_label(), e.host, e.port))
+    let zabbix = zabbix.map(|s| format!("\n{}", crate::supervision::view::summary(s))).unwrap_or_default();
+    resp.on_hover_text(format!("{} · {}:{}{status}{zabbix}", e.type_label(), e.host, e.port))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -473,7 +488,8 @@ impl HublotApp {
                         }
                         return;
                     }
-                    let resp = entry_row(ui, &p, &self.icon_cache, e, selected == Some(e.id), indent, list);
+                    let zabbix = self.supervision.states.get(&e.id);
+                    let resp = entry_row(ui, &p, &self.icon_cache, e, selected == Some(e.id), indent, list, zabbix);
                     if resp.drag_started() || resp.dragged() {
                         resp.dnd_set_drag_payload(e.id);
                     }

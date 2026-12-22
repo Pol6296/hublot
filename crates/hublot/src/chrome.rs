@@ -85,6 +85,10 @@ impl HublotApp {
                                 ui.close();
                                 self.open_scanner();
                             }
+                            if !self.supervision.config.servers.is_empty() && ui.button("Supervision").clicked() {
+                                ui.close();
+                                self.open_tab(Tab::Supervision);
+                            }
                             ui.separator();
                             ui.menu_button("Disposition", |ui| {
                                 use crate::sidebar::SidePane;
@@ -259,7 +263,8 @@ impl HublotApp {
             || self.folder_look.is_some()
             || self.signature_prompt.is_some()
             || self.bw.prompt.is_some()
-            || self.rdm.is_some();
+            || self.rdm.is_some()
+            || self.supervision.settings.confirm.is_some();
         // Dans un terminal ou un bureau VNC, le clavier est au serveur (Ctrl+L, Ctrl+K,
         // Ctrl+F… y servent) : seule Ctrl+Maj+K reste à Hublot.
         if !dialog && self.palette.is_none() && crate::session::keyboard_taken(ctx) {

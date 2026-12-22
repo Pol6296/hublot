@@ -32,6 +32,8 @@ pub enum Tab {
     Scanner(Box<crate::netui::ScannerState>),
     /// Session affichée dans Hublot (RDP, SSH, VNC, PowerShell, Web).
     Session(Box<crate::session::Session>),
+    /// Problèmes, dashboards et mode TV.
+    Supervision,
 }
 
 impl Tab {
@@ -53,7 +55,7 @@ impl Tab {
         match (self, other) {
             (Tab::Entry(a), Tab::Entry(b)) => a == b,
             (Tab::Editor(a), Tab::Editor(b)) => a.entry.id == b.entry.id,
-            (Tab::Tools, Tab::Tools) | (Tab::Settings, Tab::Settings) => true,
+            (Tab::Tools, Tab::Tools) | (Tab::Settings, Tab::Settings) | (Tab::Supervision, Tab::Supervision) => true,
             (Tab::MultiPing(_), Tab::MultiPing(_)) | (Tab::Scanner(_), Tab::Scanner(_)) => true,
             _ => false,
         }
@@ -144,6 +146,7 @@ pub struct HublotApp {
     /// Carte graphique choisie au démarrage : elle ne change pas en cours de route.
     pub gpu_at_start: bool,
     pub updates: crate::update_ui::UpdateState,
+    pub supervision: crate::supervision::state::Supervision,
     launch_tx: Sender<Launched>,
     launch_rx: Receiver<Launched>,
 }
@@ -166,6 +169,10 @@ impl HublotApp {
             let mut app = Self::open(ctx, db, db_path, error, vault_path);
             app.read_only = read_only;
             app.load_layout();
+            app.load_supervision();
+            if args.unlock_stdin {
+                app.unlock_from_stdin();
+            }
             app.welcome = first_start.then(|| Welcome::new(Page::Intro));
             app
         };
@@ -181,7 +188,14 @@ impl HublotApp {
             app.bw.vault = demo::bitwarden();
             app.expand_all();
         }
-        app.capture = args.screenshot.map(capture::Capture::new);
+        app.capture = match (args.tv, args.screenshot) {
+            // Capture de la TV : la fenêtre principale n'est pas photographiée.
+            (Some(size), Some(path)) if !app.demo => {
+                app.supervision.shot = Some(crate::supervision::state::TvShot { size, page: args.tv_page, path });
+                None
+            }
+            (_, path) => path.map(capture::Capture::new),
+        };
         if let Some(path) = args.import {
             app.open_tab(Tab::Import(Box::new(crate::import_ui::ImportState::start(ctx, path))));
         }
@@ -217,6 +231,7 @@ impl HublotApp {
                     app.edit_group(g);
                 }
             }
+            Some("serveur") => app.open_supervision_settings(),
             Some("supprimer") => app.confirm_delete = app.db.entries.first().map(|e| e.id),
             Some("renommer") => app.folder_rename = Some(("Clients/Armateur du Nord".into(), "Armateur du Nord".into())),
             _ => {}
@@ -239,6 +254,9 @@ impl HublotApp {
         }
         if args.scanner {
             app.open_scanner();
+        }
+        if let Some(section) = args.supervision {
+            app.open_supervision(section);
         }
         if let Some(name) = args.edit.filter(|_| app.demo) {
             if let Some(e) = app.db.entries.iter().find(|e| e.name == name).cloned() {
@@ -339,6 +357,7 @@ impl HublotApp {
             settings_page: Default::default(),
             gpu_at_start,
             updates: Default::default(),
+            supervision: Default::default(),
             launch_tx,
             launch_rx,
         }
@@ -347,6 +366,7 @@ impl HublotApp {
     // ---------- Données ----------
 
     pub fn save(&mut self) {
+        self.supervision.dirty = true;
         if self.demo {
             return;
         }
@@ -374,9 +394,11 @@ impl HublotApp {
     }
 
     pub fn lock(&mut self) {
-        if self.vault.take().is_some() {
+        let tv = self.supervision.lock_tv();
+        if self.vault.take().is_some() || tv {
             self.toasts.info("Coffre verrouillé");
         }
+        self.refresh_supervision();
     }
 
     // ---------- Onglets ----------
@@ -471,6 +493,7 @@ impl HublotApp {
             || self.signature_prompt.is_some()
             || self.bw.prompt.is_some()
             || self.rdm.is_some()
+            || self.supervision.settings.confirm.is_some()
             || self.ctx.any_popup_open()
             || self.ctx.dragged_id().is_some()
     }
@@ -779,6 +802,7 @@ impl HublotApp {
         if let Some((parent, _)) = to.rsplit_once('/') {
             self.reveal(parent);
         }
+        self.supervision_renamed(&from, &to);
         self.save();
         self.toasts.ok("Dossier renommé");
     }
@@ -856,6 +880,7 @@ impl HublotApp {
                 self.pending_connect = None;
                 self.pending_copy = None;
                 self.pending_rdm = false;
+                self.supervision.resume = None;
                 self.cancel_launch();
             }
             Some(Outcome::Changed) => {
@@ -867,12 +892,19 @@ impl HublotApp {
                 self.last_activity = Instant::now();
                 let db = &self.db;
                 // Base illisible ou absente : ne surtout pas purger les mots de passe « orphelins ».
-                let purged = if self.read_only || db.entries.is_empty() { 0 } else { vault.retain(|id| db.get(id).is_some()).unwrap_or(0) };
+                // Même prudence pour les jetons de supervision, rangés à l'identifiant de leur serveur.
+                let purged = match self.supervised_ids() {
+                    Some(kept) if !self.read_only && !db.entries.is_empty() => {
+                        vault.retain(|id| db.get(id).is_some() || kept.contains(&id)).unwrap_or(0)
+                    }
+                    _ => 0,
+                };
                 self.vault = Some(vault);
                 match purged {
                     0 => self.toasts.ok("Coffre ouvert"),
                     n => self.toasts.ok(format!("Coffre ouvert, {n} mot(s) de passe orphelin(s) supprimé(s)")),
                 }
+                self.supervision_unlocked();
                 if let Some(id) = self.pending_connect.take() {
                     self.connect(id);
                 }
@@ -952,6 +984,7 @@ impl HublotApp {
         self.poll_clipboard(false);
         self.auto_lock(ctx);
         self.auto_lock_bitwarden(ctx);
+        self.poll_supervision(ctx);
     }
 
     /// Une image complète de l'interface.
@@ -986,6 +1019,7 @@ impl HublotApp {
         self.poll_bitwarden(&ctx);
         self.confirm_delete_modal(&ctx);
         self.update_modal(&ctx);
+        self.supervision_modal(&ctx);
         self.toasts.show(&ctx);
         if let Some(c) = self.capture.as_mut() {
             // Un onglet masqué n'est plus suivi : seul celui à l'écran compte.
@@ -1000,7 +1034,8 @@ impl HublotApp {
                     },
                     _ => false,
                 });
-            c.tick(&ctx, !self.bench.running() && !connecting);
+            let settled = self.demo || self.supervision.settled(self.vault.is_some());
+            c.tick(&ctx, !self.bench.running() && !connecting && settled);
         }
     }
 }
@@ -1409,6 +1444,7 @@ mod tests {
             ("Mots de passe", "Bitwarden"),
             ("Sauvegardes", "Ajouter une destination"),
             ("Système", "Veille"),
+            ("Supervision", "Ajouter un serveur"),
             ("Performances", "Lancer le benchmark"),
             ("Apparence", "Thème"),
         ] {
@@ -1494,5 +1530,332 @@ mod tests {
         // Supprimer l'entrée ferme aussi sa session.
         app.delete(rdp);
         assert_eq!(app.tabs.len(), 1);
+    }
+
+    // ---------- Supervision ----------
+
+    use crate::supervision::state::{tests as sup, Data, Health};
+    use crate::supervision::{now, view::Section};
+    use hublot_core::supervision::{Config, ServerKind};
+
+    fn shown(out: &egui::FullOutput) -> String {
+        let text =
+            |s: &egui::epaint::ClippedShape| if let egui::Shape::Text(t) = &s.shape { t.galley.text().to_string() } else { String::new() };
+        out.shapes.iter().map(text).collect::<Vec<_>>().join("\n")
+    }
+
+    /// Un Zabbix qui vient de répondre : SRV-HV-01 (192.0.2.1) y a un problème haut.
+    fn supervised(dir: &std::path::Path) -> (HublotApp, Uuid) {
+        let mut app = drawn_app(dir);
+        app.db.entries[1].host = "192.0.2.50".into();
+        let z = sup::server("zbx", "");
+        let id = z.id;
+        app.supervision.config.servers.push(z);
+        app.vault = Some(sup::coffre(&[id]).1);
+        let problems = vec![sup::problem("1", 4, now() - 600), sup::problem("8", 2, now() - 60)];
+        app.supervision.feed(id, Data::Zabbix(sup::snap(vec![sup::host("1", "192.0.2.1")], problems)), now());
+        app.supervision.dirty = true;
+        app.background(&app.ctx.clone());
+        (app, id)
+    }
+
+    fn double_click(app: &mut HublotApp, text: &str) -> String {
+        for _ in 0..60 {
+            step(app, vec![]);
+        }
+        let pos = text_at(&step(app, vec![]), text);
+        step(app, vec![egui::Event::PointerMoved(pos)]);
+        for pressed in [true, false, true, false] {
+            step(app, vec![button(pos, pressed)]);
+        }
+        (0..6).map(|_| shown(&step(app, vec![]))).collect()
+    }
+
+    #[test]
+    fn supervision_invisible_sans_serveur() {
+        let dir = tempfile::tempdir().unwrap();
+        for (mut app, expected) in [(drawn_app(dir.path()), false), (supervised(dir.path()).0, true)] {
+            let out = step(&mut app, vec![]);
+            let menu = out.shapes.iter().find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text() == theme::ic::MENU => Some(t.visual_bounding_rect().center()),
+                _ => None,
+            });
+            let pos = menu.expect("menu");
+            step(&mut app, vec![egui::Event::PointerMoved(pos)]);
+            step(&mut app, vec![button(pos, true)]);
+            step(&mut app, vec![button(pos, false)]);
+            let text = shown(&step(&mut app, vec![]));
+            assert!(text.contains("Multi-ping") && text.contains("Supervision") == expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn supervision_problemes_et_double_clic() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut app, id) = supervised(dir.path());
+        app.open_supervision(Section::Problems);
+        let text = shown(&step(&mut app, vec![]));
+        assert!(text.contains("2 problèmes") && text.contains("Panne 4") && text.contains("Haut"), "{text}");
+        assert!(double_click(&mut app, "Panne 4").contains("connexion à SRV-HV-01 simulée"));
+        assert!(double_click(&mut app, "Panne 2").contains("Aucune fiche ne correspond"));
+        // Liste vide : « Aucun problème » seulement si tous les serveurs sont connus.
+        app.supervision.feed(id, Data::Zabbix(sup::snap(vec![], vec![])), now());
+        app.background(&app.ctx.clone());
+        assert!(shown(&step(&mut app, vec![])).contains("Aucun problème"));
+        let silent = sup::server("muet", "");
+        app.supervision.config.servers.push(silent);
+        app.supervision.dirty = true;
+        app.background(&app.ctx.clone());
+        let text = shown(&step(&mut app, vec![]));
+        assert!(!text.contains("Aucun problème") && text.contains("muet : état inconnu"), "{text}");
+    }
+
+    #[test]
+    fn verrouiller_rend_tout_inconnu() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut app, _) = supervised(dir.path());
+        let e = app.db.entries[0].id;
+        assert_eq!(app.supervision.states[&e].health, Health::Problem(4));
+        app.open_supervision(Section::Problems);
+        step(&mut app, vec![key(egui::Key::L, egui::Modifiers::CTRL)]);
+        assert_eq!(app.supervision.states[&e].health, Health::Unknown);
+        let text = shown(&step(&mut app, vec![]));
+        assert!(text.contains("coffre verrouillé") && !text.contains("à jour"), "{text}");
+        // Verrouillage automatique : même règle.
+        let (mut app, _) = supervised(dir.path());
+        let Some(old) = Instant::now().checked_sub(AUTO_LOCK) else { return };
+        app.last_activity = old;
+        app.background(&app.ctx.clone());
+        assert!(app.vault.is_none());
+        assert_eq!(app.supervision.states[&app.db.entries[0].id].health, Health::Unknown);
+    }
+
+    #[test]
+    fn supervision_grosse_liste_fluide() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut app, id) = supervised(dir.path());
+        app.open_supervision(Section::Problems);
+        let few = step(&mut app, vec![]).shapes.len();
+        let problems = (0..500).map(|i| sup::problem("1", (i % 6) as u8, i)).collect();
+        app.supervision.feed(id, Data::Zabbix(sup::snap(vec![sup::host("1", "192.0.2.1")], problems)), now());
+        app.background(&app.ctx.clone());
+        let out = step(&mut app, vec![]);
+        assert!(shown(&out).contains("500 problèmes"));
+        assert!(out.shapes.len() < few + 700, "{few} puis {} formes", out.shapes.len());
+    }
+
+    /// Fenêtre à sa taille minimale : la dernière colonne reste à l'écran.
+    #[test]
+    fn supervision_fenetre_etroite() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut app, id) = supervised(dir.path());
+        let problems = (0..60).map(|i| sup::problem("1", (i % 6) as u8, i)).collect();
+        app.supervision.feed(id, Data::Zabbix(sup::snap(vec![sup::host("1", "192.0.2.1")], problems)), now());
+        app.background(&app.ctx.clone());
+        app.open_supervision(Section::Problems);
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(760.0, 440.0));
+        for _ in 0..3 {
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let mut out = app.ctx.clone().run_ui(input, |ui| app.draw(ui));
+            out.textures_delta.clear();
+            let x = text_at(&out, "Depuis").x;
+            assert!(x < 740.0, "colonne « Depuis » hors de l'écran : {x}");
+        }
+    }
+
+    /// Un dashboard a un onglet sans fiche : rien ne doit s'y tromper.
+    #[test]
+    fn dashboard_dans_un_onglet() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut app, _) = supervised(dir.path());
+        let url = "https://grafana.exemple.test/d/a/reseau";
+        app.open_dashboard(url, "Réseau du siège");
+        app.open_tab(Tab::Tools);
+        app.open_dashboard(url, "Réseau du siège");
+        assert_eq!((app.tabs.len(), app.active), (2, 0));
+        assert_eq!(crate::tabs::tab_title(&app, &app.tabs[0]).1, "Réseau du siège");
+        let id = app.tabs[0].entry_id().unwrap();
+        app.open_supervision(Section::Dashboards);
+        step(&mut app, vec![]);
+        app.active = 0;
+        for k in [egui::Key::Enter, egui::Key::F2, egui::Key::Delete] {
+            app.selected = Some(id);
+            step(&mut app, vec![key(k, egui::Modifiers::NONE)]);
+        }
+        app.connect(id);
+        app.focus_entry(id);
+        assert!(app.renaming.is_none() && app.confirm_delete.is_none() && app.tabs[0].is_session());
+        // Ni le dashboard ni l'onglet Supervision ne sont enregistrés dans la disposition.
+        app.demo = false;
+        app.write_layout();
+        let saved = std::fs::read_to_string(crate::layout::path_for(&app.db_path)).unwrap();
+        assert!(!saved.contains(&id.to_string()) && !saved.contains("Supervision") && saved.contains("Tools"));
+        app.load_layout();
+        for _ in 0..3 {
+            step(&mut app, vec![]);
+        }
+        assert!(app.tabs.iter().any(|t| matches!(t, Tab::Tools)) && !app.tabs.iter().any(Tab::is_session));
+    }
+
+    /// Ouvre le coffre par la fenêtre, comme à la main.
+    fn unlock(app: &mut HublotApp) {
+        app.vault = None;
+        app.vault_dialog = Some(VaultDialog::new(Mode::Unlock));
+        for _ in 0..4 {
+            step(app, vec![]);
+        }
+        step(app, vec![egui::Event::Text("maitre-fictif".into())]);
+        click(app, "Valider");
+        let limit = Instant::now() + Duration::from_secs(20);
+        while app.vault.is_none() {
+            assert!(Instant::now() < limit, "coffre jamais ouvert");
+            std::thread::sleep(Duration::from_millis(10));
+            step(app, vec![]);
+        }
+    }
+
+    #[test]
+    fn jetons_gardes_a_l_ouverture_du_coffre() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        let z = sup::server("zbx", "");
+        let (server, orphan) = (z.id, Uuid::new_v4());
+        let mut v = Vault::create(&app.vault_path, "maitre-fictif").unwrap();
+        for id in [server, orphan, app.db.entries[0].id] {
+            v.set(id, sup::JETON).unwrap();
+        }
+        drop(v);
+        // Configuration illisible : on ne sait pas ce qui est orphelin.
+        std::fs::write(dir.path().join("supervision.json"), "{abîmé").unwrap();
+        app.load_supervision();
+        app.demo = false;
+        unlock(&mut app);
+        assert_eq!(app.vault.as_ref().unwrap().len(), 3);
+        assert!(!app.commit_supervision(Config::default()));
+        assert_eq!(std::fs::read_to_string(dir.path().join("supervision.json")).unwrap(), "{abîmé", "jamais écrasé");
+        // Lisible : seul le vrai orphelin part.
+        app.supervision.unreadable = false;
+        app.supervision.config.servers.push(z);
+        unlock(&mut app);
+        let v = app.vault.as_ref().unwrap();
+        assert!(v.len() == 2 && v.get(server).is_some() && v.get(orphan).is_none());
+    }
+
+    #[test]
+    fn serveur_ajoute_puis_supprime() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        Vault::create(&app.vault_path, "maitre-fictif").unwrap();
+        app.settings_page = crate::settings_ui::SettingsPage::Supervision;
+        app.open_tab(Tab::Settings);
+        step(&mut app, vec![]);
+        click(&mut app, "Ajouter un serveur");
+        click(&mut app, "Enregistrer");
+        assert!(shown(&step(&mut app, vec![])).contains("Donne un nom à ce serveur."), "erreur à côté du champ");
+        app.supervision.settings.form =
+            Some(crate::supervision::settings::Form::filled("Zabbix Acme", "http://zbx.exemple.test/", sup::JETON));
+        let text = shown(&step(&mut app, vec![]));
+        assert!(text.contains("Le jeton circule en clair : utilise https:// dès que possible."));
+        assert!(!text.contains(sup::JETON), "jeton masqué");
+        click(&mut app, "Enregistrer");
+        assert!(app.vault_dialog.is_some() && app.supervision.settings.form.is_some(), "coffre demandé, saisie gardée");
+        unlock(&mut app);
+        assert!(app.supervision.settings.form.is_none() && app.supervision.config.servers.len() == 1);
+        let id = app.supervision.config.servers[0].id;
+        assert_eq!(app.vault.as_ref().unwrap().get(id), Some(sup::JETON));
+        for f in std::fs::read_dir(dir.path()).unwrap().flatten().filter(|f| f.path().is_file()) {
+            let bytes = std::fs::read(f.path()).unwrap();
+            assert!(!bytes.windows(sup::JETON.len()).any(|w| w == sup::JETON.as_bytes()), "jeton dans {:?}", f.file_name());
+        }
+        assert_eq!(Config::load(&dir.path().join("supervision.json")).unwrap(), app.supervision.config);
+        for _ in 0..60 {
+            step(&mut app, vec![]);
+        }
+        click(&mut app, "Supprimer…");
+        for _ in 0..4 {
+            step(&mut app, vec![]);
+        }
+        assert_eq!(app.supervision.config.servers.len(), 1, "confirmation demandée");
+        click(&mut app, "Supprimer le serveur");
+        assert!(app.supervision.config.servers.is_empty() && app.vault.as_ref().unwrap().get(id).is_none());
+    }
+
+    #[test]
+    fn dossier_renomme_suivi_par_le_serveur() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut app, _) = supervised(dir.path());
+        app.demo = false;
+        app.supervision.config.servers[0].folder = "Clients/Acme".into();
+        app.db.entries[0].folder = "Clients/Acme".into();
+        app.rename_folder("Clients/Acme", " Clients / Beta ");
+        let saved = Config::load(&dir.path().join("supervision.json")).unwrap();
+        assert_eq!(saved.servers[0].folder, "Clients/Beta");
+        app.refresh_supervision();
+        assert_eq!(app.supervision.states[&app.db.entries[0].id].health, Health::Problem(4));
+    }
+
+    #[test]
+    fn hote_choisi_dans_la_fiche() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut app, id) = supervised(dir.path());
+        let hosts = vec![sup::host("1", "192.0.2.1"), sup::host("2", "192.0.2.1")];
+        app.supervision.feed(id, Data::Zabbix(sup::snap(hosts, vec![])), now());
+        app.background(&app.ctx.clone());
+        let e = app.db.entries[0].id;
+        app.show_entry(e);
+        click(&mut app, "Hôte 2 · zbx");
+        assert_eq!(app.supervision.config.links[0].hostid, "2");
+        assert_eq!(app.supervision.states[&e].health, Health::Ok);
+        for _ in 0..60 {
+            step(&mut app, vec![]);
+        }
+        click(&mut app, "Oublier l'hôte choisi");
+        assert!(app.supervision.config.links.is_empty() && app.supervision.states[&e].health == Health::Choose);
+    }
+
+    #[test]
+    fn supervision_grafana_et_playlist() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut app, _) = supervised(dir.path());
+        let mut g = sup::server("graf", "");
+        g.kind = ServerKind::Grafana;
+        let id = g.id;
+        app.supervision.config.servers.push(g);
+        let board = |t: &str| hublot_core::supervision::grafana::Dashboard {
+            uid: t.into(),
+            title: t.into(),
+            folder: "Siège".into(),
+            url: format!("https://graf.exemple.test/d/{t}"),
+        };
+        app.supervision.feed(id, Data::Grafana(vec![board("Disques"), board("Liens")]), now());
+        app.background(&app.ctx.clone());
+        app.open_supervision(Section::Tv);
+        step(&mut app, vec![]);
+        click(&mut app, "Ajouter Problèmes");
+        click(&mut app, "Ajouter un dashboard");
+        for _ in 0..4 {
+            step(&mut app, vec![]);
+        }
+        click(&mut app, "Liens");
+        use hublot_core::supervision::TvContent;
+        assert!(matches!(&app.supervision.config.tv[..], [a, b]
+            if a.content == TvContent::Problems && matches!(&b.content, TvContent::Dashboard { title, .. } if title == "Liens")));
+        app.open_supervision(Section::Dashboards);
+        for _ in 0..60 {
+            step(&mut app, vec![]);
+        }
+        click(&mut app, "Disques");
+        step(&mut app, vec![]);
+        assert!(app.tabs[app.active].is_session());
+        // Le rouvrir depuis la liste ramène au même onglet.
+        app.open_supervision(Section::Dashboards);
+        for _ in 0..60 {
+            step(&mut app, vec![]);
+        }
+        let tabs = app.tabs.len();
+        click(&mut app, "Disques");
+        step(&mut app, vec![]);
+        assert!(app.tabs[app.active].is_session() && app.tabs.len() == tabs);
     }
 }
