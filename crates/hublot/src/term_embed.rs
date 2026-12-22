@@ -1,6 +1,6 @@
-//! Terminal intégré : `ssh.exe` dans une pseudo-console Windows (ConPTY),
-//! interprété par `alacritty_terminal` et dessiné avec egui.
-//! Le mot de passe SSH se tape dans le terminal : Hublot ne l'injecte jamais.
+//! Terminal intégré, interprété par `alacritty_terminal` et dessiné avec egui.
+//! Branché sur la session SSH de Hublot, ou sur un programme de Windows dans une
+//! pseudo-console (ConPTY).
 use std::borrow::Cow;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -8,12 +8,16 @@ use std::sync::Arc;
 use alacritty_terminal::event::{Event, EventListener, WindowSize};
 use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
 use alacritty_terminal::grid::{Dimensions, Scroll};
+use alacritty_terminal::index::{Column, Line, Point, Side};
+use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::term::{Config, TermMode};
 use alacritty_terminal::tty;
-use alacritty_terminal::vte::ansi::{Color, NamedColor, Rgb};
+use alacritty_terminal::vte::ansi::{Color, NamedColor, Processor, Rgb};
 use alacritty_terminal::Term;
+use hublot_core::ssh::{SshClient, Target};
+
 use eframe::egui::{self, Color32, FontId, Key, Sense};
 
 /// Taille de la grille en cellules.
@@ -35,11 +39,13 @@ impl Dimensions for GridSize {
     }
 }
 
+type Writer = Box<dyn Fn(Vec<u8>) + Send + Sync>;
+
 #[derive(Clone)]
 struct Listener {
     ctx: egui::Context,
     exited: Arc<AtomicBool>,
-    writer: Arc<std::sync::OnceLock<EventLoopSender>>,
+    writer: Arc<std::sync::OnceLock<Writer>>,
 }
 
 impl EventListener for Listener {
@@ -49,7 +55,7 @@ impl EventListener for Listener {
             // Réponses du terminal (position du curseur, attributs…) renvoyées au programme.
             Event::PtyWrite(text) => {
                 if let Some(w) = self.writer.get() {
-                    let _ = w.send(Msg::Input(Cow::Owned(text.into_bytes())));
+                    w(text.into_bytes());
                 }
             }
             Event::ChildExit(_) | Event::Exit => {
@@ -61,9 +67,14 @@ impl EventListener for Listener {
     }
 }
 
+enum Backend {
+    Pty(EventLoopSender),
+    Ssh(SshClient),
+}
+
 pub struct Terminal {
     term: Arc<FairMutex<Term<Listener>>>,
-    sender: EventLoopSender,
+    backend: Backend,
     size: GridSize,
     exited: Arc<AtomicBool>,
 }
@@ -86,9 +97,38 @@ impl Terminal {
         let pty = tty::new(&options, window_size(size), 0)?;
         let event_loop = EventLoop::new(term.clone(), listener, pty, true, false)?;
         let sender = event_loop.channel();
-        let _ = writer.set(event_loop.channel());
+        let replies = event_loop.channel();
+        let _ = writer.set(Box::new(move |b| drop(replies.send(Msg::Input(Cow::Owned(b))))));
         event_loop.spawn();
-        Ok(Self { term, sender, size, exited })
+        Ok(Self { term, backend: Backend::Pty(sender), size, exited })
+    }
+
+    /// Terminal d'une session SSH ouverte par Hublot.
+    pub fn ssh(ctx: &egui::Context, target: Target) -> Self {
+        let size = GridSize { cols: 100, rows: 30 };
+        let exited = Arc::new(AtomicBool::new(false));
+        let writer = Arc::new(std::sync::OnceLock::new());
+        let listener = Listener { ctx: ctx.clone(), exited: exited.clone(), writer: writer.clone() };
+        let term = Arc::new(FairMutex::new(Term::new(Config::default(), &size, listener)));
+        let (screen, ctx) = (term.clone(), ctx.clone());
+        let parser = std::sync::Mutex::new(Processor::<alacritty_terminal::vte::ansi::StdSyncHandler>::new());
+        let output = {
+            let ctx = ctx.clone();
+            Arc::new(move |bytes: &[u8]| {
+                parser.lock().unwrap().advance(&mut *screen.lock(), bytes);
+                ctx.request_repaint();
+            })
+        };
+        let client = SshClient::connect(target, (size.cols as u16, size.rows as u16), output, Arc::new(move || ctx.request_repaint()));
+        let _ = writer.set(Box::new(client.writer()));
+        Self { term, backend: Backend::Ssh(client), size, exited }
+    }
+
+    pub fn client(&self) -> Option<&SshClient> {
+        match &self.backend {
+            Backend::Ssh(c) => Some(c),
+            Backend::Pty(_) => None,
+        }
     }
 
     pub fn exited(&self) -> bool {
@@ -96,14 +136,20 @@ impl Terminal {
     }
 
     fn write(&self, bytes: Vec<u8>) {
-        let _ = self.sender.send(Msg::Input(Cow::Owned(bytes)));
+        match &self.backend {
+            Backend::Pty(s) => drop(s.send(Msg::Input(Cow::Owned(bytes)))),
+            Backend::Ssh(c) => c.write(bytes),
+        }
     }
 
     fn resize(&mut self, size: GridSize) {
         if size != self.size && size.cols >= 2 && size.rows >= 1 {
             self.size = size;
             self.term.lock().resize(size);
-            let _ = self.sender.send(Msg::Resize(window_size(size)));
+            match &self.backend {
+                Backend::Pty(s) => drop(s.send(Msg::Resize(window_size(size)))),
+                Backend::Ssh(c) => c.resize(size.cols as u16, size.rows as u16),
+            }
         }
     }
 
@@ -120,6 +166,30 @@ impl Terminal {
 
         if resp.clicked() || resp.drag_started() {
             resp.request_focus();
+        }
+        // Sélection à la souris ; Ctrl+C la copie.
+        if let Some(pos) = resp.interact_pointer_pos() {
+            let mut term = self.term.lock();
+            if resp.clicked() {
+                term.selection = None;
+            } else if resp.drag_started_by(egui::PointerButton::Primary) || resp.dragged_by(egui::PointerButton::Primary) {
+                let start = ui.input(|i| i.pointer.press_origin()).unwrap_or(pos);
+                let offset = term.grid().display_offset() as i32;
+                let at = |p: egui::Pos2| {
+                    let x = ((p.x - rect.min.x - pad) / cw).clamp(0.0, cols as f32 - 0.01);
+                    let y = ((p.y - rect.min.y - pad) / ch).clamp(0.0, rows as f32 - 0.01);
+                    let side = if x.fract() < 0.5 { Side::Left } else { Side::Right };
+                    (Point::new(Line(y as i32 - offset), Column(x as usize)), side)
+                };
+                if resp.drag_started() {
+                    let (p, side) = at(start);
+                    term.selection = Some(Selection::new(SelectionType::Simple, p, side));
+                }
+                let (p, side) = at(pos);
+                if let Some(sel) = term.selection.as_mut() {
+                    sel.update(p, side);
+                }
+            }
         }
         let focused = resp.has_focus();
         if focused {
@@ -161,7 +231,8 @@ impl Terminal {
             let pos = origin + egui::vec2(col as f32 * cw, row as f32 * ch);
             let mut fg = resolve(cell.fg, colors, true);
             let mut cbg = resolve(cell.bg, colors, false);
-            if cell.flags.contains(Flags::INVERSE) {
+            let selected = content.selection.is_some_and(|s| s.contains(item.point));
+            if cell.flags.contains(Flags::INVERSE) != selected {
                 std::mem::swap(&mut fg, &mut cbg);
             }
             if cell.flags.contains(Flags::DIM) {
@@ -201,7 +272,24 @@ impl Terminal {
         }
     }
 
+    #[cfg(test)]
+    fn text(&self) -> String {
+        self.term.lock().renderable_content().display_iter.map(|c| c.cell.c).collect()
+    }
+
     fn handle_input(&mut self, ui: &egui::Ui) {
+        let out = self.input_bytes(ui);
+        if !out.is_empty() {
+            let mut term = self.term.lock();
+            term.selection = None;
+            term.scroll_display(Scroll::Bottom);
+            drop(term);
+            self.write(out);
+        }
+    }
+
+    /// Octets à envoyer pour les événements de cette image.
+    fn input_bytes(&mut self, ui: &egui::Ui) -> Vec<u8> {
         let app_cursor = self.term.lock().mode().contains(TermMode::APP_CURSOR);
         let bracketed = self.term.lock().mode().contains(TermMode::BRACKETED_PASTE);
         let events = ui.input(|i| i.events.clone());
@@ -209,6 +297,18 @@ impl Terminal {
         for ev in events {
             match ev {
                 egui::Event::Text(t) => out.extend_from_slice(t.as_bytes()),
+                // egui transforme Ctrl+C et Ctrl+X en événements : le serveur doit les recevoir.
+                egui::Event::Copy => {
+                    let text = self.term.lock().selection_to_string().filter(|t| !t.is_empty());
+                    match text {
+                        Some(t) => {
+                            ui.ctx().copy_text(t);
+                            self.term.lock().selection = None;
+                        }
+                        None => out.push(0x03),
+                    }
+                }
+                egui::Event::Cut => out.push(0x18),
                 egui::Event::Paste(t) => {
                     if bracketed {
                         out.extend_from_slice(b"\x1b[200~");
@@ -226,16 +326,15 @@ impl Terminal {
                 _ => {}
             }
         }
-        if !out.is_empty() {
-            self.term.lock().scroll_display(Scroll::Bottom);
-            self.write(out);
-        }
+        out
     }
 }
 
 impl Drop for Terminal {
     fn drop(&mut self) {
-        let _ = self.sender.send(Msg::Shutdown);
+        if let Backend::Pty(s) = &self.backend {
+            let _ = s.send(Msg::Shutdown);
+        }
     }
 }
 
@@ -369,5 +468,31 @@ mod tests {
         assert_eq!(indexed(16), Color32::from_rgb(0, 0, 0));
         assert_eq!(indexed(231), Color32::from_rgb(255, 255, 255));
         assert_eq!(indexed(232), Color32::from_gray(8));
+    }
+
+    /// Ctrl+C doit interrompre le programme distant, pas seulement « copier ».
+    #[test]
+    fn ctrl_c_arrive_au_programme_et_copie_une_selection() {
+        let ctx = egui::Context::default();
+        let args = vec!["/d".into(), "/q".into(), "/k".into(), "echo pret".into()];
+        let mut t = Terminal::spawn(&ctx, "cmd.exe".into(), args).unwrap();
+        let sent = |t: &mut Terminal| {
+            let input = egui::RawInput { events: vec![egui::Event::Copy], ..Default::default() };
+            let mut out = None;
+            let mut full = ctx.run_ui(input, |ui| out = Some(t.input_bytes(ui)));
+            full.textures_delta.clear();
+            (out.unwrap(), full.platform_output.commands.len())
+        };
+        assert_eq!(sent(&mut t), (vec![3], 0));
+        let start = std::time::Instant::now();
+        while !t.text().contains("pret") {
+            assert!(start.elapsed().as_secs() < 20, "cmd.exe muet");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let mut sel = Selection::new(SelectionType::Simple, Point::new(Line(0), Column(0)), Side::Left);
+        sel.update(Point::new(Line(0), Column(3)), Side::Right);
+        t.term.lock().selection = Some(sel);
+        let (bytes, copies) = sent(&mut t);
+        assert_eq!((bytes, copies), (vec![], 1), "la sélection est copiée, rien n'est interrompu");
     }
 }

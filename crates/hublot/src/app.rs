@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use hublot_core::external::safe_target;
-use hublot_core::{launch, CredentialMode, Database, Entry, EntryStatus, ExtTool, OpenMode, Protocol, Vault};
+use hublot_core::{launch, CredentialMode, Database, Entry, EntryStatus, OpenMode, Protocol, Vault};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
@@ -29,7 +29,7 @@ pub enum Tab {
     Import(Box<crate::import_ui::ImportState>),
     MultiPing(Box<crate::netui::MultiPingState>),
     Scanner(Box<crate::netui::ScannerState>),
-    /// Session RDP ou SSH affichée dans Hublot.
+    /// Session affichée dans Hublot (RDP, SSH, VNC, PowerShell, Web).
     Session(Box<crate::session::Session>),
 }
 
@@ -37,6 +37,15 @@ impl Tab {
     /// Session intégrée : dessinée sans marge ni défilement.
     pub fn is_session(&self) -> bool {
         matches!(self, Tab::Session(_))
+    }
+
+    /// Entrée affichée par cet onglet, en fiche ou en session.
+    pub fn entry_id(&self) -> Option<Uuid> {
+        match self {
+            Tab::Entry(id) => Some(*id),
+            Tab::Session(s) => Some(s.entry_id),
+            _ => None,
+        }
     }
 
     pub fn same_kind(&self, other: &Tab) -> bool {
@@ -64,6 +73,9 @@ pub struct HublotApp {
     pub vault_dialog: Option<VaultDialog>,
     /// Connexion demandée pendant que le coffre était verrouillé.
     pub pending_connect: Option<Uuid>,
+    /// Récupération des mots de passe RDM demandée avant l'ouverture du coffre.
+    pub pending_rdm: bool,
+    pub rdm: Option<crate::rdm_ui::RdmDialog>,
     /// Mot de passe à copier une fois le coffre ouvert.
     pub pending_copy: Option<Uuid>,
     pub last_activity: Instant,
@@ -114,8 +126,6 @@ pub struct HublotApp {
     pub ctx: egui::Context,
     /// Base illisible au démarrage : on n'écrit rien pour ne pas l'écraser.
     pub read_only: bool,
-    /// Emplacements des outils externes, détectés au démarrage et à chaque réglage.
-    pub tool_paths: Vec<(ExtTool, Option<PathBuf>)>,
     /// Mot de passe copié : effacé du presse-papiers après ce délai.
     pub clipboard_clear: Option<Instant>,
     pub bench: crate::bench_ui::BenchState,
@@ -142,7 +152,6 @@ impl HublotApp {
             app.load_layout();
             app
         };
-        app.refresh_tools();
         app.demo = args.demo;
         if app.db.settings.keep_awake && !app.demo {
             keep_awake(true);
@@ -237,6 +246,8 @@ impl HublotApp {
             vault_path,
             vault_dialog,
             pending_connect: None,
+            pending_rdm: false,
+            rdm: None,
             pending_copy: None,
             last_activity: Instant::now(),
             demo: false,
@@ -271,7 +282,6 @@ impl HublotApp {
             logo: None,
             ctx: ctx.clone(),
             read_only: false,
-            tool_paths: Vec::new(),
             clipboard_clear: None,
             bench: Default::default(),
             launch_tx,
@@ -280,14 +290,6 @@ impl HublotApp {
     }
 
     // ---------- Données ----------
-
-    pub fn refresh_tools(&mut self) {
-        self.tool_paths = ExtTool::ALL.iter().map(|t| (*t, t.detect(&self.db.settings))).collect();
-    }
-
-    pub fn tool_path(&self, t: ExtTool) -> Option<PathBuf> {
-        self.tool_paths.iter().find(|(x, _)| *x == t).and_then(|(_, p)| p.clone())
-    }
 
     pub fn save(&mut self) {
         if self.demo {
@@ -333,6 +335,27 @@ impl HublotApp {
         }
     }
 
+    /// Onglet d'une entrée : sa fiche ou sa session (jamais les deux).
+    pub fn entry_tab(&self, id: Uuid) -> Option<usize> {
+        self.tabs.iter().position(|t| t.entry_id() == Some(id))
+    }
+
+    /// Remplace le contenu d'un onglet sans changer sa place, et l'affiche.
+    pub fn put_tab(&mut self, i: usize, tab: Tab) {
+        self.tabs[i] = tab;
+        self.active = i;
+    }
+
+    /// Affiche l'onglet d'une entrée s'il existe. Une session finie laisse la place à la fiche.
+    pub fn focus_entry(&mut self, id: Uuid) -> bool {
+        let Some(i) = self.entry_tab(id) else { return false };
+        self.active = i;
+        if matches!(&self.tabs[i], Tab::Session(s) if s.ended()) {
+            self.put_tab(i, Tab::Entry(id));
+        }
+        true
+    }
+
     pub fn close_tab(&mut self, i: usize) {
         if i < self.tabs.len() {
             self.take_tab(i);
@@ -367,7 +390,9 @@ impl HublotApp {
             self.reveal(&folder);
         }
         self.selected = Some(id);
-        self.open_tab(Tab::Entry(id));
+        if !self.focus_entry(id) {
+            self.open_tab(Tab::Entry(id));
+        }
     }
 
     // ---------- Actions sur les entrées ----------
@@ -388,19 +413,24 @@ impl HublotApp {
             || self.folder_look.is_some()
             || self.signature_prompt.is_some()
             || self.bw.prompt.is_some()
+            || self.rdm.is_some()
             || self.ctx.any_popup_open()
             || self.ctx.dragged_id().is_some()
     }
 
-    /// Ouvre une session dans un onglet de Hublot (RDP, SSH).
+    /// Ouvre une session dans l'onglet de la fiche, ou dans un nouvel onglet.
     fn open_session(&mut self, entry: Entry, password: Option<Zeroizing<String>>) {
         use crate::session::{Session, SessionKind};
         let kind = match entry.protocol {
             Protocol::Ssh => {
-                let target = if entry.username.is_empty() { entry.host.clone() } else { format!("{}@{}", entry.username, entry.host) };
-                let args = vec!["-p".to_string(), entry.port.to_string(), target];
-                match crate::term_embed::Terminal::spawn(&self.ctx, "ssh.exe".into(), args) {
-                    Ok(t) => SessionKind::Ssh(Box::new(t)),
+                let target = hublot_core::ssh::Target::new(&entry.host, entry.port, &entry.username, password);
+                SessionKind::Ssh(Box::new(crate::ssh_ui::SshHost::new(&self.ctx, target)))
+            }
+            Protocol::Vnc => SessionKind::Vnc(Box::new(crate::vnc_ui::VncHost::new(&self.ctx, &entry.host, entry.port, password))),
+            Protocol::PowerShell => {
+                let args = vec!["-NoLogo".into(), "-NoExit".into(), "-Command".into(), launch::pssession(&entry)];
+                match crate::term_embed::Terminal::spawn(&self.ctx, "powershell.exe".into(), args) {
+                    Ok(t) => SessionKind::Shell(Box::new(t)),
                     Err(e) => {
                         self.toasts.error(format!("{} : terminal impossible ({e:#})", entry.name));
                         return;
@@ -412,8 +442,11 @@ impl HublotApp {
         };
         self.db.touch(entry.id);
         self.save();
-        self.tabs.push(Tab::Session(Box::new(Session { entry_id: entry.id, kind })));
-        self.active = self.tabs.len() - 1;
+        let tab = Tab::Session(Box::new(Session { entry_id: entry.id, kind }));
+        match self.entry_tab(entry.id) {
+            Some(i) => self.put_tab(i, tab),
+            None => self.open_tab(tab),
+        }
         self.toasts.ok(format!("Connexion à {}", entry.name));
     }
 
@@ -485,6 +518,13 @@ impl HublotApp {
             self.toasts.info(format!("Démo : connexion à {} simulée", entry.name));
             return;
         }
+        // Session déjà ouverte : on y revient, sans se reconnecter.
+        if !force_external {
+            if let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::Session(s) if s.entry_id == id && !s.ended())) {
+                self.active = i;
+                return;
+            }
+        }
         // Élément Bitwarden lié : utilisateur et mot de passe viennent du coffre Bitwarden.
         let mut bw_password: Option<Zeroizing<String>> = None;
         if let Some(item_id) = entry.bitwarden_item.clone().filter(|_| entry.protocol != Protocol::Web) {
@@ -517,18 +557,18 @@ impl HublotApp {
         }
         let password: Option<Zeroizing<String>> = bw_password
             .or_else(|| self.vault.as_ref().filter(|_| wants_password).and_then(|v| v.get(id)).map(|p| Zeroizing::new(p.to_string())));
-        // SSH : le mot de passe se tape dans le terminal ; celui de Bitwarden est mis au presse-papiers.
-        if entry.protocol == Protocol::Ssh && entry.bitwarden_item.is_some() {
+        let integrated = !force_external && entry.open_mode == OpenMode::Integrated;
+        // Client externe SSH ou modèle : le mot de passe Bitwarden est mis au presse-papiers.
+        if !integrated && entry.protocol == Protocol::Ssh && entry.bitwarden_item.is_some() {
             if let Some(pw) = password.as_ref().filter(|p| !p.is_empty()) {
                 self.ctx.copy_text(pw.to_string());
                 self.clipboard_clear = Some(Instant::now() + Duration::from_secs(30));
                 self.toasts.ok("Mot de passe Bitwarden copié, effacé du presse-papiers dans 30 s");
             }
         }
-        let integrated = !force_external && entry.open_mode == OpenMode::Integrated;
         match entry.protocol {
-            Protocol::Ssh if integrated => return self.open_session(entry, None),
             Protocol::Web if integrated => return self.open_session(entry, None),
+            Protocol::Ssh | Protocol::Vnc | Protocol::PowerShell if integrated => return self.open_session(entry, password),
             Protocol::Rdp if integrated => match crate::rdp_embed::external_only(&entry) {
                 None => return self.open_session(entry, password),
                 Some(why) => self.toasts.info(format!("{} : {why}", entry.name)),
@@ -552,29 +592,6 @@ impl HublotApp {
         self.db.touch(id);
         self.save();
         self.toasts.info(format!("Ouverture de {}…", self.db.get(id).map(|e| e.name.as_str()).unwrap_or("")));
-    }
-
-    pub fn launch_tool(&mut self, tool: ExtTool, id: Option<Uuid>) {
-        if self.demo {
-            self.toasts.info(format!("Démo : {} non lancé", tool.label()));
-            return;
-        }
-        let Some(exe) = self.tool_path(tool) else {
-            self.toasts.error(format!("{} introuvable : indique son chemin dans les réglages", tool.label()));
-            return;
-        };
-        let entry = id.and_then(|id| self.db.get(id)).cloned().unwrap_or_else(|| Entry::new("", Protocol::Ssh));
-        if !safe_target(&entry) {
-            self.toasts.error(format!("{} : hôte ou utilisateur contenant des caractères interdits", entry.name));
-            return;
-        }
-        let plan = tool.plan(&entry, &exe);
-        let mut cmd = std::process::Command::new(&plan.program);
-        cmd.args(&plan.args);
-        match cmd.spawn() {
-            Ok(_) => self.toasts.ok(format!("{} ouvert", tool.label())),
-            Err(e) => self.toasts.error(format!("{} : {e}", tool.label())),
-        }
     }
 
     pub fn copy_password(&mut self, ctx: &egui::Context, id: Uuid) {
@@ -632,8 +649,7 @@ impl HublotApp {
             if self.selected == Some(id) {
                 self.selected = None;
             }
-            while let Some(i) =
-                self.tabs.iter().position(|t| matches!(t, Tab::Entry(x) if *x == id) || matches!(t, Tab::Editor(ed) if ed.entry.id == id))
+            while let Some(i) = self.tabs.iter().position(|t| t.entry_id() == Some(id) || matches!(t, Tab::Editor(ed) if ed.entry.id == id))
             {
                 self.close_tab(i);
             }
@@ -709,6 +725,7 @@ impl HublotApp {
                 self.vault_dialog = None;
                 self.pending_connect = None;
                 self.pending_copy = None;
+                self.pending_rdm = false;
             }
             Some(Outcome::Changed) => {
                 self.vault_dialog = None;
@@ -727,6 +744,9 @@ impl HublotApp {
                 }
                 if let Some(id) = self.pending_connect.take() {
                     self.connect(id);
+                }
+                if std::mem::take(&mut self.pending_rdm) {
+                    self.ask_rdm();
                 }
                 if let Some(id) = self.pending_copy.take() {
                     self.copy_password(ctx, id);
@@ -804,6 +824,7 @@ impl eframe::App for HublotApp {
         self.side_modals(&ctx);
         self.palette_ui(&ctx);
         self.vault_window(&ctx);
+        self.rdm_window(&ctx);
         self.poll_bitwarden(&ctx);
         self.confirm_delete_modal(&ctx);
         self.toasts.show(&ctx);
@@ -812,7 +833,9 @@ impl eframe::App for HublotApp {
                 Tab::Session(s) => match &s.kind {
                     crate::session::SessionKind::Rdp(r) => r.connecting(),
                     crate::session::SessionKind::Web(w) => w.loading(),
-                    _ => false,
+                    crate::session::SessionKind::Ssh(h) => h.connecting(),
+                    crate::session::SessionKind::Vnc(v) => v.connecting(),
+                    crate::session::SessionKind::Shell(_) => false,
                 },
                 _ => false,
             });
@@ -833,6 +856,7 @@ pub fn keep_awake(on: bool) {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use windows::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
 
     /// Windows renvoie l'état précédent du fil : on y lit ce que `keep_awake` a posé.
@@ -845,5 +869,45 @@ mod tests {
         super::keep_awake(false);
         let apres = unsafe { SetThreadExecutionState(ES_CONTINUOUS) };
         assert_eq!(apres, ES_CONTINUOUS);
+    }
+
+    /// Application hors démo, sur une base temporaire ; rien ne s'affiche ni ne se connecte.
+    fn app(dir: &std::path::Path) -> HublotApp {
+        let mut app = HublotApp::open(&egui::Context::default(), Database::default(), dir.join("data.json"), None, dir.join("vault.bin"));
+        for (name, proto) in [("SRV-HV-01", Protocol::Rdp), ("Portail", Protocol::Web)] {
+            let mut e = Entry::new(name, proto);
+            e.host = "192.0.2.1".into();
+            app.db.upsert(e);
+        }
+        app
+    }
+
+    #[test]
+    fn un_seul_onglet_par_entree() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app(dir.path());
+        let (rdp, web) = (app.db.entries[0].id, app.db.entries[1].id);
+        // Double-clic = un clic (fiche) puis la connexion.
+        app.preview(rdp);
+        app.connect(rdp);
+        assert_eq!(app.tabs.len(), 1, "la session remplace la fiche");
+        assert!(app.tabs[0].is_session());
+        // Recliquer ou se reconnecter ramène à la session ouverte.
+        app.preview(rdp);
+        app.connect(rdp);
+        app.show_entry(rdp);
+        assert_eq!(app.tabs.len(), 1);
+        assert!(app.tabs[0].is_session());
+        // Une autre entrée a son propre onglet, sans toucher à la session.
+        app.preview(web);
+        assert_eq!((app.tabs.len(), app.active), (2, 1));
+        app.connect(web);
+        assert_eq!(app.tabs.len(), 2);
+        assert!(app.tabs.iter().all(Tab::is_session));
+        app.preview(rdp);
+        assert_eq!(app.active, 0);
+        // Supprimer l'entrée ferme aussi sa session.
+        app.delete(rdp);
+        assert_eq!(app.tabs.len(), 1);
     }
 }

@@ -1,0 +1,626 @@
+//! Client SSH interne (`russh`) : terminal et fichiers SFTP sur une seule
+//! connexion. Aucun programme externe.
+//!
+//! La clé d'hôte est vérifiée avant tout envoi de mot de passe : inconnue, elle
+//! est soumise à l'utilisateur ; changée, la connexion est refusée.
+
+use std::borrow::Cow;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
+
+use anyhow::{anyhow, bail, Context, Result};
+use russh::client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse};
+use russh::keys::{self, HashAlg, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
+use russh::{ChannelMsg, Disconnect, MethodKind};
+use russh_sftp::client::SftpSession;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::sync::{mpsc, oneshot};
+use zeroize::Zeroizing;
+
+/// Rappel appelé quand l'état change (redessiner l'interface).
+pub type Notify = Arc<dyn Fn() + Send + Sync>;
+/// Octets reçus du serveur, à donner au terminal.
+pub type Output = Arc<dyn Fn(&[u8]) + Send + Sync>;
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+/// Saisies de mot de passe acceptées avant d'abandonner.
+const MAX_PROMPTS: u32 = 3;
+
+#[derive(Clone)]
+pub struct Target {
+    pub host: String,
+    pub port: u16,
+    pub user: String,
+    pub password: Option<Zeroizing<String>>,
+    /// Fichier des clés d'hôtes connues.
+    pub known_hosts: PathBuf,
+    /// Clés privées essayées (`~/.ssh/id_*`).
+    pub keys: Vec<PathBuf>,
+}
+
+impl Target {
+    /// Cible avec les fichiers habituels d'OpenSSH (`%USERPROFILE%\.ssh`).
+    pub fn new(host: &str, port: u16, user: &str, password: Option<Zeroizing<String>>) -> Self {
+        let dir = std::env::home_dir().unwrap_or_default().join(".ssh");
+        let keys = ["id_ed25519", "id_ecdsa", "id_rsa"].iter().map(|n| dir.join(n)).filter(|p| p.is_file()).collect();
+        Self {
+            host: host.trim().trim_start_matches('[').trim_end_matches(']').to_string(),
+            port,
+            user: user.trim().to_string(),
+            password: password.filter(|p| !p.is_empty()),
+            known_hosts: dir.join("known_hosts"),
+            keys,
+        }
+    }
+}
+
+/// Ce que la connexion demande à l'utilisateur.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Question {
+    HostKey {
+        host: String,
+        algorithm: String,
+        fingerprint: String,
+        /// Une clé d'un autre type est déjà connue pour cet hôte : à signaler.
+        other_known: bool,
+    },
+    User,
+    Secret {
+        prompt: String,
+        echo: bool,
+        /// La réponse précédente a été refusée.
+        retry: bool,
+    },
+}
+
+/// Question en attente. La lâcher sans répondre annule la connexion.
+pub struct Ask {
+    pub question: Question,
+    reply: oneshot::Sender<Zeroizing<String>>,
+}
+
+impl Ask {
+    pub fn answer(self, text: Zeroizing<String>) {
+        let _ = self.reply.send(text);
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Status {
+    Connecting,
+    Ready,
+    /// Session terminée normalement.
+    Closed,
+    Failed(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteFile {
+    pub name: String,
+    pub dir: bool,
+    pub link: bool,
+    pub size: u64,
+    /// Secondes Unix.
+    pub modified: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Transfer {
+    pub name: String,
+    pub done: u64,
+    pub total: u64,
+    pub upload: bool,
+}
+
+/// Vue SFTP partagée avec l'interface.
+#[derive(Debug, Clone, Default)]
+pub struct Files {
+    pub path: String,
+    pub entries: Vec<RemoteFile>,
+    pub busy: bool,
+    pub error: Option<String>,
+    /// Dernière opération réussie.
+    pub info: Option<String>,
+    pub transfer: Option<Transfer>,
+}
+
+#[derive(Debug, Clone)]
+pub enum FileCmd {
+    /// Chemin vide = dossier personnel.
+    List(String),
+    Download {
+        remote: String,
+        local: PathBuf,
+    },
+    Upload {
+        local: PathBuf,
+        remote: String,
+    },
+    Mkdir(String),
+    Rename {
+        from: String,
+        to: String,
+    },
+    /// Un dossier doit être vide.
+    Delete {
+        path: String,
+        dir: bool,
+    },
+}
+
+enum Cmd {
+    Data(Vec<u8>),
+    Resize(u16, u16),
+    File(FileCmd),
+}
+
+struct Shared {
+    status: Mutex<Status>,
+    ask: Mutex<Option<Ask>>,
+    files: Mutex<Files>,
+    cancel: AtomicBool,
+    notify: Notify,
+}
+
+impl Shared {
+    fn set_status(&self, s: Status) {
+        *self.status.lock().unwrap() = s;
+        (self.notify)();
+    }
+
+    async fn ask(&self, question: Question) -> Option<Zeroizing<String>> {
+        let (reply, rx) = oneshot::channel();
+        *self.ask.lock().unwrap() = Some(Ask { question, reply });
+        (self.notify)();
+        rx.await.ok()
+    }
+
+    fn files(&self, f: impl FnOnce(&mut Files)) {
+        f(&mut self.files.lock().unwrap());
+        (self.notify)();
+    }
+}
+
+fn runtime() -> &'static tokio::runtime::Runtime {
+    static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
+    RT.get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread().worker_threads(2).thread_name("hublot-ssh").enable_all().build().expect("fil SSH")
+    })
+}
+
+/// Connexion SSH vivante ; la lâcher la ferme.
+pub struct SshClient {
+    shared: Arc<Shared>,
+    tx: mpsc::UnboundedSender<Cmd>,
+    task: tokio::task::AbortHandle,
+}
+
+impl Drop for SshClient {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+impl SshClient {
+    pub fn connect(target: Target, size: (u16, u16), output: Output, notify: Notify) -> Self {
+        let shared = Arc::new(Shared {
+            status: Mutex::new(Status::Connecting),
+            ask: Mutex::new(None),
+            files: Mutex::new(Files::default()),
+            cancel: AtomicBool::new(false),
+            notify,
+        });
+        let (tx, rx) = mpsc::unbounded_channel();
+        let s = shared.clone();
+        let task = runtime().spawn(async move {
+            let end = match run(target, size, output, rx, s.clone()).await {
+                Ok(()) => Status::Closed,
+                Err(e) => Status::Failed(format!("{e:#}")),
+            };
+            s.ask.lock().unwrap().take();
+            s.set_status(end);
+        });
+        Self { shared, tx, task: task.abort_handle() }
+    }
+
+    pub fn status(&self) -> Status {
+        self.shared.status.lock().unwrap().clone()
+    }
+
+    pub fn question(&self) -> Option<Question> {
+        self.shared.ask.lock().unwrap().as_ref().map(|a| a.question.clone())
+    }
+
+    /// Retire la question en attente pour y répondre (ou l'annuler en la lâchant).
+    pub fn take_ask(&self) -> Option<Ask> {
+        self.shared.ask.lock().unwrap().take()
+    }
+
+    pub fn write(&self, bytes: Vec<u8>) {
+        let _ = self.tx.send(Cmd::Data(bytes));
+    }
+
+    /// Écriture détachée du client, pour les réponses automatiques du terminal.
+    pub fn writer(&self) -> impl Fn(Vec<u8>) + Send + Sync + 'static {
+        let tx = self.tx.clone();
+        move |b| drop(tx.send(Cmd::Data(b)))
+    }
+
+    pub fn resize(&self, cols: u16, rows: u16) {
+        let _ = self.tx.send(Cmd::Resize(cols, rows));
+    }
+
+    pub fn files(&self) -> Files {
+        self.shared.files.lock().unwrap().clone()
+    }
+
+    pub fn file(&self, cmd: FileCmd) {
+        self.shared.files(|f| {
+            f.busy = true;
+            f.error = None;
+            f.info = None;
+        });
+        let _ = self.tx.send(Cmd::File(cmd));
+    }
+
+    pub fn cancel_transfer(&self) {
+        self.shared.cancel.store(true, Ordering::Relaxed);
+    }
+}
+
+struct Checker {
+    host: String,
+    port: u16,
+    known_hosts: PathBuf,
+    shared: Arc<Shared>,
+}
+
+impl client::Handler for Checker {
+    type Error = anyhow::Error;
+
+    async fn check_server_key(&mut self, key: &PublicKeyOrCertificate) -> Result<bool> {
+        let PublicKeyOrCertificate::PublicKey { key, .. } = key else {
+            bail!("clé d'hôte sous forme de certificat : non gérée");
+        };
+        match keys::known_hosts::check_known_hosts_path(&self.host, self.port, key, &self.known_hosts) {
+            Ok(true) => return Ok(true),
+            Ok(false) => {}
+            Err(keys::Error::KeyChanged { line }) => bail!(
+                "la clé de cet hôte a changé : connexion refusée. Si le serveur a bien été réinstallé, retire la ligne {line} de {}",
+                self.known_hosts.display()
+            ),
+            Err(e) => return Err(anyhow!(e).context("lecture de known_hosts")),
+        }
+        let other_known = keys::known_hosts::known_host_keys_path(&self.host, self.port, &self.known_hosts).is_ok_and(|v| !v.is_empty());
+        let question = Question::HostKey {
+            host: self.host.clone(),
+            algorithm: key.algorithm().to_string(),
+            fingerprint: key.fingerprint(HashAlg::Sha256).to_string(),
+            other_known,
+        };
+        if self.shared.ask(question).await.is_none() {
+            bail!("connexion annulée : clé d'hôte non acceptée");
+        }
+        keys::known_hosts::learn_known_hosts_path(&self.host, self.port, key, &self.known_hosts).context("écriture de known_hosts")?;
+        Ok(true)
+    }
+}
+
+/// Préférences par défaut, les types de clé déjà connus pour l'hôte en tête :
+/// le serveur présente alors la clé que l'on sait vérifier.
+fn preferred(t: &Target) -> russh::Preferred {
+    let mut p = russh::Preferred::default();
+    let known: Vec<_> = keys::known_hosts::known_host_keys_path(&t.host, t.port, &t.known_hosts)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(_, k)| k.algorithm())
+        .collect();
+    let mut algos = p.key.to_vec();
+    // Tous les types RSA (SHA-1, SHA-2) valent pour une même clé RSA.
+    algos.sort_by_key(|a| !known.iter().any(|k| k == a || (k.clone().is_rsa() && a.clone().is_rsa())));
+    p.key = Cow::Owned(algos);
+    p
+}
+
+async fn run(target: Target, size: (u16, u16), output: Output, mut rx: mpsc::UnboundedReceiver<Cmd>, shared: Arc<Shared>) -> Result<()> {
+    let config = Arc::new(client::Config {
+        keepalive_interval: Some(Duration::from_secs(30)),
+        nodelay: true,
+        preferred: preferred(&target),
+        ..Default::default()
+    });
+    let addr = (target.host.as_str(), target.port);
+    let stream = tokio::time::timeout(CONNECT_TIMEOUT, tokio::net::TcpStream::connect(addr))
+        .await
+        .map_err(|_| anyhow!("{} ne répond pas sur le port {}", target.host, target.port))?
+        .with_context(|| format!("connexion à {}:{}", target.host, target.port))?;
+    let _ = stream.set_nodelay(true);
+    let checker = Checker { host: target.host.clone(), port: target.port, known_hosts: target.known_hosts.clone(), shared: shared.clone() };
+    let mut handle = client::connect_stream(config, stream, checker).await?;
+    authenticate(&mut handle, &shared, target).await?;
+
+    let channel = handle.channel_open_session().await.context("ouverture du terminal")?;
+    channel.request_pty(false, "xterm-256color", size.0.into(), size.1.into(), 0, 0, &[]).await?;
+    channel.request_shell(false).await?;
+    let (mut read, write) = channel.split();
+    shared.set_status(Status::Ready);
+
+    let handle = Arc::new(handle);
+    let (file_tx, file_rx) = mpsc::unbounded_channel();
+    // Les transferts ne bloquent pas le terminal ; `JoinSet` les arrête avec la session.
+    let mut tasks = tokio::task::JoinSet::new();
+    tasks.spawn(files_task(handle.clone(), file_rx, shared.clone()));
+
+    loop {
+        tokio::select! {
+            msg = read.wait() => match msg {
+                Some(ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. }) => {
+                    output(&data);
+                    (shared.notify)();
+                }
+                Some(ChannelMsg::Close) | None => break,
+                _ => {}
+            },
+            cmd = rx.recv() => match cmd {
+                Some(Cmd::Data(d)) => write.data_bytes(d).await?,
+                Some(Cmd::Resize(c, r)) => write.window_change(c.into(), r.into(), 0, 0).await?,
+                Some(Cmd::File(f)) => { let _ = file_tx.send(f); }
+                None => break,
+            },
+        }
+    }
+    let _ = handle.disconnect(Disconnect::ByApplication, "", "").await;
+    Ok(())
+}
+
+async fn authenticate(h: &mut Handle<Checker>, shared: &Shared, t: Target) -> Result<()> {
+    let user = if t.user.is_empty() {
+        let u = shared.ask(Question::User).await.context("connexion annulée")?;
+        if u.trim().is_empty() {
+            bail!("aucun utilisateur indiqué");
+        }
+        u.trim().to_string()
+    } else {
+        t.user
+    };
+    let mut methods = match h.authenticate_none(&user).await? {
+        AuthResult::Success => return Ok(()),
+        AuthResult::Failure { remaining_methods, .. } => remaining_methods,
+    };
+    let mut stored = t.password;
+    let mut keys = t.keys.into_iter();
+    let mut prompts = 0;
+    loop {
+        // Mot de passe de la fiche d'abord ; sinon les clés, puis la saisie.
+        if stored.is_none() && methods.contains(&MethodKind::PublicKey) {
+            if let Some(path) = keys.next() {
+                let Some(key) = load_key(&path, shared).await else { continue };
+                let hash = h.best_supported_rsa_hash().await?.flatten();
+                match h.authenticate_publickey(&user, PrivateKeyWithHashAlg::new(Arc::new(key), hash)).await? {
+                    AuthResult::Success => return Ok(()),
+                    AuthResult::Failure { remaining_methods, .. } => methods = remaining_methods,
+                }
+                continue;
+            }
+        }
+        if stored.is_none() {
+            if prompts == MAX_PROMPTS {
+                bail!("authentification refusée après {MAX_PROMPTS} essais");
+            }
+            prompts += 1;
+        }
+        if methods.contains(&MethodKind::Password) {
+            let pw = match stored.take() {
+                Some(p) => p,
+                None => {
+                    let q = Question::Secret { prompt: format!("Mot de passe de {user}"), echo: false, retry: prompts > 1 };
+                    shared.ask(q).await.context("connexion annulée")?
+                }
+            };
+            match h.authenticate_password(&user, pw.as_str()).await? {
+                AuthResult::Success => return Ok(()),
+                AuthResult::Failure { remaining_methods, .. } => methods = remaining_methods,
+            }
+        } else if methods.contains(&MethodKind::KeyboardInteractive) {
+            let mut r = h.authenticate_keyboard_interactive_start(&user, None).await?;
+            loop {
+                match r {
+                    KeyboardInteractiveAuthResponse::Success => return Ok(()),
+                    KeyboardInteractiveAuthResponse::Failure { remaining_methods, .. } => {
+                        methods = remaining_methods;
+                        stored = None;
+                        break;
+                    }
+                    KeyboardInteractiveAuthResponse::InfoRequest { prompts: asked, .. } => {
+                        let mut answers = Vec::with_capacity(asked.len());
+                        for p in asked {
+                            // Le mot de passe de la fiche ne répond qu'une fois, à une saisie masquée.
+                            let a = match stored.take_if(|_| !p.echo) {
+                                Some(s) => s,
+                                None => {
+                                    let q = Question::Secret { prompt: p.prompt, echo: p.echo, retry: prompts > 1 };
+                                    shared.ask(q).await.context("connexion annulée")?
+                                }
+                            };
+                            answers.push(a.to_string());
+                        }
+                        r = h.authenticate_keyboard_interactive_respond(answers).await?;
+                    }
+                }
+            }
+        } else {
+            bail!("authentification refusée : le serveur n'accepte ni mot de passe ni aucune de tes clés");
+        }
+    }
+}
+
+/// Clé privée ; sa phrase secrète est demandée si besoin. `None` = clé ignorée.
+async fn load_key(path: &Path, shared: &Shared) -> Option<keys::PrivateKey> {
+    match keys::load_secret_key(path, None) {
+        Ok(k) => Some(k),
+        Err(keys::Error::KeyIsEncrypted) => {
+            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            let pass =
+                shared.ask(Question::Secret { prompt: format!("Phrase secrète de la clé {name}"), echo: false, retry: false }).await?;
+            keys::load_secret_key(path, Some(&pass)).ok()
+        }
+        Err(_) => None,
+    }
+}
+
+// ---------- SFTP ----------
+
+/// Joint un nom à un dossier distant.
+pub fn join(dir: &str, name: &str) -> String {
+    if dir.is_empty() || dir.ends_with('/') {
+        format!("{dir}{name}")
+    } else {
+        format!("{dir}/{name}")
+    }
+}
+
+/// Dossier parent d'un chemin distant absolu.
+pub fn parent(path: &str) -> String {
+    match path.trim_end_matches('/').rsplit_once('/') {
+        Some(("", _)) | None => "/".into(),
+        Some((p, _)) => p.into(),
+    }
+}
+
+/// Nom de fichier Windows sûr à partir d'un nom distant (qui n'est pas de confiance).
+pub fn local_name(name: &str) -> String {
+    let s: String = name.chars().map(|c| if c.is_control() || "\\/:*?\"<>|".contains(c) { '_' } else { c }).collect();
+    let s = s.trim_end_matches(['.', ' ']);
+    if s.is_empty() {
+        "fichier".into()
+    } else {
+        s.into()
+    }
+}
+
+async fn files_task(handle: Arc<Handle<Checker>>, mut rx: mpsc::UnboundedReceiver<FileCmd>, shared: Arc<Shared>) {
+    let mut sftp: Option<SftpSession> = None;
+    while let Some(cmd) = rx.recv().await {
+        let r = async {
+            if sftp.is_none() {
+                let ch = handle.channel_open_session().await?;
+                ch.request_subsystem(true, "sftp").await?;
+                sftp = Some(SftpSession::new(ch.into_stream()).await.context("ce serveur ne propose pas SFTP")?);
+            }
+            file_cmd(sftp.as_ref().unwrap(), cmd, &shared).await
+        }
+        .await;
+        shared.files(|f| {
+            f.busy = false;
+            f.transfer = None;
+            match r {
+                Ok(info) => f.info = info,
+                Err(e) => f.error = Some(format!("{e:#}")),
+            }
+        });
+    }
+}
+
+async fn list(s: &SftpSession, path: &str, shared: &Shared) -> Result<()> {
+    let path = s.canonicalize(if path.is_empty() { "." } else { path }).await?.to_string();
+    let mut entries = Vec::new();
+    for e in s.read_dir(path.as_str()).await? {
+        let name = e.file_name().to_string();
+        let meta = e.metadata();
+        let link = e.file_type().is_symlink();
+        // Lien : c'est la cible qui dit si on peut y entrer.
+        let dir = if link { s.metadata(join(&path, &name)).await.is_ok_and(|m| m.file_type().is_dir()) } else { e.file_type().is_dir() };
+        entries.push(RemoteFile { name, dir, link, size: meta.size.unwrap_or(0), modified: meta.mtime.map(u64::from) });
+    }
+    entries.sort_by_key(|e| (!e.dir, e.name.to_lowercase()));
+    shared.files(|f| {
+        f.path = path;
+        f.entries = entries;
+    });
+    Ok(())
+}
+
+async fn file_cmd(s: &SftpSession, cmd: FileCmd, shared: &Shared) -> Result<Option<String>> {
+    let here = shared.files.lock().unwrap().path.clone();
+    let info = match cmd {
+        FileCmd::List(p) => {
+            list(s, &p, shared).await?;
+            return Ok(None);
+        }
+        FileCmd::Download { remote, local } => {
+            let total = s.metadata(remote.as_str()).await?.size.unwrap_or(0);
+            let mut from = s.open(remote.as_str()).await?;
+            // Fichier partiel à côté : jamais de fichier tronqué sous le vrai nom.
+            let mut part = local.clone().into_os_string();
+            part.push(".part");
+            let mut to = tokio::fs::File::create(&part).await.context("création du fichier local")?;
+            let copied = copy(&mut from, &mut to, &remote, total, false, shared).await;
+            drop(to);
+            if let Err(e) = copied {
+                let _ = tokio::fs::remove_file(&part).await;
+                return Err(e);
+            }
+            tokio::fs::rename(&part, &local).await.context("enregistrement du fichier local")?;
+            return Ok(Some(format!("Reçu : {}", local.display())));
+        }
+        FileCmd::Upload { local, remote } => {
+            let total = tokio::fs::metadata(&local).await?.len();
+            let mut from = tokio::fs::File::open(&local).await?;
+            let mut to = s.create(remote.as_str()).await?;
+            copy(&mut from, &mut to, &remote, total, true, shared).await?;
+            to.close().await?;
+            format!("Envoyé : {remote}")
+        }
+        FileCmd::Mkdir(p) => {
+            s.create_dir(p.as_str()).await?;
+            format!("Dossier créé : {p}")
+        }
+        FileCmd::Rename { from, to } => {
+            s.rename(from.as_str(), to.as_str()).await?;
+            format!("Renommé en {to}")
+        }
+        FileCmd::Delete { path, dir: true } => {
+            s.remove_dir(path.as_str()).await.context("suppression impossible (le dossier doit être vide)")?;
+            format!("Dossier supprimé : {path}")
+        }
+        FileCmd::Delete { path, dir: false } => {
+            s.remove_file(path.as_str()).await?;
+            format!("Supprimé : {path}")
+        }
+    };
+    list(s, &here, shared).await?;
+    Ok(Some(info))
+}
+
+async fn copy(
+    from: &mut (impl AsyncReadExt + Unpin),
+    to: &mut (impl AsyncWriteExt + Unpin),
+    path: &str,
+    total: u64,
+    upload: bool,
+    shared: &Shared,
+) -> Result<()> {
+    shared.cancel.store(false, Ordering::Relaxed);
+    let name = path.rsplit('/').next().unwrap_or(path).to_string();
+    let mut buf = vec![0u8; 256 * 1024];
+    let mut done = 0u64;
+    loop {
+        shared.files(|f| f.transfer = Some(Transfer { name: name.clone(), done, total, upload }));
+        if shared.cancel.load(Ordering::Relaxed) {
+            bail!("transfert annulé");
+        }
+        let n = from.read(&mut buf).await?;
+        if n == 0 {
+            break;
+        }
+        to.write_all(&buf[..n]).await?;
+        done += n as u64;
+    }
+    to.flush().await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

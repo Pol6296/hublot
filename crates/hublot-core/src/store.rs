@@ -115,11 +115,7 @@ impl ThemeChoice {
 pub struct Settings {
     /// Ouvre SSH / PowerShell dans Windows Terminal si disponible.
     pub use_windows_terminal: bool,
-    /// Chemin du client VNC (RealVNC, TightVNC, UltraVNC...).
-    pub vnc_viewer: String,
     pub theme: ThemeChoice,
-    /// Chemins des outils externes, indexés par `ExtTool::key()`.
-    pub tool_paths: BTreeMap<String, String>,
     /// Dernier résultat du benchmark (Réglages › Performances).
     pub last_bench: Option<crate::bench::BenchReport>,
     /// Terminal utilisé pour ouvrir SSH en externe.
@@ -145,17 +141,15 @@ pub enum SshTerminal {
     WindowsTerminal,
     /// `ssh.exe` dans une console classique.
     Console,
-    PuTTY,
 }
 
 impl SshTerminal {
-    pub const ALL: [SshTerminal; 3] = [SshTerminal::WindowsTerminal, SshTerminal::Console, SshTerminal::PuTTY];
+    pub const ALL: [SshTerminal; 2] = [SshTerminal::WindowsTerminal, SshTerminal::Console];
 
     pub fn label(self) -> &'static str {
         match self {
             SshTerminal::WindowsTerminal => "Windows Terminal",
             SshTerminal::Console => "ssh.exe (console)",
-            SshTerminal::PuTTY => "PuTTY",
         }
     }
 }
@@ -164,9 +158,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             use_windows_terminal: true,
-            vnc_viewer: String::new(),
             theme: ThemeChoice::System,
-            tool_paths: BTreeMap::new(),
             last_bench: None,
             ssh_terminal: SshTerminal::default(),
             command_templates: BTreeMap::new(),
@@ -544,7 +536,7 @@ mod tests {
         let raw = r#"{"version":1,"entries":[{"id":"6f9619ff-8b86-4d01-b42d-00cf4fc964ff","name":"srv","protocol":"Rdp","host":"h","port":3389}]}"#;
         let db: Database = serde_json::from_str(raw).unwrap();
         assert_eq!(db.entries[0].last_used, None);
-        assert!(db.settings.tool_paths.is_empty());
+        assert!(db.settings.command_templates.is_empty());
     }
 
     #[test]

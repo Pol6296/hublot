@@ -80,6 +80,14 @@ impl ToolsState {
         *self.job.lock().unwrap() = None;
     }
 
+    /// Prépare un Wake-on-LAN pour une machine vue par le scanner.
+    pub fn prefill_wol(&mut self, mac: String) {
+        self.mac = mac;
+        self.tab = Tab::Wol;
+        self.note.clear();
+        *self.job.lock().unwrap() = None;
+    }
+
     /// Contenu de l'onglet « Outils réseau ».
     pub fn ui(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {

@@ -17,9 +17,11 @@ mod jiggler;
 mod layout;
 mod netui;
 mod palette;
+mod rdm_ui;
 mod rdp_embed;
 mod session;
 mod sidebar;
+mod ssh_ui;
 mod sysmon;
 mod tabs;
 mod term_embed;
@@ -27,6 +29,7 @@ mod theme;
 mod toast;
 mod tools_ui;
 mod vault_ui;
+mod vnc_ui;
 mod web_embed;
 
 fn main() -> eframe::Result<()> {

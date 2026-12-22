@@ -2,7 +2,7 @@
 //! glisser-déposer d'une fiche vers un dossier et renommage sur place (F2).
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke};
 use hublot_core::model::tree_cmp;
-use hublot_core::{fuzzy, Entry, EntryStatus, ExtTool, FolderMeta, Protocol};
+use hublot_core::{fuzzy, Entry, EntryStatus, FolderMeta, Protocol};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
@@ -21,7 +21,6 @@ enum Act {
     Favorite(Uuid),
     CopyHost(Uuid),
     CopyPassword(Uuid),
-    Tool(ExtTool, Uuid),
     Move(Uuid, String),
     Delete(Uuid),
     NewIn(Protocol, String),
@@ -166,7 +165,7 @@ fn folder_row(
     resp
 }
 
-fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], tools: &[(ExtTool, bool)], act: &mut Option<Act>) {
+fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], act: &mut Option<Act>) {
     let mut item = |ui: &mut egui::Ui, glyph: &str, label: &str, hint: &str, a: Act| {
         let mut job = egui::text::LayoutJob::default();
         job.append(
@@ -213,17 +212,6 @@ fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], tools: &[(ExtToo
         item(ui, ic::EXPORT, "Exporter en .rdp…", "", Act::ExportRdp(e.id));
     }
     item(ui, ic::KEY, "Copier le mot de passe", "", Act::CopyPassword(e.id));
-    let usable: Vec<ExtTool> = tools.iter().filter(|(t, found)| *found && t.applies_to(e.protocol)).map(|(t, _)| *t).collect();
-    if !usable.is_empty() {
-        ui.menu_button("Ouvrir avec", |ui| {
-            for t in usable {
-                if ui.button(t.label()).clicked() {
-                    *act = Some(Act::Tool(t, e.id));
-                    ui.close();
-                }
-            }
-        });
-    }
     ui.menu_button("Déplacer vers", |ui| {
         egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
             if ui.add_enabled(!e.folder.is_empty(), egui::Button::new("(racine)")).clicked() {
@@ -253,8 +241,6 @@ impl HublotApp {
         let p = theme::palette(ui.ctx());
         let mut act: Option<Act> = None;
         let folders = self.db.folder_tree();
-        let tools: Vec<(ExtTool, bool)> =
-            ExtTool::ALL.iter().filter(|t| t.per_entry()).map(|t| (*t, self.tool_path(*t).is_some())).collect();
         let selected = self.selected;
         let mut tree_toggle: Option<bool> = None;
         let mut folder_click: Option<String> = None;
@@ -321,7 +307,7 @@ impl HublotApp {
                     } else if resp.middle_clicked() {
                         *act = Some(Act::OpenNewTab(e.id));
                     }
-                    resp.context_menu(|ui| entry_menu(ui, e, &folders, &tools, act));
+                    resp.context_menu(|ui| entry_menu(ui, e, &folders, act));
                 };
 
                 if pane == SidePane::Tree && !self.filter.trim().is_empty() {
@@ -477,7 +463,6 @@ impl HublotApp {
                 }
             }
             Some(Act::CopyPassword(id)) => self.copy_password(&ui.ctx().clone(), id),
-            Some(Act::Tool(t, id)) => self.launch_tool(t, Some(id)),
             Some(Act::Move(id, folder)) => self.move_entry(id, &folder),
             Some(Act::Delete(id)) => self.confirm_delete = Some(id),
             Some(Act::NewIn(proto, folder)) => self.new_entry(proto, Some(folder)),
@@ -490,8 +475,8 @@ impl HublotApp {
     /// sans multiplier les onglets.
     pub fn preview(&mut self, id: Uuid) {
         self.selected = Some(id);
-        if let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::Entry(x) if *x == id)) {
-            self.active = i;
+        if self.focus_entry(id) {
+            // Fiche ou session déjà ouverte.
         } else if let Some(Tab::Entry(cur)) = self.tabs.get_mut(self.active) {
             *cur = id;
         } else {

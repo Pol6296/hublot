@@ -1,7 +1,8 @@
-//! Onglets « Multi-ping » (façon PingInfoView) et « Scanner réseau ».
+//! Onglets « Multi-ping » et « Scanner réseau ».
 //! Tout le réseau tourne dans des fils ; l'interface ne fait que lire.
 use std::cmp::Ordering;
 use std::net::Ipv4Addr;
+use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -255,6 +256,10 @@ pub struct ScannerState {
     demo: bool,
     /// Nombre d'adresses des plages, recalculé seulement quand le texte change.
     range_count: (String, String),
+    /// Le scan en cours porte sur les ports d'un seul hôte.
+    one_host: bool,
+    /// Résolution du nom d'un hôte à scanner, en tâche de fond.
+    resolving: Option<Receiver<Result<Ipv4Addr, String>>>,
 }
 
 impl ScannerState {
@@ -271,6 +276,8 @@ impl ScannerState {
             summary: None,
             demo,
             range_count: (String::new(), String::new()),
+            one_host: false,
+            resolving: None,
         };
         if demo {
             s.devices = demo_devices();
@@ -279,14 +286,31 @@ impl ScannerState {
         s
     }
 
-    fn poll(&mut self) {
+    fn poll(&mut self, notify: &Notify) {
+        if let Some(r) = self.resolving.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.resolving = None;
+            match r {
+                Ok(ip) => self.scan_all_ports(ip, notify.clone()),
+                Err(e) => self.error = Some(e),
+            }
+        }
         let Some(scan) = &self.scan else { return };
-        self.devices.extend(scan.rx.try_iter());
+        for d in scan.rx.try_iter() {
+            // Un scan de ports complète l'équipement déjà listé.
+            match self.devices.iter_mut().find(|x| x.ip == d.ip) {
+                Some(x) => *x = d,
+                None => self.devices.push(d),
+            }
+        }
         if scan.is_finished() {
             let secs = scan.started.elapsed().as_secs();
             let verb = if scan.is_cancelled() { "Scan annulé" } else { "Scan terminé" };
-            self.summary =
-                Some(format!("{verb} : {} adresses sondées en {secs} s · {} équipements trouvés", scan.done(), self.devices.len()));
+            self.summary = Some(format!(
+                "{verb} : {} {} en {secs} s · {} équipements trouvés",
+                scan.done(),
+                if self.one_host { "ports testés" } else { "adresses sondées" },
+                self.devices.len()
+            ));
             self.scan = None;
         }
     }
@@ -301,14 +325,34 @@ impl ScannerState {
             Ok(p) => p,
             Err(e) => return self.error = Some(format!("Ports : {e:#}")),
         };
+        // Longue liste de ports : réservée à un seul hôte, scanné en parallèle.
+        if ports.len() > 1025 && targets.len() > 1 {
+            return self.error =
+                Some("Plus de 1025 ports : indique une seule adresse, ou utilise le bouton des ports sur un équipement.".into());
+        }
         self.devices.clear();
         self.summary = None;
+        self.one_host = ports.len() > 1025;
         if self.demo {
             self.devices = demo_devices();
             self.summary = Some(format!("Démo : résultats fictifs, aucun paquet envoyé · {} équipements", self.devices.len()));
             return;
         }
-        self.scan = Some(Scan::start(targets, ports, Duration::from_millis(self.timeout_ms as u64), notify));
+        let timeout = Duration::from_millis(self.timeout_ms as u64);
+        self.scan = Some(match targets[..] {
+            [ip] if self.one_host => Scan::start_host(ip, ports, timeout, notify),
+            _ => Scan::start(targets, ports, timeout, notify),
+        });
+    }
+
+    /// Teste les 65 535 ports d'un hôte, sans effacer les autres résultats.
+    fn scan_all_ports(&mut self, ip: Ipv4Addr, notify: Notify) {
+        if self.demo || self.scan.is_some() {
+            return;
+        }
+        self.error = None;
+        self.one_host = true;
+        self.scan = Some(Scan::start_host(ip, (1..=u16::MAX).collect(), Duration::from_millis(self.timeout_ms as u64), notify));
     }
 
     fn sorted(&self) -> Vec<Device> {
@@ -357,6 +401,17 @@ fn demo_devices() -> Vec<Device> {
         mac,
         rtt: Some(rtt),
         open_ports: ports.to_vec(),
+        banners: ports
+            .iter()
+            .filter_map(|p| match (last, p) {
+                (_, 22) => Some((22, "SSH-2.0-OpenSSH_9.6".to_string())),
+                (1, 80) => Some((80, "Passerelle du labo (nginx)".to_string())),
+                (12, 80) => Some((80, "Intranet (Microsoft-IIS/10.0)".to_string())),
+                (20, 80) => Some((80, "NAS du labo (nginx)".to_string())),
+                (31, 80) => Some((80, "Imprimante 2e étage".to_string())),
+                _ => None,
+            })
+            .collect(),
     };
     vec![
         d(1, Some("passerelle.lab.lan"), Some([0x4C, 0x5E, 0x0C, 0x12, 0x34, 0x01]), 1, &[22, 53, 80, 443]),
@@ -377,6 +432,8 @@ fn demo_devices() -> Vec<Device> {
 enum Act {
     Entry(Device),
     MultiPing(Vec<String>),
+    AllPorts(Ipv4Addr),
+    Wake(String),
 }
 
 impl HublotApp {
@@ -388,6 +445,33 @@ impl HublotApp {
     pub fn open_scanner(&mut self) {
         let demo = self.demo;
         self.open_tab(Tab::Scanner(Box::new(ScannerState::new(demo))));
+    }
+
+    /// Ouvre le scanner et cherche tous les ports ouverts d'un hôte (IP, nom ou URL).
+    pub fn scan_host_ports(&mut self, host: &str) {
+        if self.demo {
+            self.toasts.info("Démo : aucun scan réel n'est lancé");
+            return;
+        }
+        self.open_scanner();
+        let notify = notifier(&self.ctx);
+        let Some(Tab::Scanner(st)) = self.tabs.get_mut(self.active) else { return };
+        if st.scan.is_some() || st.resolving.is_some() {
+            self.toasts.info("Un scan est déjà en cours");
+            return;
+        }
+        let target = multiping::ping_target(host);
+        let (tx, rx) = std::sync::mpsc::channel();
+        st.resolving = Some(rx);
+        std::thread::spawn(move || {
+            let r = match hublot_core::icmp::resolve(&target) {
+                Ok(std::net::IpAddr::V4(ip)) => Ok(ip),
+                Ok(_) => Err(format!("{target} : seules les adresses IPv4 sont prises en charge")),
+                Err(e) => Err(format!("{target} : {e:#}")),
+            };
+            let _ = tx.send(r);
+            notify();
+        });
     }
 
     /// Ajoute des hôtes au multi-ping (onglet créé au besoin, sans le montrer).
@@ -428,6 +512,11 @@ impl HublotApp {
             match a {
                 Act::Entry(d) => self.entry_from_device(&d),
                 Act::MultiPing(h) => self.add_to_multiping(h, false),
+                Act::AllPorts(ip) => self.scan_host_ports(&ip.to_string()),
+                Act::Wake(mac) => {
+                    self.tools.prefill_wol(mac);
+                    self.open_tab(Tab::Tools);
+                }
             }
         }
     }
@@ -649,7 +738,7 @@ impl HublotApp {
     pub fn scanner_ui(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize) {
         let notify = notifier(ui.ctx());
         let Some(Tab::Scanner(st)) = self.tabs.get_mut(i) else { return };
-        st.poll();
+        st.poll(&notify);
         let mut acts: Vec<Act> = Vec::new();
         let toasts = &mut self.toasts;
 
@@ -746,12 +835,15 @@ impl HublotApp {
             let done = scan.done();
             let frac = if scan.total == 0 { 1.0 } else { done as f32 / scan.total as f32 };
             ui.add(egui::ProgressBar::new(frac).desired_width(ui.available_width().min(720.0)).text(format!(
-                "{done} / {} adresses · {} trouvé(s) · {} s",
+                "{done} / {} {} · {} trouvé(s) · {} s",
                 scan.total,
+                if st.one_host { "ports" } else { "adresses" },
                 st.devices.len(),
                 scan.started.elapsed().as_secs()
             )));
             ui.ctx().request_repaint_after(Duration::from_millis(500));
+        } else if st.resolving.is_some() {
+            ui.label(RichText::new("Recherche de l'adresse…").color(p.muted));
         } else if let Some(s) = &st.summary {
             ui.label(RichText::new(s).color(p.muted));
         }
@@ -770,6 +862,7 @@ impl HublotApp {
                     header(ui, p, label, col, &mut st.sort);
                 }
                 ui.label(RichText::new("Actions").size(12.5).strong().color(p.muted));
+                ui.label(RichText::new("Services").size(12.5).strong().color(p.muted));
                 ui.end_row();
                 for d in &rows {
                     ui.label(RichText::new(d.ip.to_string()).monospace().strong());
@@ -789,7 +882,7 @@ impl HublotApp {
                             ui.label(RichText::new("aucun").color(p.muted));
                         }
                         for &port in &d.open_ports {
-                            port_pill(ui, p, port);
+                            port_pill(ui, p, port, d.banner(port));
                         }
                     });
                     ui.horizontal(|ui| {
@@ -802,7 +895,24 @@ impl HublotApp {
                         if theme::ghost_icon(ui, ic::NETWORK, "Ajouter au multi-ping").clicked() {
                             acts.push(Act::MultiPing(vec![d.ip.to_string()]));
                         }
+                        if theme::ghost_icon(ui, ic::SEARCH, "Tester les 65 535 ports de cet équipement").clicked() {
+                            acts.push(Act::AllPorts(d.ip));
+                        }
+                        if let Some(mac) = &d.mac {
+                            if theme::ghost_icon(ui, "\u{E7E8}", "Préparer un réveil à distance (Wake-on-LAN)").clicked() {
+                                acts.push(Act::Wake(fmt_mac(mac)));
+                            }
+                        }
                     });
+                    let banners = d.banners.iter().map(|(port, b)| format!("{port} : {b}")).collect::<Vec<_>>();
+                    match banners.first() {
+                        None => ui.label(RichText::new("—").color(p.muted)),
+                        Some(first) => {
+                            let more = if banners.len() > 1 { format!("  +{}", banners.len() - 1) } else { String::new() };
+                            let short: String = first.chars().take(40).collect();
+                            ui.label(RichText::new(format!("{short}{more}")).size(12.5)).on_hover_text(banners.join("\n"))
+                        }
+                    };
                     ui.end_row();
                 }
             });
@@ -812,7 +922,7 @@ impl HublotApp {
 }
 
 /// Pastille d'un port ouvert, colorée selon le protocole de connexion.
-fn port_pill(ui: &mut egui::Ui, p: &Palette, port: u16) {
+fn port_pill(ui: &mut egui::Ui, p: &Palette, port: u16, banner: Option<&str>) {
     use hublot_core::Protocol as P;
     let color = match port {
         3389 => theme::protocol_color(p, P::Rdp),
@@ -831,7 +941,8 @@ fn port_pill(ui: &mut egui::Ui, p: &Palette, port: u16) {
             ui.label(RichText::new(port.to_string()).monospace().size(12.0).color(if color == p.muted { p.text } else { color }));
         })
         .response;
-    if let Some(s) = netscan::service(port) {
-        r.on_hover_text(s);
+    let tip: Vec<&str> = netscan::service(port).into_iter().chain(banner).collect();
+    if !tip.is_empty() {
+        r.on_hover_text(tip.join("\n"));
     }
 }

@@ -99,7 +99,7 @@ pub fn path_for(db_path: &Path) -> PathBuf {
 
 impl HublotApp {
     fn saved_layout(&self) -> LayoutFile {
-        // Les onglets non durables (éditeurs, imports, sessions) deviennent l'accueil :
+        // Les onglets non durables (éditeurs, imports) deviennent l'accueil :
         // la structure des zones reste intacte.
         let dock = self.dock.map_tabs(|p| match *p {
             Pane::Side(SidePane::Tree) => SavedPane::Tree,
@@ -107,6 +107,8 @@ impl HublotApp {
             Pane::Home => SavedPane::Home,
             Pane::Doc(k) => match self.tab_keys.iter().position(|x| *x == k).and_then(|i| self.tabs.get(i)) {
                 Some(Tab::Entry(id)) => SavedPane::Entry(*id),
+                // Une session se retrouve en fiche : rien ne se connecte au démarrage.
+                Some(Tab::Session(s)) => SavedPane::Entry(s.entry_id),
                 Some(Tab::Tools) => SavedPane::Tools,
                 Some(Tab::Settings) => SavedPane::Settings,
                 Some(Tab::MultiPing(_)) => SavedPane::MultiPing,

@@ -1,6 +1,6 @@
 //! Zone centrale : barre d'onglets, fiche de connexion, état vide, réglages.
 use eframe::egui::{self, CornerRadius, RichText, Sense, Stroke};
-use hublot_core::{CredentialMode, EntryStatus, ExtTool, Protocol, SshTerminal, ThemeChoice};
+use hublot_core::{CredentialMode, EntryStatus, Protocol, SshTerminal, ThemeChoice};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
@@ -217,6 +217,7 @@ impl HublotApp {
                     line(ui, "Utilisateur", e.full_username(), true);
                     let pw = match &self.vault {
                         Some(v) if v.get(id).is_some() => "••••••••  (dans le coffre)".to_string(),
+                        Some(_) if e.credentials == CredentialMode::Stored => "aucun dans le coffre : demandé à la connexion".to_string(),
                         Some(_) => String::new(),
                         None if self.vault_exists() => "coffre verrouillé".to_string(),
                         None => String::new(),
@@ -305,9 +306,18 @@ impl HublotApp {
             if theme::icon_button(ui, ic::NETWORK, "Multi-ping").on_hover_text("Ajouter cet hôte au multi-ping").clicked() {
                 self.add_to_multiping(vec![hublot_core::multiping::ping_target(&e.host)], true);
             }
-            for t in ExtTool::ALL.into_iter().filter(|t| t.per_entry() && t.applies_to(e.protocol)) {
-                if self.tool_path(t).is_some() && theme::icon_button(ui, ic::TOOLS, t.label()).clicked() {
-                    self.launch_tool(t, Some(id));
+            if theme::icon_button(ui, ic::SEARCH, "Scanner les ports")
+                .on_hover_text("Chercher tous les ports ouverts de cet hôte")
+                .clicked()
+            {
+                self.scan_host_ports(&e.host);
+            }
+            if e.protocol == Protocol::Ssh && theme::icon_button(ui, ic::FOLDER, "Fichiers (SFTP)").clicked() {
+                self.connect(id);
+                if let Some(Tab::Session(s)) = self.tabs.get_mut(self.active) {
+                    if let crate::session::SessionKind::Ssh(h) = &mut s.kind {
+                        h.show_files();
+                    }
                 }
             }
         });
@@ -347,7 +357,7 @@ impl HublotApp {
         ui.add_space(theme::SPACE_L);
         ui.label(RichText::new("Connexions").strong());
         ui.horizontal(|ui| {
-            ui.label("Terminal SSH");
+            ui.label("Terminal SSH externe");
             egui::ComboBox::from_id_salt("ssh-terminal").selected_text(s.ssh_terminal.label()).width(200.0).show_ui(ui, |ui| {
                 for t in SshTerminal::ALL {
                     changed |= ui.selectable_value(&mut s.ssh_terminal, t, t.label()).changed();
@@ -355,18 +365,6 @@ impl HublotApp {
             });
         });
         changed |= ui.checkbox(&mut s.use_windows_terminal, "Ouvrir PowerShell dans Windows Terminal").changed();
-        ui.horizontal(|ui| {
-            ui.label("Client VNC");
-            changed |= ui
-                .add(egui::TextEdit::singleline(&mut s.vnc_viewer).desired_width(360.0).hint_text("C:\\Program Files\\…\\vncviewer.exe"))
-                .changed();
-            if ui.button("Parcourir…").clicked() {
-                if let Some(path) = rfd::FileDialog::new().add_filter("Programme", &["exe"]).pick_file() {
-                    s.vnc_viewer = path.display().to_string();
-                    changed = true;
-                }
-            }
-        });
         ui.add_space(theme::SPACE_L);
         ui.label(RichText::new("Commandes d'ouverture externe").strong());
         ui.label(
@@ -390,25 +388,14 @@ impl HublotApp {
         });
         s.command_templates.retain(|_, t| !t.trim().is_empty());
         ui.add_space(theme::SPACE_L);
-        ui.label(RichText::new("Outils externes").strong());
-        ui.label(RichText::new("Détectés automatiquement ; indique un chemin pour forcer un autre emplacement.").small().color(p.muted));
+        ui.label(RichText::new("Mots de passe").strong());
+        ui.label(
+            RichText::new("Un export RDM ne contient que des mots de passe chiffrés. Hublot peut les relire dans RDM, installé sur ce PC.")
+                .small()
+                .color(p.muted),
+        );
         ui.add_space(theme::SPACE_S);
-        egui::Grid::new("tools-paths").num_columns(3).spacing([12.0, 8.0]).show(ui, |ui| {
-            for t in ExtTool::ALL {
-                ui.label(t.label());
-                let found = self.tool_paths.iter().find(|(x, _)| *x == t).and_then(|(_, p)| p.clone());
-                let entry = s.tool_paths.entry(t.key().to_string()).or_default();
-                let hint = found.as_ref().map(|f| f.display().to_string()).unwrap_or_else(|| "introuvable".into());
-                changed |= ui.add(egui::TextEdit::singleline(entry).desired_width(380.0).hint_text(hint)).changed();
-                if found.is_some() {
-                    ui.label(theme::icon(ic::CHECK, 12.0).color(p.ok));
-                } else {
-                    ui.label(theme::icon(ic::WARNING, 12.0).color(p.muted));
-                }
-                ui.end_row();
-            }
-        });
-        s.tool_paths.retain(|_, v| !v.trim().is_empty());
+        let recover = theme::icon_button(ui, ic::KEY, "Récupérer depuis Remote Desktop Manager").clicked();
         ui.add_space(theme::SPACE_L);
         ui.label(RichText::new("Fichiers").strong());
         ui.label(RichText::new(format!("Carnet : {}", self.db_path.display())).monospace().size(12.0).color(p.muted));
@@ -417,7 +404,9 @@ impl HublotApp {
         self.bench_section(ui, p);
         if changed {
             self.save();
-            self.refresh_tools();
+        }
+        if recover {
+            self.ask_rdm();
         }
     }
 }

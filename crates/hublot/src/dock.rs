@@ -213,8 +213,8 @@ impl HublotApp {
         if let Some((_, Pane::Doc(k))) = self.dock.find_active_focused().map(|(r, p)| (r, *p)) {
             if let Some(i) = self.tab_index(k) {
                 if self.dock_synced != Some(k) {
-                    if let Some(Tab::Entry(id)) = self.tabs.get(i) {
-                        self.selected = Some(*id);
+                    if let Some(id) = self.tabs.get(i).and_then(Tab::entry_id) {
+                        self.selected = Some(id);
                     }
                 }
                 self.active = i;
@@ -252,10 +252,9 @@ impl TabViewer for Viewer<'_> {
             Pane::Doc(k) => self
                 .app
                 .tab_index(k)
-                .and_then(|i| match self.app.tabs.get(i) {
-                    Some(Tab::Entry(id)) => self.app.db.get(*id).filter(|e| e.color.is_some()).map(|e| HublotApp::entry_tint(&self.p, e)),
-                    _ => None,
-                })
+                .and_then(|i| self.app.tabs.get(i)?.entry_id())
+                .and_then(|id| self.app.db.get(id).filter(|e| e.color.is_some()))
+                .map(|e| HublotApp::entry_tint(&self.p, e))
                 .unwrap_or(self.p.muted),
             _ => self.p.muted,
         };

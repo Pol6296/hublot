@@ -2,7 +2,6 @@
 //! calculateur de sous-réseau, générateur de mots de passe.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
-use std::process::Command;
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
@@ -10,23 +9,41 @@ use rand::seq::{IndexedRandom, SliceRandom};
 
 // ---------- Ping ----------
 
-/// Lance `ping.exe -n <count>` et renvoie sa sortie.
+/// Envoie `count` pings ICMP et renvoie un compte rendu lisible.
 pub fn ping(host: &str, count: u32) -> Result<String> {
-    let mut cmd = Command::new("ping");
-    cmd.args(["-n", &count.to_string(), host]);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000);
+    let ip = crate::icmp::resolve(host)?;
+    let mut out = format!("Ping de {host} [{ip}]\n");
+    let mut times = Vec::new();
+    for i in 0..count {
+        match crate::icmp::ping(ip, Duration::from_secs(2))? {
+            Some(e) => {
+                let ttl = e.ttl.map(|t| format!("  TTL {t}")).unwrap_or_default();
+                let ms = if e.rtt_ms == 0 { "< 1".to_string() } else { e.rtt_ms.to_string() };
+                out.push_str(&format!("Réponse de {ip} : {ms} ms{ttl}\n"));
+                times.push(e.rtt_ms);
+            }
+            None => out.push_str("Pas de réponse\n"),
+        }
+        if i + 1 < count {
+            std::thread::sleep(Duration::from_millis(500));
+        }
     }
-    let out = cmd.output().context("ping indisponible")?;
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    let lost = count as usize - times.len();
+    out.push_str(&format!("\n{count} envoyés, {} reçus, {lost} perdus", times.len()));
+    if let (Some(min), Some(max)) = (times.iter().min(), times.iter().max()) {
+        let avg = times.iter().sum::<u32>() / times.len() as u32;
+        out.push_str(&format!("\nTemps : min {min} ms, moyenne {avg} ms, max {max} ms"));
+    }
+    Ok(out)
 }
 
 // ---------- Ports ----------
 
 /// Résout l'hôte puis tente une connexion TCP sur chaque port.
 pub fn check_ports(host: &str, ports: &[u16], timeout: Duration) -> Result<Vec<(u16, bool)>> {
+    if ports.len() > 1025 {
+        bail!("1025 ports au plus ici ; pour tous les ports d'un hôte, utilise le Scanner réseau");
+    }
     let ip = resolve(host)?.into_iter().next().context("aucune adresse")?;
     Ok(ports.iter().map(|&p| (p, TcpStream::connect_timeout(&SocketAddr::new(ip, p), timeout).is_ok())).collect())
 }
@@ -38,7 +55,7 @@ pub fn parse_ports(s: &str) -> Result<Vec<u16>> {
         match part.split_once('-') {
             Some((a, b)) => {
                 let (a, b): (u16, u16) = (a.trim().parse()?, b.trim().parse()?);
-                if a > b || b - a > 1024 {
+                if a > b || a == 0 {
                     bail!("plage invalide : {part}");
                 }
                 out.extend(a..=b);
@@ -228,6 +245,7 @@ mod tests {
     fn ports_parsing() {
         assert_eq!(parse_ports("22, 80,443-445").unwrap(), [22, 80, 443, 444, 445]);
         assert!(parse_ports("10-5").is_err());
+        assert_eq!(parse_ports("1-65535").unwrap().len(), 65_535);
         assert!(parse_ports("abc").is_err());
     }
 
@@ -251,5 +269,12 @@ mod tests {
     #[test]
     fn resolve_localhost() {
         assert!(!resolve("localhost").unwrap().is_empty());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn ping_natif_de_la_machine_locale() {
+        let r = ping("127.0.0.1", 1).unwrap();
+        assert!(r.contains("1 envoyés, 1 reçus, 0 perdus"), "{r}");
     }
 }
