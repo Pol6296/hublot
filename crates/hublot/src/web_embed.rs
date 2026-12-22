@@ -236,7 +236,7 @@ impl WebHost {
 static LOADER: &[u8] = include_bytes!("../../../assets/webview2/WebView2Loader.dll");
 
 /// Rend le chargeur WebView2 disponible avant le premier appel à wry (une fois).
-fn ensure_loader() -> Result<(), String> {
+pub fn ensure_loader() -> Result<(), String> {
     #[cfg(target_env = "gnu")]
     {
         static DONE: std::sync::OnceLock<Result<(), String>> = std::sync::OnceLock::new();
