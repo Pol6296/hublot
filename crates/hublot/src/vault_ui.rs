@@ -5,6 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use eframe::egui::{self, RichText};
 use hublot_core::Vault;
+
+use crate::theme;
 use zeroize::Zeroizing;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -62,22 +64,26 @@ impl VaultDialog {
             Mode::Create => "Créer le coffre",
             Mode::ChangeMaster => "Changer le mot de passe maître",
         };
-        egui::Window::new(title).open(&mut open).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(
-            ctx,
-            |ui| {
+        // Même présentation que les autres fenêtres : modale, titre, explication en gris.
+        let p = theme::palette(ctx);
+        let resp = egui::Modal::new(egui::Id::unique("vault-dialog")).show(ctx, |ui| {
+            ui.set_width(380.0);
+            ui.label(RichText::new(title).heading());
+            ui.add_space(theme::SPACE_M);
+            {
                 match self.mode {
                     Mode::Unlock => {
-                        ui.label("Les mots de passe sont chiffrés dans vault.bin, à côté de hublot.exe.");
+                        ui.label(RichText::new("Les mots de passe sont chiffrés dans vault.bin, à côté de hublot.exe.").color(p.muted));
                     }
                     Mode::Create => {
-                        ui.label("Le coffre chiffre tes mots de passe dans vault.bin, à côté de hublot.exe.");
+                        ui.label(RichText::new("Le coffre chiffre tes mots de passe dans vault.bin, à côté de hublot.exe.").color(p.muted));
                         ui.label(RichText::new("Sans le mot de passe maître, ils sont irrécupérables.").strong());
                     }
                     Mode::ChangeMaster => {
-                        ui.label("Le coffre sera rechiffré avec le nouveau mot de passe.");
+                        ui.label(RichText::new("Le coffre sera rechiffré avec le nouveau mot de passe.").color(p.muted));
                     }
                 }
-                ui.add_space(6.0);
+                ui.add_space(theme::SPACE_M);
                 let label = if self.mode == Mode::ChangeMaster { "Nouveau mot de passe" } else { "Mot de passe maître" };
                 ui.label(label);
                 let r1 = ui.add(egui::TextEdit::singleline(&mut *self.pw1).password(true).desired_width(280.0));
@@ -91,22 +97,30 @@ impl VaultDialog {
                     enter = r2.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 }
                 if !self.error.is_empty() {
-                    ui.colored_label(ui.visuals().error_fg_color, &self.error);
+                    ui.colored_label(p.danger, &self.error);
                 }
-                ui.add_space(6.0);
+                ui.add_space(theme::SPACE_M);
                 if self.pending.is_some() {
                     ui.horizontal(|ui| {
                         ui.spinner();
                         ui.label("Déchiffrement…");
                     });
                 } else {
-                    let go = ui.button(RichText::new("Valider").strong()).clicked() || enter;
-                    if go {
-                        outcome = self.submit(ui.ctx(), path, vault);
-                    }
+                    ui.horizontal(|ui| {
+                        let go = theme::primary_button(ui, theme::ic::CHECK, "Valider").clicked() || enter;
+                        if go {
+                            outcome = self.submit(ui.ctx(), path, vault);
+                        }
+                        if ui.button("Annuler").clicked() {
+                            open = false;
+                        }
+                    });
                 }
-            },
-        );
+            }
+        });
+        if resp.should_close() {
+            open = false;
+        }
         if !open {
             return Some(Outcome::Closed);
         }

@@ -33,6 +33,12 @@ pub struct Args {
     /// Ouvre la session de cette fiche au démarrage (essais sur une copie de base) ;
     /// la capture attend la fin de la connexion RDP.
     pub connect: Option<String>,
+    /// Taille de fenêtre en points (`--size 760x440`), pour l'audit de l'interface.
+    pub size: Option<[f32; 2]>,
+    /// Mise à l'échelle simulée (`--scale 1.5` ≈ Windows à 150 %).
+    pub scale: Option<f32>,
+    /// Démo : ouvre une boîte de dialogue (`coffre`, `bitwarden`, `supprimer`, `renommer`).
+    pub dialog: Option<String>,
 }
 
 impl Args {
@@ -52,6 +58,14 @@ impl Args {
                 "--look" => a.look = true,
                 "--settings" => a.settings = true,
                 "--connect" => a.connect = it.next(),
+                "--dialog" => a.dialog = it.next(),
+                "--size" => {
+                    a.size = it.next().and_then(|s| {
+                        let (w, h) = s.split_once('x')?;
+                        Some([w.parse().ok()?, h.parse().ok()?])
+                    })
+                }
+                "--scale" => a.scale = it.next().and_then(|s| s.parse().ok()).filter(|f: &f32| (0.5..=3.0).contains(f)),
                 "--palette" => a.palette = Some(it.next().unwrap_or_default()),
                 _ => {}
             }

@@ -18,10 +18,12 @@ impl HublotApp {
                 ui.horizontal(|ui| {
                     ui.add(egui::Image::new(&logo).fit_to_exact_size(egui::vec2(24.0, 24.0)));
                     ui.label(RichText::new("Hublot").size(17.0).family(theme::semibold()));
-                    ui.add_space(18.0);
+                    ui.add_space(theme::SPACE_L);
 
                     // Champ de recherche factice : ouvre la palette.
-                    let w = (ui.available_width() - 260.0).clamp(220.0, 520.0);
+                    // La droite (Nouvelle + 4 boutons) prend environ 250 points : le champ
+                    // rétrécit avant de passer dessous, et masque « Ctrl K » s'il est trop court.
+                    let w = (ui.available_width() - 262.0).clamp(120.0, 520.0);
                     let (rect, r) = ui.allocate_exact_size(egui::vec2(w, 30.0), Sense::click());
                     let painter = ui.painter();
                     painter.rect(
@@ -38,20 +40,23 @@ impl HublotApp {
                         FontId::new(12.0, egui::FontFamily::Name("icons".into())),
                         p.muted,
                     );
-                    painter.text(
+                    let inner = painter.with_clip_rect(rect.shrink(1.0));
+                    inner.text(
                         egui::pos2(rect.left() + 34.0, rect.center().y),
                         Align2::LEFT_CENTER,
-                        "Rechercher ou lancer…",
+                        if w >= 240.0 { "Rechercher ou lancer…" } else { "Rechercher…" },
                         FontId::proportional(13.5),
                         p.muted,
                     );
-                    painter.text(
-                        egui::pos2(rect.right() - 12.0, rect.center().y),
-                        Align2::RIGHT_CENTER,
-                        "Ctrl K",
-                        FontId::monospace(11.5),
-                        p.muted,
-                    );
+                    if w >= 300.0 {
+                        inner.text(
+                            egui::pos2(rect.right() - 12.0, rect.center().y),
+                            Align2::RIGHT_CENTER,
+                            "Ctrl K",
+                            FontId::monospace(11.5),
+                            p.muted,
+                        );
+                    }
                     if r.on_hover_cursor(egui::CursorIcon::Text).clicked() {
                         self.palette = Some(PaletteState::default());
                     }
@@ -153,59 +158,79 @@ impl HublotApp {
         let p = theme::palette(ui.ctx());
         let snap = self.sysmon.latest();
         egui::Panel::bottom("status")
-            .frame(egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(12, 5)).stroke(Stroke::new(1.0, p.border)))
+            .frame(egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(12, 4)).stroke(Stroke::new(1.0, p.border)))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 6.0;
+                    ui.spacing_mut().item_spacing.x = theme::SPACE_M;
                     let small = |t: String| RichText::new(t).size(12.0).color(p.muted);
-                    ui.label(small(format!("{} connexions", self.db.entries.len())));
-                    sep(ui, &p);
-                    let (glyph, text, color) = match &self.vault {
-                        Some(v) => (ic::UNLOCK, format!("Coffre ouvert · {} mot(s) de passe", v.len()), p.ok),
-                        None if self.vault_exists() => (ic::LOCK, "Coffre verrouillé".to_string(), p.muted),
-                        None => (ic::LOCK, "Pas de coffre".to_string(), p.muted),
-                    };
-                    let r = ui.add(egui::Label::new(theme::icon(glyph, 11.0).color(color)).sense(Sense::click()))
-                        | ui.add(egui::Label::new(RichText::new(text).size(12.0).color(color)).sense(Sense::click()));
-                    if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && self.vault.is_none() {
-                        self.ask_vault();
-                    }
-                    if self.demo {
-                        sep(ui, &p);
-                        ui.label(RichText::new("Mode démo").size(12.0).color(p.warn));
-                    }
-
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let Some(s) = snap else {
-                            ui.label(small("Mesure du poste…".into()));
-                            return;
-                        };
-                        // Ordre inversé (droite → gauche) : réseau, disque, RAM, CPU.
-                        metric(ui, &p, ic::UP, fmt_rate(s.net_tx_bps), "Envoi réseau", None);
-                        metric(ui, &p, ic::DOWN, fmt_rate(s.net_rx_bps), "Réception réseau", None);
-                        sep(ui, &p);
-                        let disk_ratio = if s.disk_total > 0 { 1.0 - s.disk_free as f32 / s.disk_total as f32 } else { 0.0 };
-                        metric(ui, &p, ic::DISK, format!("{} libres", fmt_bytes(s.disk_free)), "Disque système", Some(disk_ratio));
-                        sep(ui, &p);
-                        let ram_ratio = if s.ram_total > 0 { s.ram_used as f32 / s.ram_total as f32 } else { 0.0 };
-                        metric(
-                            ui,
-                            &p,
-                            ic::RAM,
-                            format!("{} / {}", fmt_bytes(s.ram_used), fmt_bytes(s.ram_total)),
-                            "Mémoire vive",
-                            Some(ram_ratio),
-                        );
-                        sep(ui, &p);
-                        let temp = match s.temp_c {
-                            Some(t) => format!(" · {t:.0} °C"),
-                            None => " · — °C".into(),
-                        };
-                        let r = metric(ui, &p, ic::CPU, format!("{:.0} %{temp}", s.cpu), "Processeur", Some(s.cpu / 100.0));
-                        if s.temp_c.is_none() {
-                            r.on_hover_text("Windows ne fournit pas la température du processeur sans droits administrateur.");
-                        }
-                    });
+                    // Mesures du poste d'abord, à droite ; les infos de gauche prennent la
+                    // place qui reste et sont coupées plutôt que de passer dessous.
+                    let full = ui.available_rect_before_wrap();
+                    let narrow = full.width() < 980.0;
+                    let right = ui
+                        .scope_builder(
+                            egui::UiBuilder::new().max_rect(full).layout(egui::Layout::right_to_left(egui::Align::Center)),
+                            |ui| {
+                                ui.spacing_mut().item_spacing.x = theme::SPACE_M;
+                                let Some(s) = snap else {
+                                    ui.label(small("Mesure du poste…".into()));
+                                    return;
+                                };
+                                // Ordre inversé (droite → gauche) : réseau, disque, RAM, CPU.
+                                if !narrow {
+                                    metric(ui, &p, ic::UP, fmt_rate(s.net_tx_bps), "Envoi réseau", None);
+                                    metric(ui, &p, ic::DOWN, fmt_rate(s.net_rx_bps), "Réception réseau", None);
+                                    sep(ui, &p);
+                                }
+                                let disk_ratio = if s.disk_total > 0 { 1.0 - s.disk_free as f32 / s.disk_total as f32 } else { 0.0 };
+                                let disk = if narrow { fmt_bytes(s.disk_free) } else { format!("{} libres", fmt_bytes(s.disk_free)) };
+                                metric(ui, &p, ic::DISK, disk, "Disque système : espace libre", Some(disk_ratio));
+                                sep(ui, &p);
+                                let ram_ratio = if s.ram_total > 0 { s.ram_used as f32 / s.ram_total as f32 } else { 0.0 };
+                                let ram = if narrow {
+                                    format!("{:.0} %", ram_ratio * 100.0)
+                                } else {
+                                    format!("{} / {}", fmt_bytes(s.ram_used), fmt_bytes(s.ram_total))
+                                };
+                                metric(ui, &p, ic::RAM, ram, "Mémoire vive", Some(ram_ratio));
+                                sep(ui, &p);
+                                let temp = match s.temp_c {
+                                    Some(t) => format!(" · {t:.0} °C"),
+                                    None if narrow => String::new(),
+                                    None => " · — °C".into(),
+                                };
+                                let r = metric(ui, &p, ic::CPU, format!("{:.0} %{temp}", s.cpu), "Processeur", Some(s.cpu / 100.0));
+                                if s.temp_c.is_none() {
+                                    r.on_hover_text("Windows ne fournit pas la température du processeur sans droits administrateur.");
+                                }
+                            },
+                        )
+                        .response
+                        .rect;
+                    let left = egui::Rect::from_min_max(full.min, egui::pos2((right.min.x - 12.0).max(full.min.x), full.max.y));
+                    ui.scope_builder(
+                        egui::UiBuilder::new().max_rect(left).layout(egui::Layout::left_to_right(egui::Align::Center)),
+                        |ui| {
+                            ui.set_clip_rect(left.intersect(ui.clip_rect()));
+                            ui.spacing_mut().item_spacing.x = theme::SPACE_M;
+                            ui.label(small(format!("{} connexions", self.db.entries.len())));
+                            sep(ui, &p);
+                            let (glyph, text, color) = match &self.vault {
+                                Some(v) => (ic::UNLOCK, format!("Coffre ouvert · {} mot(s) de passe", v.len()), p.ok),
+                                None if self.vault_exists() => (ic::LOCK, "Coffre verrouillé".to_string(), p.muted),
+                                None => (ic::LOCK, "Pas de coffre".to_string(), p.muted),
+                            };
+                            let r = ui.add(egui::Label::new(theme::icon(glyph, 11.0).color(color)).sense(Sense::click()))
+                                | ui.add(egui::Label::new(RichText::new(text).size(12.0).color(color)).sense(Sense::click()));
+                            if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && self.vault.is_none() {
+                                self.ask_vault();
+                            }
+                            if self.demo {
+                                sep(ui, &p);
+                                ui.label(RichText::new("Mode démo").size(12.0).color(p.warn));
+                            }
+                        },
+                    );
                 });
             });
     }

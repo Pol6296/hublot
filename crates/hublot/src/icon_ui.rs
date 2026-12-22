@@ -153,7 +153,7 @@ pub fn picker(
     let mut action = PickerAction::None;
     let tint = color.as_deref().and_then(parse_hex).unwrap_or(p.text);
     ui.label(RichText::new("Icône").strong());
-    ui.add_space(4.0);
+    ui.add_space(theme::SPACE_S);
     let cell = 30.0;
     let per_row = ((ui.available_width() / (cell + 4.0)).floor() as usize).max(6);
     let mut cells: Vec<(Option<EntryIcon>, String)> = vec![(None, "Icône du type".into())];
@@ -180,13 +180,13 @@ pub fn picker(
             }
         });
     }
-    ui.add_space(6.0);
+    ui.add_space(theme::SPACE_M);
     if ui.button(RichText::new("Importer une image (PNG, SVG, ICO)…")).clicked() {
         action = PickerAction::Import;
     }
     ui.add_space(theme::SPACE_M);
     ui.label(RichText::new("Couleur").strong());
-    ui.add_space(4.0);
+    ui.add_space(theme::SPACE_S);
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         let (rect, resp) = ui.allocate_exact_size(egui::vec2(24.0, 24.0), Sense::click());

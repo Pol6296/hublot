@@ -74,7 +74,7 @@ impl Toasts {
                         .fill(p.surface)
                         .stroke(Stroke::new(1.0, p.border))
                         .corner_radius(CornerRadius::same(8))
-                        .inner_margin(Margin::symmetric(12, 9))
+                        .inner_margin(Margin::symmetric(12, 8))
                         .shadow(egui::Shadow { offset: [0, 4], blur: 14, spread: 0, color: Color32::from_black_alpha(60) })
                         .show(ui, |ui| {
                             ui.set_max_width(380.0);
@@ -83,7 +83,7 @@ impl Toasts {
                                 ui.label(egui::RichText::new(&t.text).color(p.text));
                             });
                         });
-                    ui.add_space(6.0);
+                    ui.add_space(theme::SPACE_M);
                 }
             });
     }

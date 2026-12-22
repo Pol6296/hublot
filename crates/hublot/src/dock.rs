@@ -273,7 +273,14 @@ impl TabViewer for Viewer<'_> {
         job.append(
             &title,
             8.0,
-            egui::TextFormat { font_id: egui::FontId::proportional(13.5), valign: egui::Align::Center, ..Default::default() },
+            // Couleur explicite : sans elle, le titre reste gris clair (#A0A0A0) quel que
+            // soit le thème, illisible sur fond clair.
+            egui::TextFormat {
+                font_id: egui::FontId::proportional(13.5),
+                color: self.p.text,
+                valign: egui::Align::Center,
+                ..Default::default()
+            },
         );
         job.into()
     }
@@ -283,7 +290,7 @@ impl TabViewer for Viewer<'_> {
         match *tab {
             Pane::Side(s) => self.app.side_pane(ui, s),
             Pane::Home => {
-                egui::Frame::new().inner_margin(egui::Margin::symmetric(28, 22)).show(ui, |ui| {
+                egui::Frame::new().inner_margin(egui::Margin::symmetric(24, 24)).show(ui, |ui| {
                     egui::ScrollArea::vertical().id_salt("home").auto_shrink([false, false]).show(ui, |ui| self.app.empty_state(ui, &p));
                 });
             }
@@ -296,7 +303,7 @@ impl TabViewer for Viewer<'_> {
                     self.app.session_ui(ui, i);
                     return;
                 }
-                egui::Frame::new().inner_margin(egui::Margin::symmetric(28, 22)).show(ui, |ui| {
+                egui::Frame::new().inner_margin(egui::Margin::symmetric(24, 24)).show(ui, |ui| {
                     egui::ScrollArea::vertical().id_salt(("doc", k)).auto_shrink([false, false]).show(ui, |ui| {
                         self.app.doc_ui(ui, &p, i);
                     });

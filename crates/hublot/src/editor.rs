@@ -98,7 +98,7 @@ impl HublotApp {
         }
         ui.label(RichText::new(if ed.is_new { "Nouvelle connexion" } else { "Modifier la connexion" }).heading());
         ui.add_space(theme::SPACE_L);
-        egui::Grid::new("editor").num_columns(2).spacing([18.0, 10.0]).min_col_width(110.0).show(ui, |ui| {
+        egui::Grid::new("editor").num_columns(2).spacing([16.0, 8.0]).min_col_width(110.0).show(ui, |ui| {
             let e = &mut ed.entry;
             ui.label("Nom");
             let r = ui.add(egui::TextEdit::singleline(&mut e.name).desired_width(320.0));
@@ -192,15 +192,15 @@ impl HublotApp {
             ui.end_row();
 
             ui.label("Utilisateur");
-            ui.add(egui::TextEdit::singleline(&mut e.username).desired_width(200.0));
+            ui.add(egui::TextEdit::singleline(&mut e.username).desired_width(320.0));
             ui.end_row();
 
             ui.label("Domaine");
-            ui.add(egui::TextEdit::singleline(&mut e.domain).desired_width(200.0));
+            ui.add(egui::TextEdit::singleline(&mut e.domain).desired_width(320.0));
             ui.end_row();
 
             ui.label("Identifiants");
-            egui::ComboBox::from_id_salt("credentials").selected_text(e.credentials.label()).width(260.0).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("credentials").selected_text(e.credentials.label()).width(320.0).show_ui(ui, |ui| {
                 for c in CredentialMode::ALL {
                     ui.selectable_value(&mut e.credentials, c, c.label());
                 }
@@ -211,7 +211,7 @@ impl HublotApp {
             ui.add_enabled_ui(e.credentials == CredentialMode::Stored, |ui| {
                 ui.horizontal(|ui| {
                     let hint = if ed.is_new { "" } else { "inchangé" };
-                    if ui.add(egui::TextEdit::singleline(&mut *ed.password).password(true).hint_text(hint).desired_width(200.0)).changed() {
+                    if ui.add(egui::TextEdit::singleline(&mut *ed.password).password(true).hint_text(hint).desired_width(260.0)).changed() {
                         ed.password_touched = true;
                     }
                     ui.label(theme::icon(ic::LOCK, 12.0).color(p.muted));
@@ -221,7 +221,11 @@ impl HublotApp {
             ui.end_row();
 
             if e.credentials == CredentialMode::Stored {
-                ui.label("Robustesse");
+                // Libellé en haut de la ligne, au niveau de la jauge, pas au milieu des conseils.
+                ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                    ui.add_space(2.0);
+                    ui.label("Robustesse");
+                });
                 match &ed.pw_check {
                     Some((_, Some(a), reused)) => strength_ui(ui, &p, a, reused),
                     _ if !ed.password_touched && !ed.is_new && self.vault.is_none() => {
@@ -290,7 +294,7 @@ impl HublotApp {
             Page::Status => {
                 editor_rdp::grid(ui, "common-status", |ui| {
                     ui.label("Statut");
-                    egui::ComboBox::from_id_salt("status").selected_text(e.status.label()).width(220.0).show_ui(ui, |ui| {
+                    egui::ComboBox::from_id_salt("status").selected_text(e.status.label()).width(320.0).show_ui(ui, |ui| {
                         for st in EntryStatus::ALL {
                             ui.selectable_value(&mut e.status, st, st.label());
                         }
@@ -464,7 +468,7 @@ impl HublotApp {
             ui.label(RichText::new("La signature du fichier .rdp sera perdue").heading());
             ui.add_space(theme::SPACE_M);
             ui.label(format!("Ces champs sont couverts par la signature et ont été modifiés : {}.", keys.join(", ")));
-            ui.add_space(4.0);
+            ui.add_space(theme::SPACE_S);
             ui.label(
                 RichText::new(
                     "Sans signature, mstsc affiche un avertissement d'éditeur inconnu et un broker RDS peut refuser la connexion.",

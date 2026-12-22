@@ -1,6 +1,6 @@
 //! Barre latérale : filtre, favoris, récents et arbre des dossiers, avec
 //! glisser-déposer d'une fiche vers un dossier et renommage sur place (F2).
-use eframe::egui::{self, Align2, CornerRadius, FontId, Rect, RichText, Sense, Stroke};
+use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke};
 use hublot_core::model::tree_cmp;
 use hublot_core::{fuzzy, Entry, EntryStatus, ExtTool, FolderMeta, Protocol};
 use uuid::Uuid;
@@ -46,17 +46,25 @@ fn section(ui: &mut egui::Ui, p: &Palette, glyph: &str, title: &str) -> egui::Re
     ui.add_space(theme::SPACE_M);
     let r = ui
         .horizontal(|ui| {
-            ui.add_space(6.0);
+            ui.add_space(theme::SPACE_M);
             ui.label(theme::icon(glyph, 12.0).color(p.muted));
             ui.label(RichText::new(title).small().strong().color(p.muted));
             ui.allocate_space(egui::vec2(ui.available_width(), 1.0));
         })
         .response;
-    ui.add_space(2.0);
+    ui.add_space(theme::SPACE_S);
     r
 }
 
 /// Ligne d'une connexion, dessinée à la main pour un rendu dense et net.
+/// Texte sur une ligne, coupé par « … » au-delà de `max_width`.
+fn one_line(painter: &egui::Painter, text: &str, font: FontId, color: Color32, max_width: f32) -> std::sync::Arc<egui::Galley> {
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, color);
+    job.wrap =
+        egui::text::TextWrapping { max_width: max_width.max(12.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
+    painter.layout_job(job)
+}
+
 fn entry_row(ui: &mut egui::Ui, p: &Palette, icons: &IconCache, e: &Entry, selected: bool, indent: f32) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), ROW_H), Sense::click_and_drag());
     if ui.is_rect_visible(rect) {
@@ -83,7 +91,8 @@ fn entry_row(ui: &mut egui::Ui, p: &Palette, icons: &IconCache, e: &Entry, selec
             HublotApp::entry_tint(p, e),
         );
         let name_color = theme::entry_color(p, e);
-        let name_galley = painter.layout_no_wrap(e.name.clone(), FontId::proportional(14.0), name_color);
+        // Place gardée à droite pour l'étoile et la pastille d'état.
+        let name_galley = one_line(painter, &e.name, FontId::proportional(14.0), name_color, rect.right() - (x + 22.0) - 34.0);
         let mut end = x + 22.0 + name_galley.size().x;
         painter.galley(egui::pos2(x + 22.0, rect.center().y - name_galley.size().y / 2.0), name_galley, name_color);
         if e.favorite {
@@ -142,13 +151,10 @@ fn folder_row(
             14.0,
             tint.unwrap_or(p.warn),
         );
-        painter.text(
-            egui::pos2(x + 36.0, rect.center().y),
-            Align2::LEFT_CENTER,
-            name,
-            FontId::new(14.0, theme::semibold()),
-            tint.unwrap_or(p.text),
-        );
+        // Le nom s'arrête avant le compteur, coupé par « … » s'il est trop long.
+        let color = tint.unwrap_or(p.text);
+        let galley = one_line(painter, name, FontId::new(14.0, theme::semibold()), color, rect.right() - (x + 36.0) - 34.0);
+        painter.galley(egui::pos2(x + 36.0, rect.center().y - galley.size().y / 2.0), galley, color);
         painter.text(
             egui::pos2(rect.right() - 10.0, rect.center().y),
             Align2::RIGHT_CENTER,
@@ -253,7 +259,7 @@ impl HublotApp {
         let mut tree_toggle: Option<bool> = None;
         let mut folder_click: Option<String> = None;
 
-        egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 10)).show(ui, |ui| {
+        egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 12)).show(ui, |ui| {
             ui.set_min_size(ui.available_size());
             // Filtre
             if pane == SidePane::Tree {
@@ -261,7 +267,7 @@ impl HublotApp {
                     ui.label(theme::icon(ic::SEARCH, 13.0).color(p.muted));
                     let mut r = None;
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.spacing_mut().item_spacing.x = 2.0;
+                        ui.spacing_mut().item_spacing.x = theme::SPACE_S;
                         let small = |ui: &mut egui::Ui, glyph: &str, tip: &str| {
                             ui.add(egui::Button::new(theme::icon(glyph, 12.0).color(p.muted)).frame(false).min_size(egui::vec2(22.0, 22.0)))
                                 .on_hover_text(tip)
@@ -273,10 +279,10 @@ impl HublotApp {
                         if small(ui, ic::EXPAND_ALL, "Tout déplier") {
                             tree_toggle = Some(true);
                         }
-                        ui.add_space(4.0);
-                        r = Some(ui.add(
-                            egui::TextEdit::singleline(&mut self.filter).hint_text("Filtrer  (Ctrl+F)").desired_width(ui.available_width()),
-                        ));
+                        ui.add_space(theme::SPACE_S);
+                        r = Some(
+                            ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Filtrer").desired_width(ui.available_width())),
+                        );
                     });
                     let Some(r) = r else { return };
                     if self.focus_filter {
@@ -332,7 +338,7 @@ impl HublotApp {
                 }
 
                 if self.db.entries.is_empty() {
-                    ui.add_space(40.0);
+                    ui.add_space(theme::SPACE_XXL);
                     ui.vertical_centered(|ui| {
                         ui.label(RichText::new("Ton carnet est vide").strong());
                         ui.label(RichText::new("Crée une connexion avec Ctrl+N ou importe tes entrées.").small().color(p.muted));
@@ -501,18 +507,20 @@ impl HublotApp {
     }
 
     fn folder_rename_modal(&mut self, ctx: &egui::Context) {
+        let p = theme::palette(ctx);
         let Some((from, buf)) = self.folder_rename.as_mut() else { return };
         let mut done = None;
         let resp = egui::Modal::new(egui::Id::unique("folder-rename")).show(ctx, |ui| {
             ui.set_width(360.0);
             ui.label(RichText::new("Renommer le dossier").heading());
-            ui.add_space(6.0);
-            ui.label(RichText::new("Les sous-dossiers suivent. Utilise / pour changer de niveau.").small());
+            ui.add_space(theme::SPACE_M);
+            ui.label(RichText::new("Les sous-dossiers suivent. Utilise / pour changer de niveau.").color(p.muted));
+            ui.add_space(theme::SPACE_M);
             let r = ui.add(egui::TextEdit::singleline(buf).desired_width(f32::INFINITY));
             r.request_focus();
-            ui.add_space(8.0);
+            ui.add_space(theme::SPACE_M);
             ui.horizontal(|ui| {
-                if ui.button("Renommer").clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                if theme::primary_button(ui, ic::RENAME, "Renommer").clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     done = Some(true);
                 }
                 if ui.button("Annuler").clicked() {
