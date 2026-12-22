@@ -21,6 +21,7 @@ pub mod rdpfile;
 pub mod ssh;
 pub mod store;
 pub mod tools;
+pub mod update;
 pub mod vault;
 pub mod vnc;
 pub mod wincred;

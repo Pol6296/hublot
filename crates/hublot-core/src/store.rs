@@ -176,6 +176,8 @@ pub struct Settings {
     pub ping_templates: Vec<PingTemplate>,
     pub scan_templates: Vec<ScanTemplate>,
     pub perf: PerfSettings,
+    /// Signale une nouvelle version de Hublot.
+    pub check_updates: bool,
 }
 
 /// Terminal de l'ouverture SSH externe.
@@ -213,6 +215,7 @@ impl Default for Settings {
             ping_templates: Vec::new(),
             scan_templates: Vec::new(),
             perf: PerfSettings::default(),
+            check_updates: true,
         }
     }
 }

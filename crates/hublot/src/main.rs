@@ -32,6 +32,7 @@ mod term_embed;
 mod theme;
 mod toast;
 mod tools_ui;
+mod update_ui;
 mod vault_ui;
 mod vnc_ui;
 mod web_embed;
