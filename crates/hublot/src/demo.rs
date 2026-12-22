@@ -40,6 +40,25 @@ signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server 
         rds.folder = "Clients/Chantier Naval".into();
         db.upsert(rds);
     }
+    // Sauvegardes fictives : une réussie, une en échec (disque débranché).
+    use hublot_core::backup::{BackupStatus, Destination, Schedule};
+    let now = crate::backup_ui::now_unix();
+    db.settings.backups = vec![
+        Destination {
+            path: "D:\\Sauvegardes\\Hublot".into(),
+            schedule: Schedule::Daily { hour: 12, minute: 30 },
+            keep: 14,
+            last: Some(BackupStatus { at: now - 3 * 3600, ok: true, message: hublot_core::backup::folder_name(now - 3 * 3600) }),
+            ..Default::default()
+        },
+        Destination {
+            path: "E:\\Hublot".into(),
+            schedule: Schedule::Interval { minutes: 240 },
+            keep: 5,
+            last: Some(BackupStatus { at: now - 600, ok: false, message: "dossier de destination inaccessible : E:\\Hublot".into() }),
+            ..Default::default()
+        },
+    ];
     // Icônes et couleurs, pour montrer l'apparence personnalisée.
     let look = |icon: &str, color: &str| (Some(EntryIcon::Builtin(icon.into())), Some(color.to_string()));
     for e in &mut db.entries {

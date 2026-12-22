@@ -28,6 +28,8 @@ pub struct Args {
     pub edit: Option<String>,
     /// Avec `--edit` : sous-onglet Interface ; seul : icône et couleur d'un dossier.
     pub look: bool,
+    /// Ouvre les réglages au démarrage.
+    pub settings: bool,
 }
 
 impl Args {
@@ -51,6 +53,7 @@ impl Args {
                 "--scanner" => a.scanner = true,
                 "--edit" => a.edit = it.next(),
                 "--look" => a.look = true,
+                "--settings" => a.settings = true,
                 "--palette" => a.palette = Some(it.next().unwrap_or_default()),
                 _ => {}
             }

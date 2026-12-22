@@ -76,6 +76,8 @@ pub struct HublotApp {
     pub folder_look: Option<(String, hublot_core::FolderMeta)>,
     /// Fiche dont l'enregistrement ferait perdre la signature du `.rdp`, et clés en cause.
     pub signature_prompt: Option<(Uuid, Vec<String>)>,
+    /// Sauvegardes planifiées en cours et dernier contrôle.
+    pub backups: crate::backup_ui::BackupState,
     /// Images d'icônes importées, chargées en textures.
     pub icon_cache: crate::icon_ui::IconCache,
     pub confirm_delete: Option<Uuid>,
@@ -124,6 +126,9 @@ impl HublotApp {
             app.open_tab(Tab::Settings);
             app.bench.reveal = true;
             app.bench.start(ctx, hublot_core::bench::Sizes::QUICK);
+        }
+        if args.settings {
+            app.open_tab(Tab::Settings);
         }
         if args.multiping {
             app.open_multiping();
@@ -193,6 +198,7 @@ impl HublotApp {
             folder_rename: None,
             folder_look: None,
             signature_prompt: None,
+            backups: Default::default(),
             icon_cache: Default::default(),
             confirm_delete: None,
             toasts,
@@ -598,6 +604,7 @@ impl eframe::App for HublotApp {
         let ctx = ui.ctx().clone();
         self.poll_launches();
         self.load_icons(&ctx);
+        self.poll_backups(&ctx);
         self.poll_bench();
         if self.clipboard_clear.is_some_and(|t| Instant::now() >= t) {
             self.clipboard_clear = None;

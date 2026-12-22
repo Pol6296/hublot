@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod backup_ui;
 mod bench_ui;
 mod capture;
 mod chrome;
