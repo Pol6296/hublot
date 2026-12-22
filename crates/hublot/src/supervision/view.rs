@@ -362,24 +362,29 @@ impl HublotApp {
             |ui, range| {
                 for i in range {
                     let r = &board.rows[i];
-                    let resp = table_row(ui, p, ("probleme", i), || problem_text(r, now));
+                    // Serveur sans état : dernier problème connu, à vérifier.
+                    let current = board.current(r, now);
+                    let ink = if current { p.text } else { p.muted };
+                    let full_text =
+                        || format!("{}{}", problem_text(r, now), if current { "" } else { "\nÀ vérifier : ce serveur ne répond plus" });
+                    let resp = table_row(ui, p, ("probleme", i), full_text);
                     let y = resp.rect.center().y;
                     let mut x = resp.rect.left() + theme::SPACE_M;
                     gauge(ui.painter(), p, egui::pos2(x, y), r.severity);
-                    cell(ui, x + GAUGE_W + theme::SPACE_M, y, severity_w - GAUGE_W, severity_label(r.severity), p.text);
+                    cell(ui, x + GAUGE_W + theme::SPACE_M, y, severity_w - GAUGE_W, severity_label(r.severity), ink);
                     x += severity_w;
                     let since = duration(now - r.since);
                     let ack = if r.acknowledged { "Oui" } else { "" };
                     for (text, w) in [&r.host, &r.client, &r.name, &since, ack].into_iter().zip(&widths[1..]) {
                         if *w > 0.0 {
-                            cell(ui, x, y, *w, text, p.text);
+                            cell(ui, x, y, *w, text, ink);
                         }
                         x += w;
                     }
                     if resp.double_clicked() || resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         open = Some(r.entry);
                     }
-                    resp.on_hover_text(problem_text(r, now));
+                    resp.on_hover_text(full_text());
                 }
             },
         );

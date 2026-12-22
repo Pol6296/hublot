@@ -62,7 +62,7 @@ fn main() -> eframe::Result<()> {
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon-256.png")).expect("icône PNG valide");
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
-            .with_title("Hublot")
+            .with_title("Hublot ESSAI")
             .with_icon(icon)
             .with_inner_size(args.size.unwrap_or([1180.0, 740.0]))
             .with_min_inner_size([760.0, 440.0]),

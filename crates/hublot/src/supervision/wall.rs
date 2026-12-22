@@ -90,7 +90,7 @@ pub fn body(board: &Board, now: i64) -> String {
     }
 
     for r in board.rows.iter().take(slots) {
-        row(&mut out, r, current(r, &board.servers, now), now);
+        row(&mut out, r, board.current(r, now), now);
     }
     let hidden = board.rows.len().saturating_sub(slots);
     if hidden > 0 {
@@ -159,18 +159,6 @@ fn row(out: &mut String, r: &Row, current: bool, now: i64) {
         escape(&r.client),
         duration(now - r.since),
     );
-}
-
-/// La ligne vient-elle d'un relevé récent ? Une ligne ne dit pas de quel serveur elle vient :
-/// dès qu'un serveur est inconnu, seules celles au nom d'un serveur connu sont sûres.
-fn current(r: &Row, servers: &[ServerView], now: i64) -> bool {
-    let known = |s: &ServerView| s.known(now);
-    let mut same = servers.iter().filter(|s| s.name == r.client).peekable();
-    if same.peek().is_some() {
-        same.all(known)
-    } else {
-        !servers.is_empty() && servers.iter().all(known)
-    }
 }
 
 /// Aucune ligne : tout va bien, rien de configuré, ou rien de sûr.
@@ -274,7 +262,16 @@ mod tests {
     }
 
     fn row(severity: u8, host: &str, client: &str, name: &str) -> Row {
-        Row { severity, host: host.into(), client: client.into(), name: name.into(), since: NOW - 725, acknowledged: false, entry: None }
+        Row {
+            server: 0,
+            severity,
+            host: host.into(),
+            client: client.into(),
+            name: name.into(),
+            since: NOW - 725,
+            acknowledged: false,
+            entry: None,
+        }
     }
 
     fn count(html: &str, needle: &str) -> usize {
@@ -335,12 +332,12 @@ mod tests {
     #[test]
     fn problemes_anciens_marques() {
         let servers = vec![server("Sain", None, Some(5)), server("Perdu", Some("serveur injoignable"), Some(900))];
-        let rows = vec![row(5, "h1", "Perdu", "a"), row(4, "h2", "Sain", "b"), row(3, "h3", "Dossier client", "c")];
+        // Un client peut porter le nom d'un autre serveur : seul le rang compte.
+        let rows = vec![Row { server: 1, ..row(5, "h1", "Sain", "a") }, row(4, "h2", "Sain", "b"), row(3, "h3", "Dossier client", "c")];
         let h = html(&Board { servers: servers.clone(), rows: rows.clone() }, NOW);
-        // Un client qui n'est pas le nom d'un serveur connu ne peut pas être garanti à jour.
-        assert_eq!(count(&h, "à vérifier"), 2);
-        assert_eq!(count(&h, "class=\"row old\""), 2);
-        let h = html(&Board { servers: vec![servers[0].clone()], rows }, NOW);
+        assert_eq!(count(&h, "à vérifier"), 1);
+        assert_eq!(count(&h, "class=\"row old\""), 1);
+        let h = html(&Board { servers: vec![servers[0].clone()], rows: rows[1..].to_vec() }, NOW);
         assert_eq!(count(&h, "à vérifier"), 0);
     }
 

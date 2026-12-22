@@ -1094,7 +1094,9 @@ mod reel {
     }
 
     fn row(severity: u8, host: &str, client: &str, name: &str, age: i64, acknowledged: bool) -> Row {
-        Row { severity, host: host.into(), client: client.into(), name: name.into(), since: now() - age, acknowledged, entry: None }
+        // Rang dans `all_known`.
+        let server = ["Cabinet Dubois", "Garage Martin", "Imprimerie Lefèvre"].iter().position(|n| *n == client).unwrap_or(3);
+        Row { server, severity, host: host.into(), client: client.into(), name: name.into(), since: now() - age, acknowledged, entry: None }
     }
 
     fn rows() -> Vec<Row> {

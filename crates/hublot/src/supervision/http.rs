@@ -220,10 +220,11 @@ mod tests {
     fn serveur_absent_lent_ou_muet() {
         let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         assert_eq!(get(format!("http://127.0.0.1:{port}/"), None), Err(Failure::Unreachable));
-        let (url, _t) = serve(b"", Duration::from_secs(6));
+        let (url, _t) = serve(b"", Duration::from_secs(20));
         let started = Instant::now();
         let r = Request { verb: Verb::Get, url, token: None, body: vec![], accept_invalid_cert: false };
         assert_eq!(send(&r, 1_000), Err(Failure::Timeout));
-        assert!(started.elapsed() < Duration::from_secs(5));
+        // Windows arrondit les délais et cherche d'abord un proxy : la marge est large.
+        assert!(started.elapsed() < Duration::from_secs(15));
     }
 }

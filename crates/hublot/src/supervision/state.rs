@@ -463,11 +463,12 @@ fn rows(config: &Config, entries: &[Entry], polls: &HashMap<Uuid, Poll>, states:
         }
     }
     let mut rows = Vec::new();
-    for s in config.servers.iter().filter(|s| s.kind == ServerKind::Zabbix) {
+    for (i, s) in config.servers.iter().filter(|s| s.kind == ServerKind::Zabbix).enumerate() {
         for p in polls.get(&s.id).and_then(|p| p.snapshot.as_ref()).iter().flat_map(|s| &s.problems) {
             let entry = p.hosts.iter().find_map(|(id, _)| by_host.get(&(s.id, id.as_str())));
             let client = last_segment(&s.folder).or_else(|| last_segment(&entry?.folder)).unwrap_or(&s.name);
             rows.push(Row {
+                server: i,
                 severity: p.severity,
                 host: p.hosts.iter().map(|h| h.1.as_str()).collect::<Vec<_>>().join(", "),
                 client: client.into(),

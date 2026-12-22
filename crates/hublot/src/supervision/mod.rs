@@ -30,13 +30,15 @@ impl ServerView {
 /// Un problème, prêt à afficher.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Row {
+    /// Rang de son serveur dans `Board::servers`.
+    pub server: usize,
     pub severity: u8,
     pub host: String,
     pub client: String,
     pub name: String,
     pub since: i64,
     pub acknowledged: bool,
-    /// Fiche ouverte par un double-clic.
+    /// Fiche à laquelle un double-clic connecte.
     pub entry: Option<Uuid>,
 }
 
@@ -45,6 +47,13 @@ pub struct Row {
 pub struct Board {
     pub servers: Vec<ServerView>,
     pub rows: Vec<Row>,
+}
+
+impl Board {
+    /// La ligne vient-elle d'un serveur dont l'état est connu ?
+    pub fn current(&self, r: &Row, now: i64) -> bool {
+        self.servers.get(r.server).is_some_and(|s| s.known(now))
+    }
 }
 
 pub fn now() -> i64 {
