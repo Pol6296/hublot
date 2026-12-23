@@ -203,9 +203,7 @@ impl HublotApp {
         if !app.demo {
             app.windows_locked = Some(crate::winlock::watch(&app.ctx));
         }
-        if app.db.settings.keep_awake && !app.demo {
-            keep_awake(true);
-        }
+        app.apply_awake();
         if app.demo {
             app.bw.vault = demo::bitwarden();
             app.expand_all();
@@ -1196,10 +1194,23 @@ impl eframe::App for HublotApp {
         self.close_journal();
         self.write_layout();
         self.close_vpns();
+        if !self.demo {
+            let _ = crate::awake::set(false, &self.db_path);
+        }
     }
 }
 
 impl HublotApp {
+    /// Applique le réglage « Veille ». La démo ne touche pas aux réglages de Windows.
+    pub fn apply_awake(&mut self) {
+        if self.demo {
+            return;
+        }
+        if let Err(e) = crate::awake::set(self.db.settings.keep_awake, &self.db_path) {
+            self.toasts.error(format!("Veille : {e:#}"));
+        }
+    }
+
     fn background(&mut self, ctx: &egui::Context) {
         self.poll_launches();
         self.poll_backups(ctx);
@@ -1272,32 +1283,9 @@ impl HublotApp {
     }
 }
 
-/// Empêche (ou rétablit) la mise en veille automatique du PC. L'état est porté
-/// par le fil de l'interface, qui vit autant que Hublot : Windows le retire de
-/// lui-même à la fermeture. L'écran, lui, peut toujours s'éteindre.
-pub fn keep_awake(on: bool) {
-    use windows::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
-    let flags = if on { ES_CONTINUOUS | ES_SYSTEM_REQUIRED } else { ES_CONTINUOUS };
-    // SAFETY : simple appel Win32 sans pointeur.
-    unsafe { SetThreadExecutionState(flags) };
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
-
-    /// Windows renvoie l'état précédent du fil : on y lit ce que `keep_awake` a posé.
-    #[test]
-    fn veille_empechee_puis_retablie() {
-        super::keep_awake(true);
-        // SAFETY : simple appel Win32 sans pointeur.
-        let pose = unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED) };
-        assert_eq!(pose, ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
-        super::keep_awake(false);
-        let apres = unsafe { SetThreadExecutionState(ES_CONTINUOUS) };
-        assert_eq!(apres, ES_CONTINUOUS);
-    }
 
     /// Application hors démo, sur une base temporaire ; rien ne s'affiche ni ne se connecte.
     fn app(dir: &std::path::Path) -> HublotApp {

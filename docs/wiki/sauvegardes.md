@@ -19,7 +19,18 @@ Chaque copie est un dossier `hublot-AAAAMMJJ-HHMMSS` avec le carnet, le coffre t
 
 ## Restaurer
 
-1. Ferme Hublot.
-2. Garde une copie du dossier actuel.
-3. Copie `data.json`, `vault.bin`, `journal.jsonl`, `scans.json` et `icons/` de la sauvegarde à côté de `hublot.exe`.
-4. Relance Hublot. Le mot de passe maître est celui du jour de la sauvegarde.
+**Réglages › Sauvegardes › Restaurer une sauvegarde…** remet le carnet et le coffre à une date passée.
+
+![La liste des sauvegardes à restaurer](img/restaurer.png)
+
+1. Ferme tes sessions, puis choisis une date dans la liste. **Choisir un dossier…** sert pour un autre disque, ou si le carnet est illisible.
+2. Lis ce qui va changer, puis **Restaurer**.
+3. Ouvre le coffre avec le mot de passe maître **du jour de la sauvegarde**.
+
+- L'état actuel est d'abord copié dans `avant-restauration/`, à côté de `hublot.exe`. Il apparaît dans la même liste, pour revenir en arrière. Les cinq dernières copies sont gardées.
+- Le journal des connexions et les destinations de sauvegarde restent ceux d'aujourd'hui.
+- Une sauvegarde faite par une version plus récente de Hublot est refusée.
+
+### À la main
+
+Si Hublot ne démarre plus, ferme-le, garde une copie du dossier, puis copie `data.json`, `vault.bin`, `journal.jsonl`, `scans.json` et `icons/` de la sauvegarde à côté de `hublot.exe`.

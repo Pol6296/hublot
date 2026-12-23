@@ -3,6 +3,7 @@
 
 mod accounts_ui;
 mod app;
+mod awake;
 mod backup_ui;
 mod bench_ui;
 mod broadcast;

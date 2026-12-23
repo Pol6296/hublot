@@ -25,8 +25,21 @@ Voir [Sauvegardes](sauvegardes.md).
 
 ## Système
 
-- **Veille** : empêche le PC de se mettre en veille tant que Hublot est ouvert. L'écran peut toujours s'éteindre.
+- **Veille** : empêche le PC de se mettre en veille tant que Hublot est ouvert, voir ci-dessous.
 - **Fichiers** : l'emplacement du carnet, du coffre et du journal.
+
+### Empêcher la veille
+
+Tant que Hublot est ouvert, sur secteur comme sur batterie :
+
+- l'écran reste allumé, même après un verrouillage avec Windows+L ;
+- fermer le capot, le bouton d'alimentation et le bouton de veille n'endorment plus le PC. Un bouton réglé sur « Arrêter » garde son rôle.
+
+Hublot change pour cela le mode de gestion de l'alimentation de Windows. Les valeurs d'origine sont gardées dans `veille.json` et remises à la fermeture de Hublot ou à l'arrêt de Windows. Après un plantage, elles le sont au démarrage suivant de Hublot.
+
+> Ferme Hublot avant de ranger le PC dans un sac : capot fermé, il continue de tourner et chauffe.
+
+Windows garde la main dans trois cas : **Démarrer › Veille** choisi à la main, une batterie presque vide, et une règle imposée par ton entreprise.
 
 ## Performances
 

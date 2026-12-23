@@ -201,7 +201,7 @@ impl HublotApp {
         self.selected = None;
         self.icon_cache = Default::default();
         theme::apply(&self.ctx, self.db.settings.theme);
-        crate::app::keep_awake(self.db.settings.keep_awake);
+        self.apply_awake();
         self.vault_dialog = Vault::exists(&self.vault_path).then(|| VaultDialog::new(Mode::Unlock));
         self.toasts.ok(format!("Sauvegarde restaurée : {} fiche(s)", self.db.entries.len()));
         Ok(())
