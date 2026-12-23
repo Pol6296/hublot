@@ -138,11 +138,11 @@ impl SshHost {
                     }
                     if let (true, Some(end)) = (self.opened, self.end()) {
                         reconnect = ui.button("Reconnecter").clicked();
-                        let why = match end {
-                            End::ByUser => "Session terminée".into(),
-                            End::Network(m) | End::Other(m) => m,
+                        let (why, color) = match end {
+                            End::ByUser => ("Session terminée".into(), p.muted),
+                            End::Network(m) | End::Other(m) => (m, p.warn),
                         };
-                        ui.label(RichText::new(why).color(p.muted));
+                        ui.add(egui::Label::new(RichText::new(&why).color(color)).truncate()).on_hover_text(why);
                     }
                     manage = theme::ghost_icon(ui, ic::ADD, "Ajouter ou modifier les commandes enregistrées").clicked();
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {

@@ -30,3 +30,16 @@ Une plage par ligne, en IPv4 : `192.168.1.0/24`, `10.0.0.1-10.0.0.50`, `10.0.0.1
 Chaque ligne permet de créer une fiche, d'ajouter l'équipement au [multi-ping](multiping.md), de tester ses 65 535 ports ou de préparer un Wake-on-LAN. Le type de la fiche est choisi selon les ports : 3389 donne RDP, 22 donne SSH, 443 ou 80 donne Web.
 
 **Exporter (CSV)** enregistre le tableau, et **Modèles** garde les plages et les ports pour la prochaine fois.
+
+## Comparer deux scans
+
+1. À la fin d'un scan, clique sur **Enregistrer ce scan** et choisis le client.
+2. Au scan suivant, enregistre-le aussi, puis clique sur **Comparer…**.
+3. Choisis le scan **avant** et le scan **après**.
+
+![La comparaison de deux scans](img/scans.png)
+
+- Hublot liste les équipements apparus et disparus, les ports ouverts et fermés, et les adresses qui ont changé.
+- Un équipement est reconnu par son adresse MAC, sinon par son IP. La dernière colonne dit laquelle a servi.
+- Seules les adresses et les ports couverts par **les deux** scans sont comparés. Un message t'avertit s'ils diffèrent.
+- Les scans sont gardés dans `scans.json`, à côté du carnet, et suivent les [sauvegardes](sauvegardes.md).

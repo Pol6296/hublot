@@ -106,15 +106,19 @@ impl Session {
         let Some((n, at)) = self.next else { return };
         let why = match self.end() {
             Some(End::Network(m)) => m,
-            _ => "Connexion coupée".into(),
+            _ => String::new(),
         };
         let p = crate::theme::palette(ui.ctx());
         let rect = ui.available_rect_before_wrap();
         let secs = at.saturating_duration_since(Instant::now()).as_secs_f32().ceil() as u64;
         crate::ssh_ui::centered(ui, rect, |ui| {
-            ui.label(egui::RichText::new(why).heading());
+            ui.label(egui::RichText::new("Connexion coupée").heading());
             ui.add_space(crate::theme::SPACE_M);
-            ui.label(egui::RichText::new(format!("Essai {n} sur {} dans {secs} s", RETRY_DELAYS.len())).color(p.muted));
+            if !why.is_empty() && why != "Connexion coupée" {
+                ui.label(egui::RichText::new(why).color(p.muted));
+                ui.add_space(crate::theme::SPACE_S);
+            }
+            ui.label(egui::RichText::new(format!("Essai {n} sur {} dans {secs} s", RETRY_DELAYS.len())).strong());
             ui.add_space(crate::theme::SPACE_L);
             ui.horizontal(|ui| {
                 if crate::theme::primary_button(ui, ic::REFRESH, "Réessayer maintenant").clicked() {

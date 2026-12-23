@@ -10,13 +10,14 @@ Onze thèmes, appliqués immédiatement. **Comme Windows** suit le mode clair ou
 
 ## Connexions
 
+- **Sessions** : fermer ou non l'onglet quand tu te déconnectes, voir [RDP](rdp.md).
 - **Terminal** : programme utilisé pour ouvrir SSH hors de Hublot.
 - **Commandes d'ouverture externe** : pour VNC, Web et PowerShell, voir [VNC et PowerShell](vnc.md).
 - **Commandes SSH** : les boutons affichés au-dessus du [terminal](ssh.md).
 
 ## Mots de passe
 
-Comptes partagés, bilan, [Bitwarden](bitwarden.md) et récupération depuis [Remote Desktop Manager](import.md).
+Comptes partagés, [verrouillage du coffre](coffre.md), bilan, [Bitwarden](bitwarden.md) et récupération depuis [Remote Desktop Manager](import.md).
 
 ## Sauvegardes
 
@@ -49,5 +50,5 @@ Cinq **optimisations** sont coupées au départ. Aucune ne modifie Windows.
 | Passer Hublot devant les autres programmes | Les autres peuvent ralentir un peu |
 | Garder la pleine vitesse en arrière-plan | Un peu plus de batterie |
 | Utiliser la carte graphique la plus puissante | Batterie, chaleur et mémoire ; actif au prochain démarrage |
-| Couper les animations | Ouvertures plus sèches à l'œil |
+| Couper les animations | Ouvertures plus sèches à l'œil. Elles sont aussi coupées si Windows les coupe |
 | Mesurer le PC moins souvent | Barre du bas mise à jour toutes les 10 secondes au lieu de 2 |

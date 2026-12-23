@@ -98,8 +98,10 @@ images!(
     "outils",
     "palette",
     "proxmox",
+    "reconnexion",
     "sauvegardes",
     "scanner",
+    "scans",
     "snapshots",
     "themes",
 );
