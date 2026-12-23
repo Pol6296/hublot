@@ -153,6 +153,7 @@ impl HublotApp {
     /// Retire l'onglet `i` (contenu et clé) et renvoie son contenu.
     pub fn take_tab(&mut self, i: usize) -> Tab {
         let tab = self.tabs.remove(i);
+        hublot_core::applog::info(&format!("Onglet fermé : {}", crate::tabs::tab_title(self, &tab).1));
         if i < self.tab_keys.len() {
             let key = self.tab_keys.remove(i);
             self.remove_doc_pane(key);
@@ -239,6 +240,7 @@ impl HublotApp {
                     self.dock.set_focused_node_and_surface(path.node_path());
                 }
                 self.dock_synced = Some(k);
+                self.tab_reveal = Some(k);
             }
         }
     }
@@ -309,6 +311,19 @@ impl HublotApp {
                 learn_sides(dock.main_surface(), size, &held, &mut self.side_sizes);
             }
         });
+        // L'onglet qui passe devant défile jusqu'à l'écran quand la barre déborde.
+        if let Some(rect) = self.tab_seen.take() {
+            self.tab_reveal = None;
+            if let Some((_, leaf)) =
+                self.tab_key(self.active).and_then(|k| dock.iter_leaves_mut().find(|(_, l)| l.tabs().contains(&Pane::Doc(k))))
+            {
+                let (left, right) = (leaf.rect.left(), leaf.rect.right());
+                if rect.right() > right || rect.left() < left {
+                    leaf.scroll += if rect.left() < left { left - rect.left() } else { right - rect.right() };
+                    ui.ctx().request_repaint();
+                }
+            }
+        }
         self.dock = dock;
         for pane in closed {
             if let Pane::Doc(k) = pane {
@@ -447,6 +462,9 @@ impl TabViewer for Viewer<'_> {
     }
 
     fn on_tab_button(&mut self, tab: &mut Pane, response: &egui::Response) {
+        if self.app.tab_reveal.is_some_and(|k| *tab == Pane::Doc(k)) {
+            self.app.tab_seen = Some(response.rect);
+        }
         if response.middle_clicked() && matches!(tab, Pane::Doc(_)) {
             self.closed.push(*tab);
         }

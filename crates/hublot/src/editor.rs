@@ -139,7 +139,7 @@ impl HublotApp {
 
             ui.label("Type");
             let before = e.protocol;
-            ui.horizontal(|ui| {
+            theme::wrapped(ui, |ui| {
                 for (proto, kind) in ENTRY_TYPES {
                     let on = e.protocol == proto && (proto != Protocol::Web || e.web_kind == kind);
                     if ui.selectable_label(on, type_label(proto, kind)).clicked() {
@@ -155,7 +155,7 @@ impl HublotApp {
 
             if e.protocol == Protocol::Web {
                 ui.label("Navigateur");
-                ui.horizontal(|ui| {
+                theme::wrapped(ui, |ui| {
                     ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, "Hublot").on_hover_text(if e.is_hypervisor() {
                         "Machines, consoles et interface web dans un onglet"
                     } else {
@@ -172,14 +172,16 @@ impl HublotApp {
                 ui.end_row();
                 if e.open_mode == OpenMode::Integrated && !e.is_hypervisor() {
                     ui.label("Certificat");
-                    ui.checkbox(&mut e.accept_cert, "Ouvrir sans l'avertissement « Votre connexion n'est pas privée »").on_hover_text(
-                        "Pour un certificat auto-signé, courant sur les iLO, iDRAC, box et imprimantes.\nSeul le certificat de ce site est accepté, sans vérifier son identité : à réserver à un réseau de confiance.",
-                    );
+                    theme::wrapped(ui, |ui| {
+                        ui.checkbox(&mut e.accept_cert, "Ouvrir sans l'avertissement « Votre connexion n'est pas privée »").on_hover_text(
+                            "Pour un certificat auto-signé, courant sur les iLO, iDRAC, box et imprimantes.\nSeul le certificat de ce site est accepté, sans vérifier son identité : à réserver à un réseau de confiance.",
+                        );
+                    });
                     ui.end_row();
                 }
             } else {
                 ui.label("Ouverture");
-                ui.horizontal(|ui| {
+                theme::wrapped(ui, |ui| {
                     ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, OpenMode::Integrated.label())
                         .on_hover_text("Dans un onglet de Hublot, à côté de tes autres sessions");
                     ui.selectable_value(&mut e.open_mode, OpenMode::External, OpenMode::External.label())
@@ -197,7 +199,7 @@ impl HublotApp {
                 ui.label("Fichier .rdp");
                 let broken = rdpfile::broken_signature(e);
                 let signed = rdpfile::is_signed(e);
-                ui.horizontal_wrapped(|ui| {
+                theme::wrapped(ui, |ui| {
                     if !broken.is_empty() {
                         ui.label(theme::icon(ic::WARNING, 12.0).color(p.danger));
                         ui.label(
@@ -391,7 +393,6 @@ impl HublotApp {
                 for pg in Page::RDP {
                     ui.selectable_value(&mut ed.page, pg, pg.label());
                 }
-                ui.separator();
             }
             for pg in Page::COMMON {
                 ui.selectable_value(&mut ed.page, pg, pg.label());

@@ -861,7 +861,7 @@ impl HublotApp {
         } else if running {
             "en cours"
         } else {
-            "arrêté"
+            "arrêtée"
         };
         ui.horizontal(|ui| {
             ui.label(RichText::new(format!("{} hôtes", rows.len())).color(p.muted));
@@ -1031,7 +1031,7 @@ impl HublotApp {
         });
         if let Some(e) = &st.error {
             ui.add_space(theme::SPACE_S);
-            ui.label(RichText::new(e).color(p.danger));
+            theme::error_text(ui, e);
         }
 
         ui.add_space(theme::SPACE_M);

@@ -31,6 +31,7 @@ enum Cmd {
     Vault,
     RdmPasswords,
     Journal,
+    Log,
     Wiki,
     Report,
     Account,
@@ -71,6 +72,7 @@ impl HublotApp {
         v.push((Cmd::Vault, vault.into(), ic::LOCK));
         v.push((Cmd::RdmPasswords, "Récupérer les mots de passe depuis Remote Desktop Manager".into(), ic::KEY));
         v.push((Cmd::Journal, "Journal des connexions : qui, quand, combien de temps".into(), ic::RECENT));
+        v.push((Cmd::Log, "Journal technique : actions, erreurs, plantages".into(), ic::WARNING));
         v.push((Cmd::Wiki, "Wiki : aide et mode d'emploi de chaque fonction".into(), ic::HELP));
         v.push((Cmd::Report, "Bilan des mots de passe : faibles, réutilisés, anciens".into(), ic::KEY));
         v.push((Cmd::Account, "Nouveau compte partagé".into(), ic::ADD));
@@ -166,10 +168,7 @@ impl HublotApp {
                                 (theme::entry_glyph(e), e.name.clone(), sub, HublotApp::entry_tint(&p, e))
                             }
                             Item::Cmd(c) => {
-                                let (_, label, g) = commands
-                                    .iter()
-                                    .find(|(x, _, _)| std::mem::discriminant(x) == std::mem::discriminant(c) && matches_cmd(x, c))
-                                    .unwrap();
+                                let (_, label, g) = commands.iter().find(|(x, _, _)| matches_cmd(x, c)).unwrap();
                                 (*g, label.clone(), String::new(), p.muted)
                             }
                         };
@@ -180,6 +179,8 @@ impl HublotApp {
                             state.sel = i;
                         }
                         let painter = ui.painter();
+                        // La ligne choisie garde la place de ses raccourcis.
+                        let room = rect.width() - if selected { 260.0 } else { 54.0 };
                         if selected {
                             painter.rect_filled(rect, CornerRadius::same(6), p.accent_soft);
                         }
@@ -197,27 +198,33 @@ impl HublotApp {
                             color,
                         );
                         if sub.is_empty() {
-                            painter.text(
+                            theme::text_elided(
+                                painter,
                                 egui::pos2(rect.left() + 42.0, rect.center().y),
                                 Align2::LEFT_CENTER,
                                 &title,
                                 FontId::proportional(14.5),
                                 p.text,
+                                room,
                             );
                         } else {
-                            painter.text(
+                            theme::text_elided(
+                                painter,
                                 egui::pos2(rect.left() + 42.0, rect.top() + 15.0),
                                 Align2::LEFT_CENTER,
                                 &title,
                                 FontId::new(14.5, theme::semibold()),
                                 p.text,
+                                room,
                             );
-                            painter.text(
+                            theme::text_elided(
+                                painter,
                                 egui::pos2(rect.left() + 42.0, rect.top() + 33.0),
                                 Align2::LEFT_CENTER,
                                 &sub,
                                 FontId::monospace(12.0),
                                 p.muted,
+                                room,
                             );
                         }
                         if selected {
@@ -244,6 +251,11 @@ impl HublotApp {
             return;
         }
         if let Some((item, alt)) = run {
+            if let Item::Cmd(c) = item {
+                if let Some((_, label, _)) = self.commands().into_iter().find(|(x, ..)| matches_cmd(x, &c)) {
+                    hublot_core::applog::action(&format!("Palette : {label}"));
+                }
+            }
             self.palette = None;
             match item {
                 Item::Entry(id) if alt => self.show_entry(id),
@@ -279,6 +291,7 @@ impl HublotApp {
             }
             Cmd::RdmPasswords => self.ask_rdm(),
             Cmd::Journal => self.open_journal(),
+            Cmd::Log => self.open_log(),
             Cmd::Wiki => self.open_wiki(""),
             Cmd::Report => self.open_report(),
             Cmd::Account => self.new_account(),
@@ -287,6 +300,9 @@ impl HublotApp {
 }
 
 fn matches_cmd(a: &Cmd, b: &Cmd) -> bool {
+    if std::mem::discriminant(a) != std::mem::discriminant(b) {
+        return false;
+    }
     match (a, b) {
         (Cmd::New(x, k), Cmd::New(y, l)) => x == y && k == l,
         (Cmd::Group(x), Cmd::Group(y)) => x == y,

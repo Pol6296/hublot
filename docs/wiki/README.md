@@ -33,7 +33,7 @@ Le même contenu s'ouvre dans Hublot avec F1, sans connexion.
 - [Outils réseau](outils.md)
 - [Multi-ping](multiping.md)
 - [Scanner réseau](scanner.md)
-- [Journal](journal.md)
+- [Journaux](journal.md)
 
 ## Réglages et sécurité
 

@@ -1,5 +1,7 @@
 # Dépannage
 
+Commence par **Menu › Journal technique**, filtre **Erreurs et plantages**, voir [Journaux](journal.md).
+
 | Problème | À vérifier |
 |---|---|
 | Hublot demande un mot de passe à chaque connexion | La fiche n'a pas de mot de passe dans le coffre. Après un import de RDM, il faut les [récupérer](import.md) |
@@ -22,5 +24,6 @@
 | Le scanner ne donne pas d'adresse MAC | L'équipement est derrière un routeur |
 | Les icônes de la fenêtre sont mal placées | Menu › Disposition › Réinitialiser la disposition |
 | Le PC se met quand même en veille | Coche **Réglages › Système › Veille**, puis voir [Réglages](reglages.md) pour les cas que Windows garde |
+| Hublot dit qu'il ne s'est pas fermé normalement | Le [journal technique](journal.md) montre ce qui précède, et la cause si elle est connue |
 | Le carnet est illisible ou perdu | **Réglages › Sauvegardes › Restaurer une sauvegarde…** |
 | Le carnet est en lecture seule | Il vient d'une version plus récente de Hublot |

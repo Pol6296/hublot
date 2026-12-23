@@ -35,11 +35,43 @@ pub struct Session {
     next: Option<(usize, Instant)>,
     /// La fin de la session a déjà été traitée.
     handled: bool,
+    /// Dernier état noté au journal technique.
+    logged: Option<Life>,
+}
+
+/// Étape de la vie d'une session, pour le journal technique.
+#[derive(Clone, Copy, PartialEq)]
+enum Life {
+    Connected,
+    Retrying(usize),
+    Ended,
 }
 
 impl Session {
+    /// Note au journal technique une session connectée, coupée ou finie.
+    fn log(&mut self) {
+        use hublot_core::applog;
+        let life = match self.next {
+            Some((n, _)) => Life::Retrying(n),
+            None if self.connected() => Life::Connected,
+            None if self.ended() => Life::Ended,
+            None => return,
+        };
+        if self.logged.replace(life) == Some(life) {
+            return;
+        }
+        let name = &self.record.name;
+        match (life, self.end()) {
+            (Life::Connected, _) => applog::info(&format!("{name} : session connectée")),
+            (Life::Retrying(n), Some(End::Network(m))) => applog::warn(&format!("{name} : {m}, essai {n} programmé")),
+            (Life::Retrying(n), _) => applog::warn(&format!("{name} : session coupée, essai {n} programmé")),
+            (Life::Ended, Some(End::Network(m) | End::Other(m))) => applog::error(&format!("{name} : {m}")),
+            (Life::Ended, _) => applog::info(&format!("{name} : session terminée")),
+        }
+    }
+
     pub fn new(entry_id: Uuid, kind: SessionKind, record: hublot_core::journal::Record) -> Self {
-        Self { entry_id, kind, tunnel: None, record, retry: Retry::default(), next: None, handled: false }
+        Self { entry_id, kind, tunnel: None, record, retry: Retry::default(), next: None, handled: false, logged: None }
     }
 
     pub fn with_tunnel(mut self, tunnel: Option<crate::tunnel_ui::TunnelHost>) -> Self {
@@ -247,6 +279,7 @@ impl HublotApp {
             if s.step(ctx, now) {
                 done.push(s.entry_id);
             }
+            s.log();
             if s.retrying() && !waiting {
                 self.vpn.revive(s.entry_id);
             }

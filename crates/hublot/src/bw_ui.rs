@@ -161,7 +161,7 @@ impl HublotApp {
             }
             if let Some(e) = &prompt.error {
                 ui.add_space(theme::SPACE_M);
-                ui.label(RichText::new(e).color(p.danger));
+                theme::error_text(ui, e);
             }
             ui.add_space(theme::SPACE_M);
             ui.horizontal(|ui| {
@@ -275,6 +275,8 @@ pub fn item_picker(
                     for it in bw.search(query).into_iter().take(80) {
                         let label = if it.username.is_empty() { it.name.clone() } else { format!("{}  —  {}", it.name, it.username) };
                         if ui.selectable_label(item.as_deref() == Some(it.id.as_str()), label).clicked() {
+                            // Le nom d'un élément du coffre n'entre pas au journal technique.
+                            ui.output_mut(|o| o.events.clear());
                             *item = Some(it.id.clone());
                             changed = true;
                             ui.close();

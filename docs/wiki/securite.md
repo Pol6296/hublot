@@ -9,6 +9,7 @@ Tout est à côté de `hublot.exe`.
 | `data.json` | Fiches, dossiers, groupes, réglages | Non |
 | `vault.bin` | Mots de passe | Oui |
 | `journal.jsonl` | Journal des connexions | Non |
+| `hublot.log`, `hublot-ancien.log` | Journal technique | Non |
 | `scans.json` | Scans réseau enregistrés | Non |
 | `layout.json` | Disposition de la fenêtre | Non |
 | `icons/` | Images importées | Non |

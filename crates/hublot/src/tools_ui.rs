@@ -78,7 +78,7 @@ fn show_job(ui: &mut egui::Ui, p: &Palette, job: &Job) {
             });
         }
         Out::Error(e) => {
-            ui.label(RichText::new(e).color(p.danger));
+            theme::error_text(ui, e);
         }
         Out::Text(t) => {
             for line in t.lines() {
@@ -327,7 +327,7 @@ impl ToolsState {
                 });
             }
             Err(e) => {
-                ui.label(RichText::new(format!("{e:#}")).color(p.danger));
+                theme::error_text(ui, format!("{e:#}"));
             }
         }
     }

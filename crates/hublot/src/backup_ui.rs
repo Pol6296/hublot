@@ -45,7 +45,9 @@ impl HublotApp {
     pub fn poll_backups(&mut self, ctx: &egui::Context) {
         while let Ok((path, status)) = self.backups.rx.try_recv() {
             self.backups.running.remove(&path);
-            if !status.ok {
+            if status.ok {
+                hublot_core::applog::info(&format!("Sauvegarde vers {path} réussie"));
+            } else {
                 self.toasts.error(format!("Sauvegarde vers {path} échouée : {}", status.message));
             }
             if let Some(d) = self.db.settings.backups.iter_mut().find(|d| d.path == path) {

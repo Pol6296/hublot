@@ -399,11 +399,46 @@ fn load(defs: &mut FontDefinitions, name: &str, files: &[&str]) -> bool {
     let dir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
     for f in files {
         if let Ok(bytes) = std::fs::read(format!(r"{dir}\Fonts\{f}")) {
-            defs.font_data.insert(name.to_owned(), Arc::new(FontData::from_owned(bytes)));
+            let mut data = FontData::from_owned(bytes);
+            if *f == "consola.ttf" {
+                // Consolas garde un grand vide sous ses lettres : sans décalage, le texte est trop haut.
+                data.tweak.y_offset_factor = 0.28;
+            }
+            defs.font_data.insert(name.to_owned(), Arc::new(data));
             return true;
         }
     }
     false
+}
+
+/// Case de grille qui passe à la ligne : la grille centre une ligne sur sa hauteur
+/// précédente et ne coupe aucun texte, d'où ce bloc posé en haut.
+pub fn wrapped(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    ui.vertical(|ui| {
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+        ui.horizontal_wrapped(add);
+    });
+}
+
+/// Message d'erreur dans une page, noté au journal technique à son apparition.
+pub fn error_text(ui: &mut egui::Ui, text: impl Into<String>) {
+    let text = text.into();
+    let (id, frame) = (egui::Id::unique(("erreur", &text)), ui.ctx().cumulative_frame_nr());
+    let last = ui.data_mut(|d| d.get_temp::<u64>(id));
+    if last.is_none_or(|n| n + 1 < frame) {
+        hublot_core::applog::error(&text);
+    }
+    ui.data_mut(|d| d.insert_temp(id, frame));
+    let danger = palette(ui.ctx()).danger;
+    ui.label(egui::RichText::new(text).color(danger));
+}
+
+/// Texte sur une ligne, coupé par « … » au-delà de `width`.
+pub fn text_elided(painter: &egui::Painter, at: egui::Pos2, align: egui::Align2, text: &str, font: FontId, color: Color32, width: f32) {
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, color);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(0.0));
+    let galley = painter.layout_job(job);
+    painter.galley(align.anchor_size(at, galley.size()).min, galley, color);
 }
 
 /// Charge Segoe UI, Consolas et Segoe Fluent Icons depuis Windows (rien n'est

@@ -65,19 +65,31 @@ pub fn grid(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui)) {
     egui::Grid::new(id).num_columns(2).spacing([16.0, 8.0]).min_col_width(230.0).show(ui, add);
 }
 
+/// Libellé d'une option ; dans une petite fenêtre il passe à la ligne, pour laisser voir l'option.
+fn name(ui: &mut egui::Ui, label: &str) {
+    if ui.ctx().content_rect().width() >= 1000.0 {
+        ui.label(label);
+        return;
+    }
+    theme::wrapped(ui, |ui| {
+        ui.set_max_width(230.0);
+        ui.label(label);
+    });
+}
+
 /// Liste déroulante sur une énumération.
-fn combo<T: Copy + PartialEq>(ui: &mut egui::Ui, label: &str, v: &mut T, all: &[T], name: fn(T) -> &'static str) {
-    ui.label(label);
-    egui::ComboBox::from_id_salt(label).selected_text(name(*v)).width(300.0).show_ui(ui, |ui| {
+fn combo<T: Copy + PartialEq>(ui: &mut egui::Ui, label: &str, v: &mut T, all: &[T], shown: fn(T) -> &'static str) {
+    name(ui, label);
+    egui::ComboBox::from_id_salt(label).selected_text(shown(*v)).width(300.0).show_ui(ui, |ui| {
         for x in all {
-            ui.selectable_value(v, *x, name(*x));
+            ui.selectable_value(v, *x, shown(*x));
         }
     });
     ui.end_row();
 }
 
 fn tri(ui: &mut egui::Ui, label: &str, v: &mut Tri) {
-    ui.label(label);
+    name(ui, label);
     ui.horizontal(|ui| {
         for t in Tri::ALL {
             ui.selectable_value(v, *t, t.label());
@@ -88,13 +100,13 @@ fn tri(ui: &mut egui::Ui, label: &str, v: &mut Tri) {
 
 fn check(ui: &mut egui::Ui, label: &str, v: &mut bool) {
     ui.label("");
-    ui.checkbox(v, label);
+    theme::wrapped(ui, |ui| _ = ui.checkbox(v, label));
     ui.end_row();
 }
 
 fn text(ui: &mut egui::Ui, label: &str, v: &mut String, hint: &str) {
-    ui.label(label);
-    ui.add(egui::TextEdit::singleline(v).hint_text(hint).desired_width(300.0));
+    name(ui, label);
+    ui.add(egui::TextEdit::singleline(v).hint_text(hint).desired_width(ui.available_width().min(300.0)));
     ui.end_row();
 }
 
@@ -182,7 +194,11 @@ pub fn page_ui(ui: &mut egui::Ui, page: Page, e: &mut Entry) {
                 }
                 ui.label("Exécuter un programme local après la connexion");
                 ui.horizontal(|ui| {
-                    ui.add(egui::TextEdit::singleline(&mut r.post_program).hint_text("C:\\…\\programme.exe").desired_width(300.0));
+                    ui.add(
+                        egui::TextEdit::singleline(&mut r.post_program)
+                            .hint_text("C:\\…\\programme.exe")
+                            .desired_width((ui.available_width() - 120.0).clamp(120.0, 300.0)),
+                    );
                     if ui.button("Parcourir…").clicked() {
                         if let Some(path) = rfd::FileDialog::new().add_filter("Programme", &["exe"]).pick_file() {
                             r.post_program = path.display().to_string();
@@ -190,7 +206,7 @@ pub fn page_ui(ui: &mut egui::Ui, page: Page, e: &mut Entry) {
                     }
                 });
                 ui.end_row();
-                text(ui, "Arguments", &mut r.post_args, "séparés par des espaces, \"…\" pour grouper");
+                text(ui, "Arguments", &mut r.post_args, "/k \"C:\\Mes documents\"");
                 ui.label("Délai");
                 ui.add(egui::DragValue::new(&mut r.post_delay_ms).range(0..=600_000).suffix(" ms"));
                 ui.end_row();

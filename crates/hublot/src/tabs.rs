@@ -20,6 +20,7 @@ pub fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
         Tab::MultiPing(_) => (ic::NETWORK, "Multi-ping".into()),
         Tab::Scanner(_) => (ic::SEARCH, "Scanner réseau".into()),
         Tab::Journal(_) => (ic::RECENT, "Journal des connexions".into()),
+        Tab::Log(_) => (ic::WARNING, "Journal technique".into()),
         Tab::Wiki => (ic::HELP, "Wiki".into()),
         Tab::Report(_) => (ic::KEY, "Bilan des mots de passe".into()),
         Tab::Session(sess) => (sess.glyph(), app.db.get(sess.entry_id).map(|e| e.title().to_string()).unwrap_or_else(|| "Session".into())),
@@ -56,6 +57,7 @@ impl HublotApp {
             Tab::MultiPing(_) => self.multiping_ui(ui, p, i),
             Tab::Scanner(_) => self.scanner_ui(ui, p, i),
             Tab::Journal(_) => self.journal_ui(ui, p, i),
+            Tab::Log(_) => self.log_ui(ui, p, i),
             Tab::Report(_) => self.report_ui(ui, p, i),
             Tab::Wiki => self.wiki_ui(ui, p),
             Tab::Session(_) => {}
@@ -156,7 +158,12 @@ impl HublotApp {
             ui.add_space(theme::SPACE_M);
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(&e.name).size(24.0).family(theme::semibold()).color(theme::entry_color(p, &e)));
+                    // Place gardée pour l'étoile et l'état.
+                    ui.scope(|ui| {
+                        ui.set_max_width((ui.available_width() - 130.0).max(80.0));
+                        let name = RichText::new(&e.name).size(24.0).family(theme::semibold()).color(theme::entry_color(p, &e));
+                        ui.add(egui::Label::new(name).truncate());
+                    });
                     theme::status_pill(ui, e.status);
                     let star = if e.favorite { ic::STAR_FILLED } else { ic::STAR };
                     if ui
@@ -170,7 +177,7 @@ impl HublotApp {
                         self.toggle_favorite(id);
                     }
                 });
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(e.type_label()).color(color).strong());
                     let addr = if e.protocol == hublot_core::Protocol::Web { e.host.clone() } else { format!("{}:{}", e.host, e.port) };
                     ui.label(RichText::new(addr).monospace().color(p.muted));
@@ -219,7 +226,7 @@ impl HublotApp {
                         } else {
                             RichText::new(v)
                         };
-                        ui.label(t);
+                        ui.add(egui::Label::new(t).wrap());
                         ui.end_row();
                     };
                     line(ui, "Utilisateur", e.full_username(), true);

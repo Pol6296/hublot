@@ -23,7 +23,10 @@ mod import_ui;
 mod jiggler;
 mod journal_ui;
 mod layout;
+#[cfg(test)]
+mod layout_audit;
 mod live_ui;
+mod log_ui;
 mod netui;
 mod palette;
 mod perf_ui;
@@ -65,14 +68,18 @@ fn graphics(fast: bool) -> eframe::egui_wgpu::WgpuConfiguration {
             wgpu::PowerPreference::LowPower
         });
         let base = setup.device_descriptor.clone();
-        setup.device_descriptor =
-            std::sync::Arc::new(move |adapter| wgpu::DeviceDescriptor { memory_hints: wgpu::MemoryHints::MemoryUsage, ..base(adapter) });
+        setup.device_descriptor = std::sync::Arc::new(move |adapter| {
+            let gpu = adapter.get_info();
+            hublot_core::applog::info(&format!("Affichage : {} ({:?}, pilote {})", gpu.name, gpu.backend, gpu.driver_info));
+            wgpu::DeviceDescriptor { memory_hints: wgpu::MemoryHints::MemoryUsage, ..base(adapter) }
+        });
     }
     config
 }
 
 fn main() -> eframe::Result<()> {
     let args = capture::Args::parse();
+    let abrupt = !args.demo && hublot_core::Database::default_path().is_ok_and(|p| log_ui::start(&p));
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon-256.png")).expect("icône PNG valide");
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
@@ -83,7 +90,7 @@ fn main() -> eframe::Result<()> {
         wgpu_options: graphics(!args.demo && perf_ui::wants_fast_gpu()),
         ..Default::default()
     };
-    eframe::run_native(
+    let result = eframe::run_native(
         "Hublot",
         options,
         Box::new(|cc| {
@@ -91,7 +98,16 @@ fn main() -> eframe::Result<()> {
             if let Some(f) = args.scale {
                 cc.egui_ctx.set_zoom_factor(f);
             }
-            Ok(Box::new(app::HublotApp::load(&cc.egui_ctx, args)))
+            let mut app = app::HublotApp::load(&cc.egui_ctx, args);
+            if abrupt {
+                app.toasts.warn("Hublot ne s'est pas fermé normalement la dernière fois : détails dans le menu, « Journal technique »");
+            }
+            Ok(Box::new(app))
         }),
-    )
+    );
+    if let Err(e) = &result {
+        hublot_core::applog::error(&format!("Fenêtre impossible à ouvrir : {e}"));
+    }
+    hublot_core::applog::stop();
+    result
 }

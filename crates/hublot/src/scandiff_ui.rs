@@ -318,7 +318,7 @@ impl HublotApp {
         ui.label(RichText::new("Ce qui est apparu, a disparu ou a changé sur un réseau entre deux scans enregistrés.").color(p.muted));
         ui.add_space(theme::SPACE_L);
         if let Some(e) = &s.error {
-            ui.label(RichText::new(e).color(p.danger));
+            theme::error_text(ui, e);
             return;
         }
         if s.all.is_empty() {

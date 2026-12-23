@@ -174,7 +174,7 @@ impl HublotApp {
                 let text = format!(
                     "Supprimer ce compte et son mot de passe ? {uses} fiche(s) l'utilisent et reprendront le leur, ou le demanderont."
                 );
-                ui.label(RichText::new(text).color(p.danger));
+                theme::error_text(ui, text);
                 ui.add_space(theme::SPACE_M);
             }
             ui.horizontal(|ui| {

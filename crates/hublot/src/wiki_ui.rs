@@ -61,7 +61,7 @@ const SECTIONS: [(&str, &[Page]); 6] = [
             page!("outils", "Outils réseau", ic::TOOLS),
             page!("multiping", "Multi-ping", ic::NETWORK),
             page!("scanner", "Scanner réseau", ic::SEARCH),
-            page!("journal", "Journal", ic::RECENT),
+            page!("journal", "Journaux", ic::RECENT),
         ],
     ),
     (
@@ -106,6 +106,7 @@ images!(
     "scanner",
     "scans",
     "snapshots",
+    "technique",
     "themes",
 );
 

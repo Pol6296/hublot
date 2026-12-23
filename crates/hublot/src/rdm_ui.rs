@@ -110,7 +110,7 @@ impl HublotApp {
                     }
                 }
                 RdmDialog::Failed(e) => {
-                    ui.label(RichText::new(e.to_string()).color(p.danger));
+                    theme::error_text(ui, e.to_string());
                     ui.add_space(theme::SPACE_S);
                     match e {
                         RdmError::NoModule => {

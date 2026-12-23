@@ -148,7 +148,7 @@ impl HublotApp {
         if let Some(e) = &st.error {
             ui.horizontal(|ui| {
                 ui.label(theme::icon(ic::WARNING, 16.0).color(p.danger));
-                ui.label(RichText::new(e).color(p.danger));
+                theme::error_text(ui, e);
             });
             ui.add_space(8.0);
             ui.label(RichText::new(EXPORT_HELP).color(p.muted));

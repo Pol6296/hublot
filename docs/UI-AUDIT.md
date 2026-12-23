@@ -80,3 +80,36 @@ Aucune séparation en double trouvée. Les sections des Réglages sont séparée
 - **Vrai écran à 125, 150 et 200 %** : la mise à l'échelle est simulée par le zoom d'egui.
   - **À tester à la main** : Paramètres Windows › Affichage › Échelle, puis relancer Hublot.
   - Sur un vrai écran, la taille minimale de 760 × 440 points vaut 1520 × 880 pixels à 200 %. Elle tient sur un écran Full HD.
+
+# Deuxième passe (23/12/2026, version 0.13.0)
+
+## Méthode
+
+Un test automatique, `layout_audit::aucun_chevauchement`, dessine chaque écran du mode démo sans ouvrir de fenêtre, puis cherche :
+- un texte coupé par le bord de sa zone ;
+- deux textes superposés ;
+- deux boutons qui se chevauchent ;
+- une fenêtre qui sort de l'écran.
+
+Il parcourt 67 écrans (pages, boîtes de dialogue, menus ouverts, sous-onglets, vingt onglets ouverts), en 5 tailles de fenêtre, avec des noms courts puis très longs. Il tourne avec les autres tests : un défaut de ce type bloque désormais la vérification GitHub.
+
+## Problèmes et corrections
+
+| # | Problème | Correction |
+|---|---|---|
+| 17 | Textes à chasse fixe (adresses, hôtes, IP) posés 4 points trop haut par rapport au reste de la ligne, partout. | Police décalée vers le bas. Test `chasse_fixe_alignee`. |
+| 18 | Barre d'onglets pleine : l'onglet qui vient de s'ouvrir restait hors de l'écran. | La barre défile jusqu'à lui. Test `onglet_ouvert_visible`. |
+| 19 | Éditeur à 760 points : les types « vCenter » et « PowerShell » sortaient de la fenêtre et ne pouvaient pas être choisis. Même défaut sur « Navigateur » et la note du fichier .rdp signé. | Les choix passent à la ligne. |
+| 20 | Options RDP à 760 points : libellés longs et cases à cocher coupés à droite. | Le libellé et la case passent à la ligne. |
+| 21 | Éditeur : trait vertical isolé après « Avancé ». | Retiré. |
+| 22 | Fiche avec un nom, une adresse ou des tags longs : texte coupé à droite. | Nom réduit par « … », adresse et valeurs à la ligne. |
+| 23 | Palette Ctrl+K : un nom long passait sous « Entrée connecter, Ctrl+Entrée fiche ». | Nom et adresse réduits par « … » avant l'indication. |
+| 24 | Commande groupée : avec des noms longs, la fenêtre devenait plus large que l'écran. | Nom et compte réduits par « … ». |
+| 25 | Groupe de lancement : un nom ou un dossier long recouvrait le numéro d'ordre. | Place gardée pour le numéro. |
+| 26 | Proxmox et vCenter dans un volet étroit : le compteur passait sous le filtre. | Filtre et boutons sur une deuxième ligne. |
+| 27 | Journal des connexions dans un volet étroit : dates et durées tronquées. | Colonnes élargies ; l'utilisateur Windows passe dans l'infobulle. |
+| 28 | Multi-ping : « surveillance arrêté ». | « arrêtée ». |
+
+## Non vérifié ici
+
+Le test ne voit pas l'intérieur d'une vraie session (bureau RDP, page web, console), ni le scintillement pendant un redimensionnement.

@@ -300,9 +300,12 @@ impl HublotApp {
         }
         block(ui, p, "Fichiers", "À copier ensemble pour emporter Hublot ailleurs.", |ui| {
             egui::Grid::new("files").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-                for (label, path) in
-                    [("Carnet", &self.db_path), ("Coffre", &self.vault_path), ("Journal", &hublot_core::journal::path_for(&self.db_path))]
-                {
+                for (label, path) in [
+                    ("Carnet", &self.db_path),
+                    ("Coffre", &self.vault_path),
+                    ("Journal des connexions", &hublot_core::journal::path_for(&self.db_path)),
+                    ("Journal technique", &hublot_core::applog::path_for(&self.db_path)),
+                ] {
                     ui.label(label);
                     ui.add(egui::Label::new(RichText::new(path.display().to_string()).monospace().size(12.0).color(p.muted)).wrap());
                     ui.end_row();

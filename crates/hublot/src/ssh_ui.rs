@@ -229,6 +229,10 @@ impl SshHost {
                                 let label: String = label.trim().chars().take(24).collect();
                                 let b = ui.push_id(i, |ui| ui.add_enabled(status == Status::Ready, egui::Button::new(label))).inner;
                                 if b.on_hover_text(&c.command).clicked() {
+                                    // Sans nom, le bouton montre la commande : elle n'entre pas au journal technique.
+                                    ui.output_mut(|o| o.events.clear());
+                                    let name = if c.name.trim().is_empty() { "sans nom" } else { c.name.trim() };
+                                    hublot_core::applog::action(&format!("Commande SSH enregistrée : {name}"));
                                     self.client().write(c.keys());
                                 }
                             }
@@ -256,7 +260,7 @@ impl SshHost {
                 Status::Lost(e) | Status::Failed(e) if !self.opened => centered(ui, rect, |ui| {
                     ui.label(RichText::new("Connexion impossible").heading());
                     ui.add_space(theme::SPACE_M);
-                    ui.label(RichText::new(e).color(p.danger));
+                    theme::error_text(ui, e);
                     ui.add_space(theme::SPACE_L);
                     reconnect |= theme::primary_button(ui, ic::REFRESH, "Reconnecter").clicked();
                 }),
@@ -336,7 +340,7 @@ impl SshHost {
                 ui.add(egui::ProgressBar::new(frac).text(format!("{verb} de {} · {}", t.name, human_size(t.done))));
             });
         } else if let Some(e) = &f.error {
-            ui.label(RichText::new(e).color(p.danger));
+            theme::error_text(ui, e);
         } else if let Some(i) = &f.info {
             ui.label(RichText::new(i).color(p.muted));
         } else if f.busy {
