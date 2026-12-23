@@ -9,7 +9,7 @@ Un compte partagé contient un utilisateur, un domaine et un mot de passe. Toute
 - Crée-le dans **Réglages › Mots de passe › Comptes partagés**, ou depuis une fiche avec **Nouveau compte partagé…**.
 - Le supprimer efface aussi son mot de passe. Ses fiches reprennent le leur, ou le redemandent.
 
-### Regrouper les comptes répétés
+## Regrouper les comptes répétés
 
 **Réglages › Mots de passe › Regrouper les comptes répétés…** cherche, chez un même client, les fiches qui ont le même utilisateur **et le même mot de passe**. Un client est un dossier de premier niveau.
 

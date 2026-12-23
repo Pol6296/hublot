@@ -31,6 +31,6 @@ Chaque copie est un dossier `hublot-AAAAMMJJ-HHMMSS` avec le carnet, le coffre t
 - Le journal des connexions et les destinations de sauvegarde restent ceux d'aujourd'hui.
 - Une sauvegarde faite par une version plus récente de Hublot est refusée.
 
-### À la main
+## À la main
 
 Si Hublot ne démarre plus, ferme-le, garde une copie du dossier, puis copie `data.json`, `vault.bin`, `journal.jsonl`, `scans.json` et `icons/` de la sauvegarde à côté de `hublot.exe`.

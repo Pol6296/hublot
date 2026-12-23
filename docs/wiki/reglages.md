@@ -28,7 +28,7 @@ Voir [Sauvegardes](sauvegardes.md).
 - **Veille** : empêche le PC de se mettre en veille tant que Hublot est ouvert, voir ci-dessous.
 - **Fichiers** : l'emplacement du carnet, du coffre et du journal.
 
-### Empêcher la veille
+## Empêcher la veille
 
 Tant que Hublot est ouvert, sur secteur comme sur batterie :
 
