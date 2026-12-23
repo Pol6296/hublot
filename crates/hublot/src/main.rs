@@ -27,6 +27,7 @@ mod perf_ui;
 mod rdm_ui;
 mod rdp_embed;
 mod report_ui;
+mod scandiff_ui;
 mod session;
 mod settings_ui;
 mod sidebar;

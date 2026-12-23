@@ -13,6 +13,7 @@ use hublot_core::netscan::{self, Device, Notify, Scan};
 use hublot_core::{tools, PingTemplate, ScanTemplate};
 
 use crate::app::{HublotApp, Tab};
+use crate::scandiff_ui::ScansState;
 use crate::theme::{self, ic, Palette};
 
 const PAUSE: &str = "\u{E769}";
@@ -327,7 +328,15 @@ pub struct ScannerState {
     ports: String,
     timeout_ms: u32,
     scan: Option<Scan>,
-    devices: Vec<Device>,
+    pub devices: Vec<Device>,
+    /// Plages et ports réellement couverts par `devices` ; `None` si le scan n'a pas abouti.
+    pub coverage: Option<(String, String)>,
+    /// Ce que couvrira le scan en cours s'il va au bout.
+    covering: Option<(String, String)>,
+    /// Fin du dernier scan, en secondes Unix.
+    pub finished_at: u64,
+    /// Scans enregistrés et leur comparaison.
+    pub scans: ScansState,
     error: Option<String>,
     sort: (usize, bool),
     /// Bilan du dernier scan terminé.
@@ -351,6 +360,10 @@ impl ScannerState {
             timeout_ms: 300,
             scan: None,
             devices: Vec::new(),
+            coverage: None,
+            covering: None,
+            finished_at: 0,
+            scans: ScansState::default(),
             error: None,
             sort: (0, true),
             summary: None,
@@ -362,6 +375,9 @@ impl ScannerState {
         };
         if demo {
             s.devices = demo_devices();
+            s.scans = ScansState::demo(&s.devices);
+            s.coverage = Some((s.ranges.clone(), s.ports.clone()));
+            s.finished_at = now_unix();
             s.summary = Some(format!("254 adresses sondées en 18 s · {} équipements trouvés", s.devices.len()));
         }
         s
@@ -402,6 +418,8 @@ impl ScannerState {
                 if self.one_host { "ports testés" } else { "adresses sondées" },
                 self.devices.len()
             ));
+            self.coverage = self.covering.take().filter(|_| !scan.is_cancelled());
+            self.finished_at = now_unix();
             self.scan = None;
         }
     }
@@ -422,10 +440,14 @@ impl ScannerState {
                 Some("Plus de 1025 ports : indique une seule adresse, ou utilise le bouton des ports sur un équipement.".into());
         }
         self.devices.clear();
+        self.coverage = None;
+        self.covering = Some((self.ranges.trim().into(), self.ports.trim().into()));
         self.summary = None;
         self.one_host = ports.len() > 1025;
         if self.demo {
             self.devices = demo_devices();
+            self.coverage = self.covering.take();
+            self.finished_at = now_unix();
             self.summary = Some(format!("Démo : résultats fictifs, aucun paquet envoyé · {} équipements", self.devices.len()));
             return;
         }
@@ -443,6 +465,7 @@ impl ScannerState {
         }
         self.error = None;
         self.one_host = true;
+        self.covering = covered_with(self.coverage.take(), self.devices.is_empty(), ip);
         self.scan = Some(Scan::start_host(ip, (1..=u16::MAX).collect(), Duration::from_millis(self.timeout_ms as u64), notify));
     }
 
@@ -468,6 +491,15 @@ impl ScannerState {
             })
         });
         rows
+    }
+}
+
+/// Couverture après le test de tous les ports d'un hôte : seule, ou ajoutée à celle du scan déjà affiché.
+fn covered_with(coverage: Option<(String, String)>, empty: bool, ip: Ipv4Addr) -> Option<(String, String)> {
+    match coverage {
+        Some((ranges, ports)) if netscan::parse_ranges(&ranges).is_ok_and(|v| v.contains(&ip)) => Some((ranges, ports)),
+        Some((ranges, ports)) => Some((format!("{ranges}\n{ip}"), ports)),
+        None => empty.then(|| (ip.to_string(), "1-65535".into())),
     }
 }
 
@@ -898,6 +930,12 @@ impl HublotApp {
     pub fn scanner_ui(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize) {
         let notify = notifier(ui.ctx());
         let mut acts: Vec<Act> = Vec::new();
+        let Some(Tab::Scanner(st)) = self.tabs.get_mut(i) else { return };
+        st.poll(&notify);
+        if st.scans.open {
+            return self.scans_ui(ui, p, i);
+        }
+        let mut compare = false;
 
         ui.label(RichText::new("Scanner réseau").heading());
         ui.label(
@@ -907,7 +945,6 @@ impl HublotApp {
         ui.add_space(theme::SPACE_L);
         self.scan_templates(ui, p, i, &notify);
         let Some(Tab::Scanner(st)) = self.tabs.get_mut(i) else { return };
-        st.poll(&notify);
         let toasts = &mut self.toasts;
 
         let scanning = st.scan.is_some();
@@ -985,6 +1022,12 @@ impl HublotApp {
             {
                 acts.push(Act::MultiPing(st.sorted().iter().map(|d| d.ip.to_string()).collect()));
             }
+            let save = egui::Button::new("Enregistrer ce scan").min_size(egui::vec2(0.0, 32.0));
+            if ui.add_enabled(st.coverage.is_some(), save).on_disabled_hover_text("Quand un scan sera allé au bout").clicked() {
+                st.scans.start_draft(st.finished_at);
+            }
+            let tip = "Deux scans enregistrés : ce qui est apparu, a disparu ou a changé";
+            compare = ui.add(egui::Button::new("Comparer…").min_size(egui::vec2(0.0, 32.0))).on_hover_text(tip).clicked();
         });
         if let Some(e) = &st.error {
             ui.add_space(theme::SPACE_S);
@@ -1013,73 +1056,81 @@ impl HublotApp {
             if !scanning {
                 ui.label(RichText::new("Indique une plage et lance le scan.").color(p.muted));
             }
-            return;
+        } else {
+            device_table(ui, p, st, &mut acts);
         }
-
-        let rows = st.sorted();
-        egui::ScrollArea::horizontal().id_salt("scan-table").show(ui, |ui| {
-            egui::Grid::new("scan-grid").striped(true).spacing([12.0, 4.0]).min_row_height(28.0).show(ui, |ui| {
-                for (col, label) in ["IP", "Nom", "MAC", "Fabricant", "Temps", "Ports ouverts"].iter().enumerate() {
-                    header(ui, p, label, col, &mut st.sort);
-                }
-                ui.label(RichText::new("Actions").size(12.5).strong().color(p.muted));
-                ui.label(RichText::new("Services").size(12.5).strong().color(p.muted));
-                ui.end_row();
-                for d in &rows {
-                    ui.label(RichText::new(d.ip.to_string()).monospace().strong());
-                    match &d.name {
-                        Some(n) => ui.label(n),
-                        None => ui.label(RichText::new("—").color(p.muted)),
-                    };
-                    mono(ui, p, d.mac.as_ref().map(fmt_mac));
-                    match d.vendor {
-                        Some(v) => ui.label(v),
-                        None => ui.label(RichText::new("—").color(p.muted)),
-                    };
-                    mono(ui, p, d.rtt.map(|r| if r == 0 { "< 1 ms".into() } else { format!("{r} ms") }));
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 4.0;
-                        if d.open_ports.is_empty() {
-                            ui.label(RichText::new("aucun").color(p.muted));
-                        }
-                        for &port in &d.open_ports {
-                            port_pill(ui, p, port, d.banner(port));
-                        }
-                    });
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = theme::SPACE_S;
-                        let proto = netscan::suggest_protocol(&d.open_ports).unwrap_or(hublot_core::Protocol::Rdp);
-                        if theme::ghost_icon(ui, ic::ADD, &format!("Créer une fiche {} dans « {SCANNER_FOLDER} »", proto.label())).clicked()
-                        {
-                            acts.push(Act::Entry(d.clone()));
-                        }
-                        if theme::ghost_icon(ui, ic::NETWORK, "Ajouter au multi-ping").clicked() {
-                            acts.push(Act::MultiPing(vec![d.ip.to_string()]));
-                        }
-                        if theme::ghost_icon(ui, ic::SEARCH, "Tester les 65 535 ports de cet équipement").clicked() {
-                            acts.push(Act::AllPorts(d.ip));
-                        }
-                        if let Some(mac) = &d.mac {
-                            if theme::ghost_icon(ui, "\u{E7E8}", "Préparer un réveil à distance (Wake-on-LAN)").clicked() {
-                                acts.push(Act::Wake(fmt_mac(mac)));
-                            }
-                        }
-                    });
-                    let banners = d.banners.iter().map(|(port, b)| format!("{port} : {b}")).collect::<Vec<_>>();
-                    match banners.first() {
-                        None => ui.label(RichText::new("—").color(p.muted)),
-                        Some(first) => {
-                            let more = if banners.len() > 1 { format!("  +{}", banners.len() - 1) } else { String::new() };
-                            let short: String = first.chars().take(40).collect();
-                            ui.label(RichText::new(format!("{short}{more}")).size(12.5)).on_hover_text(banners.join("\n"))
-                        }
-                    };
-                    ui.end_row();
-                }
-            });
-        });
         self.apply(acts);
+        self.scan_save_modal(ui.ctx(), p, i);
+        if compare {
+            self.open_scans();
+        }
     }
+}
+
+/// Équipements trouvés et leurs actions.
+fn device_table(ui: &mut egui::Ui, p: &Palette, st: &mut ScannerState, acts: &mut Vec<Act>) {
+    let rows = st.sorted();
+    egui::ScrollArea::horizontal().id_salt("scan-table").show(ui, |ui| {
+        egui::Grid::new("scan-grid").striped(true).spacing([12.0, 4.0]).min_row_height(28.0).show(ui, |ui| {
+            for (col, label) in ["IP", "Nom", "MAC", "Fabricant", "Temps", "Ports ouverts"].iter().enumerate() {
+                header(ui, p, label, col, &mut st.sort);
+            }
+            ui.label(RichText::new("Actions").size(12.5).strong().color(p.muted));
+            ui.label(RichText::new("Services").size(12.5).strong().color(p.muted));
+            ui.end_row();
+            for d in &rows {
+                ui.label(RichText::new(d.ip.to_string()).monospace().strong());
+                match &d.name {
+                    Some(n) => ui.label(n),
+                    None => ui.label(RichText::new("—").color(p.muted)),
+                };
+                mono(ui, p, d.mac.as_ref().map(fmt_mac));
+                match d.vendor {
+                    Some(v) => ui.label(v),
+                    None => ui.label(RichText::new("—").color(p.muted)),
+                };
+                mono(ui, p, d.rtt.map(|r| if r == 0 { "< 1 ms".into() } else { format!("{r} ms") }));
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    if d.open_ports.is_empty() {
+                        ui.label(RichText::new("aucun").color(p.muted));
+                    }
+                    for &port in &d.open_ports {
+                        port_pill(ui, p, port, d.banner(port));
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = theme::SPACE_S;
+                    let proto = netscan::suggest_protocol(&d.open_ports).unwrap_or(hublot_core::Protocol::Rdp);
+                    if theme::ghost_icon(ui, ic::ADD, &format!("Créer une fiche {} dans « {SCANNER_FOLDER} »", proto.label())).clicked()
+                    {
+                        acts.push(Act::Entry(d.clone()));
+                    }
+                    if theme::ghost_icon(ui, ic::NETWORK, "Ajouter au multi-ping").clicked() {
+                        acts.push(Act::MultiPing(vec![d.ip.to_string()]));
+                    }
+                    if theme::ghost_icon(ui, ic::SEARCH, "Tester les 65 535 ports de cet équipement").clicked() {
+                        acts.push(Act::AllPorts(d.ip));
+                    }
+                    if let Some(mac) = &d.mac {
+                        if theme::ghost_icon(ui, "\u{E7E8}", "Préparer un réveil à distance (Wake-on-LAN)").clicked() {
+                            acts.push(Act::Wake(fmt_mac(mac)));
+                        }
+                    }
+                });
+                let banners = d.banners.iter().map(|(port, b)| format!("{port} : {b}")).collect::<Vec<_>>();
+                match banners.first() {
+                    None => ui.label(RichText::new("—").color(p.muted)),
+                    Some(first) => {
+                        let more = if banners.len() > 1 { format!("  +{}", banners.len() - 1) } else { String::new() };
+                        let short: String = first.chars().take(40).collect();
+                        ui.label(RichText::new(format!("{short}{more}")).size(12.5)).on_hover_text(banners.join("\n"))
+                    }
+                };
+                ui.end_row();
+            }
+        });
+    });
 }
 
 /// Grande carte cliquable vers un outil.
@@ -1123,5 +1174,45 @@ fn port_pill(ui: &mut egui::Ui, p: &Palette, port: u16, banner: Option<&str>) {
     let tip: Vec<&str> = netscan::service(port).into_iter().chain(banner).collect();
     if !tip.is_empty() {
         r.on_hover_text(tip.join("\n"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn couverture_apres_tous_les_ports_d_un_hote() {
+        let some = |r: &str, p: &str| Some((r.to_string(), p.to_string()));
+        let ip = Ipv4Addr::new(10, 0, 0, 9);
+        assert_eq!(covered_with(None, true, ip), some("10.0.0.9", "1-65535"));
+        // Équipements d'un scan annulé : on ne sait pas ce qui a été couvert.
+        assert_eq!(covered_with(None, false, ip), None);
+        assert_eq!(covered_with(some("10.0.0.0/24", "22"), false, ip), some("10.0.0.0/24", "22"));
+        assert_eq!(covered_with(some("10.0.1.0/24", "22"), false, ip), some("10.0.1.0/24\n10.0.0.9", "22"));
+    }
+
+    /// Seul un scan allé au bout peut être enregistré.
+    #[test]
+    fn scan_annule_non_enregistrable() {
+        let mut st = ScannerState { ranges: "127.0.0.1".into(), timeout_ms: 50, ..ScannerState::new(false) };
+        let quiet: Notify = Arc::new(|| {});
+        for cancel in [true, false] {
+            st.ports = "9".into();
+            st.launch(quiet.clone());
+            assert_eq!(st.coverage, None);
+            if cancel {
+                st.scan.as_ref().unwrap().cancel();
+            }
+            // Le champ modifié pendant le scan ne change pas ce qui a été couvert.
+            st.ports = "10".into();
+            while st.scan.is_some() {
+                std::thread::sleep(Duration::from_millis(5));
+                st.poll(&quiet);
+            }
+            assert_eq!(st.coverage.is_some(), !cancel);
+            assert!(cancel || st.finished_at > 0);
+        }
+        assert_eq!(st.coverage.unwrap().1, "9");
     }
 }
