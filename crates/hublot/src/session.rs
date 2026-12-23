@@ -5,6 +5,7 @@ use uuid::Uuid;
 use std::time::{Duration, Instant};
 
 use crate::app::{HublotApp, Tab};
+use crate::ssh_ui::SshAction;
 use crate::theme::ic;
 use crate::web_embed::WebAction;
 use hublot_core::bitwarden::{entry_page, fill_script, same_origin};
@@ -25,6 +26,8 @@ pub enum SessionKind {
 pub struct Session {
     pub entry_id: Uuid,
     pub kind: SessionKind,
+    /// Tunnel SSH par lequel passe la session (RDP et web).
+    pub tunnel: Option<crate::tunnel_ui::TunnelHost>,
     /// Ligne à écrire au journal une fois connecté.
     pub record: hublot_core::journal::Record,
     retry: Retry,
@@ -36,7 +39,12 @@ pub struct Session {
 
 impl Session {
     pub fn new(entry_id: Uuid, kind: SessionKind, record: hublot_core::journal::Record) -> Self {
-        Self { entry_id, kind, record, retry: Retry::default(), next: None, handled: false }
+        Self { entry_id, kind, tunnel: None, record, retry: Retry::default(), next: None, handled: false }
+    }
+
+    pub fn with_tunnel(mut self, tunnel: Option<crate::tunnel_ui::TunnelHost>) -> Self {
+        self.tunnel = tunnel;
+        self
     }
 
     /// État « nouvel essai programmé », pour la démo.
@@ -52,6 +60,9 @@ impl Session {
 
     /// Pourquoi la session est finie ; `None` si elle vit encore.
     fn end(&self) -> Option<End> {
+        if let Some(t) = self.tunnel.as_ref().filter(|t| !t.ready() || t.restart) {
+            return t.end();
+        }
         match &self.kind {
             SessionKind::Ssh(h) => h.end(),
             SessionKind::Shell(t) => t.end(),
@@ -64,6 +75,19 @@ impl Session {
     /// Suit la vie de la session et la relance après une coupure.
     /// `true` : l'utilisateur s'est déconnecté, l'onglet peut se fermer.
     fn step(&mut self, ctx: &egui::Context, now: Instant) -> bool {
+        if let Some(t) = self.tunnel.as_mut().filter(|t| t.ready()) {
+            let restart = std::mem::take(&mut t.restart);
+            match &mut self.kind {
+                SessionKind::Rdp(r) if restart => r.restart(ctx),
+                SessionKind::Web(w) => {
+                    w.read_cert(ctx);
+                    if restart {
+                        w.reload();
+                    }
+                }
+                _ => {}
+            }
+        }
         if self.connected() {
             self.retry.connected();
             self.next = None;
@@ -79,6 +103,10 @@ impl Session {
             }
             self.next = None;
             self.handled = false;
+            if let Some(t) = &mut self.tunnel {
+                t.reconnect(ctx);
+                return false;
+            }
             match &mut self.kind {
                 SessionKind::Ssh(h) => h.reconnect(ctx),
                 SessionKind::Rdp(r) => r.restart(ctx),
@@ -92,6 +120,8 @@ impl Session {
         let (busy, may_retry) = match &self.kind {
             SessionKind::Ssh(h) => (h.busy(), true),
             SessionKind::Rdp(r) => (false, r.may_retry()),
+            // Seul son tunnel peut être coupé.
+            SessionKind::Web(_) => (false, true),
             _ => (false, false),
         };
         if may_retry {
@@ -154,6 +184,9 @@ impl Session {
 impl Session {
     /// Connexion lancée. Un bureau RDP ou une page web attend que son onglet soit dessiné.
     pub fn started(&self) -> bool {
+        if let Some(t) = self.tunnel.as_ref().filter(|t| !t.ready()) {
+            return t.asking() || t.end().is_some();
+        }
         match &self.kind {
             SessionKind::Rdp(r) => r.launched(),
             SessionKind::Web(w) => w.launched(),
@@ -163,6 +196,9 @@ impl Session {
 
     /// Réellement connectée : ni en cours de connexion, ni refusée, ni finie.
     pub fn connected(&self) -> bool {
+        if self.tunnel.as_ref().is_some_and(|t| !t.ready() || t.restart) {
+            return false;
+        }
         match &self.kind {
             SessionKind::Ssh(h) => h.ready(),
             SessionKind::Shell(t) => !t.exited(),
@@ -175,6 +211,9 @@ impl Session {
 
     /// Session finie : l'onglet peut reprendre la fiche ou se reconnecter.
     pub fn ended(&self) -> bool {
+        if let Some(t) = self.tunnel.as_ref().filter(|t| !t.ready() || t.restart) {
+            return t.end().is_some();
+        }
         match &self.kind {
             SessionKind::Ssh(h) => h.ended(),
             SessionKind::Shell(t) => t.exited(),
@@ -237,11 +276,14 @@ impl HublotApp {
         if s.retrying() {
             return s.retry_ui(ui);
         }
-        let mut manage_commands = false;
+        if let Some(t) = s.tunnel.as_mut().filter(|t| !t.ready() || t.restart) {
+            return t.ui(ui);
+        }
+        let mut asked = None;
         let mut hyper = Vec::new();
         let actions = match &mut s.kind {
             SessionKind::Ssh(h) => {
-                manage_commands = h.ui(ui, &self.db.settings.ssh_commands);
+                asked = h.ui(ui, &self.db.settings.ssh_commands);
                 Vec::new()
             }
             SessionKind::Vnc(v) => {
@@ -268,9 +310,17 @@ impl HublotApp {
             }
         };
         let actions: Vec<WebAction> = actions.into_iter().chain(hyper.into_iter().filter_map(|a| self.hyper_action(i, a))).collect();
-        if manage_commands {
-            self.settings_page = crate::settings_ui::SettingsPage::Connections;
-            self.open_tab(Tab::Settings);
+        match asked {
+            Some(SshAction::Commands) => {
+                self.settings_page = crate::settings_ui::SettingsPage::Connections;
+                self.open_tab(Tab::Settings);
+            }
+            Some(SshAction::Broadcast) => {
+                if let Some(id) = self.tabs.get(i).and_then(Tab::entry_id) {
+                    self.open_broadcast(id);
+                }
+            }
+            None => {}
         }
         for a in actions {
             match a {

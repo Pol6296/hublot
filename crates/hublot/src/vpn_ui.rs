@@ -204,7 +204,9 @@ impl HublotApp {
             }
             return false;
         }
-        let probe = self.effective(e).entry.probe();
+        // Derrière un rebond SSH, c'est lui qui doit répondre une fois le VPN ouvert.
+        let first_hop = self.db.jumps(e).ok().and_then(|j| j.last().and_then(|j| j.probe()));
+        let probe = first_hop.or_else(|| self.effective(e).entry.probe());
         if self.vpn_leaks(&vpn) {
             self.toasts.error("VPN non lancé : sa commande contient un mot de passe du coffre");
             self.cancel_launch();

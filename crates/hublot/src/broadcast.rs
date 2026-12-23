@@ -1,0 +1,168 @@
+//! Saisie groupée : la même commande envoyée à plusieurs sessions SSH ouvertes,
+//! après confirmation.
+use std::collections::BTreeSet;
+
+use eframe::egui::{self, RichText};
+use hublot_core::{Protocol, SavedCommand};
+use uuid::Uuid;
+
+use crate::app::{HublotApp, Tab};
+use crate::session::SessionKind;
+use crate::theme::{self, ic};
+
+pub struct Broadcast {
+    command: String,
+    chosen: BTreeSet<Uuid>,
+    confirm: bool,
+}
+
+/// Session SSH ouverte dans un onglet.
+struct Target {
+    id: Uuid,
+    name: String,
+    who: String,
+    ready: bool,
+}
+
+impl HublotApp {
+    fn ssh_targets(&self) -> Vec<Target> {
+        if self.demo {
+            let list = self.db.entries.iter().filter(|e| e.protocol == Protocol::Ssh);
+            return list
+                .map(|e| Target { id: e.id, name: e.name.clone(), who: format!("{}@{}", e.username, e.host), ready: true })
+                .collect();
+        }
+        self.tabs
+            .iter()
+            .filter_map(|t| {
+                let Tab::Session(s) = t else { return None };
+                let SessionKind::Ssh(h) = &s.kind else { return None };
+                let name = self.db.get(s.entry_id).map_or_else(|| h.who(), |e| e.name.clone());
+                Some(Target { id: s.entry_id, name, who: h.who(), ready: h.ready() })
+            })
+            .collect()
+    }
+
+    /// Ouvre la fenêtre ; seule la session d'où elle vient est cochée.
+    pub fn open_broadcast(&mut self, from: Uuid) {
+        self.broadcast = Some(Broadcast { command: String::new(), chosen: BTreeSet::from([from]), confirm: false });
+    }
+
+    /// Fenêtre remplie, pour les captures.
+    pub fn demo_broadcast(&mut self) {
+        let chosen = self.ssh_targets().into_iter().map(|t| t.id).collect();
+        self.broadcast = Some(Broadcast { command: "df -h".into(), chosen, confirm: true });
+    }
+
+    pub fn broadcast_modal(&mut self, ctx: &egui::Context) {
+        let Some(mut b) = self.broadcast.take() else { return };
+        let p = theme::palette(ctx);
+        let targets = self.ssh_targets();
+        // Une session coupée entre-temps ne reçoit rien.
+        b.chosen.retain(|id| targets.iter().any(|t| t.id == *id && t.ready));
+        let (mut close, mut send) = (false, false);
+        let list_h = (ctx.content_rect().height() - 360.0).clamp(90.0, 280.0);
+        let resp = egui::Modal::new(egui::Id::unique("broadcast")).show(ctx, |ui| {
+            ui.set_width(480.0);
+            let n = b.chosen.len();
+            if b.confirm {
+                ui.label(RichText::new(format!("Exécuter sur {n} serveur(s) ?")).heading());
+                ui.add_space(theme::SPACE_M);
+                egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.add(egui::Label::new(RichText::new(b.command.trim()).monospace()).wrap());
+                });
+                ui.add_space(theme::SPACE_M);
+                egui::ScrollArea::vertical().max_height(list_h).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    for t in targets.iter().filter(|t| b.chosen.contains(&t.id)) {
+                        ui.horizontal(|ui| {
+                            ui.label(&t.name);
+                            ui.label(RichText::new(&t.who).monospace().size(12.0).color(p.muted));
+                        });
+                    }
+                });
+                ui.add_space(theme::SPACE_M);
+                let warning = "Chaque terminal doit attendre une commande : dans un éditeur ou un menu, le texte y serait tapé.";
+                ui.label(RichText::new(warning).color(p.warn));
+                ui.add_space(theme::SPACE_L);
+                ui.horizontal(|ui| {
+                    send = ui.add_enabled_ui(n > 0, |ui| theme::primary_button(ui, ic::PLAY, "Exécuter")).inner.clicked();
+                    if ui.button("Retour").clicked() {
+                        b.confirm = false;
+                    }
+                });
+                return;
+            }
+            ui.label(RichText::new("Envoyer à plusieurs serveurs").heading());
+            ui.add_space(theme::SPACE_M);
+            ui.label("Commande");
+            ui.add(egui::TextEdit::multiline(&mut b.command).code_editor().desired_rows(2).desired_width(f32::INFINITY));
+            let saved: Vec<&SavedCommand> = self.db.settings.ssh_commands.iter().filter(|c| !c.keys().is_empty()).collect();
+            if !saved.is_empty() {
+                ui.add_space(theme::SPACE_S);
+                ui.horizontal_wrapped(|ui| {
+                    for c in saved {
+                        let label = if c.name.trim().is_empty() { &c.command } else { &c.name };
+                        if ui.button(label.trim().chars().take(24).collect::<String>()).on_hover_text(&c.command).clicked() {
+                            b.command = c.command.clone();
+                        }
+                    }
+                });
+            }
+            ui.add_space(theme::SPACE_ML);
+            ui.horizontal(|ui| {
+                ui.label("Sessions SSH ouvertes");
+                let ready: BTreeSet<Uuid> = targets.iter().filter(|t| t.ready).map(|t| t.id).collect();
+                if ready.len() > 1 && ui.link(if b.chosen == ready { "Tout décocher" } else { "Tout cocher" }).clicked() {
+                    b.chosen = if b.chosen == ready { BTreeSet::new() } else { ready };
+                }
+            });
+            egui::ScrollArea::vertical().max_height(list_h).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                for t in &targets {
+                    ui.horizontal(|ui| {
+                        let mut on = b.chosen.contains(&t.id);
+                        if ui.add_enabled(t.ready, egui::Checkbox::new(&mut on, &t.name)).changed() {
+                            if on {
+                                b.chosen.insert(t.id);
+                            } else {
+                                b.chosen.remove(&t.id);
+                            }
+                        }
+                        let who = if t.ready { t.who.clone() } else { "non connectée".into() };
+                        ui.label(RichText::new(who).monospace().size(12.0).color(p.muted));
+                    });
+                }
+            });
+            ui.add_space(theme::SPACE_L);
+            ui.horizontal(|ui| {
+                let ok = !b.command.trim().is_empty() && n > 0;
+                if ui.add_enabled_ui(ok, |ui| theme::primary_button(ui, ic::FORWARD, "Continuer")).inner.clicked() {
+                    b.confirm = true;
+                }
+                close = ui.button("Annuler").clicked();
+            });
+        });
+        if send {
+            self.send_broadcast(&b);
+        } else if !close && !resp.should_close() {
+            self.broadcast = Some(b);
+        }
+    }
+
+    fn send_broadcast(&mut self, b: &Broadcast) {
+        let keys = SavedCommand { name: String::new(), command: b.command.clone() }.keys();
+        let mut sent = 0;
+        for t in &self.tabs {
+            let Tab::Session(s) = t else { continue };
+            if let SessionKind::Ssh(h) = &s.kind {
+                if b.chosen.contains(&s.entry_id) && h.ready() {
+                    h.write(keys.clone());
+                    sent += 1;
+                }
+            }
+        }
+        self.toasts.ok(format!("Commande envoyée à {sent} serveur(s)"));
+    }
+}
