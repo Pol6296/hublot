@@ -139,6 +139,12 @@ impl HublotApp {
                 changed = true;
             }
         }
+        ui.add_space(theme::SPACE_L);
+        crate::settings_ui::block(ui, p, "Revenir en arrière", "Remplace le carnet et le coffre par ceux d'une sauvegarde.", |ui| {
+            if theme::icon_button(ui, ic::RECENT, "Restaurer une sauvegarde…").clicked() {
+                self.open_restore();
+            }
+        });
         if let Some(i) = remove {
             self.db.settings.backups.remove(i);
             changed = true;

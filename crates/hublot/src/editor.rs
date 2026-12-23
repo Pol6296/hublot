@@ -83,6 +83,17 @@ impl HublotApp {
         let own = ed.password_touched || self.vault.as_ref().is_some_and(|v| v.get(ed.entry.id).is_some());
         let given = self.db.effective(&ed.entry, own);
         let linked = ed.entry.credentials == CredentialMode::Stored && ed.entry.credential.is_some_and(|c| self.db.credential(c).is_some());
+        // Rebonds possibles : les fiches SSH qui ne repassent pas par celle-ci.
+        let mut jumps: Vec<(uuid::Uuid, String)> = Vec::new();
+        if ed.entry.can_jump() {
+            let id = ed.entry.id;
+            let free = |j: &&hublot_core::Entry| {
+                j.protocol == Protocol::Ssh && j.id != id && self.db.jumps(j).is_ok_and(|c| c.iter().all(|x| x.id != id))
+            };
+            let label = |j: &hublot_core::Entry| if j.folder.is_empty() { j.name.clone() } else { format!("{} ({})", j.name, j.folder) };
+            jumps = self.db.entries.iter().filter(free).map(|j| (j.id, label(j))).collect();
+            jumps.sort_by_cached_key(|(_, n)| n.to_lowercase());
+        }
         // Mot de passe à analyser : celui saisi, sinon celui du coffre (s'il est ouvert).
         let current: Option<Zeroizing<String>> = if ed.password_touched {
             Some(ed.password.clone())
@@ -219,6 +230,31 @@ impl HublotApp {
                 }
             });
             ui.end_row();
+
+            if e.can_jump() && (e.via.is_some() || !jumps.is_empty()) {
+                ui.label("Passer par");
+                ui.vertical(|ui| {
+                    let name = |id| jumps.iter().find(|(j, _)| *j == id).map(|(_, n)| n.clone());
+                    let shown = match e.via {
+                        None => "Connexion directe".into(),
+                        Some(id) => name(id).unwrap_or_else(|| "Serveur de rebond introuvable".into()),
+                    };
+                    let list = egui::ComboBox::from_id_salt("via").selected_text(shown).width(320.0).show_ui(ui, |ui| {
+                        ui.selectable_value(&mut e.via, None, "Connexion directe");
+                        for (id, name) in &jumps {
+                            ui.selectable_value(&mut e.via, Some(*id), name);
+                        }
+                    });
+                    list.response.on_hover_text(
+                        "Pour un serveur joignable seulement depuis un autre : Hublot se connecte d'abord à cette fiche SSH, puis passe par elle.",
+                    );
+                    if e.via.is_some() && e.uses_gateway() {
+                        let text = "Retire la passerelle Bureau à distance : elle ne va pas avec un rebond SSH.";
+                        ui.label(RichText::new(text).small().color(p.danger));
+                    }
+                });
+                ui.end_row();
+            }
 
             ui.label("Dossier");
             ui.horizontal(|ui| {

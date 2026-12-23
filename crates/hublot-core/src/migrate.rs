@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 /// Version de schéma produite par ce programme.
-pub const LATEST: u32 = 12;
+pub const LATEST: u32 = 13;
 
 /// Version d'un JSON brut (`1` si absente).
 pub fn version_of(v: &Value) -> u32 {
@@ -59,12 +59,20 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
             9 => migrate_9_to_10(value),
             10 => migrate_10_to_11(value),
             11 => migrate_11_to_12(value),
+            12 => migrate_12_to_13(value),
             _ => bail!("aucune migration depuis le schéma {v}"),
         }
         v += 1;
         value["version"] = json!(v);
     }
     Ok(())
+}
+
+/// v13 : rebond SSH.
+fn migrate_12_to_13(value: &mut Value) {
+    for e in value.get_mut("entries").and_then(Value::as_array_mut).into_iter().flatten().filter_map(Value::as_object_mut) {
+        e.entry("via").or_insert(Value::Null);
+    }
 }
 
 /// v12 : fermeture des onglets, verrouillage du coffre, VPN et état en direct par dossier.
@@ -343,7 +351,7 @@ mod tests {
     fn v10_accepte_les_hyperviseurs() {
         let mut v = json!({"version": 10, "entries": [{"name": "a", "web_kind": "Ilo"}]});
         migrate_value(&mut v).unwrap();
-        assert_eq!(v["entries"][0], json!({"name": "a", "web_kind": "Ilo", "cert_sha256": null, "accept_cert": false}));
+        assert_eq!(v["entries"][0], json!({"name": "a", "web_kind": "Ilo", "cert_sha256": null, "accept_cert": false, "via": null}));
         assert_eq!(v["version"], LATEST);
     }
 
@@ -368,7 +376,7 @@ mod tests {
     fn v11_vers_v12() {
         let mut v = json!({"version": 11, "settings": {}, "folders": {"A": {"defaults": {"domain": "D"}}}});
         migrate_value(&mut v).unwrap();
-        assert_eq!(v["version"], 12);
+        assert_eq!(v["version"], LATEST);
         assert_eq!(v["settings"]["close_on_disconnect"], true);
         assert_eq!(v["settings"]["vault_lock_minutes"], 15);
         assert_eq!(v["folders"]["A"]["defaults"]["live"], false);

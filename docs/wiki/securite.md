@@ -13,6 +13,8 @@ Tout est à côté de `hublot.exe`.
 | `layout.json` | Disposition de la fenêtre | Non |
 | `icons/` | Images importées | Non |
 | `webview/` | Cookies et cache des pages web | Par Windows, en partie |
+| `veille.json` | Réglages d'alimentation de Windows à remettre | Non |
+| `avant-restauration/` | Copies faites avant une restauration | Coffre seulement |
 | `data.json.vN.bak` | Copie faite avant une conversion de format | Non |
 
 > Les noms de serveurs, les comptes et les commandes SSH sont donc lisibles par qui ouvre ce dossier. N'y écris pas de mot de passe, et protège le disque avec BitLocker.
@@ -26,6 +28,7 @@ L'[état en direct](clients.md) est coupé au départ. Une fois activé, il test
 ## Les vérifications
 
 - **SSH** : empreinte montrée avant le mot de passe ; clé changée refusée.
+- **Rebond SSH** : clé de chaque serveur vérifiée ; tunnel ouvert sur ce PC seulement, le temps de l'onglet ; jamais de connexion directe à la place.
 - **Proxmox et vCenter** : certificat inconnu montré avant tout envoi ; certificat changé signalé.
 - **Web** : identifiants remplis seulement à l'adresse de la fiche ; certificat inconnu signalé, sauf si tu l'as accepté dans la [fiche](web.md).
 - **Programmes externes** : hôte, utilisateur et domaine sont contrôlés, puis passés sans shell. Une fiche importée ne peut pas glisser une commande.

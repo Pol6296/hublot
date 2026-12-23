@@ -9,6 +9,8 @@
 | Le VPN ne s'ouvre pas | Connecte-le une fois depuis Windows en gardant le mot de passe, voir [Clients](clients.md) |
 | Une fiche RDP s'ouvre dans mstsc | Elle utilise une option que l'onglet ne gère pas, voir [RDP](rdp.md) |
 | SSH : la clé du serveur a changé | Vérifie que le serveur a été réinstallé, puis `ssh-keygen -R nom-du-serveur` |
+| Rebond : « interdit les rebonds » | Le bastion a `AllowTcpForwarding no` dans sa configuration SSH |
+| Tunnel impossible | Ouvre d'abord la fiche du bastion seule, voir [SSH](ssh.md) |
 | SSH : aucune méthode acceptée | Le serveur refuse le mot de passe et tes clés. Vérifie sa configuration |
 | La page web reste vide | Ouvre-la avec le bouton du navigateur. Sous Windows 10, WebView2 peut manquer |
 | « Votre connexion n'est pas privée » | Certificat auto-signé. Tu peux l'accepter dans la fiche, voir [Pages web](web.md) |
@@ -19,4 +21,6 @@
 | Un hôte est injoignable au ping | Son pare-feu bloque peut-être le ping. Teste un port |
 | Le scanner ne donne pas d'adresse MAC | L'équipement est derrière un routeur |
 | Les icônes de la fenêtre sont mal placées | Menu › Disposition › Réinitialiser la disposition |
+| Le PC se met quand même en veille | Coche **Réglages › Système › Veille**, puis voir [Réglages](reglages.md) pour les cas que Windows garde |
+| Le carnet est illisible ou perdu | **Réglages › Sauvegardes › Restaurer une sauvegarde…** |
 | Le carnet est en lecture seule | Il vient d'une version plus récente de Hublot |

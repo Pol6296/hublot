@@ -62,7 +62,10 @@ double-clic la remplace par la session. « Ouvrir en externe » reste possible.
 - **Onglets sans ménage** : tu te déconnectes, l'onglet se ferme. Le réseau coupe,
   Hublot réessaie cinq fois au plus, jamais après un mot de passe refusé.
 - **Commandes SSH enregistrées** : un bouton par commande au-dessus du terminal,
-  un clic l'exécute.
+  un clic l'exécute. La même commande peut partir vers plusieurs serveurs, après
+  confirmation.
+- **Rebond SSH** : un SSH, un RDP ou une page web joignable seulement depuis un
+  autre serveur s'ouvre en choisissant ce serveur dans la fiche.
 
 ### Piloter Proxmox et vCenter
 
@@ -84,7 +87,8 @@ Proxmox, vCenter ou ESXi.
 ### Régler un client une seule fois
 
 - **Comptes partagés** : un compte administrateur sert à toutes les fiches du
-  client. Tu changes le mot de passe à un seul endroit.
+  client. Tu changes le mot de passe à un seul endroit. Hublot repère les comptes
+  répétés et propose de les regrouper.
 - **Réglages du dossier** : compte, domaine, passerelle et options RDP, repris par
   les fiches du dossier pour ce qu'elles ne précisent pas. Clic droit sur le
   dossier, « Réglages du dossier… ».
@@ -148,6 +152,7 @@ mais seule la durée de `mstsc` peut être suivie.
 - **Mot de passe copié** : absent de l'historique Windows (Win+V), effacé après 30 s.
 - **Sauvegardes planifiées** vers un ou plusieurs dossiers, chacun avec sa fréquence
   et son nombre de copies.
+- **Restauration** en un clic : choisis une date, l'état actuel est copié avant.
 
 ### Régler Hublot à sa main
 
@@ -349,7 +354,6 @@ tools/icongen/   rendu des icônes
 ## Feuille de route
 
 - Import mRemoteNG et KeePass
-- Tunnels et rebond SSH
 
 ## Licence
 

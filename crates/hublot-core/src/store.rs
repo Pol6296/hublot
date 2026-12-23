@@ -30,7 +30,7 @@ pub fn normalize_folder(folder: &str) -> String {
 
 /// Écrit `tmp`, attend que le disque l'ait reçu, puis le renomme en `path` :
 /// une coupure de courant laisse l'ancien fichier ou le nouveau, jamais un fichier vide.
-pub(crate) fn write_durable(tmp: &Path, path: &Path, bytes: &[u8]) -> Result<()> {
+pub fn write_durable(tmp: &Path, path: &Path, bytes: &[u8]) -> Result<()> {
     let mut f = fs::File::create(tmp).with_context(|| format!("écriture de {}", tmp.display()))?;
     std::io::Write::write_all(&mut f, bytes)?;
     f.sync_all()?;

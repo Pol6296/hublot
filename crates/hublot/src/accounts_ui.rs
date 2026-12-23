@@ -129,9 +129,14 @@ impl HublotApp {
             });
         }
         ui.add_space(theme::SPACE_M);
-        if theme::icon_button(ui, ic::ADD, "Nouveau compte").clicked() {
-            self.new_account();
-        }
+        ui.horizontal(|ui| {
+            if theme::icon_button(ui, ic::ADD, "Nouveau compte").clicked() {
+                self.new_account();
+            }
+            if theme::icon_button(ui, ic::LAYERS, "Regrouper les comptes répétés…").clicked() {
+                self.open_regroup();
+            }
+        });
         if let Some(id) = open {
             self.edit_account(id);
         }
@@ -166,7 +171,9 @@ impl HublotApp {
             });
             ui.add_space(theme::SPACE_L);
             if ed.confirm_delete {
-                let text = format!("Supprimer ce compte et son mot de passe ? {uses} fiche(s) l'utilisent et demanderont le leur.");
+                let text = format!(
+                    "Supprimer ce compte et son mot de passe ? {uses} fiche(s) l'utilisent et reprendront le leur, ou le demanderont."
+                );
                 ui.label(RichText::new(text).color(p.danger));
                 ui.add_space(theme::SPACE_M);
             }

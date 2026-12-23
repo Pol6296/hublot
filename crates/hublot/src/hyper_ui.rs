@@ -426,7 +426,7 @@ impl HyperHost {
         w.cookie = p.cookie;
         w.bare = bare;
         // Le navigateur accepte ce certificat-là, et aucun autre certificat invalide.
-        w.args = Some(crate::web_embed::browser_args(spki));
+        w.args = Some(crate::web_embed::browser_args(spki, None));
         w
     }
 

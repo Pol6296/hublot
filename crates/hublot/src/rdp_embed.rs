@@ -88,6 +88,8 @@ pub struct RdpHost {
     /// Taille de bureau demandée (pixels) et moment du dernier changement de zone.
     desktop: (u32, u32),
     resize_since: Option<(Instant, (u32, u32))>,
+    /// Serveur annoncé pendant la connexion (`entry` peut porter l'adresse locale d'un tunnel).
+    pub shown_host: String,
     /// Dernière image où l'onglet a été dessiné : sinon la fenêtre est masquée.
     pub shown_frame: u64,
 }
@@ -95,6 +97,7 @@ pub struct RdpHost {
 impl RdpHost {
     pub fn new(entry: Entry, password: Option<Zeroizing<String>>) -> Self {
         Self {
+            shown_host: entry.host.clone(),
             entry,
             password,
             child: None,
@@ -195,7 +198,7 @@ impl RdpHost {
         let want = (even(wd as u32), even(ht as u32));
 
         // Message sous la fenêtre (visible tant qu'elle n'est pas affichée).
-        let host = self.entry.host.clone();
+        let host = self.shown_host.clone();
         let mut reconnect = false;
         match &self.state {
             State::Ended(end) => {

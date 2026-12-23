@@ -78,6 +78,29 @@ impl server::Handler for Srv {
         reply.accept().await;
         Ok(())
     }
+    async fn channel_open_direct_tcpip(
+        &mut self,
+        c: Channel<Msg>,
+        host: &str,
+        port: u32,
+        _: &str,
+        _: u32,
+        reply: server::ChannelOpenHandle,
+        _: &mut Session,
+    ) -> Result<()> {
+        if host == "interdit" {
+            reply.reject(russh::ChannelOpenFailure::AdministrativelyProhibited).await;
+            return Ok(());
+        }
+        match tokio::net::TcpStream::connect((if host.ends_with(".essai") { "127.0.0.1" } else { host }, port as u16)).await {
+            Ok(mut s) => {
+                reply.accept().await;
+                tokio::spawn(async move { tokio::io::copy_bidirectional(&mut s, &mut c.into_stream()).await });
+            }
+            Err(_) => reply.reject(russh::ChannelOpenFailure::ConnectFailed).await,
+        }
+        Ok(())
+    }
     async fn shell_request(&mut self, c: ChannelId, s: &mut Session) -> Result<()> {
         s.data(c, b"bienvenue\r\n".to_vec())?;
         Ok(())
@@ -258,14 +281,20 @@ impl Lab {
         keys::known_hosts::learn_known_hosts_path("127.0.0.1", self.port, key(seed).public_key(), self.known_hosts()).unwrap();
     }
     fn connect(&self, password: Option<&str>, keys: Vec<PathBuf>) -> SshClient {
-        let t = Target {
+        self.run(self.target(password, keys))
+    }
+    fn target(&self, password: Option<&str>, keys: Vec<PathBuf>) -> Target {
+        Target {
             host: "127.0.0.1".into(),
             port: self.port,
             user: "pol".into(),
             password: password.map(|p| Zeroizing::new(p.to_string())),
             known_hosts: self.known_hosts(),
             keys,
-        };
+            via: None,
+        }
+    }
+    fn run(&self, t: Target) -> SshClient {
         let out = self.out.clone();
         SshClient::connect(t, (80, 24), Arc::new(move |b| out.lock().unwrap().extend_from_slice(b)), Arc::new(|| {}))
     }
@@ -507,4 +536,131 @@ fn chemins_distants_et_noms_locaux_surs() {
     assert_eq!(local_name("..\\..\\x.exe"), ".._.._x.exe");
     assert_eq!(local_name("a:b?.txt"), "a_b_.txt");
     assert_eq!(local_name(".."), "fichier");
+}
+
+#[test]
+fn rebond_ssh_deux_cles_deux_mots_de_passe() {
+    let (bastion, cible) = (lab(Mode::Password, 1), lab(Mode::Password, 2));
+    bastion.trust(1);
+    // La clé de la cible n'est pas connue : la question nomme la cible, pas le rebond.
+    let via = bastion.target(Some("bon"), vec![]);
+    let c = cible.run(Target { host: "localhost".into(), ..cible.target(None, vec![]) }.through(Some(via.clone())));
+    let ask = wait("clé de la cible", || c.take_ask());
+    assert!(matches!(&ask.question, Question::HostKey { host, .. } if host == "localhost"));
+    ask.answer(Default::default());
+    let ask = wait("mot de passe", || c.take_ask());
+    assert!(matches!(&ask.question, Question::Secret { host, .. } if host == "localhost"));
+    ask.answer(Zeroizing::new("bon".into()));
+    wait_ready(&c);
+    c.write(b"exit\r".to_vec());
+    assert_eq!(wait_end(&c), Status::Closed);
+    assert_eq!((bastion.seen.lock().unwrap().len(), cible.seen.lock().unwrap().len()), (1, 1));
+
+    // Cible muette ou interdite : la cause cite le rebond.
+    let c = cible.run(Target { port: 1, ..cible.target(None, vec![]) }.through(Some(via.clone())));
+    assert_eq!(wait_end(&c), Status::Lost("127.0.0.1 ne répond pas sur le port 1 depuis 127.0.0.1".into()));
+    let c = cible.run(Target { host: "interdit".into(), ..cible.target(None, vec![]) }.through(Some(via.clone())));
+    assert!(wait_failed(&c).contains("interdit les rebonds"));
+    // Clé du rebond changée : rien n'atteint la cible.
+    let menteur = lab(Mode::Password, 9);
+    menteur.trust(1);
+    let c = cible.run(cible.target(Some("bon"), vec![]).through(Some(menteur.target(Some("bon"), vec![]))));
+    assert!(wait_failed(&c).contains("a changé"));
+    assert!(menteur.seen.lock().unwrap().is_empty());
+}
+
+/// Serveur TCP qui répond « > » suivi de ce qu'il reçoit.
+fn echo() -> u16 {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for s in l.incoming().flatten() {
+            std::thread::spawn(move || {
+                let (mut s, mut b) = (s, [0u8; 256]);
+                while let Ok(n @ 1..) = s.read(&mut b) {
+                    let _ = s.write_all(&[b">", &b[..n]].concat());
+                }
+            });
+        }
+    });
+    port
+}
+
+fn tcp(port: u16) -> std::net::TcpStream {
+    let s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+    s
+}
+
+fn says(s: &mut std::net::TcpStream, text: &[u8]) -> String {
+    s.write_all(text).unwrap();
+    let mut b = vec![0u8; text.len() + 1];
+    s.read_exact(&mut b).unwrap();
+    String::from_utf8(b).unwrap()
+}
+
+#[test]
+fn tunnel_direct_puis_coupure_puis_reprise() {
+    use crate::tunnel::{Route, Tunnel};
+    let l = lab(Mode::Password, 1);
+    let (port, cut) = relay(l.port);
+    keys::known_hosts::learn_known_hosts_path("127.0.0.1", port, key(1).public_key(), l.known_hosts()).unwrap();
+    let via = Target { port, ..l.target(Some("bon"), vec![]) };
+    let t = Tunnel::start(via, Route { host: "127.0.0.1".into(), port: echo(), socks: false }, 0, Arc::new(|| {})).unwrap();
+    // Une connexion locale ouverte avant le rebond attend, puis passe.
+    let mut a = tcp(t.port());
+    assert_eq!(says(&mut a, b"un"), ">un");
+    assert_eq!(says(&mut tcp(t.port()), b"\x05deux"), ">\x05deux", "sans proxy, tout va au serveur");
+    assert_eq!(t.status(), Status::Ready);
+    cut();
+    wait("coupure", || matches!(t.status(), Status::Lost(_)).then_some(()));
+    // Le rebond reste injoignable : l'échec revient, le port local ne change pas.
+    t.reconnect();
+    assert_eq!(t.status(), Status::Connecting);
+    wait("échec", || matches!(t.status(), Status::Lost(_)).then_some(()));
+    let p = t.port();
+    drop(t);
+    wait("port rendu", || std::net::TcpListener::bind(("127.0.0.1", p)).ok());
+}
+
+#[test]
+fn tunnel_socks_nom_resolu_par_le_rebond() {
+    use crate::tunnel::{Route, Tunnel};
+    let l = lab(Mode::Password, 1);
+    l.trust(1);
+    let (dest, other) = (echo(), echo());
+    let route = Route { host: "127.0.0.1".into(), port: dest, socks: true };
+    let t = Tunnel::start(l.target(Some("bon"), vec![]), route, 0, Arc::new(|| {})).unwrap();
+    let ask = |name: &str, port: u16| {
+        let mut s = tcp(t.port());
+        s.write_all(&[5, 1, 0]).unwrap();
+        let mut b = [0u8; 2];
+        s.read_exact(&mut b).unwrap();
+        assert_eq!(b, [5, 0]);
+        s.write_all(&[&[5, 1, 0, 3, name.len() as u8], name.as_bytes(), &port.to_be_bytes()].concat()).unwrap();
+        let mut r = [0u8; 10];
+        s.read_exact(&mut r).unwrap();
+        (s, r[1])
+    };
+    // « .essai » n'existe que pour le serveur d'essai : ce PC ne le résout pas.
+    let (mut s, code) = ask("intranet.essai", other);
+    assert_eq!((code, says(&mut s, b"page").as_str()), (0, ">page"));
+    assert_eq!(ask("127.0.0.1", 1).1, 4, "injoignable");
+    // Lecture du certificat : connexion ordinaire, vers le serveur de la fiche.
+    assert_eq!(says(&mut tcp(t.port()), b"\x16tls"), ">\x16tls");
+}
+
+#[test]
+fn tunnel_mot_de_passe_refuse_puis_relance() {
+    use crate::tunnel::{Route, Tunnel};
+    let l = lab(Mode::Password, 1);
+    l.trust(1);
+    let route = Route { host: "127.0.0.1".into(), port: echo(), socks: false };
+    let t = Tunnel::start(l.target(Some("faux"), vec![]), route, 0, Arc::new(|| {})).unwrap();
+    drop(wait("question", || t.take_ask()));
+    wait("annulé", || matches!(t.status(), Status::Failed(_)).then_some(()));
+    assert_eq!(l.seen.lock().unwrap().as_slice(), ["faux"]);
+    t.reconnect();
+    wait("question", || t.take_ask()).answer(Zeroizing::new("bon".into()));
+    wait("prêt", || (t.status() == Status::Ready).then_some(()));
 }

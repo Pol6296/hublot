@@ -61,6 +61,61 @@ pub fn human_size(n: u64) -> String {
     }
 }
 
+/// Question d'une connexion SSH ; rend `Some(true)` quand on répond, `Some(false)` quand on annule.
+pub fn question_form(ui: &mut egui::Ui, rect: egui::Rect, p: &Palette, q: &Question, answer: &mut Zeroizing<String>) -> Option<bool> {
+    let (mut ok, mut cancel) = (false, false);
+    centered(ui, rect, |ui| match q {
+        Question::HostKey { host, algorithm, fingerprint, other_known } => {
+            ui.label(RichText::new("Première connexion à ce serveur").heading());
+            ui.add_space(theme::SPACE_M);
+            ui.label(format!("{host} présente cette empreinte ({algorithm}) :"));
+            ui.add_space(theme::SPACE_S);
+            ui.add(egui::Label::new(RichText::new(fingerprint).monospace()).wrap());
+            ui.add_space(theme::SPACE_S);
+            if *other_known {
+                ui.label(
+                    RichText::new("Attention : une clé d'un autre type est déjà connue pour ce serveur. Vérifie avant d'accepter.")
+                        .color(p.warn),
+                );
+            }
+            ui.label(RichText::new("Compare-la à celle du serveur si tu peux. Ton mot de passe n'a pas encore été envoyé.").color(p.muted));
+            ui.add_space(theme::SPACE_L);
+            ui.horizontal(|ui| {
+                ok = theme::primary_button(ui, ic::CHECK, "Faire confiance et continuer").clicked();
+                cancel = ui.button("Annuler").clicked();
+            });
+        }
+        Question::User { host } => {
+            ui.label(RichText::new(format!("Utilisateur sur {}", host)).heading());
+            ui.add_space(theme::SPACE_M);
+            ok = secret_form(ui, answer, true, "Continuer");
+            cancel = ui.button("Annuler").clicked();
+        }
+        Question::Secret { host, prompt, echo, retry } => {
+            // Texte choisi par le serveur : on rappelle qui le demande.
+            ui.label(RichText::new(prompt.trim().trim_end_matches(':')).heading());
+            ui.label(RichText::new(format!("Demandé par {}", host)).color(p.muted));
+            ui.add_space(theme::SPACE_M);
+            if *retry {
+                ui.label(RichText::new("Refusé par le serveur. Réessaie.").color(p.danger));
+                ui.add_space(theme::SPACE_S);
+            }
+            ok = secret_form(ui, answer, *echo, "Se connecter");
+            cancel = ui.button("Annuler").clicked();
+        }
+    });
+    (ok || cancel).then_some(ok)
+}
+
+/// Demandé depuis la barre du terminal.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum SshAction {
+    /// Régler les commandes enregistrées.
+    Commands,
+    /// Envoyer une commande à plusieurs serveurs.
+    Broadcast,
+}
+
 impl SshHost {
     pub fn new(ctx: &egui::Context, target: Target) -> Self {
         Self {
@@ -120,17 +175,30 @@ impl SshHost {
         self.files_open = open;
     }
 
-    /// `commands` : commandes enregistrées, un clic les exécute. Renvoie `true` pour ouvrir leur réglage.
-    pub fn ui(&mut self, ui: &mut egui::Ui, commands: &[SavedCommand]) -> bool {
-        let mut manage = false;
+    /// `user@hôte`, pour nommer la session.
+    pub fn who(&self) -> String {
+        let who = if self.target.user.is_empty() { String::new() } else { format!("{}@", self.target.user) };
+        format!("{who}{}", self.target.host)
+    }
+
+    pub fn write(&self, keys: Vec<u8>) {
+        self.client().write(keys);
+    }
+
+    /// `commands` : commandes enregistrées, un clic les exécute.
+    pub fn ui(&mut self, ui: &mut egui::Ui, commands: &[SavedCommand]) -> Option<SshAction> {
+        let mut action = None;
         let p = theme::palette(ui.ctx());
         let status = self.client().status();
         self.opened |= status == Status::Ready;
         let mut reconnect = false;
         egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(12, 4)).show(ui, |ui| {
             ui.horizontal(|ui| {
-                let who = if self.target.user.is_empty() { String::new() } else { format!("{}@", self.target.user) };
-                ui.label(RichText::new(format!("{who}{}:{}", self.target.host, self.target.port)).monospace().size(12.0).color(p.muted));
+                let mut who = format!("{}:{}", self.who(), self.target.port);
+                if let Some(v) = &self.target.via {
+                    who += &format!(" par {}", v.host);
+                }
+                ui.label(RichText::new(who).monospace().size(12.0).color(p.muted));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let b = egui::Button::selectable(self.files_open, "Fichiers");
                     if ui.add_enabled(status == Status::Ready, b).on_hover_text("Parcourir et transférer des fichiers (SFTP)").clicked() {
@@ -144,7 +212,15 @@ impl SshHost {
                         };
                         ui.add(egui::Label::new(RichText::new(&why).color(color)).truncate()).on_hover_text(why);
                     }
-                    manage = theme::ghost_icon(ui, ic::ADD, "Ajouter ou modifier les commandes enregistrées").clicked();
+                    let group = ui.add_enabled_ui(status == Status::Ready, |ui| {
+                        theme::ghost_icon(ui, ic::LAYERS, "Envoyer une commande à plusieurs serveurs")
+                    });
+                    if group.inner.clicked() {
+                        action = Some(SshAction::Broadcast);
+                    }
+                    if theme::ghost_icon(ui, ic::ADD, "Ajouter ou modifier les commandes enregistrées").clicked() {
+                        action = Some(SshAction::Commands);
+                    }
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                         ui.add_space(theme::SPACE_M);
                         egui::ScrollArea::horizontal().id_salt("ssh-commands").show(ui, |ui| {
@@ -163,7 +239,12 @@ impl SshHost {
         });
         let rect = ui.available_rect_before_wrap();
         if let Some(q) = self.client().question() {
-            self.question_ui(ui, rect, &p, q);
+            if let Some(ok) = question_form(ui, rect, &p, &q, &mut self.answer) {
+                let answer = std::mem::take(&mut self.answer);
+                if let (Some(ask), true) = (self.client().take_ask(), ok) {
+                    ask.answer(answer);
+                }
+            }
         } else {
             match &status {
                 Status::Connecting => centered(ui, rect, |ui| {
@@ -202,59 +283,7 @@ impl SshHost {
             let ctx = ui.ctx().clone();
             self.reconnect(&ctx);
         }
-        manage
-    }
-
-    fn question_ui(&mut self, ui: &mut egui::Ui, rect: egui::Rect, p: &Palette, q: Question) {
-        let (mut ok, mut cancel) = (false, false);
-        centered(ui, rect, |ui| match &q {
-            Question::HostKey { host, algorithm, fingerprint, other_known } => {
-                ui.label(RichText::new("Première connexion à ce serveur").heading());
-                ui.add_space(theme::SPACE_M);
-                ui.label(format!("{host} présente cette empreinte ({algorithm}) :"));
-                ui.add_space(theme::SPACE_S);
-                ui.add(egui::Label::new(RichText::new(fingerprint).monospace()).wrap());
-                ui.add_space(theme::SPACE_S);
-                if *other_known {
-                    ui.label(
-                        RichText::new("Attention : une clé d'un autre type est déjà connue pour ce serveur. Vérifie avant d'accepter.")
-                            .color(p.warn),
-                    );
-                }
-                ui.label(
-                    RichText::new("Compare-la à celle du serveur si tu peux. Ton mot de passe n'a pas encore été envoyé.").color(p.muted),
-                );
-                ui.add_space(theme::SPACE_L);
-                ui.horizontal(|ui| {
-                    ok = theme::primary_button(ui, ic::CHECK, "Faire confiance et continuer").clicked();
-                    cancel = ui.button("Annuler").clicked();
-                });
-            }
-            Question::User => {
-                ui.label(RichText::new(format!("Utilisateur sur {}", self.target.host)).heading());
-                ui.add_space(theme::SPACE_M);
-                ok = secret_form(ui, &mut self.answer, true, "Continuer");
-                cancel = ui.button("Annuler").clicked();
-            }
-            Question::Secret { prompt, echo, retry } => {
-                // Texte choisi par le serveur : on rappelle qui le demande.
-                ui.label(RichText::new(prompt.trim().trim_end_matches(':')).heading());
-                ui.label(RichText::new(format!("Demandé par {}", self.target.host)).color(p.muted));
-                ui.add_space(theme::SPACE_M);
-                if *retry {
-                    ui.label(RichText::new("Refusé par le serveur. Réessaie.").color(p.danger));
-                    ui.add_space(theme::SPACE_S);
-                }
-                ok = secret_form(ui, &mut self.answer, *echo, "Se connecter");
-                cancel = ui.button("Annuler").clicked();
-            }
-        });
-        if ok || cancel {
-            let answer = std::mem::take(&mut self.answer);
-            if let (Some(ask), true) = (self.client().take_ask(), ok) {
-                ask.answer(answer);
-            }
-        }
+        action
     }
 
     fn files_ui(&mut self, ui: &mut egui::Ui, p: &Palette) {

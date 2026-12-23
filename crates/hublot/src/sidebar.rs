@@ -725,6 +725,9 @@ impl HublotApp {
         self.account_modal(ctx);
         self.group_modal(ctx);
         self.signature_modal(ctx);
+        self.broadcast_modal(ctx);
+        self.regroup_modal(ctx);
+        self.restore_modal(ctx);
     }
 
     fn folder_rename_modal(&mut self, ctx: &egui::Context) {

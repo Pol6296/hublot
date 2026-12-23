@@ -38,6 +38,8 @@ pub struct Target {
     pub known_hosts: PathBuf,
     /// Clés privées essayées (`~/.ssh/id_*`).
     pub keys: Vec<PathBuf>,
+    /// Serveur de rebond : la connexion passe par lui.
+    pub via: Option<Box<Target>>,
 }
 
 impl Target {
@@ -52,11 +54,17 @@ impl Target {
             password: password.filter(|p| !p.is_empty()),
             known_hosts: dir.join("known_hosts"),
             keys,
+            via: None,
         }
+    }
+
+    pub fn through(mut self, via: Option<Target>) -> Self {
+        self.via = via.map(Box::new);
+        self
     }
 }
 
-/// Ce que la connexion demande à l'utilisateur.
+/// Ce que la connexion demande à l'utilisateur ; `host` : le serveur concerné.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Question {
     HostKey {
@@ -66,8 +74,11 @@ pub enum Question {
         /// Une clé d'un autre type est déjà connue pour cet hôte : à signaler.
         other_known: bool,
     },
-    User,
+    User {
+        host: String,
+    },
     Secret {
+        host: String,
         prompt: String,
         echo: bool,
         /// La réponse précédente a été refusée.
@@ -176,16 +187,26 @@ enum Cmd {
     File(FileCmd),
 }
 
-struct Shared {
-    status: Mutex<Status>,
-    ask: Mutex<Option<Ask>>,
+pub(crate) struct Shared {
+    pub(crate) status: Mutex<Status>,
+    pub(crate) ask: Mutex<Option<Ask>>,
     files: Mutex<Files>,
     cancel: AtomicBool,
     notify: Notify,
 }
 
 impl Shared {
-    fn set_status(&self, s: Status) {
+    pub(crate) fn new(notify: Notify) -> Arc<Self> {
+        Arc::new(Self {
+            status: Mutex::new(Status::Connecting),
+            ask: Mutex::new(None),
+            files: Mutex::new(Files::default()),
+            cancel: AtomicBool::new(false),
+            notify,
+        })
+    }
+
+    pub(crate) fn set_status(&self, s: Status) {
         *self.status.lock().unwrap() = s;
         (self.notify)();
     }
@@ -203,7 +224,7 @@ impl Shared {
     }
 }
 
-fn runtime() -> &'static tokio::runtime::Runtime {
+pub(crate) fn runtime() -> &'static tokio::runtime::Runtime {
     static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
     RT.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread().worker_threads(2).thread_name("hublot-ssh").enable_all().build().expect("fil SSH")
@@ -225,22 +246,13 @@ impl Drop for SshClient {
 
 impl SshClient {
     pub fn connect(target: Target, size: (u16, u16), output: Output, notify: Notify) -> Self {
-        let shared = Arc::new(Shared {
-            status: Mutex::new(Status::Connecting),
-            ask: Mutex::new(None),
-            files: Mutex::new(Files::default()),
-            cancel: AtomicBool::new(false),
-            notify,
-        });
+        let shared = Shared::new(notify);
         let (tx, rx) = mpsc::unbounded_channel();
         let s = shared.clone();
         let task = runtime().spawn(async move {
             let end = match run(target, size, output, rx, s.clone()).await {
                 Ok(end) => end,
-                Err(e) => match e.downcast_ref::<Net>() {
-                    Some(net) => Status::Lost(net.to_string()),
-                    None => Status::Failed(format!("{e:#}")),
-                },
+                Err(e) => failure(e),
             };
             s.ask.lock().unwrap().take();
             s.set_status(end);
@@ -293,7 +305,7 @@ impl SshClient {
     }
 }
 
-struct Checker {
+pub(crate) struct Checker {
     host: String,
     port: u16,
     known_hosts: PathBuf,
@@ -311,7 +323,8 @@ impl client::Handler for Checker {
             Ok(true) => return Ok(true),
             Ok(false) => {}
             Err(keys::Error::KeyChanged { line }) => bail!(
-                "la clé de cet hôte a changé : connexion refusée. Si le serveur a bien été réinstallé, retire la ligne {line} de {}",
+                "la clé de {} a changé : connexion refusée. Si le serveur a bien été réinstallé, retire la ligne {line} de {}",
+                self.host,
                 self.known_hosts.display()
             ),
             Err(e) => return Err(anyhow!(e).context("lecture de known_hosts")),
@@ -347,6 +360,84 @@ fn preferred(t: &Target) -> russh::Preferred {
     p
 }
 
+/// État final d'une connexion en erreur : coupure ou refus.
+pub(crate) fn failure(e: anyhow::Error) -> Status {
+    match e.downcast_ref::<Net>() {
+        Some(net) => Status::Lost(net.to_string()),
+        None => Status::Failed(format!("{e:#}")),
+    }
+}
+
+/// Connexion authentifiée. Les rebonds vivent autant qu'elle.
+pub(crate) struct Conn {
+    pub handle: Arc<Handle<Checker>>,
+    _via: Option<Box<Conn>>,
+}
+
+/// Ouvre un canal vers `host:port` depuis le serveur connecté.
+pub(crate) async fn forward(h: &Handle<Checker>, from: &str, host: &str, port: u16) -> Result<russh::Channel<client::Msg>> {
+    let opening = h.channel_open_direct_tcpip(host, port.into(), "127.0.0.1", 0);
+    match tokio::time::timeout(CONNECT_TIMEOUT, opening).await {
+        Ok(Ok(c)) => Ok(c),
+        Ok(Err(russh::Error::ChannelOpenFailure(russh::ChannelOpenFailure::AdministrativelyProhibited))) => {
+            bail!("{from} interdit les rebonds (AllowTcpForwarding dans sa configuration SSH)")
+        }
+        Ok(Err(russh::Error::ChannelOpenFailure(_))) | Err(_) => {
+            Err(Net(format!("{host} ne répond pas sur le port {port} depuis {from}")).into())
+        }
+        Ok(Err(_)) => Err(Net(format!("{from} a coupé la connexion")).into()),
+    }
+}
+
+/// Connecte et authentifie `target`, en passant par ses rebonds.
+pub(crate) fn open(mut target: Target, shared: Arc<Shared>) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Conn>> + Send>> {
+    Box::pin(async move {
+        let via = match target.via.take() {
+            Some(t) => {
+                let name = t.host.clone();
+                let conn = open(*t, shared.clone()).await.with_context(|| format!("rebond par {name}"))?;
+                Some((name, Box::new(conn)))
+            }
+            None => None,
+        };
+        let config = Arc::new(client::Config {
+            keepalive_interval: Some(Duration::from_secs(15)),
+            nodelay: true,
+            preferred: preferred(&target),
+            ..Default::default()
+        });
+        let checker =
+            Checker { host: target.host.clone(), port: target.port, known_hosts: target.known_hosts.clone(), shared: shared.clone() };
+        let connected = match &via {
+            Some((name, conn)) => {
+                let channel = forward(&conn.handle, name, &target.host, target.port).await?;
+                client::connect_stream(config, channel.into_stream(), checker).await
+            }
+            None => client::connect_stream(config, dial(&target.host, target.port).await?, checker).await,
+        };
+        let mut handle = connected.map_err(|e| match e.downcast_ref::<russh::Error>() {
+            Some(russh::Error::IO(_) | russh::Error::HUP | russh::Error::Disconnect | russh::Error::ConnectionTimeout) => {
+                anyhow!(Net(format!("{} a coupé la connexion", target.host)))
+            }
+            _ => e,
+        })?;
+        authenticate(&mut handle, &shared, target).await?;
+        Ok(Conn { handle: Arc::new(handle), _via: via.map(|(_, c)| c) })
+    })
+}
+
+async fn dial(host: &str, port: u16) -> Result<tokio::net::TcpStream> {
+    let stream = tokio::time::timeout(CONNECT_TIMEOUT, tokio::net::TcpStream::connect((host, port)))
+        .await
+        .map_err(|_| Net(format!("{host} ne répond pas sur le port {port}")))?
+        .map_err(|e| match e.kind() {
+            std::io::ErrorKind::ConnectionRefused => Net(format!("{host} refuse la connexion sur le port {port}")),
+            _ => Net(format!("{host} est injoignable")),
+        })?;
+    let _ = stream.set_nodelay(true);
+    Ok(stream)
+}
+
 async fn run(
     target: Target,
     size: (u16, u16),
@@ -354,37 +445,14 @@ async fn run(
     mut rx: mpsc::UnboundedReceiver<Cmd>,
     shared: Arc<Shared>,
 ) -> Result<Status> {
-    let config = Arc::new(client::Config {
-        keepalive_interval: Some(Duration::from_secs(15)),
-        nodelay: true,
-        preferred: preferred(&target),
-        ..Default::default()
-    });
-    let addr = (target.host.as_str(), target.port);
-    let stream = tokio::time::timeout(CONNECT_TIMEOUT, tokio::net::TcpStream::connect(addr))
-        .await
-        .map_err(|_| Net(format!("{} ne répond pas sur le port {}", target.host, target.port)))?
-        .map_err(|e| match e.kind() {
-            std::io::ErrorKind::ConnectionRefused => Net(format!("{} refuse la connexion sur le port {}", target.host, target.port)),
-            _ => Net(format!("{} est injoignable", target.host)),
-        })?;
-    let _ = stream.set_nodelay(true);
-    let checker = Checker { host: target.host.clone(), port: target.port, known_hosts: target.known_hosts.clone(), shared: shared.clone() };
-    let mut handle = client::connect_stream(config, stream, checker).await.map_err(|e| match e.downcast_ref::<russh::Error>() {
-        Some(russh::Error::IO(_) | russh::Error::HUP | russh::Error::Disconnect | russh::Error::ConnectionTimeout) => {
-            anyhow!(Net(format!("{} a coupé la connexion", target.host)))
-        }
-        _ => e,
-    })?;
-    authenticate(&mut handle, &shared, target).await?;
-
+    let conn = open(target, shared.clone()).await?;
+    let handle = conn.handle.clone();
     let channel = handle.channel_open_session().await.context("ouverture du terminal")?;
     channel.request_pty(false, "xterm-256color", size.0.into(), size.1.into(), 0, 0, &[]).await?;
     channel.request_shell(false).await?;
     let (mut read, write) = channel.split();
     shared.set_status(Status::Ready);
 
-    let handle = Arc::new(handle);
     let (file_tx, file_rx) = mpsc::unbounded_channel();
     // Les transferts ne bloquent pas le terminal ; `JoinSet` les arrête avec la session.
     let mut tasks = tokio::task::JoinSet::new();
@@ -427,8 +495,9 @@ async fn run(
 }
 
 async fn authenticate(h: &mut Handle<Checker>, shared: &Shared, t: Target) -> Result<()> {
+    let host = t.host.clone();
     let user = if t.user.is_empty() {
-        let u = shared.ask(Question::User).await.context("connexion annulée")?;
+        let u = shared.ask(Question::User { host: host.clone() }).await.context("connexion annulée")?;
         if u.trim().is_empty() {
             bail!("aucun utilisateur indiqué");
         }
@@ -448,7 +517,7 @@ async fn authenticate(h: &mut Handle<Checker>, shared: &Shared, t: Target) -> Re
         // Mot de passe de la fiche d'abord ; sinon les clés, puis la saisie.
         if stored.is_none() && methods.contains(&MethodKind::PublicKey) {
             if let Some(path) = keys.next() {
-                let Some(key) = load_key(&path, shared).await else { continue };
+                let Some(key) = load_key(&host, &path, shared).await else { continue };
                 let hash = h.best_supported_rsa_hash().await?.flatten();
                 match h.authenticate_publickey(&user, PrivateKeyWithHashAlg::new(Arc::new(key), hash)).await? {
                     AuthResult::Success => return Ok(()),
@@ -467,7 +536,12 @@ async fn authenticate(h: &mut Handle<Checker>, shared: &Shared, t: Target) -> Re
             let pw = match stored.take() {
                 Some(p) => p,
                 None => {
-                    let q = Question::Secret { prompt: format!("Mot de passe de {user}"), echo: false, retry: had_password || prompts > 1 };
+                    let q = Question::Secret {
+                        host: host.clone(),
+                        prompt: format!("Mot de passe de {user}"),
+                        echo: false,
+                        retry: had_password || prompts > 1,
+                    };
                     shared.ask(q).await.context("connexion annulée")?
                 }
             };
@@ -492,7 +566,7 @@ async fn authenticate(h: &mut Handle<Checker>, shared: &Shared, t: Target) -> Re
                             let a = match stored.take_if(|_| !p.echo) {
                                 Some(s) => s,
                                 None => {
-                                    let q = Question::Secret { prompt: p.prompt, echo: p.echo, retry: prompts > 1 };
+                                    let q = Question::Secret { host: host.clone(), prompt: p.prompt, echo: p.echo, retry: prompts > 1 };
                                     shared.ask(q).await.context("connexion annulée")?
                                 }
                             };
@@ -509,13 +583,16 @@ async fn authenticate(h: &mut Handle<Checker>, shared: &Shared, t: Target) -> Re
 }
 
 /// Clé privée ; sa phrase secrète est demandée si besoin. `None` = clé ignorée.
-async fn load_key(path: &Path, shared: &Shared) -> Option<keys::PrivateKey> {
+async fn load_key(host: &str, path: &Path, shared: &Shared) -> Option<keys::PrivateKey> {
     match keys::load_secret_key(path, None) {
         Ok(k) => Some(k),
         Err(keys::Error::KeyIsEncrypted) => {
             let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-            let pass =
-                shared.ask(Question::Secret { prompt: format!("Phrase secrète de la clé {name}"), echo: false, retry: false }).await?;
+            let pass = shared
+                .ask(Question::Secret {
+                    host: host.into(), prompt: format!("Phrase secrète de la clé {name}"), echo: false, retry: false
+                })
+                .await?;
             keys::load_secret_key(path, Some(&pass)).ok()
         }
         Err(_) => None,

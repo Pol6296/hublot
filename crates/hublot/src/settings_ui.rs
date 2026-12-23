@@ -285,14 +285,19 @@ impl HublotApp {
 
     fn system_page(&mut self, ui: &mut egui::Ui, p: &Palette) -> bool {
         let mut changed = false;
-        let hint = "L'écran peut toujours s'éteindre ; la veille normale revient à la fermeture de Hublot.";
+        let hint = "L'écran reste allumé, et le capot et les boutons n'endorment plus le PC, même sur batterie. \
+                    Tout revient à la fermeture de Hublot. Ferme-le avant de ranger le PC dans un sac : il chaufferait.";
+        let mut awake = false;
         let s = &mut self.db.settings;
         block(ui, p, "Veille", hint, |ui| {
             if ui.checkbox(&mut s.keep_awake, "Empêcher la mise en veille du PC tant que Hublot est ouvert").changed() {
-                crate::app::keep_awake(s.keep_awake);
-                changed = true;
+                awake = true;
             }
         });
+        if awake {
+            self.apply_awake();
+            changed = true;
+        }
         block(ui, p, "Fichiers", "À copier ensemble pour emporter Hublot ailleurs.", |ui| {
             egui::Grid::new("files").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
                 for (label, path) in

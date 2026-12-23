@@ -7,7 +7,17 @@ Trois fonctions évitent de répéter les mêmes réglages pour chaque serveur d
 Un compte partagé contient un utilisateur, un domaine et un mot de passe. Toutes les fiches qui l'utilisent suivent : tu changes le mot de passe à un seul endroit.
 
 - Crée-le dans **Réglages › Mots de passe › Comptes partagés**, ou depuis une fiche avec **Nouveau compte partagé…**.
-- Le supprimer efface aussi son mot de passe. Ses fiches redemanderont le leur.
+- Le supprimer efface aussi son mot de passe. Ses fiches reprennent le leur, ou le redemandent.
+
+## Regrouper les comptes répétés
+
+**Réglages › Mots de passe › Regrouper les comptes répétés…** cherche, chez un même client, les fiches qui ont le même utilisateur **et le même mot de passe**. Un client est un dossier de premier niveau.
+
+![Les comptes répétés à regrouper](img/regrouper.png)
+
+- Rien n'est coché d'avance : tu choisis chaque regroupement et le nom du compte.
+- Une fiche sans mot de passe enregistré n'est pas comparée. Celles liées à Bitwarden ou importées d'un fichier .rdp sont laissées de côté.
+- Chaque fiche garde son ancien utilisateur et son ancien mot de passe. Supprime le compte partagé pour revenir en arrière.
 
 ## Réglages du dossier
 
@@ -49,7 +59,7 @@ Coche **Montrer si les serveurs répondent** dans les réglages du dossier. Hubl
 |---|---|
 | Point plein | Le port répond |
 | Croix | Le port ne répond pas |
-| Anneau vide | Inconnu : pas encore testé, résultat trop ancien, ou serveur derrière une passerelle RDP |
+| Anneau vide | Inconnu : pas encore testé, résultat trop ancien, ou serveur derrière une passerelle RDP ou un rebond SSH |
 
 - Rien n'est testé quand la fenêtre est réduite. Au plus 16 tests partent ensemble.
 - Chaque test ouvre puis referme une connexion : certains serveurs l'inscrivent dans leur journal.

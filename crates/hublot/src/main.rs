@@ -3,8 +3,10 @@
 
 mod accounts_ui;
 mod app;
+mod awake;
 mod backup_ui;
 mod bench_ui;
+mod broadcast;
 mod bw_ui;
 mod capture;
 mod chrome;
@@ -27,7 +29,9 @@ mod palette;
 mod perf_ui;
 mod rdm_ui;
 mod rdp_embed;
+mod regroup_ui;
 mod report_ui;
+mod restore_ui;
 mod scandiff_ui;
 mod session;
 mod settings_ui;
@@ -39,6 +43,7 @@ mod term_embed;
 mod theme;
 mod toast;
 mod tools_ui;
+mod tunnel_ui;
 mod vault_ui;
 mod vnc_ui;
 mod vpn_run;

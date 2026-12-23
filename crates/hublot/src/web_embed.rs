@@ -38,12 +38,17 @@ enum Event {
 }
 
 /// Options de WebView2 : `key` est la clé publique d'un certificat à accepter,
-/// et d'aucun autre certificat invalide.
-pub fn browser_args(key: Option<String>) -> String {
-    match key {
-        Some(k) => format!("{DEFAULT_ARGS} --ignore-certificate-errors-spki-list={k}"),
-        None => DEFAULT_ARGS.into(),
+/// et d'aucun autre certificat invalide ; `proxy`, le port local d'un tunnel SSH.
+/// Tout le trafic du profil y passe, adresses de bouclage comprises : jamais de connexion directe.
+pub fn browser_args(key: Option<String>, proxy: Option<u16>) -> String {
+    let mut args = DEFAULT_ARGS.to_string();
+    if let Some(k) = key {
+        args += &format!(" --ignore-certificate-errors-spki-list={k}");
     }
+    if let Some(port) = proxy {
+        args += &format!(" --proxy-server=socks5://127.0.0.1:{port} --proxy-bypass-list=<-loopback>");
+    }
+    args
 }
 
 /// Fenêtre principale vue par wry.
@@ -80,6 +85,10 @@ pub struct WebHost {
     own_context: Option<WebContext>,
     /// Certificat pas encore lu.
     waiting: bool,
+    /// Lecture du certificat lancée.
+    asked: bool,
+    /// Port local du tunnel SSH.
+    proxy: Option<u16>,
 }
 
 impl WebHost {
@@ -102,20 +111,46 @@ impl WebHost {
             bare: false,
             own_context: None,
             waiting: false,
+            asked: false,
+            proxy: None,
         }
     }
 
     /// Accepte sans avertissement le certificat que le site présente maintenant.
-    pub fn accept_cert(mut self, ctx: &egui::Context, profile: PathBuf) -> Self {
+    pub fn accept_cert(mut self, profile: PathBuf) -> Self {
         if self.start.starts_with("https://") {
-            (self.own_context, self.waiting) = (Some(WebContext::new(Some(profile))), true);
-            let (tx, ctx, url) = (self.tx.clone(), ctx.clone(), self.start.clone());
-            std::thread::spawn(move || {
-                let _ = tx.send(Event::Key(crate::http::untrusted_key(&url)));
-                ctx.request_repaint();
-            });
+            self.waiting = true;
+            self.own_context.get_or_insert_with(|| WebContext::new(Some(profile)));
         }
         self
+    }
+
+    /// Passe par un tunnel SSH, dans un profil à part.
+    pub fn through(mut self, port: u16, profile: PathBuf) -> Self {
+        self.proxy = Some(port);
+        self.args = Some(browser_args(None, self.proxy));
+        self.own_context = Some(WebContext::new(Some(profile)));
+        self
+    }
+
+    /// Lit le certificat à accepter, une seule fois ; par le tunnel s'il y en a un.
+    pub fn read_cert(&mut self, ctx: &egui::Context) {
+        if !self.waiting || std::mem::replace(&mut self.asked, true) {
+            return;
+        }
+        let url = self.proxy.map_or_else(|| self.start.clone(), |p| format!("https://127.0.0.1:{p}/"));
+        let (tx, ctx) = (self.tx.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let _ = tx.send(Event::Key(crate::http::untrusted_key(&url)));
+            ctx.request_repaint();
+        });
+    }
+
+    /// Recharge la page, après le retour du tunnel.
+    pub fn reload(&self) {
+        if let Some(v) = &self.view {
+            let _ = v.reload();
+        }
     }
 
     /// Premier chargement pas encore terminé (la capture d'écran l'attend).
@@ -206,7 +241,7 @@ impl WebHost {
                     out.push(WebAction::Loaded(u));
                 }
                 Event::Key(k) => {
-                    self.args = Some(browser_args(k));
+                    self.args = Some(browser_args(k, self.proxy));
                     self.waiting = false;
                 }
                 Event::Title(t) => self.title = t,

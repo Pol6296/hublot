@@ -30,6 +30,10 @@ Certains cas s'ouvrent toujours dans `mstsc`, parce que le composant ne les gèr
 
 ![Une session coupée, en attente du prochain essai](img/reconnexion.png)
 
+## Serveur derrière un autre
+
+Pour un bureau joignable seulement depuis un serveur SSH, choisis ce serveur dans **Passer par**, voir [SSH](ssh.md). Pour une passerelle Bureau à distance de Microsoft, utilise la page **RD Gateway**.
+
 ## Où va le mot de passe
 
 - **Onglet Hublot** : transmis en mémoire au composant de Windows.
