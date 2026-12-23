@@ -144,7 +144,7 @@ impl OpenMode {
     }
 }
 
-/// Nature d'une fiche web : site, ou carte de gestion d'un serveur.
+/// Nature d'une fiche web : site, carte de gestion d'un serveur ou hyperviseur.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WebKind {
     #[default]
@@ -153,6 +153,10 @@ pub enum WebKind {
     Ilo,
     /// Dell iDRAC.
     Idrac,
+    /// Proxmox VE.
+    Proxmox,
+    /// VMware vCenter, ou ESXi seul.
+    VCenter,
 }
 
 /// Navigateur d'une fiche web ouverte hors de Hublot.
@@ -180,13 +184,15 @@ impl Browser {
 }
 
 /// Types proposés à la création d'une fiche : protocole et nature web.
-pub const ENTRY_TYPES: [(Protocol, WebKind); 7] = [
+pub const ENTRY_TYPES: [(Protocol, WebKind); 9] = [
     (Protocol::Rdp, WebKind::Site),
     (Protocol::Ssh, WebKind::Site),
     (Protocol::Vnc, WebKind::Site),
     (Protocol::Web, WebKind::Site),
     (Protocol::Web, WebKind::Ilo),
     (Protocol::Web, WebKind::Idrac),
+    (Protocol::Web, WebKind::Proxmox),
+    (Protocol::Web, WebKind::VCenter),
     (Protocol::PowerShell, WebKind::Site),
 ];
 
@@ -195,6 +201,8 @@ pub fn type_label(protocol: Protocol, kind: WebKind) -> &'static str {
     match (protocol, kind) {
         (Protocol::Web, WebKind::Ilo) => "iLO",
         (Protocol::Web, WebKind::Idrac) => "iDRAC",
+        (Protocol::Web, WebKind::Proxmox) => "Proxmox",
+        (Protocol::Web, WebKind::VCenter) => "vCenter",
         _ => protocol.label(),
     }
 }
@@ -266,7 +274,7 @@ pub struct Entry {
     /// fournit l'utilisateur et le mot de passe à la connexion.
     #[serde(default)]
     pub bitwarden_item: Option<String>,
-    /// Fiche web : site, iLO ou iDRAC.
+    /// Fiche web : site, carte de gestion ou hyperviseur.
     #[serde(default)]
     pub web_kind: WebKind,
     /// Fiche web en ouverture externe : navigateur à utiliser.
@@ -281,6 +289,12 @@ pub struct Entry {
     /// Le mot de passe n'a pas changé depuis cette date (secondes Unix).
     #[serde(default)]
     pub password_since: Option<u64>,
+    /// Hyperviseur : empreinte SHA-256 du certificat accepté, s'il n'est pas reconnu par Windows.
+    #[serde(default)]
+    pub cert_sha256: Option<String>,
+    /// Page web : accepter sans avertissement le certificat présenté par le site.
+    #[serde(default)]
+    pub accept_cert: bool,
 }
 
 fn yes() -> bool {
@@ -320,10 +334,17 @@ impl Entry {
             credential: None,
             inherit: true,
             password_since: Some(crate::store::now_secs()),
+            cert_sha256: None,
+            accept_cert: false,
         }
     }
 
-    /// Nom affiché du type : protocole, iLO ou iDRAC.
+    /// Proxmox ou vCenter : ouvre la liste de ses machines.
+    pub fn is_hypervisor(&self) -> bool {
+        self.protocol == Protocol::Web && matches!(self.web_kind, WebKind::Proxmox | WebKind::VCenter)
+    }
+
+    /// Nom affiché du type : protocole, carte de gestion ou hyperviseur.
     pub fn type_label(&self) -> &'static str {
         type_label(self.protocol, self.web_kind)
     }

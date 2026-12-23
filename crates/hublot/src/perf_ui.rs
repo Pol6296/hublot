@@ -51,6 +51,11 @@ const TWEAKS: [Tweak; 5] = [
     },
 ];
 
+#[cfg(test)]
+pub fn titles() -> [&'static str; 5] {
+    TWEAKS.map(|t| t.title)
+}
+
 /// Applique au programme les optimisations qui relèvent de Windows. Tout s'annule à la fermeture.
 pub fn apply_process(s: &PerfSettings) {
     let class = if s.high_priority { ABOVE_NORMAL_PRIORITY_CLASS } else { NORMAL_PRIORITY_CLASS };

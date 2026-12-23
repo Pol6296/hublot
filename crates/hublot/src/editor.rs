@@ -145,8 +145,11 @@ impl HublotApp {
             if e.protocol == Protocol::Web {
                 ui.label("Navigateur");
                 ui.horizontal(|ui| {
-                    ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, "Hublot")
-                        .on_hover_text("Dans un onglet, identifiants remplis automatiquement");
+                    ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, "Hublot").on_hover_text(if e.is_hypervisor() {
+                        "Machines, consoles et interface web dans un onglet"
+                    } else {
+                        "Dans un onglet, identifiants remplis automatiquement"
+                    });
                     for b in Browser::ALL {
                         let on = e.open_mode == OpenMode::External && e.browser == b;
                         if ui.selectable_label(on, b.label()).on_hover_text("Mot de passe copié 30 s, à coller dans la page").clicked() {
@@ -156,6 +159,13 @@ impl HublotApp {
                     }
                 });
                 ui.end_row();
+                if e.open_mode == OpenMode::Integrated && !e.is_hypervisor() {
+                    ui.label("Certificat");
+                    ui.checkbox(&mut e.accept_cert, "Ouvrir sans l'avertissement « Votre connexion n'est pas privée »").on_hover_text(
+                        "Pour un certificat auto-signé, courant sur les iLO, iDRAC, box et imprimantes.\nSeul le certificat de ce site est accepté, sans vérifier son identité : à réserver à un réseau de confiance.",
+                    );
+                    ui.end_row();
+                }
             } else {
                 ui.label("Ouverture");
                 ui.horizontal(|ui| {
@@ -197,6 +207,8 @@ impl HublotApp {
                 ui.add(egui::TextEdit::singleline(&mut e.host).font(egui::TextStyle::Monospace).desired_width(260.0).hint_text(
                     match (e.protocol, e.web_kind) {
                         (Protocol::Web, WebKind::Site) => "https://intranet.domaine.lan",
+                        (Protocol::Web, WebKind::Proxmox) => "10.0.0.5 (port 8006) ou https://pve.domaine.lan:8006",
+                        (Protocol::Web, WebKind::VCenter) => "vcenter.domaine.lan, ou l'adresse d'un ESXi",
                         (Protocol::Web, _) => "10.0.0.5 ou https://ilo-srv01.domaine.lan",
                         _ => "srv01.domaine.lan ou 10.0.0.5",
                     },
@@ -230,6 +242,8 @@ impl HublotApp {
                 _ if from_folder.is_some() => from_folder.as_deref().unwrap_or_default(),
                 (Protocol::Web, WebKind::Ilo) => "Administrator",
                 (Protocol::Web, WebKind::Idrac) => "root",
+                (Protocol::Web, WebKind::Proxmox) => "root@pam, ou un jeton : hublot@pve!jeton",
+                (Protocol::Web, WebKind::VCenter) => "administrator@vsphere.local",
                 _ => "",
             };
             if linked {
@@ -316,6 +330,7 @@ impl HublotApp {
             if e.bitwarden_item.is_some() {
                 ui.label("");
                 let what = match e.protocol {
+                    Protocol::Web if e.is_hypervisor() => "fournit l'utilisateur et le mot de passe de l'hyperviseur",
                     Protocol::Web => "remplit la page quand son adresse correspond à une URI de l'élément",
                     Protocol::Ssh => "fournit l'utilisateur ; le mot de passe est mis au presse-papiers 30 s",
                     _ => "fournit l'utilisateur et le mot de passe à la connexion (prioritaire sur le coffre)",

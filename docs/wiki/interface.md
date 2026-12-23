@@ -1,0 +1,37 @@
+# Interface
+
+## La fenêtre
+
+- **En haut** : la recherche (Ctrl+K), **+ Nouvelle**, les outils réseau, le thème, le cadenas du coffre et le menu.
+- **À gauche** : les favoris et les connexions récentes, puis l'arbre des connexions.
+- **Au centre** : les onglets, où s'ouvrent les fiches, les sessions et les outils.
+- **En bas** : la version, le nombre de connexions, l'état du coffre, puis le processeur, la mémoire, le disque système et le débit réseau du PC.
+
+## Chercher et lancer : la palette
+
+Ctrl+K ouvre la palette. Tape quelques lettres dans l'ordre, sans te soucier des accents : `srvad` trouve `SRV-AD01`. La recherche porte sur le nom, l'adresse, le dossier, l'utilisateur et les étiquettes.
+
+![La palette Ctrl+K](img/palette.png)
+
+- **Entrée** connecte, **Ctrl+Entrée** ouvre la fiche.
+- Les actions y sont aussi : tape « scanner », « sauvegarde », « thème » ou « wiki ».
+
+## L'arbre
+
+- **Un clic** montre la fiche, **un double-clic** se connecte. **Ctrl+clic** ou un clic molette ouvre un onglet de plus.
+- **Glisse une fiche** sur un dossier pour la déplacer.
+- Le champ **Filtrer** ne garde que les fiches correspondantes. Les deux flèches déplient ou replient tout.
+- **Clic droit sur une fiche** : se connecter, ouvrir en externe, modifier, renommer, dupliquer, favoris, copier l'hôte ou le mot de passe, exporter en .rdp, ajouter à un groupe, déplacer, supprimer.
+- **Clic droit sur un dossier** : nouvelle connexion, nouveau groupe de lancement, réglages du dossier, renommer, icône et couleur.
+
+## Plusieurs sessions côte à côte
+
+Glisse un onglet vers un bord de la zone centrale : une zone se crée. Les zones s'imbriquent, et leurs séparateurs se déplacent à la souris. Chaque zone garde son propre clavier.
+
+Les volets de gauche se déplacent de la même façon. Fermer un volet le masque ; **menu › Disposition** le réaffiche. La disposition est enregistrée dans `layout.json` et retrouvée au démarrage. Une session revient sous forme de fiche : rien ne se connecte tout seul.
+
+**Menu › Disposition › Réinitialiser la disposition** remet tout à sa place d'origine.
+
+## Température du processeur
+
+Beaucoup de PC ne la donnent pas sans droits administrateur. Hublot affiche alors celle de la puce graphique, et le dit au survol.

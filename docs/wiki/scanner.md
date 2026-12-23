@@ -1,0 +1,32 @@
+# Scanner réseau
+
+Il trouve les équipements d'une plage d'adresses et leurs ports ouverts.
+
+![Le scanner réseau](img/scanner.png)
+
+> Scanne seulement les réseaux dont tu as la charge. Un scan peut déclencher une alerte de sécurité.
+
+## Plages et ports
+
+Une plage par ligne, en IPv4 : `192.168.1.0/24`, `10.0.0.1-10.0.0.50`, `10.0.0.1-50` ou une adresse seule. Un scan accepte 65 536 adresses au plus.
+
+| Préréglage | Ports |
+|---|---|
+| Courants | 21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443 |
+| Web | 80, 443, 8000, 8008, 8080, 8443, 8888, 9443 |
+| Windows | 135, 139, 445, 3389, 5985, 5986 |
+| Tous | 1 à 65535, sur une seule adresse |
+
+## Ce qui est mesuré
+
+- Un équipement est trouvé s'il répond au ping **ou** sur un des ports.
+- Le nom vient du DNS inverse.
+- L'adresse MAC n'est visible que sur ton réseau local. Le fabricant en est déduit, s'il figure dans la petite table intégrée.
+- **Services** : version SSH, titre de la page web… Hublot n'écrit que sur les ports web et écoute seulement les autres.
+- 64 adresses sont sondées en parallèle. Le délai par port est de 300 ms au départ.
+
+## Avec le résultat
+
+Chaque ligne permet de créer une fiche, d'ajouter l'équipement au [multi-ping](multiping.md), de tester ses 65 535 ports ou de préparer un Wake-on-LAN. Le type de la fiche est choisi selon les ports : 3389 donne RDP, 22 donne SSH, 443 ou 80 donne Web.
+
+**Exporter (CSV)** enregistre le tableau, et **Modèles** garde les plages et les ports pour la prochaine fois.

@@ -411,6 +411,11 @@ impl TabViewer for Viewer<'_> {
                     return;
                 }
                 egui::Frame::new().inner_margin(egui::Margin::symmetric(24, 24)).show(ui, |ui| {
+                    // Le wiki fait défiler son sommaire et sa page séparément.
+                    if matches!(self.app.tabs[i], crate::app::Tab::Wiki) {
+                        self.app.doc_ui(ui, &p, i);
+                        return;
+                    }
                     egui::ScrollArea::vertical().id_salt(("doc", k)).auto_shrink([false, false]).show(ui, |ui| {
                         self.app.doc_ui(ui, &p, i);
                     });

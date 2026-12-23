@@ -6,14 +6,18 @@
 //! en différé (voir `build.rs`) ; il est écrit dans `webview/` puis chargé
 //! juste avant le premier onglet web.
 use std::num::NonZeroIsize;
+use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 
 use eframe::egui::{self, RichText};
 use wry::dpi::{PhysicalPosition, PhysicalSize};
 use wry::raw_window_handle::{HandleError, HasWindowHandle, RawWindowHandle, Win32WindowHandle, WindowHandle};
-use wry::{NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder};
+use wry::{NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows};
 
 use crate::theme::{self, ic};
+
+/// Options passées par wry à WebView2 ; à répéter dès qu'on en ajoute une.
+pub const DEFAULT_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
 
 /// Ce que l'onglet demande à l'application.
 pub enum WebAction {
@@ -26,9 +30,20 @@ pub enum WebAction {
 }
 
 enum Event {
+    /// Clé publique du certificat à accepter ; vide : Windows le reconnaît.
+    Key(Option<String>),
     Loaded(String),
     Title(String),
     Open(String),
+}
+
+/// Options de WebView2 : `key` est la clé publique d'un certificat à accepter,
+/// et d'aucun autre certificat invalide.
+pub fn browser_args(key: Option<String>) -> String {
+    match key {
+        Some(k) => format!("{DEFAULT_ARGS} --ignore-certificate-errors-spki-list={k}"),
+        None => DEFAULT_ARGS.into(),
+    }
 }
 
 /// Fenêtre principale vue par wry.
@@ -55,6 +70,16 @@ pub struct WebHost {
     /// Le coffre ou l'élément Bitwarden lié peut remplir cette page (bouton actif).
     pub can_fill: bool,
     loaded: bool,
+    /// Cookie de session posé avant le premier chargement.
+    pub cookie: Option<(&'static str, zeroize::Zeroizing<String>)>,
+    /// Options de WebView2 (le profil doit alors être à part).
+    pub args: Option<String>,
+    /// Console : ni barre d'adresse, ni adresse montrée (elle contient un billet).
+    pub bare: bool,
+    /// Certificat accepté d'office : profil à part, car l'option vaut pour tout un profil.
+    own_context: Option<WebContext>,
+    /// Certificat pas encore lu.
+    waiting: bool,
 }
 
 impl WebHost {
@@ -72,7 +97,25 @@ impl WebHost {
             shown_frame: 0,
             can_fill: false,
             loaded: false,
+            cookie: None,
+            args: None,
+            bare: false,
+            own_context: None,
+            waiting: false,
         }
+    }
+
+    /// Accepte sans avertissement le certificat que le site présente maintenant.
+    pub fn accept_cert(mut self, ctx: &egui::Context, profile: PathBuf) -> Self {
+        if self.start.starts_with("https://") {
+            (self.own_context, self.waiting) = (Some(WebContext::new(Some(profile))), true);
+            let (tx, ctx, url) = (self.tx.clone(), ctx.clone(), self.start.clone());
+            std::thread::spawn(move || {
+                let _ = tx.send(Event::Key(crate::http::untrusted_key(&url)));
+                ctx.request_repaint();
+            });
+        }
+        self
     }
 
     /// Premier chargement pas encore terminé (la capture d'écran l'attend).
@@ -110,12 +153,19 @@ impl WebHost {
         let tx2 = self.tx.clone();
         let tx3 = self.tx.clone();
         let (r1, r2) = (repaint.clone(), repaint.clone());
-        WebViewBuilder::new_with_web_context(ctx)
-            .with_url(&self.start)
+        // Console : navigation privée, son adresse ne doit pas rester dans l'historique.
+        let mut builder = WebViewBuilder::new_with_web_context(ctx).with_incognito(self.bare);
+        if let Some(args) = &self.args {
+            builder = builder.with_additional_browser_args(args);
+        }
+        if self.cookie.is_none() {
+            builder = builder.with_url(&self.start);
+        }
+        let view = builder
             .with_bounds(bounds)
             .with_clipboard(true)
             .with_on_page_load_handler(move |ev, url| {
-                if matches!(ev, PageLoadEvent::Finished) {
+                if matches!(ev, PageLoadEvent::Finished) && url != "about:blank" {
                     let _ = tx.send(Event::Loaded(url));
                     r1.request_repaint();
                 }
@@ -130,7 +180,14 @@ impl WebHost {
                 repaint.request_repaint();
                 NewWindowResponse::Deny
             })
-            .build_as_child(&Parent(parent))
+            .build_as_child(&Parent(parent))?;
+        if let Some((name, value)) = self.cookie.take() {
+            let host = hublot_core::bitwarden::origin(&self.start).map(|(_, h, _)| h).unwrap_or_default();
+            let cookie = wry::cookie::Cookie::build((name, value.as_str())).domain(host).path("/").secure(true).build();
+            view.set_cookie(&cookie)?;
+            view.load_url(&self.start)?;
+        }
+        Ok(view)
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui, parent: Option<isize>, blocked: bool, ctx: &mut Option<WebContext>) -> Vec<WebAction> {
@@ -141,11 +198,16 @@ impl WebHost {
                 Event::Loaded(u) => {
                     self.loaded = true;
                     if std::env::args().any(|a| a == "--connect") {
-                        eprintln!("web : page chargée {u}");
+                        // Sans les paramètres : ils peuvent contenir un billet de session.
+                        eprintln!("web : page chargée {}", u.split('?').next().unwrap_or_default());
                     }
                     self.url = u.clone();
                     self.address = u.clone();
                     out.push(WebAction::Loaded(u));
+                }
+                Event::Key(k) => {
+                    self.args = Some(browser_args(k));
+                    self.waiting = false;
                 }
                 Event::Title(t) => self.title = t,
                 Event::Open(u) => {
@@ -156,7 +218,55 @@ impl WebHost {
             }
         }
 
-        // Barre d'adresse.
+        if !self.bare {
+            self.bar_ui(ui, &p, &mut out);
+        }
+
+        let (rect, _) = ui.allocate_exact_size(ui.available_size(), egui::Sense::hover());
+        ui.painter().rect_filled(rect, 0.0, p.bg);
+        self.shown_frame = ui.ctx().cumulative_frame_nr();
+        if let Some(msg) = &self.failed {
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, msg, egui::FontId::proportional(15.0), p.muted);
+            return out;
+        }
+        let ppp = ui.ctx().pixels_per_point();
+        let bounds = Rect {
+            position: PhysicalPosition::new((rect.left() * ppp).round() as i32, (rect.top() * ppp).round() as i32).into(),
+            size: PhysicalSize::new((rect.width() * ppp).round().max(1.0) as u32, (rect.height() * ppp).round().max(1.0) as u32).into(),
+        };
+        if self.waiting {
+            ui.put(rect, egui::Spinner::new());
+            return out;
+        }
+        if self.view.is_none() {
+            let mut own = self.own_context.take();
+            if let (Some(parent), Some(ctx)) = (parent, own.as_mut().or(ctx.as_mut())) {
+                let made = ensure_loader().and_then(|()| self.create(parent, ctx, bounds, ui.ctx().clone()).map_err(|e| e.to_string()));
+                match made {
+                    Ok(v) => self.view = Some(v),
+                    Err(e) => {
+                        // WebView2 absent ou en panne (rare sous Windows 11) : page ouverte dans le navigateur de Windows.
+                        if self.bare {
+                            self.failed = Some(format!("Navigateur intégré indisponible ({e})"));
+                        } else {
+                            self.failed =
+                                Some(format!("Navigateur intégré indisponible ({e}) : page ouverte dans le navigateur de Windows"));
+                            out.push(WebAction::OpenExternal(self.start.clone()));
+                        }
+                    }
+                }
+            }
+            self.own_context = own;
+        }
+        if let Some(v) = &self.view {
+            let _ = v.set_bounds(bounds);
+            let _ = v.set_visible(!blocked);
+        }
+        out
+    }
+
+    /// Navigation, adresse et remplissage.
+    fn bar_ui(&mut self, ui: &mut egui::Ui, p: &theme::Palette, out: &mut Vec<WebAction>) {
         egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 8)).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.horizontal(|ui| {
@@ -197,37 +307,6 @@ impl WebHost {
                 }
             });
         });
-
-        let (rect, _) = ui.allocate_exact_size(ui.available_size(), egui::Sense::hover());
-        ui.painter().rect_filled(rect, 0.0, p.bg);
-        self.shown_frame = ui.ctx().cumulative_frame_nr();
-        if let Some(msg) = &self.failed {
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, msg, egui::FontId::proportional(15.0), p.muted);
-            return out;
-        }
-        let ppp = ui.ctx().pixels_per_point();
-        let bounds = Rect {
-            position: PhysicalPosition::new((rect.left() * ppp).round() as i32, (rect.top() * ppp).round() as i32).into(),
-            size: PhysicalSize::new((rect.width() * ppp).round().max(1.0) as u32, (rect.height() * ppp).round().max(1.0) as u32).into(),
-        };
-        if self.view.is_none() {
-            if let (Some(parent), Some(ctx)) = (parent, ctx.as_mut()) {
-                let made = ensure_loader().and_then(|()| self.create(parent, ctx, bounds, ui.ctx().clone()).map_err(|e| e.to_string()));
-                match made {
-                    Ok(v) => self.view = Some(v),
-                    Err(e) => {
-                        // WebView2 absent ou en panne (rare sous Windows 11) : page ouverte dans le navigateur de Windows.
-                        self.failed = Some(format!("Navigateur intégré indisponible ({e}) : page ouverte dans le navigateur de Windows"));
-                        out.push(WebAction::OpenExternal(self.start.clone()));
-                    }
-                }
-            }
-        }
-        if let Some(v) = &self.view {
-            let _ = v.set_bounds(bounds);
-            let _ = v.set_visible(!blocked);
-        }
-        out
     }
 
     fn eval(&self, js: &str) {

@@ -118,11 +118,11 @@ fn pwsh() -> Option<PathBuf> {
 /// Lit dans RDM les mots de passe des entrées portant l'un de ces noms.
 pub fn read(names: &[String]) -> std::result::Result<Found, RdmError> {
     let exe = pwsh().ok_or(RdmError::NoPowerShell)?;
-    read_with(Command::new(exe), names)
+    read_with(Command::new(exe), SCRIPT, names)
 }
 
-fn read_with(mut cmd: Command, names: &[String]) -> std::result::Result<Found, RdmError> {
-    cmd.args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", SCRIPT]);
+fn read_with(mut cmd: Command, script: &str, names: &[String]) -> std::result::Result<Found, RdmError> {
+    cmd.args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script]);
     let out = run(cmd, names).map_err(|e| RdmError::Other(format!("{e:#}")))?;
     parse(&out)
 }
@@ -311,9 +311,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let call = |names: &[&str]| {
             let mut c = Command::new(&exe);
-            // Le module de l'utilisateur ne doit pas être chargé à la place.
-            c.env("PSModulePath", dir.path()).env("USERPROFILE", dir.path()).env("HOME", dir.path());
-            read_with(c, &names.iter().map(|s| s.to_string()).collect::<Vec<_>>())
+            c.env("USERPROFILE", dir.path()).env("HOME", dir.path());
+            // PowerShell ajoute le dossier Documents en tête : sans cette ligne, le vrai module serait chargé à la place.
+            let script = format!("$env:PSModulePath = '{}'\n{SCRIPT}", dir.path().display());
+            read_with(c, &script, &names.iter().map(|s| s.to_string()).collect::<Vec<_>>())
         };
         let m = dir.path().join("Devolutions.PowerShell");
         std::fs::create_dir(&m).unwrap();

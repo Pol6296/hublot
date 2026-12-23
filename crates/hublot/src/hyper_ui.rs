@@ -1,0 +1,1304 @@
+//! Onglet d'un hyperviseur (Proxmox, vCenter, ESXi) : machines, interface web
+//! et consoles. Les appels au serveur vivent dans un fil ; l'interface n'attend jamais.
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use eframe::egui::{self, Color32, RichText};
+use hublot_core::hyper::{self, Details, Error, Hypervisor, Inventory, Matches, Page, Power, PowerOp, Snapshot, Task, Vm};
+use hublot_core::{Database, Entry, Protocol, WebKind};
+use uuid::Uuid;
+use zeroize::Zeroizing;
+
+use crate::journal_ui::table_row;
+use crate::sysmon::fmt_bytes;
+use crate::theme::{self, ic, Palette};
+use crate::web_embed::{WebAction, WebHost};
+
+/// Rafraîchissement de la liste quand l'onglet est à l'écran.
+const REFRESH: Duration = Duration::from_secs(15);
+const TASK_POLL: Duration = Duration::from_millis(900);
+/// Au-delà, Hublot cesse de suivre l'opération, qui continue sur le serveur.
+const TASK_LIMIT: Duration = Duration::from_secs(600);
+const TIMEOUT_MS: i32 = 10_000;
+const ROW_H: f32 = 32.0;
+
+/// Ce que l'onglet demande à l'application.
+pub enum HyperAction {
+    Open(Uuid),
+    Create(Vec<Entry>),
+    /// Certificat accepté pour cette fiche.
+    Trust(String),
+    Web(WebAction),
+    Copy(String),
+    Ok(String),
+    Error(String),
+}
+
+#[derive(Clone, PartialEq)]
+enum Act {
+    Power(PowerOp),
+    SnapCreate { name: String, description: String, memory: bool },
+    SnapRestore(Snapshot),
+    SnapDelete(Snapshot),
+}
+
+impl Act {
+    fn label(&self) -> String {
+        match self {
+            Act::Power(op) => op.label().into(),
+            Act::SnapCreate { name, .. } => format!("Snapshot « {name} »"),
+            Act::SnapRestore(s) => format!("Restauration de « {} »", s.name),
+            Act::SnapDelete(s) => format!("Suppression de « {} »", s.name),
+        }
+    }
+    fn snapshot(&self) -> bool {
+        !matches!(self, Act::Power(_))
+    }
+}
+
+enum Cmd {
+    Refresh,
+    Code(Zeroizing<String>),
+    Do(Vm, Act),
+    Snapshots(Vm),
+    Console(Vm),
+    Web,
+}
+
+enum Event {
+    Ready,
+    NeedCode,
+    Failed(Error),
+    Inventory(Result<Inventory, Error>),
+    Details(String, Details),
+    Done { vm: Vm, act: Act, result: Result<(), Error> },
+    Snapshots(String, Result<Vec<Snapshot>, Error>),
+    Console(Vm, Result<Page, Error>),
+    Web(Page),
+}
+
+/// Fil de travail : une commande à la fois, et le suivi des opérations en cours.
+struct Worker {
+    client: Box<dyn Hypervisor>,
+    rx: Receiver<Cmd>,
+    tx: Sender<Event>,
+    ctx: egui::Context,
+    visible: Arc<AtomicBool>,
+}
+
+impl Worker {
+    fn send(&self, ev: Event) {
+        let _ = self.tx.send(ev);
+        self.ctx.request_repaint();
+    }
+
+    /// Refait la connexion une fois si la session a expiré.
+    fn call<T>(&mut self, f: impl Fn(&mut dyn Hypervisor) -> Result<T, Error>) -> Result<T, Error> {
+        match f(self.client.as_mut()) {
+            Err(Error::Expired) => {
+                self.client.login(None)?;
+                f(self.client.as_mut())
+            }
+            other => other,
+        }
+    }
+
+    fn login(&mut self) -> bool {
+        let mut code: Option<Zeroizing<String>> = None;
+        loop {
+            match self.client.login(code.as_ref().map(|c| c.as_str())) {
+                Ok(()) => return true,
+                Err(Error::Code) => {
+                    self.send(Event::NeedCode);
+                    code = loop {
+                        match self.rx.recv() {
+                            Ok(Cmd::Code(c)) => break Some(c),
+                            Ok(_) => {}
+                            Err(_) => return false,
+                        }
+                    };
+                }
+                Err(e) => {
+                    self.send(Event::Failed(e));
+                    return false;
+                }
+            }
+        }
+    }
+
+    fn run(mut self) {
+        if !self.login() {
+            return;
+        }
+        self.send(Event::Ready);
+        let mut next = Instant::now();
+        let mut details: Vec<Vm> = Vec::new();
+        let mut tasks: Vec<(Task, Vm, Act, Instant)> = Vec::new();
+        let mut polled = Instant::now();
+        loop {
+            let wait = if !details.is_empty() {
+                Duration::ZERO
+            } else if !tasks.is_empty() {
+                TASK_POLL.saturating_sub(polled.elapsed())
+            } else {
+                next.saturating_duration_since(Instant::now()).min(Duration::from_secs(1))
+            };
+            match self.rx.recv_timeout(wait) {
+                Ok(Cmd::Refresh) => next = Instant::now(),
+                Ok(Cmd::Code(_)) => {}
+                Ok(Cmd::Do(vm, act)) => {
+                    let started = self.call(|c| match &act {
+                        Act::Power(op) => c.power(&vm, *op),
+                        Act::SnapCreate { name, description, memory } => c.snapshot_create(&vm, name, description, *memory),
+                        Act::SnapRestore(s) => c.snapshot_restore(&vm, s),
+                        Act::SnapDelete(s) => c.snapshot_delete(&vm, s),
+                    });
+                    match started {
+                        Ok(Some(t)) => tasks.push((t, vm, act, Instant::now())),
+                        Ok(None) => self.send(Event::Done { vm, act, result: Ok(()) }),
+                        Err(e) => self.send(Event::Done { vm, act, result: Err(e) }),
+                    }
+                    next = Instant::now() + Duration::from_secs(1);
+                }
+                Ok(Cmd::Snapshots(vm)) => {
+                    let r = self.call(|c| c.snapshots(&vm));
+                    self.send(Event::Snapshots(vm.id, r));
+                }
+                Ok(Cmd::Console(vm)) => {
+                    let r = self.call(|c| c.console(&vm));
+                    self.send(Event::Console(vm, r));
+                }
+                Ok(Cmd::Web) => {
+                    let page = self.client.web();
+                    self.send(Event::Web(page));
+                }
+                Err(RecvTimeoutError::Disconnected) => {
+                    self.client.logout();
+                    return;
+                }
+                Err(RecvTimeoutError::Timeout) => {
+                    if !tasks.is_empty() && polled.elapsed() >= TASK_POLL {
+                        polled = Instant::now();
+                        for (t, vm, act, since) in std::mem::take(&mut tasks) {
+                            let result = match self.call(|c| c.finished(&t)) {
+                                Ok(true) => Ok(()),
+                                // Une coupure passagère ne dit rien de l'opération.
+                                Ok(false) | Err(Error::Timeout | Error::Unreachable(_)) if since.elapsed() < TASK_LIMIT => {
+                                    tasks.push((t, vm, act, since));
+                                    continue;
+                                }
+                                Ok(false) => Err(Error::Other("toujours en cours après 10 minutes : à suivre sur le serveur".into())),
+                                Err(e) => Err(e),
+                            };
+                            self.send(Event::Done { vm, act, result });
+                            next = Instant::now();
+                        }
+                    } else if let Some(vm) = details.pop() {
+                        match self.call(|c| c.details(&vm).transpose()) {
+                            Ok(Some(d)) => self.send(Event::Details(vm.id, d)),
+                            // Serveur coupé : inutile d'insister pour chaque machine.
+                            Err(Error::Timeout | Error::Unreachable(_)) => details.clear(),
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            if Instant::now() >= next && self.visible.load(Ordering::Relaxed) {
+                next = Instant::now() + REFRESH;
+                let inv = self.call(|c| c.inventory());
+                if let Ok(inv) = &inv {
+                    // Dépilées par la fin : les machines allumées passent d'abord.
+                    details = inv.vms.iter().filter(|v| !v.template).cloned().collect();
+                    details.sort_by_key(|v| v.power == Power::On);
+                }
+                self.send(Event::Inventory(inv));
+            }
+        }
+    }
+}
+
+enum State {
+    Connecting,
+    Ready,
+    /// Empreinte à accepter ; `true` : elle remplace une empreinte déjà acceptée.
+    Certificate(String, bool),
+    Code,
+    /// Identifiants à saisir, avec la raison du refus.
+    Login(String),
+    Failed(String),
+}
+
+#[derive(Clone, PartialEq)]
+enum View {
+    Machines,
+    Web,
+    Console(String),
+}
+
+struct SnapDialog {
+    vm: Vm,
+    list: Option<Result<Vec<Snapshot>, String>>,
+    name: String,
+    description: String,
+    memory: bool,
+}
+
+struct CreateDialog {
+    folder: String,
+    /// Machine, cochée, type de fiche, dossier d'une fiche qui lui ressemble ailleurs.
+    rows: Vec<(Vm, bool, Protocol, Option<String>)>,
+}
+
+pub struct HyperHost {
+    entry: Entry,
+    password: Zeroizing<String>,
+    tx: Sender<Cmd>,
+    rx: Receiver<Event>,
+    visible: Arc<AtomicBool>,
+    /// Clé publique du certificat accepté, seule tolérée par le navigateur intégré.
+    spki: Arc<Mutex<Option<String>>>,
+    state: State,
+    inv: Inventory,
+    loaded: bool,
+    /// Dernière actualisation en échec : la liste affichée date.
+    stale: Option<String>,
+    details: std::collections::HashMap<String, Details>,
+    matches: std::collections::HashMap<String, Matches>,
+    matched: Option<Instant>,
+    busy: Vec<(String, String)>,
+    filter: String,
+    only_on: bool,
+    selected: Option<String>,
+    view: View,
+    web: Option<WebHost>,
+    consoles: Vec<(Vm, WebHost)>,
+    web_context: Option<wry::WebContext>,
+    confirm: Option<(Vm, Act)>,
+    snaps: Option<SnapDialog>,
+    create: Option<CreateDialog>,
+    code: Zeroizing<String>,
+    demo: bool,
+}
+
+/// `https://hôte:port` de la fiche, sans chemin.
+fn base(e: &Entry) -> String {
+    let url = hublot_core::launch::web_url(e);
+    match url.split_once("://") {
+        Some((s, r)) => format!("{s}://{}", r.split(['/', '?', '#']).next().unwrap_or(r)),
+        None => url,
+    }
+}
+
+impl HyperHost {
+    pub fn new(ctx: &egui::Context, entry: Entry, password: Option<Zeroizing<String>>) -> Self {
+        let mut h = Self::idle(entry, password.unwrap_or_default());
+        if h.password.is_empty() || h.entry.username.trim().is_empty() {
+            h.state = State::Login(String::new());
+        } else {
+            h.start(ctx);
+        }
+        h
+    }
+
+    fn idle(entry: Entry, password: Zeroizing<String>) -> Self {
+        let (tx, _) = channel();
+        let (_, rx) = channel();
+        Self {
+            entry,
+            password,
+            tx,
+            rx,
+            visible: Arc::new(AtomicBool::new(true)),
+            spki: Default::default(),
+            state: State::Connecting,
+            inv: Default::default(),
+            loaded: false,
+            stale: None,
+            details: Default::default(),
+            matches: Default::default(),
+            matched: None,
+            busy: Vec::new(),
+            filter: String::new(),
+            only_on: false,
+            selected: None,
+            view: View::Machines,
+            web: None,
+            consoles: Vec::new(),
+            web_context: None,
+            confirm: None,
+            snaps: None,
+            create: None,
+            code: Default::default(),
+            demo: false,
+        }
+    }
+
+    /// Machines fictives, sans aucun appel réseau.
+    pub fn demo(entry: Entry, inv: Inventory) -> Self {
+        let mut h = Self::idle(entry, Default::default());
+        h.selected = inv.vms.first().map(|v| v.id.clone());
+        (h.inv, h.loaded, h.state, h.demo) = (inv, true, State::Ready, true);
+        h
+    }
+
+    /// Démo : ouvre la fenêtre des snapshots ou de la création de fiches.
+    pub fn demo_dialog(&mut self, db: &Database, snaps: Option<Vec<Snapshot>>) {
+        self.update_matches(db);
+        match (snaps, self.inv.vms.first().cloned()) {
+            (Some(list), Some(vm)) => {
+                self.snaps =
+                    Some(SnapDialog { vm, list: Some(Ok(list)), name: "avant-maj".into(), description: String::new(), memory: false })
+            }
+            _ => self.open_create(db),
+        }
+    }
+
+    fn start(&mut self, ctx: &egui::Context) {
+        let (tx, rx) = channel();
+        let (etx, erx) = channel();
+        (self.tx, self.rx, self.state) = (tx, erx, State::Connecting);
+        self.busy.clear();
+        let http = crate::http::WinHttp::new(&base(&self.entry), self.entry.cert_sha256.as_deref(), TIMEOUT_MS, self.spki.clone());
+        let client = http.map(|h| hyper::client(&self.entry, self.password.clone(), Box::new(h)));
+        match client {
+            Ok(Some(client)) => {
+                let w = Worker { client, rx, tx: etx, ctx: ctx.clone(), visible: self.visible.clone() };
+                std::thread::spawn(move || w.run());
+            }
+            Ok(None) => self.state = State::Failed("Type d'hyperviseur inconnu".into()),
+            Err(e) => self.state = State::Failed(e.to_string()),
+        }
+    }
+
+    pub fn connecting(&self) -> bool {
+        match self.view {
+            _ if matches!(self.state, State::Connecting) => true,
+            _ if !matches!(self.state, State::Ready) => false,
+            View::Machines => !self.loaded || self.details.is_empty() && self.entry.web_kind == WebKind::Proxmox && !self.demo,
+            _ => self.web().is_none_or(|w| w.loading()),
+        }
+    }
+
+    pub fn ready(&self) -> bool {
+        matches!(self.state, State::Ready)
+    }
+
+    pub fn ended(&self) -> bool {
+        matches!(self.state, State::Failed(_))
+    }
+
+    /// Page web affichée en ce moment.
+    pub fn web(&self) -> Option<&WebHost> {
+        match &self.view {
+            View::Machines => None,
+            View::Web => self.web.as_ref(),
+            View::Console(id) => self.consoles.iter().find(|(v, _)| v.id == *id).map(|(_, w)| w),
+        }
+    }
+
+    /// Une fenêtre de l'onglet est ouverte : les sessions voisines passent dessous.
+    pub fn modal(&self) -> bool {
+        self.confirm.is_some() || self.snaps.is_some() || self.create.is_some()
+    }
+
+    /// Masque les pages non dessinées pendant l'image `frame` ; onglet caché, la liste n'est plus relue.
+    pub fn hide_unseen(&self, frame: u64, tab_drawn: bool) {
+        self.visible.store(tab_drawn, Ordering::Relaxed);
+        for w in self.web.iter().chain(self.consoles.iter().map(|(_, w)| w)) {
+            if w.shown_frame != frame {
+                w.hide();
+            }
+        }
+    }
+
+    /// Certificat accepté : enregistré par l'application, puis nouvelle tentative.
+    pub fn trust(&mut self, ctx: &egui::Context, sha: &str) {
+        self.entry.cert_sha256 = Some(sha.to_string());
+        self.start(ctx);
+    }
+
+    fn page(&self, p: Page, bare: bool) -> WebHost {
+        let spki = self.spki.lock().ok().and_then(|s| s.clone());
+        let mut w = WebHost::new(format!("{}{}", base(&self.entry), p.path));
+        w.cookie = p.cookie;
+        w.bare = bare;
+        // Le navigateur accepte ce certificat-là, et aucun autre certificat invalide.
+        w.args = Some(crate::web_embed::browser_args(spki));
+        w
+    }
+
+    fn poll(&mut self, out: &mut Vec<HyperAction>) {
+        while let Ok(ev) = self.rx.try_recv() {
+            match ev {
+                Event::Ready => self.state = State::Ready,
+                Event::NeedCode => {
+                    self.code = Default::default();
+                    self.state = State::Code;
+                }
+                Event::Failed(e) => {
+                    self.state = match e {
+                        Error::Certificate(sha) => State::Certificate(sha, false),
+                        Error::CertificateChanged(sha) => State::Certificate(sha, true),
+                        Error::Login(_) => State::Login(e.to_string()),
+                        e => State::Failed(e.to_string()),
+                    }
+                }
+                Event::Inventory(Ok(inv)) => {
+                    self.inv = inv;
+                    self.loaded = true;
+                    self.stale = None;
+                    self.apply_details();
+                }
+                Event::Inventory(Err(e)) => {
+                    self.loaded = true;
+                    self.stale = Some(e.to_string());
+                }
+                Event::Details(id, d) => {
+                    self.details.insert(id, d);
+                    self.apply_details();
+                }
+                Event::Done { vm, act, result } => {
+                    self.busy.retain(|(id, l)| !(*id == vm.id && *l == act.label()));
+                    match result {
+                        Ok(()) => out.push(HyperAction::Ok(format!("{} : {}, c'est fait", vm.name, act.label().to_lowercase()))),
+                        Err(e) => out.push(HyperAction::Error(format!("{} : {}. {e}", vm.name, act.label().to_lowercase()))),
+                    }
+                    if act.snapshot() && self.snaps.as_ref().is_some_and(|s| s.vm.id == vm.id) {
+                        let _ = self.tx.send(Cmd::Snapshots(vm));
+                    }
+                }
+                Event::Snapshots(id, r) => {
+                    if let Some(s) = self.snaps.as_mut().filter(|s| s.vm.id == id) {
+                        s.list = Some(r.map_err(|e| e.to_string()));
+                    }
+                }
+                Event::Console(vm, Ok(page)) => {
+                    let w = self.page(page, true);
+                    self.view = View::Console(vm.id.clone());
+                    self.consoles.retain(|(v, _)| v.id != vm.id);
+                    self.consoles.push((vm, w));
+                }
+                Event::Console(vm, Err(e)) => out.push(HyperAction::Error(format!("Console de {} : {e}", vm.name))),
+                Event::Web(page) => self.web = Some(self.page(page, false)),
+            }
+        }
+    }
+
+    fn apply_details(&mut self) {
+        for v in &mut self.inv.vms {
+            if let Some(d) = self.details.get(&v.id) {
+                (v.ips, v.hostname, v.os) = (d.ips.clone(), d.hostname.clone(), d.os);
+            }
+        }
+        self.matched = None;
+    }
+
+    fn update_matches(&mut self, db: &Database) {
+        if self.matched.is_some_and(|t| t.elapsed() < Duration::from_secs(2)) {
+            return;
+        }
+        // La fiche a pu être déplacée depuis l'ouverture de l'onglet.
+        let hyper = db.get(self.entry.id).unwrap_or(&self.entry);
+        self.matches = self.inv.vms.iter().filter(|v| !v.template).map(|v| (v.id.clone(), hyper::matches(db, hyper, v))).collect();
+        self.matched = Some(Instant::now());
+    }
+
+    fn send(&self, cmd: Cmd, out: &mut Vec<HyperAction>) {
+        if self.demo {
+            out.push(HyperAction::Ok("Démo : action simulée".into()));
+        } else {
+            let _ = self.tx.send(cmd);
+        }
+    }
+
+    pub fn ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &Database,
+        parent: Option<isize>,
+        blocked: bool,
+        can_fill: bool,
+        profile: PathBuf,
+    ) -> Vec<HyperAction> {
+        let mut out = Vec::new();
+        self.poll(&mut out);
+        let p = theme::palette(ui.ctx());
+        if !matches!(self.state, State::Ready) {
+            self.door_ui(ui, &p, &mut out);
+            return out;
+        }
+        if !self.demo {
+            // La liste se relit seule tant que l'onglet est à l'écran.
+            ui.ctx().request_repaint_after(REFRESH);
+        }
+        self.tabs_ui(ui, &p, &mut out);
+        if self.view == View::Machines {
+            self.update_matches(db);
+            egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 12)).show(ui, |ui| self.machines_ui(ui, &p, db, &mut out));
+            self.snaps_ui(ui.ctx(), &p);
+            self.create_ui(ui.ctx(), &p, &mut out);
+            self.confirm_ui(ui.ctx(), &p, &mut out);
+            return out;
+        }
+        if self.web_context.is_none() {
+            // Profil à part : deux clients peuvent avoir la même adresse IP.
+            self.web_context = Some(wry::WebContext::new(Some(profile)));
+        }
+        let web = match &self.view {
+            View::Web => self.web.as_mut(),
+            View::Console(id) => self.consoles.iter_mut().find(|(v, _)| v.id == *id).map(|(_, w)| w),
+            View::Machines => None,
+        };
+        match web {
+            Some(w) => {
+                w.can_fill = can_fill;
+                out.extend(w.ui(ui, parent, blocked, &mut self.web_context).into_iter().map(HyperAction::Web));
+            }
+            None => {
+                ui.centered_and_justified(|ui| ui.spinner());
+            }
+        }
+        out
+    }
+
+    /// Avant la connexion : attente, certificat, code, identifiants ou erreur.
+    fn door_ui(&mut self, ui: &mut egui::Ui, p: &Palette, out: &mut Vec<HyperAction>) {
+        let ctx = ui.ctx().clone();
+        let mut restart = false;
+        ui.vertical_centered(|ui| {
+            ui.add_space((ui.available_height() * 0.18).clamp(16.0, 160.0));
+            ui.set_max_width(520.0);
+            let title = |ui: &mut egui::Ui, t: &str| {
+                ui.label(RichText::new(t).heading());
+                ui.add_space(theme::SPACE_M);
+            };
+            match &self.state {
+                State::Ready => {}
+                State::Connecting => {
+                    ui.spinner();
+                    ui.add_space(theme::SPACE_M);
+                    ui.label(RichText::new(format!("Connexion à {}…", self.entry.name)).color(p.muted));
+                }
+                State::Certificate(sha, changed) => {
+                    let sha = sha.clone();
+                    title(ui, if *changed { "Le certificat de ce serveur a changé" } else { "Certificat non reconnu" });
+                    let text = if *changed {
+                        "Ce n'est plus celui que tu avais accepté. C'est normal après un renouvellement ou une réinstallation ; sinon, quelqu'un se fait peut-être passer pour le serveur."
+                    } else {
+                        "Windows ne reconnaît pas ce certificat, ce qui est courant pour un hyperviseur (certificat auto-signé). Compare l'empreinte avec celle du serveur si tu as un doute."
+                    };
+                    ui.label(if *changed { RichText::new(text).color(p.danger) } else { RichText::new(text) });
+                    ui.add_space(theme::SPACE_ML);
+                    ui.label(RichText::new("Empreinte SHA-256").small().color(p.muted));
+                    let pairs: Vec<&str> = (0..sha.len()).step_by(2).filter_map(|i| sha.get(i..i + 2)).collect();
+                    for line in pairs.chunks(16) {
+                        ui.label(RichText::new(line.join(":").to_uppercase()).monospace());
+                    }
+                    ui.add_space(theme::SPACE_M);
+                    ui.label(RichText::new("Le mot de passe n'a pas été envoyé.").color(p.muted));
+                    ui.add_space(theme::SPACE_ML);
+                    if theme::primary_button(ui, ic::CHECK, "Accepter ce certificat").clicked() {
+                        out.push(HyperAction::Trust(sha));
+                    }
+                }
+                State::Code => {
+                    title(ui, "Double authentification");
+                    ui.label("Saisis le code de ton application (TOTP).");
+                    ui.add_space(theme::SPACE_M);
+                    let r = ui.add(egui::TextEdit::singleline(&mut *self.code).hint_text("123456").desired_width(140.0));
+                    let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    ui.add_space(theme::SPACE_ML);
+                    if (theme::primary_button(ui, ic::CHECK, "Valider").clicked() || enter) && !self.code.trim().is_empty() {
+                        let _ = self.tx.send(Cmd::Code(std::mem::take(&mut self.code)));
+                        self.state = State::Connecting;
+                    }
+                }
+                State::Login(why) => {
+                    title(ui, &format!("Connexion à {}", self.entry.name));
+                    if !why.is_empty() {
+                        ui.label(RichText::new(why).color(p.danger));
+                        ui.add_space(theme::SPACE_M);
+                    }
+                    let hint = if self.entry.web_kind == WebKind::Proxmox { "root@pam" } else { "administrator@vsphere.local" };
+                    ui.add(egui::TextEdit::singleline(&mut self.entry.username).hint_text(hint).desired_width(300.0));
+                    ui.add_space(theme::SPACE_S);
+                    let r = ui.add(egui::TextEdit::singleline(&mut *self.password).password(true).hint_text("Mot de passe").desired_width(300.0));
+                    let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    ui.add_space(theme::SPACE_S);
+                    ui.label(RichText::new("Pour ne plus le saisir, enregistre-le dans la fiche.").small().color(p.muted));
+                    ui.add_space(theme::SPACE_ML);
+                    let full = !self.password.is_empty() && !self.entry.username.trim().is_empty();
+                    restart = (theme::primary_button(ui, ic::PLAY, "Se connecter").clicked() || enter) && full;
+                }
+                State::Failed(why) => {
+                    title(ui, "Connexion impossible");
+                    ui.label(why);
+                    ui.add_space(theme::SPACE_ML);
+                    restart = theme::primary_button(ui, ic::REFRESH, "Réessayer").clicked();
+                }
+            }
+        });
+        if restart {
+            self.start(&ctx);
+        }
+    }
+
+    /// Machines, interface web et consoles ouvertes.
+    fn tabs_ui(&mut self, ui: &mut egui::Ui, p: &Palette, out: &mut Vec<HyperAction>) {
+        let mut close = None;
+        let mut again = None;
+        egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 8)).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                ui.selectable_value(&mut self.view, View::Machines, "Machines");
+                if ui.selectable_label(self.view == View::Web, "Interface web").clicked() {
+                    self.view = View::Web;
+                    if self.web.is_none() {
+                        self.send(Cmd::Web, out);
+                    }
+                }
+                for (vm, _) in &self.consoles {
+                    let on = self.view == View::Console(vm.id.clone());
+                    if ui.selectable_label(on, format!("Console {}", vm.name)).clicked() {
+                        self.view = View::Console(vm.id.clone());
+                    }
+                    if on {
+                        if theme::ghost_icon(ui, ic::REFRESH, "Rouvrir la console").clicked() {
+                            again = Some(vm.clone());
+                        }
+                        if theme::ghost_icon(ui, ic::CLOSE, "Fermer la console").clicked() {
+                            close = Some(vm.id.clone());
+                        }
+                    }
+                }
+            });
+        });
+        if let Some(vm) = again {
+            self.send(Cmd::Console(vm), out);
+        }
+        if let Some(id) = close {
+            self.consoles.retain(|(v, _)| v.id != id);
+            self.view = View::Machines;
+        }
+    }
+
+    fn machines_ui(&mut self, ui: &mut egui::Ui, p: &Palette, db: &Database, out: &mut Vec<HyperAction>) {
+        let on = self.inv.vms.iter().filter(|v| v.power == Power::On && !v.template).count();
+        let total = self.inv.vms.iter().filter(|v| !v.template).count();
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(if self.inv.product.is_empty() { &self.entry.name } else { &self.inv.product }).heading());
+            ui.label(RichText::new(format!("{on} allumée(s) sur {total}")).color(p.muted));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if theme::ghost_icon(ui, ic::REFRESH, "Actualiser maintenant").clicked() {
+                    self.send(Cmd::Refresh, out);
+                }
+                if ui.button("Créer les fiches…").on_hover_text("Ajoute à Hublot les machines qui n'y sont pas encore").clicked() {
+                    self.open_create(db);
+                }
+                ui.checkbox(&mut self.only_on, "Allumées");
+                ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Filtrer").desired_width(150.0));
+            });
+        });
+        if let Some(why) = &self.stale {
+            ui.horizontal(|ui| {
+                ui.label(theme::icon(ic::WARNING, 13.0).color(p.danger));
+                ui.label(RichText::new(format!("Liste non actualisée : {why}")).color(p.danger));
+            });
+        }
+        ui.add_space(theme::SPACE_M);
+        if !self.loaded {
+            ui.spinner();
+            return;
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_L, theme::SPACE_S);
+            for n in &self.inv.nodes {
+                let cpu = n.cpu.map_or("—".into(), |c| format!("{:.0} %", c * 100.0));
+                let mem = if n.mem_max > 0 { format!("{:.0} %", n.mem as f64 / n.mem_max as f64 * 100.0) } else { "—".into() };
+                let text = if n.online { format!("{}  CPU {cpu}  RAM {mem}", n.name) } else { format!("{}  hors ligne", n.name) };
+                ui.label(RichText::new(text).small().color(if n.online { p.muted } else { p.danger }));
+            }
+            for s in &self.inv.storages {
+                let r = if s.total > 0 { s.used as f64 / s.total as f64 } else { 0.0 };
+                let text = format!("{}  {:.0} % de {}", s.name, r * 100.0, fmt_bytes(s.total));
+                ui.label(RichText::new(text).small().color(if r > 0.9 { p.danger } else { p.muted }));
+            }
+        });
+        ui.add_space(theme::SPACE_M);
+        let selected = self.selected.as_ref().and_then(|id| self.inv.vms.iter().find(|v| v.id == *id)).cloned();
+        self.selected_bar(ui, p, db, selected.as_ref(), out);
+        ui.add_space(theme::SPACE_M);
+
+        let q = self.filter.trim().to_lowercase();
+        let mut rows: Vec<Vm> = self
+            .inv
+            .vms
+            .iter()
+            .filter(|v| !v.template && (!self.only_on || v.power == Power::On))
+            .filter(|v| {
+                let text = format!("{} {} {} {} {}", v.name, v.number(), v.node, v.hostname, v.ips.join(" ")).to_lowercase();
+                q.is_empty() || text.contains(&q)
+            })
+            .cloned()
+            .collect();
+        rows.sort_by_cached_key(|v| (v.power != Power::On, v.name.to_lowercase()));
+        let wide = [0.24, 0.12, 0.12, 0.09, 0.15, 0.13, 0.15];
+        let c = p.muted;
+        let head = ["Machine", "État", "Serveur", "CPU", "Mémoire", "Adresse", "Fiche"];
+        table_row(ui, p, &std::array::from_fn::<_, 7, _>(|i| (head[i], wide[i], c)), true);
+        if rows.is_empty() {
+            ui.add_space(theme::SPACE_L);
+            ui.label(
+                RichText::new(if total == 0 {
+                    "Aucune machine visible avec ce compte."
+                } else {
+                    "Aucune machine ne correspond au filtre."
+                })
+                .color(c),
+            );
+            return;
+        }
+        egui::ScrollArea::vertical().auto_shrink(false).show_rows(ui, ROW_H, rows.len(), |ui, range| {
+            for vm in &rows[range] {
+                let busy = self.busy.iter().find(|(id, _)| *id == vm.id).map(|(_, l)| format!("{l}…"));
+                let lock = (!vm.lock.is_empty()).then(|| format!("Verrou : {}", vm.lock));
+                let state = busy.or(lock).unwrap_or_else(|| vm.power.label().into());
+                let state_color = if vm.power == Power::On { p.ok } else { p.muted };
+                let name = format!("{}  {}", vm.name, vm.number());
+                let cpu = vm.cpu.map_or("—".into(), |c| format!("{:.0} %", c * 100.0));
+                let mem = vm.mem.map_or(fmt_bytes(vm.mem_max), |m| format!("{} / {}", fmt_bytes(m), fmt_bytes(vm.mem_max)));
+                let addr = vm.ips.first().cloned().unwrap_or_else(|| "—".into());
+                let m = self.matches.get(&vm.id).cloned().unwrap_or_default();
+                let link = match (&m.near[..], &m.far[..]) {
+                    ([one], _) => db.get(*one).map(|e| e.name.clone()).unwrap_or_default(),
+                    ([], []) => "—".into(),
+                    ([], _) => "Dans un autre dossier".into(),
+                    (many, _) => format!("{} fiches", many.len()),
+                };
+                let cells: [(&str, f32, Color32); 7] = [
+                    (&name, wide[0], p.text),
+                    (&state, wide[1], state_color),
+                    (&vm.node, wide[2], p.muted),
+                    (&cpu, wide[3], p.text),
+                    (&mem, wide[4], p.text),
+                    (&addr, wide[5], p.text),
+                    (&link, wide[6], p.muted),
+                ];
+                let r = table_row(ui, p, &cells, false);
+                if self.selected.as_ref() == Some(&vm.id) {
+                    ui.painter().rect_stroke(r.rect, theme::RADIUS as f32, egui::Stroke::new(1.0, p.accent), egui::StrokeKind::Inside);
+                }
+                if r.clicked() || r.secondary_clicked() {
+                    self.selected = Some(vm.id.clone());
+                }
+                if r.double_clicked() {
+                    match &m.near[..] {
+                        [one] => out.push(HyperAction::Open(*one)),
+                        [] => out.push(HyperAction::Error(format!(
+                            "{} n'a pas de fiche dans ce dossier : clic droit pour en créer une ou en choisir une autre",
+                            vm.name
+                        ))),
+                        _ => out.push(HyperAction::Error(format!("{} a plusieurs fiches : clic droit pour choisir", vm.name))),
+                    }
+                }
+                r.context_menu(|ui| self.vm_menu(ui, db, vm, &m, out));
+            }
+        });
+    }
+
+    /// Actions de la machine sélectionnée, sans passer par le clic droit.
+    fn selected_bar(&mut self, ui: &mut egui::Ui, p: &Palette, db: &Database, vm: Option<&Vm>, out: &mut Vec<HyperAction>) {
+        ui.horizontal_wrapped(|ui| {
+            let Some(vm) = vm else {
+                ui.label(RichText::new("Sélectionne une machine. Un double-clic ouvre sa fiche.").color(p.muted));
+                return;
+            };
+            let m = self.matches.get(&vm.id).cloned().unwrap_or_default();
+            ui.label(RichText::new(&vm.name).strong());
+            ui.menu_button("Connexion", |ui| self.links_menu(ui, db, vm, &m, out));
+            if ui.add_enabled(vm.power == Power::On, egui::Button::new("Console")).clicked() {
+                self.send(Cmd::Console(vm.clone()), out);
+            }
+            let free = !self.busy.iter().any(|(id, _)| *id == vm.id);
+            for op in PowerOp::ALL {
+                if ui.add_enabled(free && op.allowed(vm.power), egui::Button::new(op.label())).clicked() {
+                    self.confirm = Some((vm.clone(), Act::Power(op)));
+                }
+            }
+            if ui.button("Snapshots").clicked() {
+                self.open_snaps(vm, out);
+            }
+        });
+    }
+
+    fn links_menu(&mut self, ui: &mut egui::Ui, db: &Database, vm: &Vm, m: &Matches, out: &mut Vec<HyperAction>) {
+        for id in &m.near {
+            if let Some(e) = db.get(*id) {
+                if ui.button(format!("Ouvrir {} ({})", e.name, e.type_label())).clicked() {
+                    ui.close();
+                    out.push(HyperAction::Open(*id));
+                }
+            }
+        }
+        for id in &m.far {
+            if let Some(e) = db.get(*id) {
+                let r = ui.button(format!("Ouvrir {} ({})", e.name, if e.folder.is_empty() { "racine" } else { &e.folder }));
+                if r.on_hover_text("Rangée ailleurs : vérifie que c'est bien le même client").clicked() {
+                    ui.close();
+                    out.push(HyperAction::Open(*id));
+                }
+            }
+        }
+        if !m.near.is_empty() || !m.far.is_empty() {
+            ui.separator();
+        }
+        if ui.button("Créer une fiche…").clicked() {
+            ui.close();
+            self.open_create(db);
+            if let Some(c) = &mut self.create {
+                if !c.rows.iter().any(|r| r.0.id == vm.id) {
+                    c.rows.push((vm.clone(), true, vm.protocol(), None));
+                }
+                for r in &mut c.rows {
+                    r.1 = r.0.id == vm.id;
+                }
+            }
+        }
+        if let Some(ip) = vm.ips.first() {
+            if ui.button(format!("Copier {ip}")).clicked() {
+                ui.close();
+                out.push(HyperAction::Copy(ip.clone()));
+            }
+        }
+    }
+
+    fn vm_menu(&mut self, ui: &mut egui::Ui, db: &Database, vm: &Vm, m: &Matches, out: &mut Vec<HyperAction>) {
+        self.links_menu(ui, db, vm, m, out);
+        ui.separator();
+        if ui.add_enabled(vm.power == Power::On, egui::Button::new("Console")).clicked() {
+            ui.close();
+            self.send(Cmd::Console(vm.clone()), out);
+        }
+        let free = !self.busy.iter().any(|(id, _)| *id == vm.id);
+        for op in PowerOp::ALL {
+            if ui.add_enabled(free && op.allowed(vm.power), egui::Button::new(op.label())).clicked() {
+                ui.close();
+                self.confirm = Some((vm.clone(), Act::Power(op)));
+            }
+        }
+        if ui.button("Snapshots…").clicked() {
+            ui.close();
+            self.open_snaps(vm, out);
+        }
+    }
+
+    fn open_snaps(&mut self, vm: &Vm, out: &mut Vec<HyperAction>) {
+        self.snaps = Some(SnapDialog {
+            vm: vm.clone(),
+            list: self.demo.then(|| Ok(Vec::new())),
+            name: String::new(),
+            description: String::new(),
+            memory: false,
+        });
+        if !self.demo {
+            self.send(Cmd::Snapshots(vm.clone()), out);
+        }
+    }
+
+    fn open_create(&mut self, db: &Database) {
+        self.matched = None;
+        self.update_matches(db);
+        let folder = db.get(self.entry.id).unwrap_or(&self.entry).folder.clone();
+        let mut rows: Vec<_> = self
+            .inv
+            .vms
+            .iter()
+            .filter(|v| !v.template)
+            .filter_map(|v| {
+                let m = self.matches.get(&v.id)?;
+                if !m.near.is_empty() {
+                    return None;
+                }
+                let far = m.far.first().and_then(|id| db.get(*id)).map(|e| e.folder.clone());
+                Some((v.clone(), true, v.protocol(), far))
+            })
+            .collect();
+        rows.sort_by_cached_key(|r| r.0.name.to_lowercase());
+        self.create = Some(CreateDialog { folder, rows });
+    }
+
+    fn create_ui(&mut self, ctx: &egui::Context, p: &Palette, out: &mut Vec<HyperAction>) {
+        let Some(d) = &mut self.create else { return };
+        let mut close = false;
+        let resp = egui::Modal::new(egui::Id::unique("hyper-create")).show(ctx, |ui| {
+            ui.set_width(600.0);
+            ui.label(RichText::new("Créer les fiches").heading());
+            ui.add_space(theme::SPACE_S);
+            if d.rows.is_empty() {
+                ui.label("Toutes les machines ont déjà une fiche dans ce dossier.");
+            } else {
+                ui.label(RichText::new("Windows s'ouvre en RDP, le reste en SSH : change le type si besoin.").color(p.muted));
+                ui.add_space(theme::SPACE_M);
+                ui.horizontal(|ui| {
+                    ui.label("Dossier");
+                    ui.add(egui::TextEdit::singleline(&mut d.folder).hint_text("(racine)").desired_width(320.0));
+                    let all = d.rows.iter().all(|r| r.1);
+                    if ui.button(if all { "Tout décocher" } else { "Tout cocher" }).clicked() {
+                        d.rows.iter_mut().for_each(|r| r.1 = !all);
+                    }
+                });
+                ui.add_space(theme::SPACE_M);
+                egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                    egui::Grid::new("hyper-create-rows").num_columns(4).spacing([16.0, 6.0]).show(ui, |ui| {
+                        for (vm, on, proto, far) in &mut d.rows {
+                            ui.checkbox(on, vm.name.as_str());
+                            ui.horizontal(|ui| {
+                                ui.selectable_value(proto, Protocol::Rdp, "RDP");
+                                ui.selectable_value(proto, Protocol::Ssh, "SSH");
+                            });
+                            ui.label(RichText::new(vm.address()).monospace());
+                            match far {
+                                Some(f) => ui.label(
+                                    RichText::new(format!("ressemble à une fiche de {}", if f.is_empty() { "la racine" } else { f }))
+                                        .small()
+                                        .color(p.muted),
+                                ),
+                                None if vm.ips.is_empty() => ui.label(RichText::new("adresse inconnue").small().color(p.muted)),
+                                None => ui.label(""),
+                            };
+                            ui.end_row();
+                        }
+                    });
+                });
+            }
+            ui.add_space(theme::SPACE_ML);
+            ui.horizontal(|ui| {
+                let n = d.rows.iter().filter(|r| r.1).count();
+                let label = format!("Créer {n} fiche{}", if n > 1 { "s" } else { "" });
+                if n > 0 && theme::primary_button(ui, ic::ADD, &label).clicked() {
+                    let made = d.rows.iter().filter(|r| r.1).map(|r| hyper::entry_for(&r.0, r.2, &d.folder)).collect();
+                    out.push(HyperAction::Create(made));
+                    close = true;
+                }
+                close |= ui.button(if d.rows.is_empty() { "Fermer" } else { "Annuler" }).clicked();
+            });
+        });
+        if close || resp.should_close() {
+            self.create = None;
+            self.matched = None;
+        }
+    }
+
+    fn snaps_ui(&mut self, ctx: &egui::Context, p: &Palette) {
+        let kind = self.entry.web_kind;
+        let Some(d) = &mut self.snaps else { return };
+        let busy = self.busy.iter().find(|(id, _)| *id == d.vm.id).map(|(_, l)| l.clone());
+        let mut close = false;
+        let mut ask = None;
+        let resp = egui::Modal::new(egui::Id::unique("hyper-snaps")).show(ctx, |ui| {
+            ui.set_width(600.0);
+            ui.label(RichText::new(format!("Snapshots de {}", d.vm.name)).heading());
+            ui.add_space(theme::SPACE_M);
+            match &d.list {
+                None => {
+                    ui.spinner();
+                }
+                Some(Err(e)) => {
+                    ui.label(RichText::new(e).color(p.danger));
+                }
+                Some(Ok(list)) if list.is_empty() => {
+                    ui.label(RichText::new("Aucun snapshot.").color(p.muted));
+                }
+                Some(Ok(list)) => {
+                    egui::ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
+                        egui::Grid::new("hyper-snap-rows").num_columns(4).spacing([16.0, 6.0]).show(ui, |ui| {
+                            for s in list {
+                                ui.horizontal(|ui| {
+                                    ui.add_space(s.depth.min(8) as f32 * 12.0);
+                                    let r = ui.label(if s.current { RichText::new(&s.name).strong() } else { RichText::new(&s.name) });
+                                    if !s.description.is_empty() {
+                                        r.on_hover_text(&s.description);
+                                    }
+                                });
+                                ui.label(RichText::new(&s.created).color(p.muted));
+                                ui.label(RichText::new(if s.current { "état actuel" } else { "" }).small().color(p.muted));
+                                ui.add_enabled_ui(busy.is_none(), |ui| {
+                                    ui.horizontal(|ui| {
+                                        if ui.button("Restaurer").clicked() {
+                                            ask = Some(Act::SnapRestore(s.clone()));
+                                        }
+                                        if ui.button("Supprimer").clicked() {
+                                            ask = Some(Act::SnapDelete(s.clone()));
+                                        }
+                                    });
+                                });
+                                ui.end_row();
+                            }
+                        });
+                    });
+                }
+            }
+            ui.add_space(theme::SPACE_M);
+            ui.separator();
+            ui.add_space(theme::SPACE_M);
+            if let Some(b) = &busy {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(format!("{b} en cours…"));
+                });
+            } else {
+                egui::Grid::new("hyper-snap-new").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
+                    ui.label("Nouveau");
+                    let hint = if kind == WebKind::Proxmox { "avant-maj (lettres, chiffres, - et _)" } else { "Avant mise à jour" };
+                    ui.add(egui::TextEdit::singleline(&mut d.name).hint_text(hint).desired_width(320.0));
+                    ui.end_row();
+                    ui.label("Description");
+                    ui.add(egui::TextEdit::singleline(&mut d.description).desired_width(320.0));
+                    ui.end_row();
+                    if !d.vm.container && d.vm.power == Power::On {
+                        ui.label("");
+                        ui.checkbox(&mut d.memory, "Inclure la mémoire (plus long, plus gros)");
+                        ui.end_row();
+                    }
+                });
+            }
+            ui.add_space(theme::SPACE_ML);
+            ui.horizontal(|ui| {
+                let valid = busy.is_none() && hyper::valid_snapshot_name(kind, &d.name);
+                ui.add_enabled_ui(valid, |ui| {
+                    if theme::primary_button(ui, ic::ADD, "Créer le snapshot").clicked() {
+                        let act = Act::SnapCreate {
+                            name: d.name.trim().into(),
+                            description: d.description.trim().into(),
+                            memory: d.memory && d.vm.power == Power::On,
+                        };
+                        ask = Some(act);
+                    }
+                });
+                close |= ui.button("Fermer").clicked();
+            });
+        });
+        let vm = d.vm.clone();
+        if let Some(act) = ask {
+            self.confirm = Some((vm, act));
+        } else if close || (resp.should_close() && self.confirm.is_none()) {
+            self.snaps = None;
+        }
+    }
+
+    fn confirm_ui(&mut self, ctx: &egui::Context, p: &Palette, out: &mut Vec<HyperAction>) {
+        let Some((vm, act)) = &self.confirm else { return };
+        let (title, text, danger) = match act {
+            Act::Power(PowerOp::Start) => (format!("Démarrer {} ?", vm.name), "La machine s'allume sur le serveur.".to_string(), false),
+            Act::Power(PowerOp::Shutdown) => {
+                (format!("Arrêter {} ?", vm.name), "Son système reçoit une demande d'arrêt propre. Les utilisateurs connectés seront coupés.".into(), true)
+            }
+            Act::Power(PowerOp::Reboot) => {
+                (format!("Redémarrer {} ?", vm.name), "Son système redémarre proprement. Les utilisateurs connectés seront coupés.".into(), true)
+            }
+            Act::Power(PowerOp::Stop) => (
+                format!("Forcer l'arrêt de {} ?", vm.name),
+                "Comme débrancher la prise : le travail non enregistré est perdu et des fichiers peuvent être abîmés. À garder pour une machine bloquée.".into(),
+                true,
+            ),
+            Act::SnapCreate { name, .. } => (
+                format!("Créer le snapshot « {name} » de {} ?", vm.name),
+                "Il garde l'état actuel des disques et grossit avec le temps : supprime-le quand il ne sert plus. Ce n'est pas une sauvegarde.".into(),
+                false,
+            ),
+            Act::SnapRestore(s) => (
+                format!("Revenir au snapshot « {} » ?", s.name),
+                format!("{} retrouve son état de ce moment-là. Tout ce qui a changé depuis est perdu définitivement.", vm.name),
+                true,
+            ),
+            Act::SnapDelete(s) => (
+                format!("Supprimer le snapshot « {} » ?", s.name),
+                format!("{} garde son état actuel, mais tu ne pourras plus revenir à ce snapshot.", vm.name),
+                true,
+            ),
+        };
+        let mut decision = None;
+        let resp = egui::Modal::new(egui::Id::unique("hyper-confirm")).show(ctx, |ui| {
+            ui.set_width(420.0);
+            ui.label(RichText::new(title).heading());
+            ui.add_space(theme::SPACE_S);
+            ui.label(RichText::new(text).color(p.muted));
+            ui.add_space(theme::SPACE_S);
+            ui.label(RichText::new(format!("Serveur : {}", self.entry.name)).small().color(p.muted));
+            ui.add_space(theme::SPACE_ML);
+            ui.horizontal(|ui| {
+                let verb = match act {
+                    Act::Power(op) => op.label(),
+                    Act::SnapCreate { .. } => "Créer",
+                    Act::SnapRestore(_) => "Restaurer",
+                    Act::SnapDelete(_) => "Supprimer",
+                };
+                let fill = if danger { p.danger } else { p.accent };
+                let b = egui::Button::new(RichText::new(verb).color(p.on_accent)).fill(fill).min_size(egui::vec2(0.0, 32.0));
+                if ui.add(b).clicked() {
+                    decision = Some(true);
+                }
+                if ui.button("Annuler").clicked() {
+                    decision = Some(false);
+                }
+            });
+        });
+        if resp.should_close() {
+            decision.get_or_insert(false);
+        }
+        match decision {
+            Some(true) => {
+                if let Some((vm, act)) = self.confirm.take() {
+                    if !self.demo {
+                        self.busy.push((vm.id.clone(), act.label()));
+                    }
+                    self.send(Cmd::Do(vm, act), out);
+                }
+            }
+            Some(false) => self.confirm = None,
+            None => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hublot_core::hyper::{Started, Storage};
+
+    struct Stub {
+        logins: Arc<Mutex<u32>>,
+        polls: u32,
+    }
+
+    impl Hypervisor for Stub {
+        fn login(&mut self, _: Option<&str>) -> Result<(), Error> {
+            *self.logins.lock().unwrap() += 1;
+            Ok(())
+        }
+        fn inventory(&mut self) -> Result<Inventory, Error> {
+            // La première session est déjà expirée.
+            if *self.logins.lock().unwrap() < 2 {
+                return Err(Error::Expired);
+            }
+            Ok(Inventory { storages: vec![Storage { name: "s".into(), used: 1, total: 2 }], ..crate::demo::machines() })
+        }
+        fn details(&mut self, _: &Vm) -> Option<Result<Details, Error>> {
+            None
+        }
+        fn power(&mut self, _: &Vm, _: PowerOp) -> Started {
+            Ok(Some(Task { node: String::new(), id: "t".into() }))
+        }
+        fn finished(&mut self, _: &Task) -> Result<bool, Error> {
+            self.polls += 1;
+            match self.polls {
+                1 => Ok(false),
+                2 => Err(Error::Timeout),
+                _ => Ok(true),
+            }
+        }
+        fn snapshots(&mut self, _: &Vm) -> Result<Vec<Snapshot>, Error> {
+            Err(Error::Forbidden(String::new()))
+        }
+        fn snapshot_create(&mut self, _: &Vm, _: &str, _: &str, _: bool) -> Started {
+            Ok(None)
+        }
+        fn snapshot_restore(&mut self, _: &Vm, _: &Snapshot) -> Started {
+            Ok(None)
+        }
+        fn snapshot_delete(&mut self, _: &Vm, _: &Snapshot) -> Started {
+            Ok(None)
+        }
+        fn console(&mut self, _: &Vm) -> Result<Page, Error> {
+            Err(Error::Timeout)
+        }
+        fn web(&mut self) -> Page {
+            Page { path: "/".into(), cookie: None }
+        }
+        fn logout(&mut self) {
+            *self.logins.lock().unwrap() = 100;
+        }
+    }
+
+    #[test]
+    fn fil_de_travail() {
+        let logins = Arc::new(Mutex::new(0));
+        let (tx, rx) = channel();
+        let (etx, erx) = channel();
+        let client = Box::new(Stub { logins: logins.clone(), polls: 0 });
+        let w = Worker { client, rx, tx: etx, ctx: Default::default(), visible: Arc::new(AtomicBool::new(true)) };
+        let t = std::thread::spawn(move || w.run());
+        let next = || erx.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert!(matches!(next(), Event::Ready));
+        let Event::Inventory(Ok(inv)) = next() else { panic!("la session expirée est rouverte") };
+        assert_eq!(*logins.lock().unwrap(), 2);
+        tx.send(Cmd::Do(inv.vms[0].clone(), Act::Power(PowerOp::Shutdown))).unwrap();
+        // Coupure réseau pendant le suivi : l'arrêt n'est pas annoncé comme raté.
+        let done = std::iter::repeat_with(next).find(|e| matches!(e, Event::Done { .. }));
+        assert!(matches!(done, Some(Event::Done { result: Ok(()), .. })));
+        drop(tx);
+        t.join().unwrap();
+        assert_eq!(*logins.lock().unwrap(), 100, "session fermée avec l'onglet");
+    }
+
+    /// Dessine l'onglet seul et rend les textes affichés avec leur position.
+    fn draw(ctx: &egui::Context, h: &mut HyperHost, events: Vec<egui::Event>) -> Vec<(String, egui::Pos2)> {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1100.0, 700.0));
+        let input = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+        let db = Database::default();
+        let mut out = ctx.run_ui(input, |ui| {
+            h.ui(ui, &db, None, false, false, PathBuf::new());
+        });
+        out.textures_delta.clear();
+        let text = |s: &egui::epaint::ClippedShape| match &s.shape {
+            egui::Shape::Text(t) => Some((t.galley.text().to_string(), t.visual_bounding_rect().center())),
+            _ => None,
+        };
+        out.shapes.iter().filter_map(text).collect()
+    }
+
+    fn click(ctx: &egui::Context, h: &mut HyperHost, label: &str) {
+        for _ in 0..3 {
+            draw(ctx, h, vec![]);
+        }
+        // Le dernier trouvé est celui de la fenêtre du dessus.
+        let pos = draw(ctx, h, vec![]).into_iter().rfind(|(t, _)| t == label).unwrap_or_else(|| panic!("« {label} » absent")).1;
+        let button =
+            |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        draw(ctx, h, vec![egui::Event::PointerMoved(pos)]);
+        draw(ctx, h, vec![button(true)]);
+        draw(ctx, h, vec![button(false)]);
+    }
+
+    #[test]
+    fn rien_sans_confirmation() {
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx);
+        theme::apply(&ctx, hublot_core::ThemeChoice::Dark);
+        let entry = Entry { web_kind: WebKind::Proxmox, ..Entry::new("pve", Protocol::Web) };
+        let mut h = HyperHost::demo(entry, crate::demo::machines());
+        let (tx, rx) = channel();
+        (h.tx, h.demo) = (tx, false);
+        click(&ctx, &mut h, "Forcer l'arrêt");
+        assert!(h.modal() && rx.try_recv().is_err(), "le clic demande d'abord confirmation");
+        click(&ctx, &mut h, "Annuler");
+        assert!(!h.modal() && rx.try_recv().is_err());
+        click(&ctx, &mut h, "Forcer l'arrêt");
+        click(&ctx, &mut h, "Forcer l'arrêt");
+        assert!(matches!(rx.try_recv(), Ok(Cmd::Do(vm, Act::Power(PowerOp::Stop))) if vm.name == "SRV-AD01"));
+        assert!(rx.try_recv().is_err(), "une seule fois");
+    }
+
+    #[test]
+    fn adresse_de_base() {
+        let mut e = Entry::new("a", Protocol::Web);
+        e.web_kind = WebKind::Proxmox;
+        for (host, want) in [("pve.lan", "https://pve.lan:8006"), ("https://pve.lan:443/#v1", "https://pve.lan:443")] {
+            e.host = host.into();
+            assert_eq!(base(&e), want);
+        }
+    }
+}

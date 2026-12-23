@@ -15,6 +15,8 @@ pub enum SessionKind {
     Vnc(Box<crate::vnc_ui::VncHost>),
     Rdp(Box<crate::rdp_embed::RdpHost>),
     Web(Box<crate::web_embed::WebHost>),
+    /// Proxmox, vCenter ou ESXi : machines, consoles et interface web.
+    Hyper(Box<crate::hyper_ui::HyperHost>),
 }
 
 pub struct Session {
@@ -30,6 +32,16 @@ impl Session {
             SessionKind::Ssh(_) | SessionKind::Shell(_) => ic::TERMINAL,
             SessionKind::Rdp(_) | SessionKind::Vnc(_) => ic::DESKTOP,
             SessionKind::Web(_) => ic::GLOBE,
+            SessionKind::Hyper(_) => ic::LAYERS,
+        }
+    }
+
+    /// Page web affichée par la session.
+    pub fn web(&self) -> Option<&crate::web_embed::WebHost> {
+        match &self.kind {
+            SessionKind::Web(w) => Some(w),
+            SessionKind::Hyper(h) => h.web(),
+            _ => None,
         }
     }
 }
@@ -52,6 +64,7 @@ impl Session {
             SessionKind::Vnc(v) => !v.connecting() && !v.ended(),
             SessionKind::Rdp(r) => !r.connecting() && !r.ended(),
             SessionKind::Web(w) => w.open(),
+            SessionKind::Hyper(h) => h.ready(),
         }
     }
 
@@ -63,6 +76,7 @@ impl Session {
             SessionKind::Vnc(v) => v.ended(),
             SessionKind::Rdp(r) => r.ended(),
             SessionKind::Web(_) => false,
+            SessionKind::Hyper(h) => h.ended(),
         }
     }
 }
@@ -90,6 +104,7 @@ impl HublotApp {
         let can_fill = self.web_can_fill(i);
         let Some(Tab::Session(s)) = self.tabs.get_mut(i) else { return };
         let mut manage_commands = false;
+        let mut hyper = Vec::new();
         let actions = match &mut s.kind {
             SessionKind::Ssh(h) => {
                 manage_commands = h.ui(ui, &self.db.settings.ssh_commands);
@@ -111,7 +126,14 @@ impl HublotApp {
                 w.can_fill = can_fill;
                 w.ui(ui, parent, blocked, &mut self.web_context)
             }
+            SessionKind::Hyper(h) => {
+                let profile = self.db_path.with_file_name("webview").join(format!("hyper-{}", s.entry_id));
+                self.drawn_hypers.push(s.entry_id);
+                hyper = h.ui(ui, &self.db, parent, blocked, can_fill, profile);
+                Vec::new()
+            }
         };
+        let actions: Vec<WebAction> = actions.into_iter().chain(hyper.into_iter().filter_map(|a| self.hyper_action(i, a))).collect();
         if manage_commands {
             self.settings_page = crate::settings_ui::SettingsPage::Connections;
             self.open_tab(Tab::Settings);
@@ -121,9 +143,9 @@ impl HublotApp {
                 WebAction::Loaded(url) => self.web_fill(i, &url, true),
                 WebAction::Fill => {
                     let url = match self.tabs.get(i) {
-                        Some(Tab::Session(s)) => match &s.kind {
-                            SessionKind::Web(w) => w.url.clone(),
-                            _ => continue,
+                        Some(Tab::Session(s)) => match s.web() {
+                            Some(w) => w.url.clone(),
+                            None => continue,
                         },
                         _ => continue,
                     };
@@ -139,10 +161,47 @@ impl HublotApp {
         }
     }
 
+    /// Demande d'un onglet d'hyperviseur ; rend celles de sa page web.
+    fn hyper_action(&mut self, i: usize, a: crate::hyper_ui::HyperAction) -> Option<WebAction> {
+        use crate::hyper_ui::HyperAction as A;
+        match a {
+            A::Web(w) => return Some(w),
+            A::Open(id) => self.connect(id),
+            A::Create(list) => {
+                let n = list.len();
+                if let Some(folder) = list.first().map(|e| e.folder.clone()) {
+                    self.reveal(&folder);
+                }
+                list.into_iter().for_each(|e| self.db.upsert(e));
+                self.save();
+                self.toasts.ok(if n > 1 { format!("{n} fiches créées") } else { "Fiche créée".into() });
+            }
+            A::Trust(sha) => {
+                let ctx = self.ctx.clone();
+                let Some(Tab::Session(s)) = self.tabs.get_mut(i) else { return None };
+                if let SessionKind::Hyper(h) = &mut s.kind {
+                    h.trust(&ctx, &sha);
+                }
+                let id = s.entry_id;
+                if let Some(e) = self.db.entries.iter_mut().find(|e| e.id == id) {
+                    e.cert_sha256 = Some(sha);
+                    self.save();
+                }
+            }
+            A::Copy(text) => {
+                self.ctx.copy_text(text.clone());
+                self.toasts.ok(format!("{text} copié"));
+            }
+            A::Ok(m) => self.toasts.ok(m),
+            A::Error(m) => self.toasts.error(m),
+        }
+        None
+    }
+
     /// Identifiants disponibles et page à la bonne adresse (coffre verrouillé : le bouton le demande).
     fn web_can_fill(&self, i: usize) -> bool {
         let Some(Tab::Session(s)) = self.tabs.get(i) else { return false };
-        let SessionKind::Web(w) = &s.kind else { return false };
+        let Some(w) = s.web() else { return false };
         let Some(e) = self.db.get(s.entry_id).map(|e| self.effective(e)) else { return false };
         let (secret, e) = (e.secret_id(), &e.entry);
         match e.bitwarden_item.as_deref() {
@@ -201,7 +260,7 @@ impl HublotApp {
             }
         };
         if let Some(Tab::Session(s)) = self.tabs.get(i) {
-            if let SessionKind::Web(w) = &s.kind {
+            if let Some(w) = s.web() {
                 w.run_script_on(url, &js);
             }
         }
