@@ -6,7 +6,9 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, RichText};
+use hublot_core::rdp_options::AuthLevel;
 use hublot_core::vpn::{contains_secret, Tracker, Vpn};
+use hublot_core::Entry;
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
@@ -213,6 +215,14 @@ impl HublotApp {
         false
     }
 
+    /// Derrière un VPN, une autre machine du réseau local peut porter l'adresse du serveur :
+    /// sauf choix contraire dans la fiche, Windows avertit s'il ne peut pas vérifier son identité.
+    pub fn check_identity(&self, e: &mut Entry) {
+        if e.rdp.auth_level == AuthLevel::Default && self.db.vpn_of(&e.folder).is_some_and(|(_, v)| !v.is_empty()) {
+            e.rdp.auth_level = AuthLevel::Warn;
+        }
+    }
+
     /// Retient le VPN dont dépend la connexion qui s'ouvre. Rend l'indicateur de vie d'un programme externe.
     pub fn vpn_used(&mut self, id: Uuid, external: bool) -> Option<Arc<AtomicBool>> {
         let vpn = self.db.get(id).and_then(|e| self.db.vpn_of(&e.folder)).map(|(_, v)| v.clone()).filter(|v| !v.is_empty())?;
@@ -236,6 +246,8 @@ impl HublotApp {
                     self.vpn.tracker.opened(&w.vpn, by_us);
                     if by_us {
                         self.toasts.ok(format!("VPN {} établi", w.vpn.label()));
+                    } else if matches!(w.vpn, Vpn::Command { .. }) {
+                        self.toasts.info(format!("Le serveur répond déjà : VPN {} non lancé", w.vpn.label()));
                     }
                     self.vpn.fresh = Some(w.vpn);
                     for (id, external) in w.entries {

@@ -726,7 +726,10 @@ impl HublotApp {
             Protocol::Web if integrated => return self.open_session(entry, password),
             Protocol::Ssh | Protocol::Vnc | Protocol::PowerShell if integrated => return self.open_session(entry, password),
             Protocol::Rdp if integrated => match crate::rdp_embed::external_only(&entry) {
-                None => return self.open_session(entry, password),
+                None => {
+                    self.check_identity(&mut entry);
+                    return self.open_session(entry, password);
+                }
                 Some(why) => self.toasts.info(format!("{} : {why}", entry.name)),
             },
             _ => {}
@@ -1817,6 +1820,26 @@ mod tests {
     }
 
     /// Une commande qui contient un mot de passe du coffre n'est ni enregistrée ni lancée.
+    #[test]
+    fn identite_rdp_verifiee_derriere_un_vpn() {
+        use hublot_core::rdp_options::AuthLevel;
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app(dir.path());
+        let mut meta = app.db.folder_meta("Clients/Acme");
+        meta.defaults.vpn = Some(hublot_core::vpn::Vpn::Windows { name: "VPN".into() });
+        app.db.set_folder_meta("Clients/Acme", meta);
+        let level = |folder: &str, set| {
+            let mut e = Entry::new(folder, Protocol::Rdp);
+            e.folder = folder.into();
+            e.rdp.auth_level = set;
+            app.check_identity(&mut e);
+            e.rdp.auth_level
+        };
+        assert_eq!(level("Clients/Acme/Site", AuthLevel::Default), AuthLevel::Warn);
+        assert_eq!(level("Clients/Acme", AuthLevel::Connect), AuthLevel::Connect, "choix explicite respecté");
+        assert_eq!(level("Ailleurs", AuthLevel::Default), AuthLevel::Default);
+    }
+
     #[test]
     fn vpn_refuse_un_mot_de_passe_du_coffre() {
         use hublot_core::vpn::Vpn;
