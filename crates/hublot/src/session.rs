@@ -39,6 +39,12 @@ impl Session {
         Self { entry_id, kind, record, retry: Retry::default(), next: None, handled: false }
     }
 
+    /// État « nouvel essai programmé », pour la démo.
+    pub fn waiting(mut self) -> Self {
+        self.next = Some((2, Instant::now() + Duration::from_secs(5)));
+        self
+    }
+
     /// Un nouvel essai est programmé.
     pub fn retrying(&self) -> bool {
         self.next.is_some()

@@ -258,6 +258,14 @@ impl HublotApp {
         }
     }
 
+    /// Fenêtre d'attente fictive : `ping` tient lieu de programme, sans rien établir.
+    pub fn demo_vpn(&mut self) {
+        let Some(id) = self.db.entries.first().map(|e| e.id) else { return };
+        let vpn = Vpn::Command { connect: "ping.exe -n 20 127.0.0.1".into(), disconnect: String::new() };
+        let opening = Opening::start(&self.ctx, vpn.clone(), None);
+        self.vpn.waiting = Some(Waiting { vpn, opening, entries: vec![(id, false)] });
+    }
+
     pub fn vpn_window(&mut self, ctx: &egui::Context) {
         let Some(w) = &self.vpn.waiting else { return };
         let p = theme::palette(ctx);

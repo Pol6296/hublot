@@ -21,6 +21,7 @@ mod import_ui;
 mod jiggler;
 mod journal_ui;
 mod layout;
+mod live_ui;
 mod netui;
 mod palette;
 mod perf_ui;

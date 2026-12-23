@@ -66,6 +66,21 @@ pub fn save(path: &Path, scans: &[SavedScan]) -> Result<()> {
     crate::store::write_durable(&path.with_extension("json.tmp"), path, &serde_json::to_vec(scans)?)
 }
 
+/// Rattache les scans d'un dossier renommé, sous-dossiers compris. N'écrit que si l'un d'eux change.
+pub fn rename_client(path: &Path, from: &str, to: &str) -> Result<()> {
+    let mut scans = load(path)?;
+    let mut changed = false;
+    for s in &mut scans {
+        let Some(rest) = s.client.strip_prefix(from).filter(|r| r.is_empty() || r.starts_with('/')) else { continue };
+        s.client = format!("{to}{rest}").trim_matches('/').to_string();
+        changed = true;
+    }
+    if changed {
+        save(path, &scans)?;
+    }
+    Ok(())
+}
+
 // ---------- Comparaison ----------
 
 /// Ce qui a permis de reconnaître l'équipement d'un scan à l'autre.
@@ -379,5 +394,26 @@ mod tests {
                 "Apparu;10.0.0.3;\"a;b\";;aucun port ouvert;IP",
             ]
         );
+    }
+
+    #[test]
+    fn dossier_renomme_suivi_par_ses_scans() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE);
+        rename_client(&path, "A", "B").unwrap();
+        assert!(!path.exists(), "rien à renommer : aucun fichier créé");
+        let scan = |client: &str| SavedScan {
+            id: Uuid::new_v4(),
+            client: client.into(),
+            name: "x".into(),
+            when: 0,
+            ranges: String::new(),
+            ports: String::new(),
+            devices: vec![],
+        };
+        save(&path, &[scan("A"), scan("A/Site"), scan("AB")]).unwrap();
+        rename_client(&path, "A", "Z/B").unwrap();
+        let clients: Vec<_> = load(&path).unwrap().into_iter().map(|s| s.client).collect();
+        assert_eq!(clients, ["Z/B", "Z/B/Site", "AB"]);
     }
 }

@@ -151,6 +151,11 @@ pub struct HublotApp {
     pub folder_settings: Option<crate::accounts_ui::FolderSettings>,
     /// Sessions en cours, pour le journal.
     pub vpn: crate::vpn_ui::VpnState,
+    /// « Effets d'animation » de Windows, lu au démarrage.
+    os_animations: bool,
+    /// Dossier qui vient d'être déplié : ses lignes apparaissent en fondu.
+    pub unfolding: Option<(String, Instant)>,
+    pub health: crate::live_ui::HealthState,
     /// Windows a été verrouillé depuis la dernière lecture.
     windows_locked: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     pub live: crate::journal_ui::Live,
@@ -230,6 +235,8 @@ impl HublotApp {
             Some("dossier") => app.open_folder_settings("Clients/Armateur du Nord"),
             Some("journal") => app.open_journal(),
             Some("scans") => app.open_scans(),
+            Some("reconnexion") => app.demo_retry(),
+            Some("vpn") => app.demo_vpn(),
             Some(d) if d.starts_with("wiki") => app.open_wiki(d.trim_start_matches("wiki").trim_start_matches('-')),
             Some(d @ ("hyper" | "hyper-fiches" | "hyper-snapshots")) => app.demo_hyper(d),
             Some("bilan") => app.open_report(),
@@ -366,6 +373,9 @@ impl HublotApp {
             drawn_hypers: Vec::new(),
             windows_locked: None,
             vpn: Default::default(),
+            os_animations: crate::perf_ui::windows_animations(),
+            unfolding: None,
+            health: crate::live_ui::HealthState::new(ctx),
             launch_tx,
             launch_rx,
         }
@@ -550,6 +560,16 @@ impl HublotApp {
             None => self.open_tab(tab),
         }
         self.toasts.ok(format!("Connexion à {}", entry.name));
+    }
+
+    /// Session coupée fictive, en attente de son prochain essai.
+    fn demo_retry(&mut self) {
+        let Some(e) = self.db.entries.iter().find(|e| e.protocol == Protocol::Ssh).cloned() else { return };
+        // Port 0 : la connexion échoue sur place, sans toucher au réseau.
+        let target = hublot_core::ssh::Target::new("127.0.0.1", 0, "demo", None);
+        let kind = crate::session::SessionKind::Ssh(Box::new(crate::ssh_ui::SshHost::new(&self.ctx, target)));
+        let record = hublot_core::journal::Record::new(&e, false);
+        self.open_tab(Tab::Session(Box::new(crate::session::Session::new(e.id, kind, record).waiting())));
     }
 
     /// Onglet d'hyperviseur fictif, pour la démo et les captures.
@@ -871,6 +891,11 @@ impl HublotApp {
             self.reveal(parent);
         }
         self.save();
+        if !self.demo {
+            if let Err(e) = hublot_core::scandiff::rename_client(&hublot_core::scandiff::path_for(&self.db_path), &from, &to) {
+                self.toasts.warn(format!("Scans enregistrés non rattachés au nouveau nom : {e:#}"));
+            }
+        }
         self.toasts.ok("Dossier renommé");
     }
 
@@ -1049,6 +1074,7 @@ impl HublotApp {
         self.poll_journal(ctx);
         self.poll_sessions(ctx);
         self.poll_vpn();
+        self.poll_health(ctx);
         self.poll_clipboard(false);
         self.auto_lock(ctx);
         self.auto_lock_bitwarden(ctx);
@@ -1060,7 +1086,8 @@ impl HublotApp {
         if ctx.input(|i| !i.events.is_empty() || i.pointer.is_moving()) {
             self.last_activity = Instant::now();
         }
-        crate::perf_ui::apply_animations(&ctx, &self.db.settings.perf);
+        // Une capture montre l'état final, sans attendre d'animation.
+        crate::perf_ui::apply_animations(&ctx, self.os_animations && !self.db.settings.perf.no_animations && self.capture.is_none());
         self.load_icons(&ctx);
         self.poll_bench();
         if self.hwnd.is_none() {
@@ -1800,5 +1827,57 @@ mod tests {
         app.db.entries[0].folder = "C".into();
         app.connect(id);
         assert!(!app.vpn.busy() && app.entry_tab(id).is_none());
+    }
+
+    /// État en direct : muet par défaut, puis juste, dossier par dossier.
+    #[test]
+    fn etat_en_direct_par_dossier() {
+        use hublot_core::live::Health;
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app(dir.path());
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let mut add = |name: &str, folder: &str, port: u16| {
+            let mut e = Entry::new(name, Protocol::Ssh);
+            (e.host, e.port, e.folder) = ("127.0.0.1".into(), port, folder.into());
+            let id = e.id;
+            app.db.upsert(e);
+            id
+        };
+        let port = server.local_addr().unwrap().port();
+        let (up, down, other) = (add("a", "C/Site", port), add("b", "C", free), add("c", "D", port));
+        let ctx = app.ctx.clone();
+        app.poll_health(&ctx);
+        assert_eq!(app.health.of(up), None, "rien n'est testé sans l'avoir demandé");
+        let mut meta = app.db.folder_meta("C");
+        meta.defaults.live = true;
+        app.db.set_folder_meta("C", meta);
+        let t = Instant::now();
+        while app.health.of(up) != Some(Health::Up) || app.health.of(down) != Some(Health::Down) {
+            assert!(t.elapsed() < Duration::from_secs(20), "{:?} {:?}", app.health.of(up), app.health.of(down));
+            app.poll_health(&ctx);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(app.health.of(other), None, "l'autre dossier n'est pas suivi");
+    }
+
+    /// Une fois le dossier déplié et la page affichée, plus aucune image n'est demandée d'office.
+    #[test]
+    fn aucune_animation_sans_fin() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app(dir.path());
+        app.db.entries[0].folder = "C".into();
+        app.open_folders.insert("C".into());
+        app.unfolding = Some(("C".into(), Instant::now()));
+        app.open_tab(Tab::Settings);
+        let delay = |o: &egui::FullOutput| o.viewport_output.values().map(|v| v.repaint_delay).min().unwrap();
+        assert_eq!(delay(&step(&mut app, vec![])), Duration::ZERO, "l'animation demande ses images");
+        // Le temps d'egui avance d'une image à l'autre, même sans horloge.
+        let t = Instant::now();
+        while t.elapsed() < Duration::from_millis(400) {
+            step(&mut app, vec![]);
+        }
+        let rest = delay(&step(&mut app, vec![]));
+        assert!(rest > Duration::from_millis(100), "redessin continu : {rest:?}");
     }
 }

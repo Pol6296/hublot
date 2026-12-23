@@ -20,6 +20,29 @@ struct Toast {
     born: Option<Instant>,
 }
 
+impl Toast {
+    fn life(&self) -> Duration {
+        if matches!(self.kind, Kind::Error | Kind::Warn) {
+            LIFE_ERROR
+        } else {
+            LIFE
+        }
+    }
+
+    /// Opacité, et délai avant qu'elle change à nouveau (nul pendant une animation).
+    fn motion(&self, now: Instant, enter: f32, exit: f32) -> (f32, Duration) {
+        let age = self.born.map_or(0.0, |b| (now - b).as_secs_f32());
+        let left = self.life().as_secs_f32() - age;
+        if age < enter {
+            (egui::emath::easing::quadratic_out(age / enter), Duration::ZERO)
+        } else if left < exit {
+            ((left / exit).max(0.0), Duration::ZERO)
+        } else {
+            (1.0, Duration::from_secs_f32(left - exit))
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Toasts {
     items: Vec<Toast>,
@@ -54,12 +77,14 @@ impl Toasts {
 
     pub fn show(&mut self, ctx: &egui::Context) {
         let now = Instant::now();
-        self.items
-            .retain_mut(|t| now - *t.born.get_or_insert(now) < if matches!(t.kind, Kind::Error | Kind::Warn) { LIFE_ERROR } else { LIFE });
+        self.items.retain_mut(|t| now - *t.born.get_or_insert(now) < t.life());
         if self.items.is_empty() {
             return;
         }
-        ctx.request_repaint_after(Duration::from_millis(250));
+        // Une image de plus seulement quand quelque chose bouge, ou va bouger.
+        let (enter, exit) = (ctx.style_of(ctx.theme()).animation_time, crate::perf_ui::exit_time(ctx));
+        let next = self.items.iter().map(|t| t.motion(now, enter, exit).1).min();
+        ctx.request_repaint_after(next.unwrap_or(LIFE));
         let p = theme::palette(ctx);
         egui::Area::new(egui::Id::unique("toasts"))
             .anchor(egui::Align2::RIGHT_BOTTOM, [-16.0, -40.0])
@@ -67,6 +92,8 @@ impl Toasts {
             .interactable(false)
             .show(ctx, |ui| {
                 for t in &self.items {
+                    let shown = t.motion(now, enter, exit).0;
+                    ui.set_opacity(shown);
                     let (glyph, color) = match t.kind {
                         Kind::Ok => (ic::CHECK, p.ok),
                         Kind::Info => (ic::INFO, p.muted),
@@ -78,6 +105,13 @@ impl Toasts {
                         .stroke(Stroke::new(1.0, p.border))
                         .corner_radius(CornerRadius::same(8))
                         .inner_margin(Margin::symmetric(12, 8))
+                        // Glisse depuis la droite, en gardant sa largeur.
+                        .outer_margin(Margin {
+                            left: ((1.0 - shown) * 12.0) as i8,
+                            right: -((1.0 - shown) * 12.0) as i8,
+                            top: 0,
+                            bottom: 0,
+                        })
                         .shadow(egui::Shadow { offset: [0, 4], blur: 14, spread: 0, color: Color32::from_black_alpha(60) })
                         .show(ui, |ui| {
                             ui.set_max_width(380.0);
@@ -89,5 +123,24 @@ impl Toasts {
                     ui.add_space(theme::SPACE_M);
                 }
             });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn apparition_puis_repos_sans_redessin() {
+        let now = Instant::now();
+        let at =
+            |ms: u64| Toast { text: String::new(), kind: Kind::Ok, born: Some(now - Duration::from_millis(ms)) }.motion(now, 0.16, 0.12);
+        assert_eq!(at(0), (0.0, Duration::ZERO));
+        let (shown, wait) = at(1000);
+        assert_eq!(shown, 1.0);
+        assert!(wait > Duration::from_secs(2), "au repos, aucune image demandée avant la sortie : {wait:?}");
+        assert!(at(3450).0 < 0.5);
+        let off = Toast { text: String::new(), kind: Kind::Ok, born: Some(now) }.motion(now, 0.0, 0.0);
+        assert_eq!(off.0, 1.0, "animations coupées : affiché tout de suite");
     }
 }

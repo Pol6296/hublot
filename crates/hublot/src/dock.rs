@@ -397,6 +397,7 @@ impl TabViewer for Viewer<'_> {
         match *tab {
             Pane::Side(s) => self.app.side_pane(ui, s),
             Pane::Home => {
+                theme::fade_in(ui, "accueil");
                 egui::Frame::new().inner_margin(egui::Margin::symmetric(24, 24)).show(ui, |ui| {
                     egui::ScrollArea::vertical().id_salt("home").auto_shrink([false, false]).show(ui, |ui| self.app.empty_state(ui, &p));
                 });
@@ -407,9 +408,11 @@ impl TabViewer for Viewer<'_> {
                     return;
                 };
                 if self.app.tabs[i].is_session() {
+                    // Jamais de fondu sur un bureau distant : son image suit le réseau.
                     self.app.session_ui(ui, i);
                     return;
                 }
+                theme::fade_in(ui, ("page", k));
                 egui::Frame::new().inner_margin(egui::Margin::symmetric(24, 24)).show(ui, |ui| {
                     // Le wiki fait défiler son sommaire et sa page séparément.
                     if matches!(self.app.tabs[i], crate::app::Tab::Wiki) {
