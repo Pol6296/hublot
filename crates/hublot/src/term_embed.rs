@@ -45,6 +45,7 @@ type Writer = Box<dyn Fn(Vec<u8>) + Send + Sync>;
 struct Listener {
     ctx: egui::Context,
     exited: Arc<AtomicBool>,
+    failed: Arc<AtomicBool>,
     writer: Arc<std::sync::OnceLock<Writer>>,
 }
 
@@ -59,6 +60,9 @@ impl EventListener for Listener {
                 }
             }
             Event::ChildExit(_) | Event::Exit => {
+                if let Event::ChildExit(s) = event {
+                    self.failed.store(!s.success(), Ordering::Relaxed);
+                }
                 self.exited.store(true, Ordering::Relaxed);
                 self.ctx.request_repaint();
             }
@@ -77,6 +81,8 @@ pub struct Terminal {
     backend: Backend,
     size: GridSize,
     exited: Arc<AtomicBool>,
+    /// Le programme s'est arrêté sur une erreur.
+    failed: Arc<AtomicBool>,
     /// Défilement en attente, en pixels : la molette arrive par petits pas.
     scroll: f32,
 }
@@ -97,7 +103,8 @@ impl Terminal {
         let size = GridSize { cols: 100, rows: 30 };
         let exited = Arc::new(AtomicBool::new(false));
         let writer = Arc::new(std::sync::OnceLock::new());
-        let listener = Listener { ctx: ctx.clone(), exited: exited.clone(), writer: writer.clone() };
+        let failed = Arc::new(AtomicBool::new(false));
+        let listener = Listener { ctx: ctx.clone(), exited: exited.clone(), failed: failed.clone(), writer: writer.clone() };
         let term = Arc::new(FairMutex::new(Term::new(Config::default(), &size, listener.clone())));
         let options = tty::Options {
             shell: Some(tty::Shell::new(program, args)),
@@ -112,7 +119,7 @@ impl Terminal {
         let replies = event_loop.channel();
         let _ = writer.set(Box::new(move |b| drop(replies.send(Msg::Input(Cow::Owned(b))))));
         event_loop.spawn();
-        Ok(Self { term, backend: Backend::Pty(sender), size, exited, scroll: 0.0 })
+        Ok(Self { term, backend: Backend::Pty(sender), size, exited, failed, scroll: 0.0 })
     }
 
     /// Terminal d'une session SSH ouverte par Hublot.
@@ -120,7 +127,8 @@ impl Terminal {
         let size = GridSize { cols: 100, rows: 30 };
         let exited = Arc::new(AtomicBool::new(false));
         let writer = Arc::new(std::sync::OnceLock::new());
-        let listener = Listener { ctx: ctx.clone(), exited: exited.clone(), writer: writer.clone() };
+        let failed = Arc::new(AtomicBool::new(false));
+        let listener = Listener { ctx: ctx.clone(), exited: exited.clone(), failed: failed.clone(), writer: writer.clone() };
         let term = Arc::new(FairMutex::new(Term::new(Config::default(), &size, listener)));
         let (screen, ctx) = (term.clone(), ctx.clone());
         let parser = std::sync::Mutex::new(Processor::<alacritty_terminal::vte::ansi::StdSyncHandler>::new());
@@ -133,7 +141,7 @@ impl Terminal {
         };
         let client = SshClient::connect(target, (size.cols as u16, size.rows as u16), output, Arc::new(move || ctx.request_repaint()));
         let _ = writer.set(Box::new(client.writer()));
-        Self { term, backend: Backend::Ssh(client), size, exited, scroll: 0.0 }
+        Self { term, backend: Backend::Ssh(client), size, exited, failed, scroll: 0.0 }
     }
 
     pub fn client(&self) -> Option<&SshClient> {
@@ -145,6 +153,18 @@ impl Terminal {
 
     pub fn exited(&self) -> bool {
         self.exited.load(Ordering::Relaxed)
+    }
+
+    /// Pourquoi le programme s'est arrêté.
+    pub fn end(&self) -> Option<hublot_core::session_end::End> {
+        use hublot_core::session_end::End;
+        self.exited().then(|| {
+            if self.failed.load(Ordering::Relaxed) {
+                End::Other("Programme arrêté sur une erreur".into())
+            } else {
+                End::ByUser
+            }
+        })
     }
 
     fn write(&self, bytes: Vec<u8>) {

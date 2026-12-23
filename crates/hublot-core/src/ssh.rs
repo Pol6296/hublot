@@ -91,10 +91,29 @@ impl Ask {
 pub enum Status {
     Connecting,
     Ready,
-    /// Session terminée normalement.
+    /// L'utilisateur a quitté le terminal.
     Closed,
+    /// Terminal fermé par le serveur.
+    Ended(String),
+    /// Réseau coupé ou serveur injoignable.
+    Lost(String),
     Failed(String),
 }
+
+/// Erreur due au réseau, jamais à un refus.
+#[derive(Debug)]
+struct Net(String);
+
+impl std::fmt::Display for Net {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Net {}
+
+/// Fermeture sans code de sortie (commutateurs, pare-feu) : volontaire si l'on vient de taper.
+const JUST_TYPED: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteFile {
@@ -217,8 +236,11 @@ impl SshClient {
         let s = shared.clone();
         let task = runtime().spawn(async move {
             let end = match run(target, size, output, rx, s.clone()).await {
-                Ok(()) => Status::Closed,
-                Err(e) => Status::Failed(format!("{e:#}")),
+                Ok(end) => end,
+                Err(e) => match e.downcast_ref::<Net>() {
+                    Some(net) => Status::Lost(net.to_string()),
+                    None => Status::Failed(format!("{e:#}")),
+                },
             };
             s.ask.lock().unwrap().take();
             s.set_status(end);
@@ -325,9 +347,15 @@ fn preferred(t: &Target) -> russh::Preferred {
     p
 }
 
-async fn run(target: Target, size: (u16, u16), output: Output, mut rx: mpsc::UnboundedReceiver<Cmd>, shared: Arc<Shared>) -> Result<()> {
+async fn run(
+    target: Target,
+    size: (u16, u16),
+    output: Output,
+    mut rx: mpsc::UnboundedReceiver<Cmd>,
+    shared: Arc<Shared>,
+) -> Result<Status> {
     let config = Arc::new(client::Config {
-        keepalive_interval: Some(Duration::from_secs(30)),
+        keepalive_interval: Some(Duration::from_secs(15)),
         nodelay: true,
         preferred: preferred(&target),
         ..Default::default()
@@ -335,11 +363,16 @@ async fn run(target: Target, size: (u16, u16), output: Output, mut rx: mpsc::Unb
     let addr = (target.host.as_str(), target.port);
     let stream = tokio::time::timeout(CONNECT_TIMEOUT, tokio::net::TcpStream::connect(addr))
         .await
-        .map_err(|_| anyhow!("{} ne répond pas sur le port {}", target.host, target.port))?
-        .with_context(|| format!("connexion à {}:{}", target.host, target.port))?;
+        .map_err(|_| Net(format!("{} ne répond pas sur le port {}", target.host, target.port)))?
+        .map_err(|e| Net(format!("connexion à {}:{} : {e}", target.host, target.port)))?;
     let _ = stream.set_nodelay(true);
     let checker = Checker { host: target.host.clone(), port: target.port, known_hosts: target.known_hosts.clone(), shared: shared.clone() };
-    let mut handle = client::connect_stream(config, stream, checker).await?;
+    let mut handle = client::connect_stream(config, stream, checker).await.map_err(|e| match e.downcast_ref::<russh::Error>() {
+        Some(russh::Error::IO(_) | russh::Error::HUP | russh::Error::Disconnect | russh::Error::ConnectionTimeout) => {
+            anyhow!(Net(format!("{} a coupé la connexion", target.host)))
+        }
+        _ => e,
+    })?;
     authenticate(&mut handle, &shared, target).await?;
 
     let channel = handle.channel_open_session().await.context("ouverture du terminal")?;
@@ -354,26 +387,40 @@ async fn run(target: Target, size: (u16, u16), output: Output, mut rx: mpsc::Unb
     let mut tasks = tokio::task::JoinSet::new();
     tasks.spawn(files_task(handle.clone(), file_rx, shared.clone()));
 
-    loop {
+    let lost = || Net("Connexion coupée".into());
+    let mut exited = false;
+    let mut typed: Option<std::time::Instant> = None;
+    let end = loop {
         tokio::select! {
             msg = read.wait() => match msg {
                 Some(ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. }) => {
                     output(&data);
                     (shared.notify)();
                 }
-                Some(ChannelMsg::Close) | None => break,
+                Some(ChannelMsg::ExitStatus { .. }) => exited = true,
+                Some(ChannelMsg::ExitSignal { .. }) => break Status::Ended("Session fermée par le serveur".into()),
+                Some(ChannelMsg::Close) if exited || typed.is_some_and(|t| t.elapsed() < JUST_TYPED) => break Status::Closed,
+                Some(ChannelMsg::Close) => break Status::Ended("Session fermée par le serveur".into()),
+                None if exited => break Status::Closed,
+                None => return Err(lost().into()),
                 _ => {}
             },
             cmd = rx.recv() => match cmd {
-                Some(Cmd::Data(d)) => write.data_bytes(d).await?,
-                Some(Cmd::Resize(c, r)) => write.window_change(c.into(), r.into(), 0, 0).await?,
+                Some(Cmd::Data(d)) => {
+                    if d.iter().any(|b| matches!(b, b'\r' | b'\n' | 4)) {
+                        typed = Some(std::time::Instant::now());
+                    }
+                    // Un envoi impossible : la vraie cause arrive par `read`.
+                    let _ = write.data_bytes(d).await;
+                }
+                Some(Cmd::Resize(c, r)) => drop(write.window_change(c.into(), r.into(), 0, 0).await),
                 Some(Cmd::File(f)) => { let _ = file_tx.send(f); }
-                None => break,
+                None => break Status::Closed,
             },
         }
-    }
+    };
     let _ = handle.disconnect(Disconnect::ByApplication, "", "").await;
-    Ok(())
+    Ok(end)
 }
 
 async fn authenticate(h: &mut Handle<Checker>, shared: &Shared, t: Target) -> Result<()> {

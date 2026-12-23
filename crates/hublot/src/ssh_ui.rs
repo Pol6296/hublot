@@ -1,6 +1,7 @@
 //! Onglet SSH : questions de connexion (clé d'hôte, mot de passe), terminal et
 //! volet de fichiers SFTP sur la même connexion.
 use eframe::egui::{self, CornerRadius, RichText, Stroke};
+use hublot_core::session_end::End;
 use hublot_core::ssh::{self, FileCmd, Question, RemoteFile, Status, Target};
 use hublot_core::SavedCommand;
 use zeroize::Zeroizing;
@@ -15,6 +16,8 @@ pub struct SshHost {
     target: Target,
     term: Terminal,
     answer: Zeroizing<String>,
+    /// Le terminal a servi : on le garde à l'écran après la fin.
+    opened: bool,
     files_open: bool,
     files_asked: bool,
     path: String,
@@ -64,6 +67,7 @@ impl SshHost {
             term: Terminal::ssh(ctx, target.clone()),
             target,
             answer: Default::default(),
+            opened: false,
             files_open: false,
             files_asked: false,
             path: String::new(),
@@ -78,7 +82,22 @@ impl SshHost {
     }
 
     pub fn ended(&self) -> bool {
-        matches!(self.client().status(), Status::Closed | Status::Failed(_))
+        self.end().is_some()
+    }
+
+    /// Pourquoi la session est finie.
+    pub fn end(&self) -> Option<End> {
+        match self.client().status() {
+            Status::Connecting | Status::Ready => None,
+            Status::Closed => Some(End::ByUser),
+            Status::Lost(m) => Some(End::Network(m)),
+            Status::Ended(m) | Status::Failed(m) => Some(End::Other(m)),
+        }
+    }
+
+    /// Un transfert ou une opération SFTP était en cours.
+    pub fn busy(&self) -> bool {
+        self.client().files().busy
     }
 
     /// La capture d'écran attend la fin de la connexion (ou une question).
@@ -95,7 +114,7 @@ impl SshHost {
         self.client().status() == Status::Ready
     }
 
-    fn reconnect(&mut self, ctx: &egui::Context) {
+    pub fn reconnect(&mut self, ctx: &egui::Context) {
         let open = self.files_open;
         *self = Self::new(ctx, self.target.clone());
         self.files_open = open;
@@ -106,6 +125,7 @@ impl SshHost {
         let mut manage = false;
         let p = theme::palette(ui.ctx());
         let status = self.client().status();
+        self.opened |= status == Status::Ready;
         let mut reconnect = false;
         egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(12, 4)).show(ui, |ui| {
             ui.horizontal(|ui| {
@@ -116,9 +136,13 @@ impl SshHost {
                     if ui.add_enabled(status == Status::Ready, b).on_hover_text("Parcourir et transférer des fichiers (SFTP)").clicked() {
                         self.files_open = !self.files_open;
                     }
-                    if status == Status::Closed {
+                    if let (true, Some(end)) = (self.opened, self.end()) {
                         reconnect = ui.button("Reconnecter").clicked();
-                        ui.label(RichText::new("Session terminée").color(p.muted));
+                        let why = match end {
+                            End::ByUser => "Session terminée".into(),
+                            End::Network(m) | End::Other(m) => m,
+                        };
+                        ui.label(RichText::new(why).color(p.muted));
                     }
                     manage = theme::ghost_icon(ui, ic::ADD, "Ajouter ou modifier les commandes enregistrées").clicked();
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -148,14 +172,14 @@ impl SshHost {
                         ui.label(RichText::new(format!("Connexion à {}…", self.target.host)).color(p.muted));
                     });
                 }),
-                Status::Failed(e) => centered(ui, rect, |ui| {
+                Status::Lost(e) | Status::Failed(e) if !self.opened => centered(ui, rect, |ui| {
                     ui.label(RichText::new("Connexion impossible").heading());
                     ui.add_space(theme::SPACE_M);
                     ui.label(RichText::new(e).color(p.danger));
                     ui.add_space(theme::SPACE_L);
                     reconnect |= theme::primary_button(ui, ic::REFRESH, "Reconnecter").clicked();
                 }),
-                Status::Ready | Status::Closed => {
+                _ => {
                     let split = self.files_open && status == Status::Ready;
                     let files_w = if split { (rect.width() * 0.45).clamp(280.0_f32.min(rect.width()), 620.0) } else { 0.0 };
                     let term_rect = egui::Rect::from_min_max(rect.min, egui::pos2(rect.max.x - files_w, rect.max.y));

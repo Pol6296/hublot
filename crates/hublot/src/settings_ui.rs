@@ -44,7 +44,7 @@ impl SettingsPage {
     fn intro(self) -> &'static str {
         match self {
             Self::Look => "Le thème s'applique tout de suite, à toute la fenêtre.",
-            Self::Connections => "Programmes utilisés quand une connexion s'ouvre hors de Hublot.",
+            Self::Connections => "Sessions ouvertes dans Hublot, et programmes utilisés pour les ouvrir ailleurs.",
             Self::Passwords => "D'où viennent les identifiants, et comment ils sont protégés.",
             Self::Backups => {
                 "Copie du carnet, du coffre (toujours chiffré) et des icônes : autre disque, OneDrive, Google Drive… \
@@ -183,6 +183,10 @@ impl HublotApp {
     fn connections_page(&mut self, ui: &mut egui::Ui, p: &Palette) -> bool {
         let mut changed = false;
         let s = &mut self.db.settings;
+        let hint = "Une coupure réseau ou un refus garde toujours l'onglet ouvert, avec la cause.";
+        block(ui, p, "Sessions", hint, |ui| {
+            changed |= ui.checkbox(&mut s.close_on_disconnect, "Fermer l'onglet quand je me déconnecte").changed();
+        });
         block(ui, p, "Terminal", "", |ui| {
             ui.horizontal(|ui| {
                 ui.label("SSH externe");
@@ -252,6 +256,16 @@ impl HublotApp {
         let hint = "Un compte utilisé par plusieurs fiches, par exemple l'administrateur d'un client. \
                     Choisis-le dans une fiche, ou pour tout un dossier par un clic droit › Réglages du dossier.";
         block(ui, p, "Comptes partagés", hint, |ui| self.accounts_settings_ui(ui, p));
+        let s = &mut self.db.settings;
+        block(ui, p, "Verrouillage du coffre", "Une session déjà ouverte continue quand le coffre se verrouille.", |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Verrouiller après");
+                let field = egui::DragValue::new(&mut s.vault_lock_minutes).range(1..=480).suffix(" min");
+                changed |= ui.add(field).changed();
+                ui.label("sans activité");
+            });
+            changed |= ui.checkbox(&mut s.lock_with_windows, "Verrouiller aussi quand je verrouille Windows").changed();
+        });
         block(ui, p, "Bilan", "Mots de passe faibles, réutilisés ou inchangés depuis plus d'un an.", |ui| {
             if theme::icon_button(ui, ic::KEY, "Faire le bilan").clicked() {
                 self.open_report();

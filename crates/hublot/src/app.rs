@@ -18,9 +18,6 @@ use crate::vault_ui::{Mode, Outcome, VaultDialog};
 use crate::welcome::{Page, Welcome};
 use crate::{capture, demo, theme};
 
-/// Verrouillage automatique du coffre après cette durée sans activité.
-const AUTO_LOCK: Duration = Duration::from_secs(15 * 60);
-
 /// Un onglet de la zone centrale.
 pub enum Tab {
     Entry(Uuid),
@@ -153,6 +150,8 @@ pub struct HublotApp {
     /// Dossier dont on modifie les réglages repris par ses fiches.
     pub folder_settings: Option<crate::accounts_ui::FolderSettings>,
     /// Sessions en cours, pour le journal.
+    /// Windows a été verrouillé depuis la dernière lecture.
+    windows_locked: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     pub live: crate::journal_ui::Live,
     /// Onglets d'hyperviseur dessinés pendant l'image en cours.
     pub drawn_hypers: Vec<Uuid>,
@@ -185,6 +184,9 @@ impl HublotApp {
         if app.db.settings.perf != Default::default() {
             crate::perf_ui::apply_process(&app.db.settings.perf);
             app.sysmon.set_slow(app.db.settings.perf.slow_monitor);
+        }
+        if !app.demo {
+            app.windows_locked = Some(crate::winlock::watch(&app.ctx));
         }
         if app.db.settings.keep_awake && !app.demo {
             keep_awake(true);
@@ -360,6 +362,7 @@ impl HublotApp {
             folder_settings: None,
             live: Default::default(),
             drawn_hypers: Vec::new(),
+            windows_locked: None,
             launch_tx,
             launch_rx,
         }
@@ -426,7 +429,7 @@ impl HublotApp {
     pub fn focus_entry(&mut self, id: Uuid) -> bool {
         let Some(i) = self.entry_tab(id) else { return false };
         self.active = i;
-        if matches!(&self.tabs[i], Tab::Session(s) if s.ended()) {
+        if matches!(&self.tabs[i], Tab::Session(s) if s.ended() && !s.retrying()) {
             self.put_tab(i, Tab::Entry(id));
         }
         true
@@ -536,7 +539,7 @@ impl HublotApp {
         };
         self.db.touch(entry.id);
         self.save();
-        let tab = Tab::Session(Box::new(Session { entry_id: entry.id, kind, record }));
+        let tab = Tab::Session(Box::new(Session::new(entry.id, kind, record)));
         match self.entry_tab(entry.id) {
             Some(i) => self.put_tab(i, tab),
             None => self.open_tab(tab),
@@ -553,7 +556,7 @@ impl HublotApp {
         }
         let record = hublot_core::journal::Record::new(&e, false);
         let kind = crate::session::SessionKind::Hyper(Box::new(h));
-        self.open_tab(Tab::Session(Box::new(crate::session::Session { entry_id: e.id, kind, record })));
+        self.open_tab(Tab::Session(Box::new(crate::session::Session::new(e.id, kind, record))));
     }
 
     /// Masque les bureaux RDP dont l'onglet n'a pas été dessiné cette image.
@@ -904,12 +907,17 @@ impl HublotApp {
         }
     }
 
-    /// Verrouille le coffre après 15 min sans activité.
+    /// Verrouille le coffre après le délai sans activité, ou dès que Windows est verrouillé.
     fn auto_lock(&mut self, ctx: &egui::Context) {
+        let locked = self.windows_locked.as_ref().is_some_and(|f| f.swap(false, std::sync::atomic::Ordering::Relaxed));
         if self.vault.is_some() {
-            if self.last_activity.elapsed() >= AUTO_LOCK {
+            let minutes = self.db.settings.vault_lock_minutes.clamp(1, 480);
+            if locked && self.db.settings.lock_with_windows {
                 self.vault = None;
-                self.toasts.info("Coffre verrouillé après 15 min d'inactivité");
+                self.toasts.info("Coffre verrouillé avec Windows");
+            } else if self.last_activity.elapsed() >= Duration::from_secs(u64::from(minutes) * 60) {
+                self.vault = None;
+                self.toasts.info(format!("Coffre verrouillé après {minutes} min d'inactivité"));
             } else {
                 ctx.request_repaint_after(Duration::from_secs(30));
             }
@@ -1019,6 +1027,7 @@ impl HublotApp {
         self.poll_launches();
         self.poll_backups(ctx);
         self.poll_journal(ctx);
+        self.poll_sessions(ctx);
         self.poll_clipboard(false);
         self.auto_lock(ctx);
         self.auto_lock_bitwarden(ctx);
@@ -1061,6 +1070,7 @@ impl HublotApp {
             let connecting = self.launch_queue.busy()
                 || self.tabs.get(self.active).is_some_and(|t| match t {
                     Tab::Session(s) => match &s.kind {
+                        _ if s.retrying() => false,
                         crate::session::SessionKind::Rdp(r) => r.connecting(),
                         crate::session::SessionKind::Web(w) => w.loading(),
                         crate::session::SessionKind::Hyper(h) => h.connecting(),

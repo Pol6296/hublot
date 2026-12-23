@@ -2,10 +2,13 @@
 use eframe::egui;
 use uuid::Uuid;
 
+use std::time::{Duration, Instant};
+
 use crate::app::{HublotApp, Tab};
 use crate::theme::ic;
 use crate::web_embed::WebAction;
 use hublot_core::bitwarden::{entry_page, fill_script, same_origin};
+use hublot_core::session_end::{End, Retry, RETRY_DELAYS};
 use hublot_core::{launch, CredentialMode};
 
 pub enum SessionKind {
@@ -24,9 +27,101 @@ pub struct Session {
     pub kind: SessionKind,
     /// Ligne à écrire au journal une fois connecté.
     pub record: hublot_core::journal::Record,
+    retry: Retry,
+    /// Prochain essai après une coupure : son numéro et son heure.
+    next: Option<(usize, Instant)>,
+    /// La fin de la session a déjà été traitée.
+    handled: bool,
 }
 
 impl Session {
+    pub fn new(entry_id: Uuid, kind: SessionKind, record: hublot_core::journal::Record) -> Self {
+        Self { entry_id, kind, record, retry: Retry::default(), next: None, handled: false }
+    }
+
+    /// Un nouvel essai est programmé.
+    pub fn retrying(&self) -> bool {
+        self.next.is_some()
+    }
+
+    /// Pourquoi la session est finie ; `None` si elle vit encore.
+    fn end(&self) -> Option<End> {
+        match &self.kind {
+            SessionKind::Ssh(h) => h.end(),
+            SessionKind::Shell(t) => t.end(),
+            SessionKind::Rdp(r) => r.end(),
+            // VNC et consoles : le protocole ne dit pas qui a fermé.
+            _ => None,
+        }
+    }
+
+    /// Suit la vie de la session et la relance après une coupure.
+    /// `true` : l'utilisateur s'est déconnecté, l'onglet peut se fermer.
+    fn step(&mut self, ctx: &egui::Context, now: Instant) -> bool {
+        if self.connected() {
+            self.retry.connected();
+            self.next = None;
+        }
+        let Some(end) = self.end() else {
+            self.handled = false;
+            return false;
+        };
+        if let Some((_, at)) = self.next {
+            if now < at {
+                ctx.request_repaint_after((at - now).min(Duration::from_secs(1)));
+                return false;
+            }
+            self.next = None;
+            self.handled = false;
+            match &mut self.kind {
+                SessionKind::Ssh(h) => h.reconnect(ctx),
+                SessionKind::Rdp(r) => r.restart(ctx),
+                _ => {}
+            }
+            return false;
+        }
+        if std::mem::replace(&mut self.handled, true) {
+            return false;
+        }
+        let (busy, may_retry) = match &self.kind {
+            SessionKind::Ssh(h) => (h.busy(), true),
+            SessionKind::Rdp(r) => (false, r.may_retry()),
+            _ => (false, false),
+        };
+        if may_retry {
+            self.next = self.retry.next(&end).map(|(n, wait)| (n, now + wait));
+            ctx.request_repaint();
+        }
+        end == End::ByUser && !busy
+    }
+
+    /// Attente avant le prochain essai.
+    fn retry_ui(&mut self, ui: &mut egui::Ui) {
+        let Some((n, at)) = self.next else { return };
+        let why = match self.end() {
+            Some(End::Network(m)) => m,
+            _ => "Connexion coupée".into(),
+        };
+        let p = crate::theme::palette(ui.ctx());
+        let rect = ui.available_rect_before_wrap();
+        let secs = at.saturating_duration_since(Instant::now()).as_secs_f32().ceil() as u64;
+        crate::ssh_ui::centered(ui, rect, |ui| {
+            ui.label(egui::RichText::new(why).heading());
+            ui.add_space(crate::theme::SPACE_M);
+            ui.label(egui::RichText::new(format!("Essai {n} sur {} dans {secs} s", RETRY_DELAYS.len())).color(p.muted));
+            ui.add_space(crate::theme::SPACE_L);
+            ui.horizontal(|ui| {
+                if crate::theme::primary_button(ui, ic::REFRESH, "Réessayer maintenant").clicked() {
+                    self.next = Some((n, Instant::now()));
+                }
+                if ui.button("Annuler").clicked() {
+                    self.next = None;
+                }
+            });
+        });
+        ui.allocate_rect(rect, egui::Sense::hover());
+    }
+
     pub fn glyph(&self) -> &'static str {
         match self.kind {
             SessionKind::Ssh(_) | SessionKind::Shell(_) => ic::TERMINAL,
@@ -93,6 +188,28 @@ pub fn keyboard_taken(ctx: &egui::Context) -> bool {
 }
 
 impl HublotApp {
+    /// Reconnecte après une coupure et ferme l'onglet d'une session que l'utilisateur a quittée.
+    pub fn poll_sessions(&mut self, ctx: &egui::Context) {
+        let now = Instant::now();
+        let mut done = Vec::new();
+        for t in &mut self.tabs {
+            let Tab::Session(s) = t else { continue };
+            if s.step(ctx, now) {
+                done.push(s.entry_id);
+            }
+        }
+        if !self.db.settings.close_on_disconnect {
+            return;
+        }
+        for id in done {
+            if let Some(i) = self.entry_tab(id) {
+                self.close_tab(i);
+                let name = self.db.get(id).map_or_else(|| "Session".into(), |e| e.name.clone());
+                self.toasts.info(format!("{name} : session fermée"));
+            }
+        }
+    }
+
     /// Contenu d'un onglet de session, sans marge.
     pub fn session_ui(&mut self, ui: &mut egui::Ui, i: usize) {
         let blocked = self.overlay_open();
@@ -103,6 +220,9 @@ impl HublotApp {
         }
         let can_fill = self.web_can_fill(i);
         let Some(Tab::Session(s)) = self.tabs.get_mut(i) else { return };
+        if s.retrying() {
+            return s.retry_ui(ui);
+        }
         let mut manage_commands = false;
         let mut hyper = Vec::new();
         let actions = match &mut s.kind {
@@ -264,5 +384,70 @@ impl HublotApp {
                 w.run_script_on(url, &js);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn session(kind: SessionKind) -> Session {
+        let e = hublot_core::Entry::new("essai", hublot_core::Protocol::PowerShell);
+        Session::new(e.id, kind, hublot_core::journal::Record::new(&e, false))
+    }
+
+    /// Programme réel dans une pseudo-console, suivi jusqu'à sa fin.
+    fn shell(ctx: &egui::Context, code: &str) -> Session {
+        let args = vec!["/c".into(), format!("exit {code}")];
+        let s = session(SessionKind::Shell(Box::new(crate::term_embed::Terminal::spawn(ctx, "cmd.exe".into(), args).unwrap())));
+        let start = Instant::now();
+        while !s.ended() {
+            assert!(start.elapsed() < Duration::from_secs(20), "le programme ne se termine pas");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        s
+    }
+
+    #[test]
+    fn onglet_ferme_apres_une_fin_voulue_seulement() {
+        let ctx = egui::Context::default();
+        let mut s = shell(&ctx, "0");
+        assert!(s.step(&ctx, Instant::now()), "fin voulue : l'onglet se ferme");
+        assert!(!s.step(&ctx, Instant::now()), "une fin n'est traitée qu'une fois");
+        assert!(!shell(&ctx, "3").step(&ctx, Instant::now()), "erreur : l'onglet reste");
+    }
+
+    /// SSH vers un port fermé : seule une session déjà ouverte est relancée, cinq fois au plus.
+    #[test]
+    fn cinq_reconnexions_apres_une_coupure() {
+        let ctx = egui::Context::default();
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let target = hublot_core::ssh::Target::new("127.0.0.1", port, "essai", None);
+        let mut s = session(SessionKind::Ssh(Box::new(crate::ssh_ui::SshHost::new(&ctx, target))));
+        let wait_end = |s: &Session| {
+            let start = Instant::now();
+            while s.end().is_none() {
+                assert!(start.elapsed() < Duration::from_secs(20));
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        wait_end(&s);
+        assert!(matches!(s.end(), Some(End::Network(_))), "{:?}", s.end());
+        assert!(!s.step(&ctx, Instant::now()) && !s.retrying(), "jamais ouverte : aucun nouvel essai");
+
+        // Comme si la session avait été ouverte, puis coupée.
+        s.retry.connected();
+        s.handled = false;
+        let mut now = Instant::now();
+        for n in 1..=5 {
+            assert!(!s.step(&ctx, now));
+            let (tried, at) = s.next.expect("essai programmé");
+            assert_eq!(tried, n);
+            assert!(!s.step(&ctx, at - Duration::from_millis(1)) && s.retrying(), "pas avant l'heure");
+            assert!(!s.step(&ctx, at) && !s.retrying(), "essai lancé");
+            now = at;
+            wait_end(&s);
+        }
+        assert!(!s.step(&ctx, now) && !s.retrying(), "arrêt après cinq essais");
     }
 }
