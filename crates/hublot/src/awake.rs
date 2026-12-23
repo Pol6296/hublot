@@ -105,7 +105,9 @@ fn block(scheme: &GUID, file: &Path) -> Result<()> {
         return Ok(());
     }
     let saved = Saved { scheme: Uuid::from_u128(scheme.to_u128()), values };
-    std::fs::write(file, serde_json::to_vec(&saved)?).with_context(|| format!("écriture de {}", file.display()))?;
+    // Écriture durable : une coupure de courant ne doit pas perdre les valeurs d'origine.
+    hublot_core::store::write_durable(&file.with_extension("json.tmp"), file, &serde_json::to_vec(&saved)?)
+        .with_context(|| format!("écriture de {}", file.display()))?;
     let refused = saved.values.iter().filter(|(i, ac, _)| !write(scheme, *i, *ac, 0)).count();
     refresh(scheme);
     // Une stratégie d'entreprise peut l'emporter : la valeur est relue.
@@ -118,7 +120,10 @@ fn block(scheme: &GUID, file: &Path) -> Result<()> {
 /// Remet les valeurs d'origine, sauf celles que l'utilisateur a changées entre-temps.
 fn unblock(file: &Path) -> Result<()> {
     let Ok(raw) = std::fs::read(file) else { return Ok(()) };
-    let saved: Saved = serde_json::from_slice(&raw).with_context(|| format!("{} illisible", file.display()))?;
+    // Illisible : rien à en tirer, et le garder bloquerait chaque démarrage.
+    let Ok(saved) = serde_json::from_slice::<Saved>(&raw) else {
+        return std::fs::remove_file(file).with_context(|| format!("suppression de {}", file.display()));
+    };
     let scheme = GUID::from_u128(saved.scheme.as_u128());
     let mut ok = true;
     for (i, ac, v) in saved.values.into_iter().filter(|(i, ..)| *i < SETTINGS.len()) {
@@ -206,6 +211,16 @@ mod tests {
     fn seules_les_valeurs_qui_endorment_changent() {
         assert!(sleeps(0, 1) && sleeps(1, 2) && sleeps(3, 30));
         assert!(!sleeps(0, 0) && !sleeps(1, 3) && !sleeps(3, 0));
+    }
+
+    #[test]
+    fn fichier_abime_ignore() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("veille.json");
+        std::fs::write(&file, b"{\"sch").unwrap();
+        unblock(&file).unwrap();
+        assert!(!file.exists());
+        unblock(&file).unwrap();
     }
 
     /// Sur une copie du mode d'alimentation, jamais activée puis supprimée : les réglages du PC ne bougent pas.
