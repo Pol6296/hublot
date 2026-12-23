@@ -452,7 +452,8 @@ pub fn install_fonts(ctx: &egui::Context) {
 fn font_defs(mono: bool) -> FontDefinitions {
     let mut defs = FontDefinitions::default();
     let mut front = Vec::new();
-    let has_mono = load(&mut defs, "mono", &["CascadiaMono.ttf", "consola.ttf"]);
+    // Consolas d'abord : présente sur tous les Windows, donc mêmes largeurs et même alignement partout.
+    let has_mono = load(&mut defs, "mono", &["consola.ttf", "CascadiaMono.ttf"]);
     if mono && has_mono {
         front.push("mono".to_owned());
     }

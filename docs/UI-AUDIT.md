@@ -97,7 +97,7 @@ Il parcourt 67 écrans (pages, boîtes de dialogue, menus ouverts, sous-onglets,
 
 | # | Problème | Correction |
 |---|---|---|
-| 17 | Textes à chasse fixe (adresses, hôtes, IP) posés 4 points trop haut par rapport au reste de la ligne, partout. | Police décalée vers le bas. Test `chasse_fixe_alignee`. |
+| 17 | Textes à chasse fixe (adresses, hôtes, IP) posés 4 points trop haut par rapport au reste de la ligne, partout. | Police décalée vers le bas, et Consolas sur tous les PC (Cascadia, plus large, coupait aussi une colonne du multi-ping). Test `chasse_fixe_alignee`. |
 | 18 | Barre d'onglets pleine : l'onglet qui vient de s'ouvrir restait hors de l'écran. | La barre défile jusqu'à lui. Test `onglet_ouvert_visible`. |
 | 19 | Éditeur à 760 points : les types « vCenter » et « PowerShell » sortaient de la fenêtre et ne pouvaient pas être choisis. Même défaut sur « Navigateur » et la note du fichier .rdp signé. | Les choix passent à la ligne. |
 | 20 | Options RDP à 760 points : libellés longs et cases à cocher coupés à droite. | Le libellé et la case passent à la ligne. |
