@@ -149,6 +149,7 @@ impl HublotApp {
                                         "{}  {}",
                                         type_label(proto, kind),
                                         match proto {
+                                            Protocol::Web if matches!(kind, WebKind::Proxmox | WebKind::VCenter) => "Hyperviseur",
                                             Protocol::Web if kind != WebKind::Site => "Carte de gestion",
                                             Protocol::Rdp => "Bureau à distance",
                                             Protocol::Ssh => "Terminal sécurisé",

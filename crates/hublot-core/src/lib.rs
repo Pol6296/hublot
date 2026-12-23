@@ -6,6 +6,7 @@ pub mod bench;
 pub mod bitwarden;
 pub mod external;
 pub mod fuzzy;
+pub mod hyper;
 pub mod icmp;
 pub mod icons;
 pub mod import;

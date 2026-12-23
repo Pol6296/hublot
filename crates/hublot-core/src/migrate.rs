@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 /// Version de schéma produite par ce programme.
-pub const LATEST: u32 = 10;
+pub const LATEST: u32 = 11;
 
 /// Version d'un JSON brut (`1` si absente).
 pub fn version_of(v: &Value) -> u32 {
@@ -57,12 +57,20 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
             7 => migrate_7_to_8(value),
             8 => migrate_8_to_9(value),
             9 => migrate_9_to_10(value),
+            10 => migrate_10_to_11(value),
             _ => bail!("aucune migration depuis le schéma {v}"),
         }
         v += 1;
         value["version"] = json!(v);
     }
     Ok(())
+}
+
+/// v11 : hyperviseurs Proxmox et vCenter, certificat accepté par fiche.
+fn migrate_10_to_11(value: &mut Value) {
+    for e in value.get_mut("entries").and_then(Value::as_array_mut).into_iter().flatten().filter_map(Value::as_object_mut) {
+        e.entry("cert_sha256").or_insert(Value::Null);
+    }
 }
 
 /// v10 : comptes partagés, réglages de dossier, commandes SSH ; plus d'avis de nouvelle version.
@@ -312,6 +320,14 @@ mod tests {
         let raw: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert!(raw["settings"].get("check_updates").is_none());
         assert_eq!(raw["version"], LATEST);
+    }
+
+    #[test]
+    fn v10_accepte_les_hyperviseurs() {
+        let mut v = json!({"version": 10, "entries": [{"name": "a", "web_kind": "Ilo"}]});
+        migrate_value(&mut v).unwrap();
+        assert_eq!(v["entries"][0], json!({"name": "a", "web_kind": "Ilo", "cert_sha256": null}));
+        assert_eq!(v["version"], LATEST);
     }
 
     #[test]

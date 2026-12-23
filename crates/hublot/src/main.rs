@@ -14,6 +14,8 @@ mod dock;
 mod editor;
 mod editor_rdp;
 mod groups;
+mod http;
+mod hyper_ui;
 mod icon_ui;
 mod import_ui;
 mod jiggler;

@@ -363,6 +363,8 @@ pub mod ic {
     pub const FORWARD: &str = "\u{E72A}";
     pub const REFRESH: &str = "\u{E72C}";
     pub const EXTERNAL: &str = "\u{E8A7}";
+    /// Couches empilées : un hyperviseur.
+    pub const LAYERS: &str = "\u{E81E}";
 }
 
 /// Glyphe d'icône (police d'icônes) à la taille donnée.
@@ -630,10 +632,12 @@ pub fn protocol_icon(proto: hublot_core::Protocol) -> &'static str {
     }
 }
 
-/// Icône d'une fiche sans icône choisie : carte de gestion ou protocole.
+/// Icône d'une fiche sans icône choisie : hyperviseur, carte de gestion ou protocole.
 pub fn entry_glyph(e: &hublot_core::Entry) -> &'static str {
     use hublot_core::{Protocol, WebKind};
-    if e.protocol == Protocol::Web && e.web_kind != WebKind::Site {
+    if e.is_hypervisor() {
+        ic::LAYERS
+    } else if e.protocol == Protocol::Web && e.web_kind != WebKind::Site {
         ic::BOARD
     } else {
         protocol_icon(e.protocol)

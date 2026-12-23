@@ -1,4 +1,5 @@
 //! Carnet fictif pour la démo et les captures (aucune donnée réelle).
+use hublot_core::hyper::{Inventory, Node, Os, Power, Snapshot, Storage, Vm};
 use hublot_core::{Database, Entry, EntryIcon, FolderMeta, Protocol};
 
 fn e(name: &str, folder: &str, p: Protocol, host: &str, user: &str, fav: bool) -> Entry {
@@ -19,6 +20,56 @@ pub fn bitwarden() -> hublot_core::bitwarden::Bitwarden {
     )
     .unwrap_or_default();
     hublot_core::bitwarden::Bitwarden::demo(items)
+}
+
+/// Machines fictives d'un hyperviseur.
+pub fn machines() -> Inventory {
+    const GB: u64 = 1 << 30;
+    let vm = |id: &str, name: &str, node: &str, on: bool, cpu: f64, mem: u64, max: u64, ip: &str, os| Vm {
+        id: id.into(),
+        name: name.into(),
+        node: node.into(),
+        container: id.starts_with("lxc"),
+        template: false,
+        power: if on { Power::On } else { Power::Off },
+        cpus: 4.0,
+        cpu: on.then_some(cpu),
+        mem: on.then_some(mem * GB),
+        mem_max: max * GB,
+        uptime: 86_400,
+        lock: String::new(),
+        ips: if ip.is_empty() { vec![] } else { vec![ip.into()] },
+        hostname: String::new(),
+        os,
+    };
+    let node = |name: &str, cpu, mem| Node { name: name.into(), online: true, cpu: Some(cpu), mem: mem * GB, mem_max: 128 * GB };
+    let store = |name: &str, used, total| Storage { name: name.into(), used: used * GB, total: total * GB };
+    Inventory {
+        product: "Proxmox VE 8.2.4".into(),
+        vms: vec![
+            vm("qemu/100", "SRV-AD01", "pve1", true, 0.06, 5, 8, "10.20.0.11", Os::Windows),
+            vm("qemu/101", "SRV-TS02", "pve1", true, 0.41, 22, 32, "10.20.0.12", Os::Windows),
+            vm("qemu/102", "SRV-COMPTA", "pve2", true, 0.13, 9, 16, "10.20.0.14", Os::Windows),
+            vm("lxc/110", "dns", "pve2", true, 0.01, 1, 2, "10.20.0.53", Os::Linux),
+            vm("qemu/103", "supervision", "pve2", true, 0.22, 3, 4, "10.20.0.30", Os::Linux),
+            vm("qemu/120", "test-migration", "pve1", false, 0.0, 0, 8, "", Os::Windows),
+        ],
+        nodes: vec![node("pve1", 0.18, 61), node("pve2", 0.07, 40)],
+        storages: vec![store("nas-vm", 3100, 8192), store("local-zfs (pve1)", 1730, 1800)],
+    }
+}
+
+/// Snapshots fictifs.
+pub fn snapshots() -> Vec<Snapshot> {
+    let s = |name: &str, created: &str, depth, current| Snapshot {
+        id: name.into(),
+        name: name.into(),
+        description: String::new(),
+        created: created.into(),
+        depth,
+        current,
+    };
+    vec![s("installation", "2026-11-02 18:04", 0, false), s("avant-maj-decembre", "2026-12-09 21:30", 1, true)]
 }
 
 pub fn database() -> Database {
@@ -45,6 +96,14 @@ pub fn database() -> Database {
         e("SRV-TS02", "Clients/Armateur du Nord", Protocol::Rdp, "10.20.0.12", "", false),
         e("pare-feu", "Clients/Armateur du Nord", Protocol::Web, "https://10.20.0.1:4444", "admin", true),
         board("iLO SRV-AD01", "Clients/Armateur du Nord", hublot_core::WebKind::Ilo, "10.20.0.110", "Administrator"),
+        board("Proxmox Armateur", "Clients/Armateur du Nord", hublot_core::WebKind::Proxmox, "10.20.0.5", "root@pam"),
+        board(
+            "vCenter Chantier",
+            "Clients/Chantier Naval",
+            hublot_core::WebKind::VCenter,
+            "vcenter.chantier.lan",
+            "administrator@vsphere.local",
+        ),
         board("iDRAC SRV-FICHIERS", "Clients/Chantier Naval", hublot_core::WebKind::Idrac, "10.30.0.110", "root"),
         e("NAS-SAUVEGARDE", "Clients/Chantier Naval", Protocol::Web, "https://nas.chantier.lan:5001", "", false),
         e("SRV-FICHIERS", "Clients/Chantier Naval", Protocol::Rdp, "srv-fic.chantier.lan", "support", false),

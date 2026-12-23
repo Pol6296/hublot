@@ -152,6 +152,8 @@ pub struct HublotApp {
     pub folder_settings: Option<crate::accounts_ui::FolderSettings>,
     /// Sessions en cours, pour le journal.
     pub live: crate::journal_ui::Live,
+    /// Onglets d'hyperviseur dessinés pendant l'image en cours.
+    pub drawn_hypers: Vec<Uuid>,
     launch_tx: Sender<Launched>,
     launch_rx: Receiver<Launched>,
 }
@@ -222,6 +224,7 @@ impl HublotApp {
             }
             Some("dossier") => app.open_folder_settings("Clients/Armateur du Nord"),
             Some("journal") => app.open_journal(),
+            Some(d @ ("hyper" | "hyper-fiches" | "hyper-snapshots")) => app.demo_hyper(d),
             Some("bilan") => app.open_report(),
             Some("groupe") => {
                 if let Some(g) = app.db.groups.first().map(|g| g.id) {
@@ -352,6 +355,7 @@ impl HublotApp {
             account_editor: None,
             folder_settings: None,
             live: Default::default(),
+            drawn_hypers: Vec::new(),
             launch_tx,
             launch_rx,
         }
@@ -486,6 +490,10 @@ impl HublotApp {
             || self.signature_prompt.is_some()
             || self.bw.prompt.is_some()
             || self.rdm.is_some()
+            || self
+                .tabs
+                .iter()
+                .any(|t| matches!(t, Tab::Session(s) if matches!(&s.kind, crate::session::SessionKind::Hyper(h) if h.modal())))
             || self.ctx.any_popup_open()
             || self.ctx.dragged_id().is_some()
     }
@@ -510,6 +518,9 @@ impl HublotApp {
                     }
                 }
             }
+            Protocol::Web if entry.is_hypervisor() => {
+                SessionKind::Hyper(Box::new(crate::hyper_ui::HyperHost::new(&self.ctx, entry.clone(), password)))
+            }
             Protocol::Web => SessionKind::Web(Box::new(crate::web_embed::WebHost::new(launch::web_url(&entry)))),
             _ => SessionKind::Rdp(Box::new(crate::rdp_embed::RdpHost::new(entry.clone(), password))),
         };
@@ -523,14 +534,28 @@ impl HublotApp {
         self.toasts.ok(format!("Connexion à {}", entry.name));
     }
 
+    /// Onglet d'hyperviseur fictif, pour la démo et les captures.
+    fn demo_hyper(&mut self, dialog: &str) {
+        let Some(e) = self.db.entries.iter().find(|e| e.is_hypervisor()).cloned() else { return };
+        let mut h = crate::hyper_ui::HyperHost::demo(e.clone(), demo::machines());
+        if dialog != "hyper" {
+            h.demo_dialog(&self.db, (dialog == "hyper-snapshots").then(demo::snapshots));
+        }
+        let record = hublot_core::journal::Record::new(&e, false);
+        let kind = crate::session::SessionKind::Hyper(Box::new(h));
+        self.open_tab(Tab::Session(Box::new(crate::session::Session { entry_id: e.id, kind, record })));
+    }
+
     /// Masque les bureaux RDP dont l'onglet n'a pas été dessiné cette image.
     pub fn hide_hidden_sessions(&mut self) {
         let frame = self.ctx.cumulative_frame_nr();
+        let drawn = std::mem::take(&mut self.drawn_hypers);
         for t in &self.tabs {
             if let Tab::Session(s) = t {
                 match &s.kind {
                     crate::session::SessionKind::Rdp(r) if r.shown_frame != frame => r.hide(),
                     crate::session::SessionKind::Web(w) if w.shown_frame != frame => w.hide(),
+                    crate::session::SessionKind::Hyper(h) => h.hide_unseen(frame, drawn.contains(&s.entry_id)),
                     _ => {}
                 }
             }
@@ -604,7 +629,7 @@ impl HublotApp {
         }
         // Élément Bitwarden lié : utilisateur et mot de passe viennent du coffre Bitwarden.
         let mut bw_password: Option<Zeroizing<String>> = None;
-        if let Some(item_id) = entry.bitwarden_item.clone().filter(|_| entry.protocol != Protocol::Web) {
+        if let Some(item_id) = entry.bitwarden_item.clone().filter(|_| entry.protocol != Protocol::Web || entry.is_hypervisor()) {
             if !self.bw.vault.is_unlocked() {
                 self.ask_bitwarden(crate::bw_ui::BwPending::Connect(id));
                 return;
@@ -627,7 +652,7 @@ impl HublotApp {
             return;
         }
         // Une page web liée à Bitwarden est remplie par Bitwarden, sans ouvrir le coffre.
-        let web_bitwarden = entry.protocol == Protocol::Web && entry.bitwarden_item.is_some();
+        let web_bitwarden = entry.protocol == Protocol::Web && !entry.is_hypervisor() && entry.bitwarden_item.is_some();
         let wants_password = entry.credentials == CredentialMode::Stored && bw_password.is_none() && !web_bitwarden;
         if wants_password && self.vault.is_none() && Vault::exists(&self.vault_path) {
             self.pending_connect = Some(id);
@@ -656,7 +681,8 @@ impl HublotApp {
             }
         }
         match entry.protocol {
-            Protocol::Web if integrated => return self.open_session(entry, None),
+            Protocol::Web if integrated && !entry.is_hypervisor() => return self.open_session(entry, None),
+            Protocol::Web if integrated => return self.open_session(entry, password),
             Protocol::Ssh | Protocol::Vnc | Protocol::PowerShell if integrated => return self.open_session(entry, password),
             Protocol::Rdp if integrated => match crate::rdp_embed::external_only(&entry) {
                 None => return self.open_session(entry, password),
@@ -1027,6 +1053,7 @@ impl HublotApp {
                     Tab::Session(s) => match &s.kind {
                         crate::session::SessionKind::Rdp(r) => r.connecting(),
                         crate::session::SessionKind::Web(w) => w.loading(),
+                        crate::session::SessionKind::Hyper(h) => h.connecting(),
                         crate::session::SessionKind::Ssh(h) => h.connecting(),
                         crate::session::SessionKind::Vnc(v) => v.connecting(),
                         crate::session::SessionKind::Shell(_) => false,
