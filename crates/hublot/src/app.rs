@@ -1589,6 +1589,16 @@ mod tests {
                 app.db.entries.push(e);
             }
             app.expand_all();
+            app.demo = false;
+            let mut meta = app.db.folder_meta("Clients");
+            meta.defaults.live = true;
+            app.db.set_folder_meta("Clients", meta);
+            let (t, ctx) = (Instant::now(), app.ctx.clone());
+            // Fenêtre réduite : la liste est lue, aucun test ne part.
+            app.poll_health_as(&ctx, true);
+            println!("{n} fiches, état en direct relu en {:.2} ms", t.elapsed().as_secs_f64() * 1000.0);
+            app.db.folders.clear();
+            app.demo = true;
             for filter in ["", "srv 12"] {
                 app.filter = filter.into();
                 step(&mut app, vec![]);
@@ -1820,6 +1830,8 @@ mod tests {
         assert!(!app.vpn_accepted(Some(&good)), "coffre fermé : impossible de vérifier");
         app.vault = Some(v);
         assert!(!app.vpn_accepted(Some(&bad)));
+        let broken = Vpn::Command { connect: "vpn.exe".into(), disconnect: "vpn.exe \"stop".into() };
+        assert!(!app.vpn_accepted(Some(&broken)), "déconnexion mal écrite");
         assert!(app.vpn_accepted(Some(&good)));
         let mut meta = app.db.folder_meta("");
         meta.defaults.vpn = Some(bad);

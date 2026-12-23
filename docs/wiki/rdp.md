@@ -23,7 +23,8 @@ Certains cas s'ouvrent toujours dans `mstsc`, parce que le composant ne les gèr
 | Cause inconnue | L'onglet reste |
 
 - Hublot ne réessaie **jamais** après un refus : ton compte pourrait être bloqué.
-- La même règle vaut pour [SSH](ssh.md) et [VNC](vnc.md), sans reconnexion automatique pour VNC.
+- La même règle vaut pour [SSH](ssh.md). Un onglet [VNC](vnc.md) reste toujours ouvert : ce protocole ne dit pas qui a coupé.
+- Si le [VPN du client](clients.md) est tombé, Hublot le rétablit avec le premier essai, pour un VPN de Windows qu'il a ouvert.
 - Pour garder l'onglet après une déconnexion, décoche **Réglages › Connexions › Fermer l'onglet quand je me déconnecte**.
 - **Reconnexion** désactivée dans la page Expérience d'une fiche coupe aussi les essais automatiques.
 

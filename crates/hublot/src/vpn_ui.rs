@@ -2,6 +2,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, RichText};
@@ -29,9 +30,21 @@ pub struct VpnState {
     externals: Vec<(Vpn, Arc<AtomicBool>)>,
     /// VPN qui vient d'être établi, pour qu'il compte même si la connexion échoue ensuite.
     fresh: Option<Vpn>,
+    /// Coupures en cours, annoncées une fois leur résultat connu.
+    closing: Vec<(String, JoinHandle<Result<(), String>>)>,
 }
 
 impl VpnState {
+    /// Avant un nouvel essai : rétablit le VPN de Windows ouvert par Hublot, s'il est tombé.
+    /// Un programme tiers se reconnecte lui-même.
+    pub fn revive(&self, id: Uuid) {
+        if let Some(vpn @ Vpn::Windows { .. }) = self.tabs.get(&id) {
+            if self.tracker.is_ours(vpn) {
+                vpn_run::revive(vpn.clone());
+            }
+        }
+    }
+
     pub fn busy(&self) -> bool {
         self.waiting.is_some()
     }
@@ -146,10 +159,16 @@ impl HublotApp {
 
     /// Le VPN d'un dossier peut-il être enregistré ? Une commande est d'abord comparée au coffre.
     pub fn vpn_accepted(&mut self, vpn: Option<&Vpn>) -> bool {
-        let Some(vpn @ Vpn::Command { connect, .. }) = vpn else { return true };
-        if let Err(e) = hublot_core::vpn::split_command(connect) {
-            self.toasts.error(format!("VPN : {e:#}"));
-            return false;
+        let Some(vpn @ Vpn::Command { connect, disconnect }) = vpn else { return true };
+        // La déconnexion est facultative, mais jamais mal écrite : le VPN ne serait pas coupé.
+        for (what, cmd) in [("connexion", connect), ("déconnexion", disconnect)] {
+            if what == "déconnexion" && cmd.trim().is_empty() {
+                continue;
+            }
+            if let Err(e) = hublot_core::vpn::split_command(cmd) {
+                self.toasts.error(format!("VPN, {what} : {e:#}"));
+                return false;
+            }
         }
         if self.vault.is_none() && self.vault_exists() {
             self.toasts.info("Ouvre le coffre, puis enregistre : Hublot vérifie que la commande ne contient aucun mot de passe");
@@ -238,8 +257,18 @@ impl HublotApp {
         // Connexion en attente du coffre, juste après l'ouverture du VPN.
         used.extend(self.pending_connect.and_then(|id| self.db.vpn_of(&self.db.get(id)?.folder)).map(|(_, v)| v.clone()));
         for vpn in self.vpn.tracker.sync(&used, Instant::now()) {
-            self.toasts.info(format!("VPN {} coupé", vpn.label()));
-            vpn_run::close(vpn);
+            self.vpn.closing.push((vpn.label(), vpn_run::close(vpn)));
+        }
+        let (done, closing): (Vec<_>, Vec<_>) = std::mem::take(&mut self.vpn.closing).into_iter().partition(|(_, t)| t.is_finished());
+        self.vpn.closing = closing;
+        for (name, t) in done {
+            match t.join().unwrap_or_else(|_| Err("erreur interne".into())) {
+                Ok(()) => self.toasts.info(format!("VPN {name} coupé")),
+                Err(e) => self.toasts.warn(format!("VPN {name} peut-être encore ouvert : {e}")),
+            }
+        }
+        if !self.vpn.closing.is_empty() {
+            self.ctx.request_repaint_after(Duration::from_millis(250));
         }
         if self.vpn.tracker.any_idle() {
             self.ctx.request_repaint_after(Duration::from_secs(1));
@@ -253,7 +282,7 @@ impl HublotApp {
         }
         let used: Vec<Vpn> = self.vpn.externals.iter().filter(|(_, a)| a.load(Ordering::Relaxed)).map(|(v, _)| v.clone()).collect();
         let closing: Vec<_> = self.vpn.tracker.finish(&used).into_iter().map(vpn_run::close).collect();
-        for t in closing {
+        for t in closing.into_iter().chain(self.vpn.closing.drain(..).map(|(_, t)| t)) {
             let _ = t.join();
         }
     }

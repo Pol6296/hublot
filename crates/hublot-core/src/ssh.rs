@@ -364,7 +364,10 @@ async fn run(
     let stream = tokio::time::timeout(CONNECT_TIMEOUT, tokio::net::TcpStream::connect(addr))
         .await
         .map_err(|_| Net(format!("{} ne répond pas sur le port {}", target.host, target.port)))?
-        .map_err(|e| Net(format!("connexion à {}:{} : {e}", target.host, target.port)))?;
+        .map_err(|e| match e.kind() {
+            std::io::ErrorKind::ConnectionRefused => Net(format!("{} refuse la connexion sur le port {}", target.host, target.port)),
+            _ => Net(format!("{} est injoignable", target.host)),
+        })?;
     let _ = stream.set_nodelay(true);
     let checker = Checker { host: target.host.clone(), port: target.port, known_hosts: target.known_hosts.clone(), shared: shared.clone() };
     let mut handle = client::connect_stream(config, stream, checker).await.map_err(|e| match e.downcast_ref::<russh::Error>() {

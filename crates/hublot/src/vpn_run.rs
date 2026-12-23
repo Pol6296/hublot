@@ -27,12 +27,23 @@ pub fn windows_vpns() -> Vec<String> {
     names
 }
 
+/// Rétablit en arrière-plan un VPN tombé ; sans effet s'il est encore là.
+pub fn revive(vpn: Vpn) {
+    std::thread::spawn(move || {
+        if let Vpn::Windows { name } = &vpn {
+            // Un échec se voit déjà : l'essai de connexion échoue aussi.
+            let _ = ras::connect(name, &Shared::default(), Instant::now() + TIMEOUT);
+        }
+    });
+}
+
 /// Coupe le VPN en arrière-plan. Attendre le fil rendu n'est utile qu'en quittant Hublot.
-pub fn close(vpn: Vpn) -> JoinHandle<()> {
+pub fn close(vpn: Vpn) -> JoinHandle<Result<(), String>> {
     std::thread::spawn(move || tear_down(&vpn))
 }
 
-fn tear_down(vpn: &Vpn) {
+/// L'erreur dit pourquoi le VPN est peut-être encore ouvert.
+fn tear_down(vpn: &Vpn) -> Result<(), String> {
     match vpn {
         Vpn::Windows { name } => ras::disconnect(name),
         Vpn::Command { disconnect, .. } => run_disconnect(disconnect),
@@ -83,7 +94,7 @@ impl Shared {
         if state.cancelled {
             drop(state);
             if result == Ok(true) {
-                tear_down(vpn);
+                let _ = tear_down(vpn);
             }
             state = self.lock();
             state.result = Some(Err(CANCELLED.into()));
@@ -155,14 +166,19 @@ fn spawn(cmd: &str) -> Result<Child, String> {
         .map_err(|e| format!("Impossible de lancer le programme du VPN « {program} » : {e}"))
 }
 
-fn run_disconnect(cmd: &str) {
+fn run_disconnect(cmd: &str) -> Result<(), String> {
     if cmd.trim().is_empty() {
-        return;
+        return Err("aucune commande de déconnexion n'est renseignée".into());
     }
-    let Ok(mut child) = spawn(cmd) else { return };
+    let mut child = spawn(cmd)?;
     let deadline = Instant::now() + CLOSE_TIMEOUT;
-    while matches!(child.try_wait(), Ok(None)) && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(50));
+    loop {
+        match child.try_wait() {
+            Ok(Some(s)) if s.success() => return Ok(()),
+            Ok(Some(s)) => return Err(format!("la commande de déconnexion a échoué (code {})", s.code().unwrap_or(-1))),
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
+            _ => return Err("la commande de déconnexion ne s'est pas terminée à temps".into()),
+        }
     }
 }
 
@@ -204,7 +220,7 @@ fn open_command(
         // Rien d'autre pour le couper ; sans effet s'il est déjà terminé.
         let _ = child.kill();
     } else {
-        run_disconnect(disconnect);
+        let _ = run_disconnect(disconnect);
     }
     Err(match (stop, probe) {
         (Stop::Cancelled, _) => CANCELLED.into(),
@@ -306,8 +322,13 @@ mod ras {
         }
     }
 
-    pub fn disconnect(name: &str) {
+    pub fn disconnect(name: &str) -> Result<(), String> {
         active(name).into_iter().for_each(hang_up);
+        if active(name).is_empty() {
+            Ok(())
+        } else {
+            Err("Windows n'a pas pu le couper".into())
+        }
     }
 
     /// Texte de Windows pour un code RAS ou système.
@@ -570,9 +591,9 @@ mod tests {
     fn close_runs_disconnect() {
         let dir = tempfile::tempdir().unwrap();
         let mark = dir.path().join("coupe");
-        close(command(OK, &touch(&mark))).join().unwrap();
+        let _ = close(command(OK, &touch(&mark))).join().unwrap();
         assert!(mark.exists());
-        close(command(OK, " ")).join().unwrap();
+        let _ = close(command(OK, " ")).join().unwrap();
     }
 
     /// Lecture seule : aucune connexion du poste n'est appelée ni nommée.
@@ -581,7 +602,7 @@ mod tests {
         let _ = windows_vpns().len();
         let vpn = Vpn::Windows { name: format!("hublot-test-{}", uuid::Uuid::new_v4()) };
         assert!(wait(&open(vpn.clone(), None, 5)).unwrap_err().contains("n'existe pas"));
-        close(vpn).join().unwrap();
+        let _ = close(vpn).join().unwrap();
         // Démarre comme dans l'application, sur un nom vide.
         assert!(wait(&Opening::start(&egui::Context::default(), Vpn::Windows { name: String::new() }, None)).is_err());
     }
@@ -593,5 +614,14 @@ mod tests {
         let e = ras::failure("a", 691, true);
         assert!(e.contains("691") && !e.contains("Mémoriser"), "{e}");
         assert!(!ras::error_text(5).is_empty());
+    }
+
+    /// Hublot ne dit « coupé » que si la commande a réussi.
+    #[test]
+    fn coupure_ratee_signalee() {
+        let end = |disconnect: &str| close(Vpn::Command { connect: "x".into(), disconnect: disconnect.into() }).join().unwrap();
+        assert!(end("cmd.exe /c exit 0").is_ok());
+        assert!(end("cmd.exe /c exit 3").unwrap_err().contains("code 3"));
+        assert!(end("").is_err() && end("programme-absent-hublot.exe").is_err());
     }
 }

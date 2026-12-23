@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, Stroke};
 pub use hublot_core::live::Health;
 use hublot_core::live::Monitor;
+use hublot_core::Protocol;
 use uuid::Uuid;
 
 use crate::app::HublotApp;
@@ -63,13 +64,20 @@ pub fn label(h: Health) -> &'static str {
 impl HublotApp {
     /// Lance les tests dus ; rien ne part quand la fenêtre est réduite.
     pub fn poll_health(&mut self, ctx: &egui::Context) {
+        let minimized = ctx.input(|i| i.viewport().minimized) == Some(true);
+        self.poll_health_as(ctx, minimized);
+    }
+
+    pub fn poll_health_as(&mut self, ctx: &egui::Context, minimized: bool) {
         if self.health.read.is_none_or(|t| t.elapsed() >= REFRESH) {
             self.health.read = Some(Instant::now());
             let mut live: HashMap<&str, bool> = HashMap::new();
             // Sans dossier suivi, aucune fiche n'est parcourue.
             let any = self.db.folders.values().any(|m| m.defaults.live);
             let followed = self.db.entries.iter().filter(|e| any && *live.entry(&e.folder).or_insert_with(|| self.db.is_live(&e.folder)));
-            let targets: HashMap<_, _> = followed.map(|e| (e.id, self.effective(e).entry.probe().unwrap_or_default())).collect();
+            // Seule une fiche RDP change de serveur selon son dossier : la passerelle.
+            let probe = |e: &hublot_core::Entry| if e.protocol == Protocol::Rdp { self.effective(e).entry.probe() } else { e.probe() };
+            let targets: HashMap<_, _> = followed.map(|e| (e.id, probe(e).unwrap_or_default())).collect();
             if self.demo {
                 let states = [Health::Up, Health::Up, Health::Down, Health::Up, Health::Unknown];
                 let ids = self.db.entries.iter().map(|e| e.id).filter(|id| targets.contains_key(id));
@@ -85,7 +93,6 @@ impl HublotApp {
         if self.demo {
             return;
         }
-        let minimized = ctx.input(|i| i.viewport().minimized) == Some(true);
         self.health.monitor.tick(!minimized);
         if let Some(wait) = self.health.monitor.next_wake() {
             ctx.request_repaint_after(wait);

@@ -204,8 +204,12 @@ impl HublotApp {
         let mut done = Vec::new();
         for t in &mut self.tabs {
             let Tab::Session(s) = t else { continue };
+            let waiting = s.retrying();
             if s.step(ctx, now) {
                 done.push(s.entry_id);
+            }
+            if s.retrying() && !waiting {
+                self.vpn.revive(s.entry_id);
             }
         }
         if !self.db.settings.close_on_disconnect {
