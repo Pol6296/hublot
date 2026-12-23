@@ -92,7 +92,7 @@ impl server::Handler for Srv {
             reply.reject(russh::ChannelOpenFailure::AdministrativelyProhibited).await;
             return Ok(());
         }
-        match tokio::net::TcpStream::connect((host.trim_start_matches("nom."), port as u16)).await {
+        match tokio::net::TcpStream::connect((if host.ends_with(".essai") { "127.0.0.1" } else { host }, port as u16)).await {
             Ok(mut s) => {
                 reply.accept().await;
                 tokio::spawn(async move { tokio::io::copy_bidirectional(&mut s, &mut c.into_stream()).await });
@@ -642,8 +642,8 @@ fn tunnel_socks_nom_resolu_par_le_rebond() {
         s.read_exact(&mut r).unwrap();
         (s, r[1])
     };
-    // « nom. » n'existe que pour le serveur d'essai : ce PC ne le résout pas.
-    let (mut s, code) = ask("nom.127.0.0.1", other);
+    // « .essai » n'existe que pour le serveur d'essai : ce PC ne le résout pas.
+    let (mut s, code) = ask("intranet.essai", other);
     assert_eq!((code, says(&mut s, b"page").as_str()), (0, ">page"));
     assert_eq!(ask("127.0.0.1", 1).1, 4, "injoignable");
     // Lecture du certificat : connexion ordinaire, vers le serveur de la fiche.

@@ -168,6 +168,8 @@ pub struct HublotApp {
     pub live: crate::journal_ui::Live,
     /// Onglets d'hyperviseur dessinés pendant l'image en cours.
     pub drawn_hypers: Vec<Uuid>,
+    /// Fenêtre ou menu ouvert à la fin de l'image précédente.
+    overlay_seen: bool,
     launch_tx: Sender<Launched>,
     launch_rx: Receiver<Launched>,
 }
@@ -385,6 +387,7 @@ impl HublotApp {
             folder_settings: None,
             live: Default::default(),
             drawn_hypers: Vec::new(),
+            overlay_seen: false,
             windows_locked: None,
             vpn: Default::default(),
             os_animations: crate::perf_ui::windows_animations(),
@@ -532,7 +535,8 @@ impl HublotApp {
                 .tabs
                 .iter()
                 .any(|t| matches!(t, Tab::Session(s) if matches!(&s.kind, crate::session::SessionKind::Hyper(h) if h.modal())))
-            || self.ctx.any_popup_open()
+            // Et non `ctx.any_popup_open` : il ignore un menu dessiné après la session.
+            || egui::Popup::is_any_open(&self.ctx)
             || self.ctx.dragged_id().is_some()
     }
 
@@ -1241,6 +1245,11 @@ impl HublotApp {
         self.rdm_window(&ctx);
         self.poll_bitwarden(&ctx);
         self.confirm_delete_modal(&ctx);
+        // Menu ouvert ou fermé après le dessin des sessions : elles s'y adaptent à l'image suivante.
+        let overlay = self.overlay_open();
+        if std::mem::replace(&mut self.overlay_seen, overlay) != overlay {
+            ctx.request_repaint();
+        }
         self.toasts.show(&ctx);
         if let Some(c) = self.capture.as_mut() {
             // Un onglet masqué n'est plus suivi : seul celui à l'écran compte.
@@ -1934,6 +1943,29 @@ mod tests {
     fn modal_click(app: &mut HublotApp, text: &str) {
         (0..3).for_each(|_| drop(step(app, vec![])));
         click(app, text);
+    }
+
+    /// Un menu de l'arbre masque le bureau RDP, même si l'arbre est dessiné après lui.
+    #[test]
+    fn menu_vu_avant_de_dessiner_les_sessions() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        let pos = text_at(&step(&mut app, vec![]), "SRV-HV-01");
+        let right =
+            |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Secondary, pressed, modifiers: egui::Modifiers::NONE };
+        step(&mut app, vec![egui::Event::PointerMoved(pos)]);
+        step(&mut app, vec![right(true)]);
+        step(&mut app, vec![right(false)]);
+        text_at(&step(&mut app, vec![]), "Ouvrir en externe");
+        let ctx = app.ctx.clone();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
+        let mut seen = false;
+        let input = egui::RawInput { screen_rect: Some(screen), focused: true, ..Default::default() };
+        let _ = ctx.run_ui(input, |ui| {
+            seen = app.overlay_open();
+            app.draw(ui);
+        });
+        assert!(seen);
     }
 
     /// Regroupement validé à la main, coffre d'abord fermé.
