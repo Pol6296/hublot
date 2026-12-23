@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 /// Version de schéma produite par ce programme.
-pub const LATEST: u32 = 11;
+pub const LATEST: u32 = 12;
 
 /// Version d'un JSON brut (`1` si absente).
 pub fn version_of(v: &Value) -> u32 {
@@ -58,12 +58,28 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
             8 => migrate_8_to_9(value),
             9 => migrate_9_to_10(value),
             10 => migrate_10_to_11(value),
+            11 => migrate_11_to_12(value),
             _ => bail!("aucune migration depuis le schéma {v}"),
         }
         v += 1;
         value["version"] = json!(v);
     }
     Ok(())
+}
+
+/// v12 : fermeture des onglets, verrouillage du coffre, VPN et état en direct par dossier.
+fn migrate_11_to_12(value: &mut Value) {
+    if let Some(s) = value.as_object_mut().and_then(|o| o.entry("settings").or_insert_with(|| json!({})).as_object_mut()) {
+        s.entry("close_on_disconnect").or_insert(json!(true));
+        s.entry("vault_lock_minutes").or_insert(json!(15));
+        s.entry("lock_with_windows").or_insert(json!(true));
+    }
+    for m in value.get_mut("folders").and_then(Value::as_object_mut).into_iter().flat_map(|f| f.values_mut()) {
+        if let Some(d) = m.get_mut("defaults").and_then(Value::as_object_mut) {
+            d.entry("vpn").or_insert(Value::Null);
+            d.entry("live").or_insert(json!(false));
+        }
+    }
 }
 
 /// v11 : hyperviseurs Proxmox et vCenter, certificat accepté par fiche.
@@ -346,5 +362,18 @@ mod tests {
         migrate_value(&mut v).unwrap();
         assert_eq!(v["entries"][0]["web_kind"], "Site");
         assert_eq!(v["entries"][0]["browser"], "System");
+    }
+
+    #[test]
+    fn v11_vers_v12() {
+        let mut v = json!({"version": 11, "settings": {}, "folders": {"A": {"defaults": {"domain": "D"}}}});
+        migrate_value(&mut v).unwrap();
+        assert_eq!(v["version"], 12);
+        assert_eq!(v["settings"]["close_on_disconnect"], true);
+        assert_eq!(v["settings"]["vault_lock_minutes"], 15);
+        assert_eq!(v["folders"]["A"]["defaults"]["live"], false);
+        let db: crate::Database = serde_json::from_value(v).unwrap();
+        assert_eq!(db.folders["A"].defaults.domain, "D");
+        assert!(db.vpn_of("A").is_none() && !db.is_live("A") && db.settings.lock_with_windows);
     }
 }

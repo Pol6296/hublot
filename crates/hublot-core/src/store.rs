@@ -181,6 +181,12 @@ pub struct Settings {
     pub perf: PerfSettings,
     /// Commandes proposées dans les terminaux SSH.
     pub ssh_commands: Vec<SavedCommand>,
+    /// Ferme l'onglet d'une session que l'utilisateur a lui-même terminée.
+    pub close_on_disconnect: bool,
+    /// Verrouillage du coffre après N minutes sans activité.
+    pub vault_lock_minutes: u32,
+    /// Verrouille le coffre quand la session Windows est verrouillée.
+    pub lock_with_windows: bool,
 }
 
 /// Terminal de l'ouverture SSH externe.
@@ -219,6 +225,9 @@ impl Default for Settings {
             scan_templates: Vec::new(),
             perf: PerfSettings::default(),
             ssh_commands: Vec::new(),
+            close_on_disconnect: true,
+            vault_lock_minutes: 15,
+            lock_with_windows: true,
         }
     }
 }

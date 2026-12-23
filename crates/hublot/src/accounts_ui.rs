@@ -36,6 +36,7 @@ impl FolderSettings {
             credential: self.credential,
             domain: self.form.domain.trim().to_string(),
             rdp: (self.form.rdp != base_rdp()).then(|| self.form.rdp.clone()),
+            ..Default::default()
         }
     }
 }
