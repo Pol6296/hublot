@@ -39,6 +39,8 @@ mod toast;
 mod tools_ui;
 mod vault_ui;
 mod vnc_ui;
+#[allow(dead_code)] // branché dans app.rs
+mod vpn_run;
 mod web_embed;
 mod welcome;
 mod wiki_ui;
