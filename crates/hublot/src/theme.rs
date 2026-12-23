@@ -344,6 +344,7 @@ pub mod ic {
     pub const CHECK: &str = "\u{E73E}";
     pub const WARNING: &str = "\u{E7BA}";
     pub const INFO: &str = "\u{E946}";
+    pub const HELP: &str = "\u{E897}";
     pub const MENU: &str = "\u{E700}";
     pub const CHEVRON_RIGHT: &str = "\u{E76C}";
     pub const CHEVRON_DOWN: &str = "\u{E70D}";

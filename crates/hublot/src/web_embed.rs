@@ -6,6 +6,7 @@
 //! en différé (voir `build.rs`) ; il est écrit dans `webview/` puis chargé
 //! juste avant le premier onglet web.
 use std::num::NonZeroIsize;
+use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 
 use eframe::egui::{self, RichText};
@@ -29,9 +30,20 @@ pub enum WebAction {
 }
 
 enum Event {
+    /// Clé publique du certificat à accepter ; vide : Windows le reconnaît.
+    Key(Option<String>),
     Loaded(String),
     Title(String),
     Open(String),
+}
+
+/// Options de WebView2 : `key` est la clé publique d'un certificat à accepter,
+/// et d'aucun autre certificat invalide.
+pub fn browser_args(key: Option<String>) -> String {
+    match key {
+        Some(k) => format!("{DEFAULT_ARGS} --ignore-certificate-errors-spki-list={k}"),
+        None => DEFAULT_ARGS.into(),
+    }
 }
 
 /// Fenêtre principale vue par wry.
@@ -64,6 +76,10 @@ pub struct WebHost {
     pub args: Option<String>,
     /// Console : ni barre d'adresse, ni adresse montrée (elle contient un billet).
     pub bare: bool,
+    /// Certificat accepté d'office : profil à part, car l'option vaut pour tout un profil.
+    own_context: Option<WebContext>,
+    /// Certificat pas encore lu.
+    waiting: bool,
 }
 
 impl WebHost {
@@ -84,7 +100,22 @@ impl WebHost {
             cookie: None,
             args: None,
             bare: false,
+            own_context: None,
+            waiting: false,
         }
+    }
+
+    /// Accepte sans avertissement le certificat que le site présente maintenant.
+    pub fn accept_cert(mut self, ctx: &egui::Context, profile: PathBuf) -> Self {
+        if self.start.starts_with("https://") {
+            (self.own_context, self.waiting) = (Some(WebContext::new(Some(profile))), true);
+            let (tx, ctx, url) = (self.tx.clone(), ctx.clone(), self.start.clone());
+            std::thread::spawn(move || {
+                let _ = tx.send(Event::Key(crate::http::untrusted_key(&url)));
+                ctx.request_repaint();
+            });
+        }
+        self
     }
 
     /// Premier chargement pas encore terminé (la capture d'écran l'attend).
@@ -174,6 +205,10 @@ impl WebHost {
                     self.address = u.clone();
                     out.push(WebAction::Loaded(u));
                 }
+                Event::Key(k) => {
+                    self.args = Some(browser_args(k));
+                    self.waiting = false;
+                }
                 Event::Title(t) => self.title = t,
                 Event::Open(u) => {
                     if let Some(v) = &self.view {
@@ -199,8 +234,13 @@ impl WebHost {
             position: PhysicalPosition::new((rect.left() * ppp).round() as i32, (rect.top() * ppp).round() as i32).into(),
             size: PhysicalSize::new((rect.width() * ppp).round().max(1.0) as u32, (rect.height() * ppp).round().max(1.0) as u32).into(),
         };
+        if self.waiting {
+            ui.put(rect, egui::Spinner::new());
+            return out;
+        }
         if self.view.is_none() {
-            if let (Some(parent), Some(ctx)) = (parent, ctx.as_mut()) {
+            let mut own = self.own_context.take();
+            if let (Some(parent), Some(ctx)) = (parent, own.as_mut().or(ctx.as_mut())) {
                 let made = ensure_loader().and_then(|()| self.create(parent, ctx, bounds, ui.ctx().clone()).map_err(|e| e.to_string()));
                 match made {
                     Ok(v) => self.view = Some(v),
@@ -216,6 +256,7 @@ impl WebHost {
                     }
                 }
             }
+            self.own_context = own;
         }
         if let Some(v) = &self.view {
             let _ = v.set_bounds(bounds);

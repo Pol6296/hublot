@@ -292,6 +292,9 @@ pub struct Entry {
     /// Hyperviseur : empreinte SHA-256 du certificat accepté, s'il n'est pas reconnu par Windows.
     #[serde(default)]
     pub cert_sha256: Option<String>,
+    /// Page web : accepter sans avertissement le certificat présenté par le site.
+    #[serde(default)]
+    pub accept_cert: bool,
 }
 
 fn yes() -> bool {
@@ -332,6 +335,7 @@ impl Entry {
             inherit: true,
             password_since: Some(crate::store::now_secs()),
             cert_sha256: None,
+            accept_cert: false,
         }
     }
 

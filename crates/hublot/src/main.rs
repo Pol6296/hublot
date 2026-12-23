@@ -41,6 +41,7 @@ mod vault_ui;
 mod vnc_ui;
 mod web_embed;
 mod welcome;
+mod wiki_ui;
 
 /// Une fenêtre de fiches n'a pas besoin de la carte graphique dédiée, ni des gros
 /// blocs de mémoire que wgpu réserve d'avance pour les jeux.

@@ -32,6 +32,7 @@ pub enum Tab {
     Scanner(Box<crate::netui::ScannerState>),
     Journal(Box<crate::journal_ui::JournalState>),
     Report(Box<crate::report_ui::ReportState>),
+    Wiki,
     /// Session affichée dans Hublot (RDP, SSH, VNC, PowerShell, Web).
     Session(Box<crate::session::Session>),
 }
@@ -55,7 +56,7 @@ impl Tab {
         match (self, other) {
             (Tab::Entry(a), Tab::Entry(b)) => a == b,
             (Tab::Editor(a), Tab::Editor(b)) => a.entry.id == b.entry.id,
-            (Tab::Tools, Tab::Tools) | (Tab::Settings, Tab::Settings) => true,
+            (Tab::Tools, Tab::Tools) | (Tab::Settings, Tab::Settings) | (Tab::Wiki, Tab::Wiki) => true,
             (Tab::MultiPing(_), Tab::MultiPing(_)) | (Tab::Scanner(_), Tab::Scanner(_)) => true,
             (Tab::Journal(_), Tab::Journal(_)) | (Tab::Report(_), Tab::Report(_)) => true,
             _ => false,
@@ -117,6 +118,7 @@ pub struct HublotApp {
     pub renaming: Option<(Uuid, String)>,
     /// Tailles choisies pour les volets latéraux.
     pub side_sizes: crate::dock::SideSizes,
+    pub wiki: crate::wiki_ui::WikiState,
     pub folder_rename: Option<(String, String)>,
     pub group_editor: Option<crate::groups::GroupEditor>,
     pub launch_queue: crate::groups::LaunchQueue,
@@ -224,6 +226,7 @@ impl HublotApp {
             }
             Some("dossier") => app.open_folder_settings("Clients/Armateur du Nord"),
             Some("journal") => app.open_journal(),
+            Some(d) if d.starts_with("wiki") => app.open_wiki(d.trim_start_matches("wiki").trim_start_matches('-')),
             Some(d @ ("hyper" | "hyper-fiches" | "hyper-snapshots")) => app.demo_hyper(d),
             Some("bilan") => app.open_report(),
             Some("groupe") => {
@@ -325,6 +328,7 @@ impl HublotApp {
             layout_check: Instant::now(),
             bw: crate::bw_ui::BwState::new(crate::bw_ui::resolve_exe(&bw_exe), bw_minutes),
             web_context: None,
+            wiki: Default::default(),
             open_folders: Default::default(),
             selected: None,
             filter: String::new(),
@@ -521,7 +525,13 @@ impl HublotApp {
             Protocol::Web if entry.is_hypervisor() => {
                 SessionKind::Hyper(Box::new(crate::hyper_ui::HyperHost::new(&self.ctx, entry.clone(), password)))
             }
-            Protocol::Web => SessionKind::Web(Box::new(crate::web_embed::WebHost::new(launch::web_url(&entry)))),
+            Protocol::Web => {
+                let mut w = crate::web_embed::WebHost::new(launch::web_url(&entry));
+                if entry.accept_cert {
+                    w = w.accept_cert(&self.ctx, self.db_path.with_file_name("webview").join(format!("cert-{}", entry.id)));
+                }
+                SessionKind::Web(Box::new(w))
+            }
             _ => SessionKind::Rdp(Box::new(crate::rdp_embed::RdpHost::new(entry.clone(), password))),
         };
         self.db.touch(entry.id);

@@ -254,6 +254,19 @@ unsafe extern "system" fn verify(req: *mut c_void, ctx: usize, status: u32, _: *
     }
 }
 
+/// Clé publique du certificat de `base`, si Windows ne le reconnaît pas ; rien
+/// n'est envoyé à un site dont le certificat est refusé.
+pub fn untrusted_key(base: &str) -> Option<String> {
+    let http = WinHttp::new(base, None, 10_000, Default::default()).ok()?;
+    let r = Request { method: "GET", path: "/".into(), headers: Vec::new(), body: Default::default() };
+    if !matches!(http.once(&r, None), Err(ERROR_WINHTTP_SECURE_FAILURE)) {
+        return None;
+    }
+    let check = Check { pinned: String::new(), seen: Default::default(), refused: Cell::new(false) };
+    let _ = http.once(&r, Some(&check));
+    Some(check.seen.take().spki).filter(|k| !k.is_empty())
+}
+
 impl Transport for WinHttp {
     fn send(&self, r: &Request) -> Result<Response, Error> {
         if !self.untrusted.get() {

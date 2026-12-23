@@ -70,6 +70,7 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
 fn migrate_10_to_11(value: &mut Value) {
     for e in value.get_mut("entries").and_then(Value::as_array_mut).into_iter().flatten().filter_map(Value::as_object_mut) {
         e.entry("cert_sha256").or_insert(Value::Null);
+        e.entry("accept_cert").or_insert(json!(false));
     }
 }
 
@@ -326,7 +327,7 @@ mod tests {
     fn v10_accepte_les_hyperviseurs() {
         let mut v = json!({"version": 10, "entries": [{"name": "a", "web_kind": "Ilo"}]});
         migrate_value(&mut v).unwrap();
-        assert_eq!(v["entries"][0], json!({"name": "a", "web_kind": "Ilo", "cert_sha256": null}));
+        assert_eq!(v["entries"][0], json!({"name": "a", "web_kind": "Ilo", "cert_sha256": null, "accept_cert": false}));
         assert_eq!(v["version"], LATEST);
     }
 

@@ -20,6 +20,7 @@ pub fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
         Tab::MultiPing(_) => (ic::NETWORK, "Multi-ping".into()),
         Tab::Scanner(_) => (ic::SEARCH, "Scanner réseau".into()),
         Tab::Journal(_) => (ic::RECENT, "Journal des connexions".into()),
+        Tab::Wiki => (ic::HELP, "Wiki".into()),
         Tab::Report(_) => (ic::KEY, "Bilan des mots de passe".into()),
         Tab::Session(sess) => (sess.glyph(), app.db.get(sess.entry_id).map(|e| e.title().to_string()).unwrap_or_else(|| "Session".into())),
     }
@@ -56,6 +57,7 @@ impl HublotApp {
             Tab::Scanner(_) => self.scanner_ui(ui, p, i),
             Tab::Journal(_) => self.journal_ui(ui, p, i),
             Tab::Report(_) => self.report_ui(ui, p, i),
+            Tab::Wiki => self.wiki_ui(ui, p),
             Tab::Session(_) => {}
         }
     }
@@ -104,6 +106,7 @@ impl HublotApp {
                 ("Ctrl F", "filtrer l'arbre des connexions"),
                 ("Double-clic", "se connecter depuis l'arbre"),
                 ("F2", "renommer la connexion sélectionnée"),
+                ("F1", "wiki : chaque fonction expliquée"),
             ] {
                 ui.horizontal(|ui| {
                     let w = 360.0;

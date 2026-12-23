@@ -351,10 +351,13 @@ pub(crate) mod tests {
     use super::*;
     use std::sync::{Arc, Mutex};
 
+    /// Méthode, chemin, en-têtes et corps.
+    type Seen = (String, String, String, String);
+
     /// Faux serveur en mémoire : réponses prévues, requêtes gardées.
     #[derive(Clone, Default)]
     pub struct Fake {
-        pub seen: Arc<Mutex<Vec<(String, String, String, String)>>>,
+        pub seen: Arc<Mutex<Vec<Seen>>>,
         #[allow(clippy::type_complexity)]
         pub reply: Arc<Mutex<Option<Box<dyn FnMut(&Request) -> Result<Response> + Send>>>>,
     }

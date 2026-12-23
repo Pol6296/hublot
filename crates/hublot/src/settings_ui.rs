@@ -19,7 +19,7 @@ pub enum SettingsPage {
 impl SettingsPage {
     pub const ALL: [SettingsPage; 6] = [Self::Look, Self::Connections, Self::Passwords, Self::Backups, Self::System, Self::Performance];
 
-    fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
             Self::Look => "Apparence",
             Self::Connections => "Connexions",

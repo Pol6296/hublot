@@ -159,6 +159,13 @@ impl HublotApp {
                     }
                 });
                 ui.end_row();
+                if e.open_mode == OpenMode::Integrated && !e.is_hypervisor() {
+                    ui.label("Certificat");
+                    ui.checkbox(&mut e.accept_cert, "Ouvrir sans l'avertissement « Votre connexion n'est pas privée »").on_hover_text(
+                        "Pour un certificat auto-signé, courant sur les iLO, iDRAC, box et imprimantes.\nSeul le certificat de ce site est accepté, sans vérifier son identité : à réserver à un réseau de confiance.",
+                    );
+                    ui.end_row();
+                }
             } else {
                 ui.label("Ouverture");
                 ui.horizontal(|ui| {

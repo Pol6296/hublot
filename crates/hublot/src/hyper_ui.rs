@@ -426,10 +426,7 @@ impl HyperHost {
         w.cookie = p.cookie;
         w.bare = bare;
         // Le navigateur accepte ce certificat-là, et aucun autre certificat invalide.
-        w.args = Some(match spki {
-            Some(k) => format!("{} --ignore-certificate-errors-spki-list={k}", crate::web_embed::DEFAULT_ARGS),
-            None => crate::web_embed::DEFAULT_ARGS.into(),
-        });
+        w.args = Some(crate::web_embed::browser_args(spki));
         w
     }
 
@@ -1252,9 +1249,10 @@ mod tests {
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1100.0, 700.0));
         let input = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
         let db = Database::default();
-        let out = ctx.run_ui(input, |ui| {
+        let mut out = ctx.run_ui(input, |ui| {
             h.ui(ui, &db, None, false, false, PathBuf::new());
         });
+        out.textures_delta.clear();
         let text = |s: &egui::epaint::ClippedShape| match &s.shape {
             egui::Shape::Text(t) => Some((t.galley.text().to_string(), t.visual_bounding_rect().center())),
             _ => None,

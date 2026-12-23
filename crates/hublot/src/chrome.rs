@@ -119,6 +119,10 @@ impl HublotApp {
                                 ui.close();
                                 self.open_tab(Tab::Settings);
                             }
+                            if ui.add(egui::Button::new("Wiki").shortcut_text("F1")).clicked() {
+                                ui.close();
+                                self.open_wiki("");
+                            }
                         });
                         let (lock_glyph, lock_tip) = match (&self.vault, self.vault_exists()) {
                             (Some(_), _) => (ic::UNLOCK, "Coffre ouvert : cliquer pour verrouiller (Ctrl+L)"),
@@ -290,6 +294,9 @@ impl HublotApp {
         }
         if pressed(Modifiers::CTRL, Key::L) {
             self.lock();
+        }
+        if pressed(Modifiers::NONE, Key::F1) {
+            self.open_wiki("");
         }
         if typing {
             return;

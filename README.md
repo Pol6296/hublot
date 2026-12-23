@@ -50,7 +50,8 @@ double-clic la remplace par la session. « Ouvrir en externe » reste possible.
   Gateway, fichiers `.rdp` signés conservés à l'octet près.
 - **SFTP** à côté du terminal SSH : parcourir, envoyer, télécharger.
 - **iLO et iDRAC** : la page s'ouvre et les identifiants se remplissent, seulement
-  à l'adresse de la fiche.
+  à l'adresse de la fiche. L'avertissement de certificat peut être levé fiche par
+  fiche.
 - **Navigateur au choix** pour chaque fiche web : Hublot, Chrome, Edge, Firefox ou
   celui de Windows.
 
@@ -60,6 +61,23 @@ double-clic la remplace par la session. « Ouvrir en externe » reste possible.
 
 - **Commandes SSH enregistrées** : un bouton par commande au-dessus du terminal,
   un clic l'exécute.
+
+### Piloter Proxmox et vCenter
+
+Une fiche Proxmox, vCenter ou ESXi affiche les machines virtuelles, leur état et
+leur charge. Un double-clic ouvre la fiche RDP ou SSH de la machine.
+
+- **Console** dans un onglet, même si le réseau de la machine est en panne.
+- **Démarrer, arrêter, redémarrer, snapshots**, toujours avec une confirmation.
+- **Créer les fiches** manquantes à partir des machines trouvées.
+- **Certificat inconnu** montré avant tout envoi du mot de passe.
+
+<p align="center">
+  <img src="docs/wiki/img/proxmox.png" alt="Machines d'un cluster Proxmox : état, adresse, processeur, mémoire et fiche associée" width="100%">
+</p>
+
+Cette partie a été essayée sur des serveurs simulés, pas encore sur un vrai
+Proxmox, vCenter ou ESXi.
 
 ### Régler un client une seule fois
 
@@ -134,6 +152,11 @@ qu'elles coûtent avant que tu les coches.
   <img src="docs/assets/benchmark.png" alt="Réglages, Performances : score du benchmark expliqué" width="49%">
 </p>
 
+### Apprendre à s'en servir
+
+Le **wiki** explique chaque fonction, captures à l'appui. Il est dans Hublot (F1,
+sans connexion) et [sur GitHub](docs/wiki/README.md), avec le même texte.
+
 ## Raccourcis
 
 <details>
@@ -142,6 +165,7 @@ qu'elles coûtent avant que tu les coches.
 | Touches | Action |
 |---|---|
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> | Palette : chercher et lancer une connexion ou une action |
+| <kbd>F1</kbd> | Ouvrir le wiki |
 | <kbd>Entrée</kbd> | Se connecter à la connexion sélectionnée |
 | <kbd>Ctrl</kbd>+<kbd>Entrée</kbd> | Dans la palette : ouvrir la fiche au lieu de se connecter |
 | <kbd>Ctrl</kbd>+<kbd>N</kbd> | Nouvelle connexion |
@@ -309,7 +333,7 @@ crates/
   hublot-core/   logique sans interface : modèle, carnet, coffre, import, recherche, lanceurs, outils
   hublot/        interface egui/eframe, produit hublot.exe
 assets/          logo (SVG), icône .ico
-docs/            captures, bannière, plans et audit de l'interface
+docs/            wiki (embarqué dans l'exe), captures, plans et audit de l'interface
 tools/icongen/   rendu des icônes
 ```
 
