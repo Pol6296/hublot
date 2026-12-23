@@ -3,7 +3,10 @@
 | Problème | À vérifier |
 |---|---|
 | Hublot demande un mot de passe à chaque connexion | La fiche n'a pas de mot de passe dans le coffre. Après un import de RDM, il faut les [récupérer](import.md) |
-| Le coffre se referme souvent | C'est normal après 15 minutes d'inactivité |
+| Le coffre se referme souvent | Règle le délai dans **Réglages › Mots de passe** |
+| L'onglet se ferme quand je me déconnecte | C'est voulu. Décoche-le dans **Réglages › Connexions** |
+| Hublot ne se reconnecte pas tout seul | Il ne le fait qu'après une coupure réseau, jamais après un refus, voir [RDP](rdp.md) |
+| Le VPN ne s'ouvre pas | Connecte-le une fois depuis Windows en gardant le mot de passe, voir [Clients](clients.md) |
 | Une fiche RDP s'ouvre dans mstsc | Elle utilise une option que l'onglet ne gère pas, voir [RDP](rdp.md) |
 | SSH : la clé du serveur a changé | Vérifie que le serveur a été réinstallé, puis `ssh-keygen -R nom-du-serveur` |
 | SSH : aucune méthode acceptée | Le serveur refuse le mot de passe et tes clés. Vérifie sa configuration |

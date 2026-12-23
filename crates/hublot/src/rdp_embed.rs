@@ -5,18 +5,22 @@
 //! Les réglages viennent des lignes `.rdp` que Hublot produit pour la fiche
 //! (`rdpfile::file_bytes`), pour rester identiques à l'ouverture externe.
 //! Le mot de passe n'est transmis qu'en mémoire, au contrôle.
+use std::cell::Cell;
 use std::ffi::c_void;
 use std::mem::ManuallyDrop;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, RichText};
 use hublot_core::model::Entry;
+use hublot_core::rdp_options::Tri;
 use hublot_core::rdpfile;
-use windows::core::{s, w, Interface, BOOL, BSTR, GUID, HRESULT, PCWSTR};
-use windows::Win32::Foundation::{HWND, LPARAM, VARIANT_BOOL};
+use hublot_core::session_end::{rdp_end, End};
+use windows::core::{s, w, IUnknown, IUnknown_Vtbl, Interface, BOOL, BSTR, GUID, HRESULT, PCWSTR};
+use windows::Win32::Foundation::{E_NOINTERFACE, E_NOTIMPL, E_POINTER, HWND, LPARAM, S_OK, VARIANT_BOOL};
 use windows::Win32::System::Com::{
-    CoInitializeEx, IDispatch, COINIT_APARTMENTTHREADED, DISPATCH_FLAGS, DISPATCH_METHOD, DISPATCH_PROPERTYGET, DISPATCH_PROPERTYPUT,
-    DISPPARAMS,
+    CoInitializeEx, IConnectionPoint, IConnectionPointContainer, IDispatch, IDispatch_Vtbl, COINIT_APARTMENTTHREADED, DISPATCH_FLAGS,
+    DISPATCH_METHOD, DISPATCH_PROPERTYGET, DISPATCH_PROPERTYPUT, DISPPARAMS, EXCEPINFO,
 };
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows::Win32::System::Ole::DISPID_PROPERTYPUT;
@@ -63,8 +67,7 @@ enum State {
     Waiting,
     Connecting,
     Connected,
-    Closed(String),
-    Failed(String),
+    Ended(End),
 }
 
 pub struct RdpHost {
@@ -74,7 +77,13 @@ pub struct RdpHost {
     control: Option<IDispatch>,
     state: State,
     was_connected: bool,
-    started: Instant,
+    events: Option<Events>,
+    /// Code donné par le contrôle à la déconnexion.
+    reason: Rc<Cell<Option<i32>>>,
+    /// Contrôle déconnecté dont on attend encore le code.
+    down_since: Option<Instant>,
+    /// Dernière zone affichée : une reconnexion n'attend pas que l'onglet revienne à l'écran.
+    area: Option<(HWND, [i32; 4])>,
     last_poll: Instant,
     /// Taille de bureau demandée (pixels) et moment du dernier changement de zone.
     desktop: (u32, u32),
@@ -92,7 +101,10 @@ impl RdpHost {
             control: None,
             state: State::Waiting,
             was_connected: false,
-            started: Instant::now(),
+            events: None,
+            reason: Default::default(),
+            down_since: None,
+            area: None,
             last_poll: Instant::now(),
             desktop: (0, 0),
             resize_since: None,
@@ -112,7 +124,43 @@ impl RdpHost {
 
     /// Déconnectée ou en échec.
     pub fn ended(&self) -> bool {
-        matches!(self.state, State::Closed(_) | State::Failed(_))
+        matches!(self.state, State::Ended(_))
+    }
+
+    /// Pourquoi la session est finie.
+    pub fn end(&self) -> Option<End> {
+        match &self.state {
+            State::Ended(e) => Some(e.clone()),
+            _ => None,
+        }
+    }
+
+    /// La fiche autorise-t-elle les reconnexions ?
+    pub fn may_retry(&self) -> bool {
+        self.entry.rdp.auto_reconnect != Tri::Off
+    }
+
+    /// Nouvelle connexion, même si l'onglet n'est pas à l'écran.
+    pub fn restart(&mut self, ctx: &egui::Context) {
+        self.destroy();
+        self.state = State::Waiting;
+        self.was_connected = false;
+        if let Some((parent, area)) = self.area {
+            self.open(ctx, parent, area);
+        }
+        ctx.request_repaint();
+    }
+
+    fn open(&mut self, ctx: &egui::Context, parent: HWND, [x, y, wd, ht]: [i32; 4]) {
+        self.reason = Default::default();
+        self.down_since = None;
+        self.state = match self.create(ctx, parent, x, y, wd, ht) {
+            Ok(()) => State::Connecting,
+            Err(e) => {
+                self.destroy();
+                State::Ended(End::Other(format!("Impossible d'ouvrir le bureau intégré : {e}")))
+            }
+        };
     }
 
     pub fn hide(&self) {
@@ -124,6 +172,7 @@ impl RdpHost {
     }
 
     fn destroy(&mut self) {
+        self.events = None;
         if let Some(c) = self.control.take() {
             let _ = call(&c, "Disconnect", &mut []);
         }
@@ -149,8 +198,11 @@ impl RdpHost {
         let host = self.entry.host.clone();
         let mut reconnect = false;
         match &self.state {
-            State::Closed(msg) | State::Failed(msg) => {
-                let msg = msg.clone();
+            State::Ended(end) => {
+                let msg = match end {
+                    End::ByUser => "Tu t'es déconnecté".to_string(),
+                    End::Network(m) | End::Other(m) => m.clone(),
+                };
                 let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(40.0)));
                 child.vertical_centered(|ui| {
                     ui.add_space(rect.height() * 0.25);
@@ -171,28 +223,12 @@ impl RdpHost {
                 );
             }
         }
-        if reconnect {
-            self.destroy();
-            self.state = State::Waiting;
-            self.was_connected = false;
-        }
 
-        if self.state == State::Waiting {
-            match parent {
-                Some(parent) if wd > 50 && ht > 50 => {
-                    self.desktop = want;
-                    match self.create(HWND(parent as *mut c_void), x, y, wd, ht) {
-                        Ok(()) => {
-                            self.state = State::Connecting;
-                            self.started = Instant::now();
-                        }
-                        Err(e) => {
-                            self.destroy();
-                            self.state = State::Failed(format!("Impossible d'ouvrir le bureau intégré : {e}"));
-                        }
-                    }
-                }
-                _ => {}
+        if let Some(parent) = parent.filter(|_| wd > 50 && ht > 50) {
+            self.area = Some((HWND(parent as *mut c_void), [x, y, wd, ht]));
+            if reconnect || self.state == State::Waiting {
+                self.desktop = want;
+                self.restart(ui.ctx());
             }
         }
 
@@ -215,15 +251,15 @@ impl RdpHost {
         // Connecté, le bureau se dessine seul : on ne surveille que la déconnexion et la taille.
         let wait = match self.state {
             State::Connected if self.resize_since.is_none() => 1000,
-            State::Closed(_) | State::Failed(_) => return,
+            State::Ended(_) => return,
             _ => 400,
         };
         ui.ctx().request_repaint_after(Duration::from_millis(wait));
     }
 
-    /// Relit l'état d'un bureau dont l'onglet n'est pas dessiné.
+    /// Relit l'état d'un bureau dont l'onglet n'est pas dessiné ; tout de suite s'il vient de se fermer.
     pub fn poll_hidden(&mut self) {
-        if self.last_poll.elapsed() >= Duration::from_secs(4) {
+        if self.last_poll.elapsed() >= Duration::from_secs(4) || (self.reason.get().is_some() && !self.ended()) {
             self.last_poll = Instant::now();
             self.poll();
         }
@@ -241,11 +277,18 @@ impl RdpHost {
                     eprintln!("rdp : connecté à {}", self.entry.host);
                 }
             }
-            (0, State::Connected) | (0, State::Connecting) if self.started.elapsed() > Duration::from_secs(2) => {
-                let reason = get(c, "ExtendedDisconnectReason").ok().and_then(|v| variant_i32(&v)).unwrap_or(0);
-                let what = if self.was_connected { "Session fermée" } else { "Connexion impossible" };
-                let msg = if reason > 0 { format!("{what} (code {reason})") } else { what.to_string() };
-                self.state = if self.was_connected { State::Closed(msg) } else { State::Failed(msg) };
+            // L'événement donne la cause ; sans lui, on n'attend pas plus de 2 s.
+            (0, State::Connected | State::Connecting) => {
+                let since = *self.down_since.get_or_insert_with(Instant::now);
+                let reason = self.reason.get();
+                if reason.is_none() && since.elapsed() < Duration::from_secs(2) {
+                    return;
+                }
+                let extended = get(c, "ExtendedDisconnectReason").ok().and_then(|v| variant_i32(&v)).unwrap_or(0);
+                if std::env::args().any(|a| a == "--connect") {
+                    eprintln!("rdp : fin {reason:?}/{extended}");
+                }
+                self.state = State::Ended(rdp_end(self.was_connected, reason.unwrap_or(0), extended));
                 self.destroy();
             }
             _ => {}
@@ -273,7 +316,7 @@ impl RdpHost {
         }
     }
 
-    fn create(&mut self, parent: HWND, x: i32, y: i32, wd: i32, ht: i32) -> Result<(), String> {
+    fn create(&mut self, ctx: &egui::Context, parent: HWND, x: i32, y: i32, wd: i32, ht: i32) -> Result<(), String> {
         let atl = Atl::load()?;
         let mut last = String::from("contrôle introuvable");
         for clsid in CLSIDS {
@@ -313,7 +356,10 @@ impl RdpHost {
             return Err(last);
         }
         self.configure().map_err(|e| format!("réglages refusés : {e}"))?;
-        call(self.control.as_ref().unwrap(), "Connect", &mut []).map_err(|e| format!("Connect : {e}"))?;
+        let control = self.control.as_ref().unwrap();
+        // Sans événements, l'état relu régulièrement suffit : seule la cause exacte manque.
+        self.events = Events::listen(control, self.reason.clone(), ctx.clone()).ok();
+        call(control, "Connect", &mut []).map_err(|e| format!("Connect : {e}"))?;
         Ok(())
     }
 
@@ -361,7 +407,8 @@ impl RdpHost {
         let _ = put(&adv, "RedirectSmartCards", v_bool(int("redirectsmartcards").unwrap_or(0) != 0));
         let _ = put(&adv, "RedirectClipboard", v_bool(int("redirectclipboard").unwrap_or(1) != 0));
         let _ = put(&adv, "AudioCaptureRedirectionMode", v_bool(int("audiocapturemode").unwrap_or(0) != 0));
-        let _ = put(&adv, "EnableAutoReconnect", v_bool(int("autoreconnection enabled").unwrap_or(1) != 0));
+        // Hublot reconnecte lui-même : un seul compteur, visible et annulable.
+        let _ = put(&adv, "EnableAutoReconnect", v_bool(false));
         if let Some(v) = int("bitmapcachepersistenable") {
             let _ = put(&adv, "BitmapPersistence", v_i4(v));
         }
@@ -467,6 +514,134 @@ impl Atl {
             }
             let unk = windows::core::IUnknown::from_raw(raw);
             unk.cast::<IDispatch>().map_err(|e| e.to_string())
+        }
+    }
+}
+
+// ---------- Événements ----------
+
+/// Interface d'événements du contrôle (IMsTscAxEvents), servie par IDispatch.
+const IID_EVENTS: GUID = GUID::from_u128(0x336D5562_EFA8_482E_8CB3_C5C0FC7A7DB6);
+const ON_DISCONNECTED: i32 = 4;
+
+/// Objet COM minimal qui reçoit les événements : seule la déconnexion est lue.
+/// Le contrôle ne l'appelle que depuis le fil qui l'a créé.
+#[repr(C)]
+struct Sink {
+    vtbl: *const IDispatch_Vtbl,
+    refs: Cell<u32>,
+    reason: Rc<Cell<Option<i32>>>,
+    ctx: egui::Context,
+}
+
+static SINK_VTBL: IDispatch_Vtbl = IDispatch_Vtbl {
+    base__: IUnknown_Vtbl { QueryInterface: Sink::query, AddRef: Sink::add_ref, Release: Sink::release },
+    GetTypeInfoCount: Sink::type_info_count,
+    GetTypeInfo: Sink::type_info,
+    GetIDsOfNames: Sink::ids_of_names,
+    Invoke: Sink::invoke,
+};
+
+// SAFETY : `this` vient toujours de `Sink::create` et reste valide tant que son compteur n'est pas à zéro.
+impl Sink {
+    fn create(reason: Rc<Cell<Option<i32>>>, ctx: egui::Context) -> IUnknown {
+        let sink = Box::new(Sink { vtbl: &SINK_VTBL, refs: Cell::new(1), reason, ctx });
+        unsafe { IUnknown::from_raw(Box::into_raw(sink).cast()) }
+    }
+
+    unsafe extern "system" fn query(this: *mut c_void, iid: *const GUID, out: *mut *mut c_void) -> HRESULT {
+        unsafe {
+            if out.is_null() || iid.is_null() {
+                return E_POINTER;
+            }
+            if [IUnknown::IID, IDispatch::IID, IID_EVENTS].contains(&*iid) {
+                Self::add_ref(this);
+                *out = this;
+                return S_OK;
+            }
+            *out = std::ptr::null_mut();
+            E_NOINTERFACE
+        }
+    }
+
+    unsafe extern "system" fn add_ref(this: *mut c_void) -> u32 {
+        let refs = unsafe { &(*this.cast::<Sink>()).refs };
+        refs.set(refs.get() + 1);
+        refs.get()
+    }
+
+    unsafe extern "system" fn release(this: *mut c_void) -> u32 {
+        let this = this.cast::<Sink>();
+        let left = unsafe { (*this).refs.get() } - 1;
+        unsafe { (*this).refs.set(left) };
+        if left == 0 {
+            drop(unsafe { Box::from_raw(this) });
+        }
+        left
+    }
+
+    unsafe extern "system" fn type_info_count(_: *mut c_void, n: *mut u32) -> HRESULT {
+        if n.is_null() {
+            return E_POINTER;
+        }
+        unsafe { *n = 0 };
+        S_OK
+    }
+
+    unsafe extern "system" fn type_info(_: *mut c_void, _: u32, _: u32, _: *mut *mut c_void) -> HRESULT {
+        E_NOTIMPL
+    }
+
+    unsafe extern "system" fn ids_of_names(_: *mut c_void, _: *const GUID, _: *const PCWSTR, _: u32, _: u32, _: *mut i32) -> HRESULT {
+        E_NOTIMPL
+    }
+
+    unsafe extern "system" fn invoke(
+        this: *mut c_void,
+        id: i32,
+        _: *const GUID,
+        _: u32,
+        _: DISPATCH_FLAGS,
+        params: *const DISPPARAMS,
+        _: *mut VARIANT,
+        _: *mut EXCEPINFO,
+        _: *mut u32,
+    ) -> HRESULT {
+        if id == ON_DISCONNECTED {
+            unsafe {
+                let sink = &*this.cast::<Sink>();
+                let code = params.as_ref().filter(|p| p.cArgs > 0 && !p.rgvarg.is_null()).and_then(|p| variant_i32(&*p.rgvarg));
+                sink.reason.set(Some(code.unwrap_or(0)));
+                sink.ctx.request_repaint();
+            }
+        }
+        S_OK
+    }
+}
+
+/// Abonnement aux événements du contrôle, retiré quand on le lâche.
+struct Events {
+    point: IConnectionPoint,
+    cookie: u32,
+}
+
+impl Events {
+    fn listen(c: &IDispatch, reason: Rc<Cell<Option<i32>>>, ctx: egui::Context) -> windows::core::Result<Self> {
+        let sink = Sink::create(reason, ctx);
+        // SAFETY : interfaces COM valides, utilisées sur le fil qui a créé le contrôle.
+        unsafe {
+            let point = c.cast::<IConnectionPointContainer>()?.FindConnectionPoint(&IID_EVENTS)?;
+            let cookie = point.Advise(&sink)?;
+            Ok(Self { point, cookie })
+        }
+    }
+}
+
+impl Drop for Events {
+    fn drop(&mut self) {
+        // SAFETY : `cookie` vient de `Advise` sur ce même point.
+        unsafe {
+            let _ = self.point.Unadvise(self.cookie);
         }
     }
 }
@@ -680,5 +855,45 @@ mod tests {
         assert_eq!(split_user("bob@corp.fr", ""), (String::new(), "bob@corp.fr".into()));
         assert_eq!(even(1281), 1280);
         assert_eq!(even(50), 200);
+    }
+
+    /// Vrai contrôle, port fermé : l'événement de déconnexion arrive avec son code.
+    #[test]
+    #[ignore = "ouvre une fenêtre et une connexion locale"]
+    fn cause_donnee_par_le_controle() {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            DispatchMessageW, PeekMessageW, TranslateMessage, MSG, PM_REMOVE, WS_OVERLAPPEDWINDOW,
+        };
+        let ctx = egui::Context::default();
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let mut e = Entry::new("essai", hublot_core::Protocol::Rdp);
+        (e.host, e.port, e.username) = ("127.0.0.1".into(), port, "essai".into());
+        let mut h = RdpHost::new(e, Some(Zeroizing::new("essai".into())));
+        h.desktop = (800, 600);
+        let parent = unsafe {
+            CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), w!("essai"), WS_OVERLAPPEDWINDOW, 0, 0, 800, 600, None, None, None, None)
+                .unwrap()
+        };
+        h.open(&ctx, parent, [0, 0, 800, 600]);
+        assert_eq!(h.state, State::Connecting);
+        assert!(h.events.is_some(), "abonnement refusé");
+        let start = Instant::now();
+        while !h.ended() && start.elapsed() < Duration::from_secs(40) {
+            let mut m = MSG::default();
+            while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() {
+                unsafe {
+                    let _ = TranslateMessage(&m);
+                    DispatchMessageW(&m);
+                }
+            }
+            h.poll();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(h.reason.get().is_some(), "aucun événement reçu");
+        assert!(matches!(h.end(), Some(End::Network(_))), "{:?} pour {:?}", h.state, h.reason.get());
+        drop(h);
+        unsafe {
+            let _ = DestroyWindow(parent);
+        }
     }
 }

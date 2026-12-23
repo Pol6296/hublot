@@ -9,6 +9,7 @@ Tout est à côté de `hublot.exe`.
 | `data.json` | Fiches, dossiers, groupes, réglages | Non |
 | `vault.bin` | Mots de passe | Oui |
 | `journal.jsonl` | Journal des connexions | Non |
+| `scans.json` | Scans réseau enregistrés | Non |
 | `layout.json` | Disposition de la fenêtre | Non |
 | `icons/` | Images importées | Non |
 | `webview/` | Cookies et cache des pages web | Par Windows, en partie |
@@ -18,7 +19,9 @@ Tout est à côté de `hublot.exe`.
 
 ## Ce que Hublot fait sur le réseau
 
-Il contacte seulement les machines de tes fiches, celles que tu indiques aux outils réseau et, si tu l'utilises, Bitwarden par `bw`. Il n'envoie aucune statistique et ne cherche pas de mise à jour tout seul.
+Il contacte seulement les machines de tes fiches, celles que tu indiques aux outils réseau, le VPN d'un dossier et, si tu l'utilises, Bitwarden par `bw`. Il n'envoie aucune statistique et ne cherche pas de mise à jour tout seul.
+
+L'[état en direct](clients.md) est coupé au départ. Une fois activé, il teste le port des fiches du dossier toutes les 30 secondes.
 
 ## Les vérifications
 

@@ -87,10 +87,17 @@ impl server::Handler for Srv {
         if !self.channels.contains_key(&c) {
             return Ok(());
         }
-        if d == b"exit" {
-            s.close(c)?;
-        } else {
-            s.data(c, [b"echo:", d].concat())?;
+        match d {
+            b"exit\r" | b"coupe" => s.close(c)?,
+            b"quitte" => {
+                s.exit_status_request(c, 1)?;
+                s.close(c)?;
+            }
+            b"tue" => {
+                s.exit_signal_request(c, russh::Sig::TERM, false, "", "")?;
+                s.close(c)?;
+            }
+            _ => s.data(c, [b"echo:", d].concat())?,
         }
         Ok(())
     }
@@ -294,6 +301,60 @@ fn wait_failed(c: &SshClient) -> String {
     })
 }
 
+fn wait_end(c: &SshClient) -> Status {
+    wait("fin", || Some(c.status()).filter(|s| !matches!(s, Status::Connecting | Status::Ready)))
+}
+
+/// Relais TCP vers le serveur, pour couper le réseau à volonté.
+fn relay(to: u16) -> (u16, impl FnOnce()) {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let ends = Arc::new(Mutex::new(Vec::new()));
+    let kept = ends.clone();
+    std::thread::spawn(move || {
+        let (a, _) = l.accept().unwrap();
+        drop(l);
+        let b = std::net::TcpStream::connect(("127.0.0.1", to)).unwrap();
+        kept.lock().unwrap().extend([a.try_clone().unwrap(), b.try_clone().unwrap()]);
+        let (mut a2, mut b2) = (a.try_clone().unwrap(), b.try_clone().unwrap());
+        let (mut a, mut b) = (a, b);
+        std::thread::spawn(move || std::io::copy(&mut a, &mut b));
+        let _ = std::io::copy(&mut b2, &mut a2);
+    });
+    (port, move || ends.lock().unwrap().iter().for_each(|s| drop(s.shutdown(std::net::Shutdown::Both))))
+}
+
+#[test]
+fn chaque_fin_de_session_donne_sa_cause() {
+    let l = lab(Mode::Password, 1);
+    l.trust(1);
+    let end = |sent: &[u8]| {
+        let c = l.connect(Some("bon"), vec![]);
+        wait_ready(&c);
+        c.write(sent.to_vec());
+        wait_end(&c)
+    };
+    assert_eq!(end(b"quitte"), Status::Closed, "code de sortie, même non nul");
+    assert_eq!(end(b"exit\r"), Status::Closed, "fermeture sans code juste après une commande");
+    assert!(matches!(end(b"coupe"), Status::Ended(_)), "fermeture sans code ni commande");
+    assert!(matches!(end(b"tue"), Status::Ended(_)), "terminal tué par le serveur");
+}
+
+#[test]
+fn coupure_reseau_distincte_d_un_refus() {
+    let mut l = lab(Mode::Password, 1);
+    let (port, cut) = relay(l.port);
+    l.port = port;
+    l.trust(1);
+    let c = l.connect(Some("bon"), vec![]);
+    wait_ready(&c);
+    cut();
+    assert!(matches!(wait_end(&c), Status::Lost(_)), "{:?}", c.status());
+    // Le relais n'écoute plus : serveur injoignable, donc encore une panne de réseau.
+    let c = l.connect(Some("bon"), vec![]);
+    assert!(matches!(wait_end(&c), Status::Lost(_)), "{:?}", c.status());
+}
+
 fn wait_files(c: &SshClient) -> Files {
     wait("fichiers", || Some(c.files()).filter(|f| !f.busy))
 }
@@ -308,7 +369,7 @@ fn le_mot_de_passe_de_la_fiche_ouvre_le_terminal_sans_rien_demander() {
     c.resize(100, 30);
     wait("écho", || (l.text().contains("echo:ls") && l.text().contains("taille:100x30")).then_some(()));
     assert!(l.text().contains("bienvenue"));
-    c.write(b"exit".to_vec());
+    c.write(b"exit\r".to_vec());
     wait("fin", || (c.status() == Status::Closed).then_some(()));
 }
 

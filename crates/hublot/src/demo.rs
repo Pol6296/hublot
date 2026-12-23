@@ -175,7 +175,13 @@ signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server 
     let mut rdp = hublot_core::shared::base_rdp();
     rdp.gateway_usage = hublot_core::rdp_options::GatewayUsage::Use;
     rdp.gateway_host = "passerelle.armateur.lan".into();
-    meta.defaults = hublot_core::FolderDefaults { credential: Some(account.id), domain: "ARMATEUR".into(), rdp: Some(rdp) };
+    meta.defaults = hublot_core::FolderDefaults {
+        credential: Some(account.id),
+        domain: "ARMATEUR".into(),
+        rdp: Some(rdp),
+        vpn: Some(hublot_core::vpn::Vpn::Windows { name: "VPN Armateur".into() }),
+        live: true,
+    };
     db.set_folder_meta(folder, meta);
     db.upsert_credential(account);
     let entries = db.entries.iter().filter(|e| e.folder == folder).map(|e| e.id).collect();

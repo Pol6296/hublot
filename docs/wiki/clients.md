@@ -25,6 +25,36 @@ Hublot complète une fiche dans cet ordre :
 - Une **option RDP** suit le dossier tant qu'elle reste à sa valeur de départ dans la fiche.
 - Décoche **Compléter avec les réglages du dossier** dans une fiche pour l'en exclure.
 
+## VPN du client
+
+Dans **Réglages du dossier…**, choisis le VPN du client. Hublot l'établit avant d'ouvrir une fiche du dossier, puis attend 45 secondes au plus. **Annuler** arrête tout.
+
+| Choix | Ce qu'il faut renseigner |
+|---|---|
+| VPN de Windows | La connexion, choisie dans la liste. Connecte-la une fois depuis Windows en gardant le mot de passe |
+| Autre programme | La commande de connexion et celle de déconnexion de Sophos, FortiClient, OpenVPN… |
+
+- Hublot coupe le VPN 5 secondes après la fermeture du dernier onglet du client, **seulement s'il l'a ouvert lui-même**.
+- Avec un autre programme, le VPN est considéré établi quand le serveur de la fiche répond. Derrière une passerelle RDP, c'est quand la commande se termine sans erreur.
+- Si le serveur répond déjà avant le lancement, Hublot ne lance pas l'autre programme et te le dit. Vérifie alors que tu es sur le bon réseau : deux clients peuvent avoir les mêmes adresses.
+- En RDP dans un onglet, Windows t'avertit s'il ne peut pas vérifier l'identité du serveur. Le niveau se change dans la fiche.
+- Une commande qui contient un mot de passe du coffre est refusée : les autres programmes pourraient la lire.
+- Un programme externe dont Hublot ne voit pas la fin, comme PuTTY, garde le VPN ouvert jusqu'à la fermeture du PC ou du VPN lui-même.
+
+## État en direct
+
+Coche **Montrer si les serveurs répondent** dans les réglages du dossier. Hublot teste alors le port de chaque fiche toutes les 30 secondes.
+
+| Repère | Sens |
+|---|---|
+| Point plein | Le port répond |
+| Croix | Le port ne répond pas |
+| Anneau vide | Inconnu : pas encore testé, résultat trop ancien, ou serveur derrière une passerelle RDP |
+
+- Rien n'est testé quand la fenêtre est réduite. Au plus 16 tests partent ensemble.
+- Chaque test ouvre puis referme une connexion : certains serveurs l'inscrivent dans leur journal.
+- Un port qui répond ne prouve pas que le service fonctionne.
+
 ## Groupes de lancement
 
 Un groupe ouvre plusieurs connexions d'un coup : les bureaux, la page web et le terminal d'une régie, par exemple.

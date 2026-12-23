@@ -73,9 +73,29 @@ pub fn apply_process(s: &PerfSettings) {
     }
 }
 
+/// Durée d'une entrée, en secondes ; les sorties vont plus vite ([`EXIT`]).
+pub const ENTER: f32 = 0.16;
+const EXIT: f32 = 0.12;
+
+/// Durée d'une sortie ; nulle quand les animations sont coupées.
+pub fn exit_time(ctx: &egui::Context) -> f32 {
+    ctx.style_of(ctx.theme()).animation_time.min(EXIT)
+}
+
+/// « Effets d'animation » de Windows. Vrai si Windows ne répond pas.
+pub fn windows_animations() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS};
+    let mut on = windows::core::BOOL(1);
+    // SAFETY : Windows écrit un BOOL dans `on`, valide pendant l'appel.
+    let ok = unsafe {
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some((&raw mut on).cast()), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)).is_ok()
+    };
+    !ok || on.as_bool()
+}
+
 /// Durée des animations, remise d'aplomb si elle ne suit plus le réglage.
-pub fn apply_animations(ctx: &egui::Context, s: &PerfSettings) {
-    let wanted = if s.no_animations { 0.0 } else { egui::Style::default().animation_time };
+pub fn apply_animations(ctx: &egui::Context, on: bool) {
+    let wanted = if on { ENTER } else { 0.0 };
     if ctx.style_of(ctx.theme()).animation_time != wanted {
         ctx.all_styles_mut(|st| st.animation_time = wanted);
     }
@@ -156,10 +176,10 @@ mod tests {
     #[test]
     fn animations_coupees_puis_rendues() {
         let ctx = egui::Context::default();
-        let usual = ctx.style_of(ctx.theme()).animation_time;
-        apply_animations(&ctx, &PerfSettings { no_animations: true, ..Default::default() });
-        assert_eq!(ctx.style_of(ctx.theme()).animation_time, 0.0);
-        apply_animations(&ctx, &PerfSettings::default());
-        assert_eq!(ctx.style_of(ctx.theme()).animation_time, usual);
+        apply_animations(&ctx, false);
+        assert_eq!((ctx.style_of(ctx.theme()).animation_time, exit_time(&ctx)), (0.0, 0.0));
+        apply_animations(&ctx, true);
+        assert_eq!(ctx.style_of(ctx.theme()).animation_time, ENTER);
+        assert!(exit_time(&ctx) < ENTER, "une sortie est plus rapide qu'une entrée");
     }
 }

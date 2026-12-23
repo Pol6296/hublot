@@ -22,6 +22,9 @@ Les questions du serveur, comme un code à usage unique, s'affichent dans l'ongl
 - La molette remonte l'historique. Dans `less` ou `vim`, elle envoie des flèches.
 - Ctrl+Maj+K ouvre la palette de Hublot.
 
+- `exit` ferme l'onglet, sauf si un transfert de fichier est en cours.
+- Après une coupure réseau, Hublot se [reconnecte seul](rdp.md), cinq fois au plus. Le programme distant, lui, est perdu : utilise `tmux` ou `screen` pour le garder.
+
 ## Commandes enregistrées
 
 Un bouton par commande s'affiche au-dessus du terminal. **Un clic l'exécute aussitôt.** Elles se règlent dans **Réglages › Connexions › Commandes SSH**, et valent pour tous les serveurs.

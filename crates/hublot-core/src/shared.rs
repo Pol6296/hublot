@@ -52,6 +52,12 @@ pub struct FolderDefaults {
     pub domain: String,
     #[serde(default)]
     pub rdp: Option<RdpOptions>,
+    /// VPN à établir avant d'ouvrir une fiche ; le dossier le plus proche l'emporte.
+    #[serde(default)]
+    pub vpn: Option<crate::vpn::Vpn>,
+    /// Pastille « répond / ne répond pas » sur les fiches du dossier et de ses sous-dossiers.
+    #[serde(default)]
+    pub live: bool,
 }
 
 /// Options RDP d'une fiche neuve : une option restée à cette valeur suit le dossier.
@@ -125,6 +131,16 @@ impl Database {
     fn defaults_of<'a>(&'a self, folder: &'a str) -> impl Iterator<Item = (&'a str, &'a FolderDefaults)> {
         let up = |f: &&'a str| f.rsplit_once('/').map(|(parent, _)| parent);
         std::iter::successors(Some(folder).filter(|f| !f.is_empty()), up).filter_map(|f| Some((f, &self.folders.get(f)?.defaults)))
+    }
+
+    /// VPN des fiches de `folder` et dossier où il est réglé.
+    pub fn vpn_of<'a>(&'a self, folder: &'a str) -> Option<(&'a str, &'a crate::vpn::Vpn)> {
+        self.defaults_of(folder).find_map(|(f, d)| Some((f, d.vpn.as_ref()?)))
+    }
+
+    /// L'état en direct est-il activé pour les fiches de `folder` ?
+    pub fn is_live(&self, folder: &str) -> bool {
+        self.defaults_of(folder).any(|(_, d)| d.live)
     }
 
     /// Fiche complétée par son compte partagé et par ses dossiers.

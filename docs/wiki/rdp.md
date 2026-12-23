@@ -13,6 +13,23 @@ Certains cas s'ouvrent toujours dans `mstsc`, parce que le composant ne les gèr
 - console d'une machine Hyper-V ;
 - serveur KDC.
 
+## Fin de session et reconnexion
+
+| Ce qui arrive | Ce que fait Hublot |
+|---|---|
+| Tu te déconnectes ou fermes ta session Windows | L'onglet se ferme |
+| Le réseau coupe | Cinq essais au plus, après 2, 5, 10, 20 puis 30 secondes. **Annuler** les arrête |
+| Mot de passe refusé, session reprise ailleurs ou fermée par un administrateur | L'onglet reste, avec la cause et **Reconnecter** |
+| Cause inconnue | L'onglet reste |
+
+- Hublot ne réessaie **jamais** après un refus : ton compte pourrait être bloqué.
+- La même règle vaut pour [SSH](ssh.md). Un onglet [VNC](vnc.md) reste toujours ouvert : ce protocole ne dit pas qui a coupé.
+- Si le [VPN du client](clients.md) est tombé, Hublot le rétablit avec le premier essai, pour un VPN de Windows qu'il a ouvert.
+- Pour garder l'onglet après une déconnexion, décoche **Réglages › Connexions › Fermer l'onglet quand je me déconnecte**.
+- **Reconnexion** désactivée dans la page Expérience d'une fiche coupe aussi les essais automatiques.
+
+![Une session coupée, en attente du prochain essai](img/reconnexion.png)
+
 ## Où va le mot de passe
 
 - **Onglet Hublot** : transmis en mémoire au composant de Windows.

@@ -21,12 +21,14 @@ mod import_ui;
 mod jiggler;
 mod journal_ui;
 mod layout;
+mod live_ui;
 mod netui;
 mod palette;
 mod perf_ui;
 mod rdm_ui;
 mod rdp_embed;
 mod report_ui;
+mod scandiff_ui;
 mod session;
 mod settings_ui;
 mod sidebar;
@@ -39,9 +41,12 @@ mod toast;
 mod tools_ui;
 mod vault_ui;
 mod vnc_ui;
+mod vpn_run;
+mod vpn_ui;
 mod web_embed;
 mod welcome;
 mod wiki_ui;
+mod winlock;
 
 /// Une fenêtre de fiches n'a pas besoin de la carte graphique dédiée, ni des gros
 /// blocs de mémoire que wgpu réserve d'avance pour les jeux.

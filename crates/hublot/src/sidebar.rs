@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
 use crate::icon_ui::{self, IconCache};
+use crate::live_ui::{self, Health};
 use crate::theme::{self, ic, Palette};
 
 enum Act {
@@ -183,13 +184,32 @@ fn entry_row_id(ui: &egui::Ui, list: &str, id: Uuid) -> egui::Id {
     ui.scope_id().with((list, id))
 }
 
-fn entry_row(ui: &mut egui::Ui, p: &Palette, icons: &IconCache, e: &Entry, selected: bool, indent: f32, list: &str) -> egui::Response {
+/// Fond d'une ligne survolée, en fondu : plus rapide à disparaître qu'à apparaître.
+fn hover_fill(ui: &egui::Ui, p: &Palette, rect: Rect, id: egui::Id, hovered: bool) {
+    let ctx = ui.ctx();
+    let time = if hovered { ui.style().animation_time } else { crate::perf_ui::exit_time(ctx) };
+    let shown = ctx.animate_bool_with_time(id.with("survol"), hovered, time);
+    if shown > 0.0 {
+        ui.painter().rect_filled(rect, CornerRadius::same(5), p.raised.gamma_multiply(shown));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn entry_row(
+    ui: &mut egui::Ui,
+    p: &Palette,
+    icons: &IconCache,
+    e: &Entry,
+    health: Option<Health>,
+    selected: bool,
+    indent: f32,
+    list: &str,
+) -> egui::Response {
     let id = entry_row_id(ui, list, e.id);
     let (_, rect) = ui.allocate_space(egui::vec2(ui.available_width(), ROW_H));
     let resp = ui.interact(rect, id, Sense::click_and_drag());
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
-        let hovered = resp.hovered();
         if selected {
             painter.rect_filled(rect, CornerRadius::same(5), p.accent_soft);
             painter.rect_filled(
@@ -197,8 +217,8 @@ fn entry_row(ui: &mut egui::Ui, p: &Palette, icons: &IconCache, e: &Entry, selec
                 CornerRadius::same(2),
                 p.accent,
             );
-        } else if hovered {
-            painter.rect_filled(rect, CornerRadius::same(5), p.raised);
+        } else {
+            hover_fill(ui, p, rect, id, resp.hovered());
         }
         let x = rect.left() + 10.0 + indent;
         icon_ui::paint(
@@ -211,8 +231,9 @@ fn entry_row(ui: &mut egui::Ui, p: &Palette, icons: &IconCache, e: &Entry, selec
             HublotApp::entry_tint(p, e),
         );
         let name_color = theme::entry_color(p, e);
+        let right = if health.is_some() { 50.0 } else { 34.0 };
         // Place gardée à droite pour l'étoile et la pastille d'état.
-        let name_galley = one_line(painter, &e.name, FontId::proportional(14.0), name_color, rect.right() - (x + 22.0) - 34.0);
+        let name_galley = one_line(painter, &e.name, FontId::proportional(14.0), name_color, rect.right() - (x + 22.0) - right);
         let mut end = x + 22.0 + name_galley.size().x;
         painter.galley(egui::pos2(x + 22.0, rect.center().y - name_galley.size().y / 2.0), name_galley, name_color);
         if e.favorite {
@@ -228,9 +249,13 @@ fn entry_row(ui: &mut egui::Ui, p: &Palette, icons: &IconCache, e: &Entry, selec
         if let Some(c) = theme::status_color(p, e.status) {
             painter.circle_filled(egui::pos2(end + 9.0, rect.center().y), 3.5, c);
         }
+        if let Some(h) = health {
+            live_ui::mark(painter, p, egui::pos2(rect.right() - 12.0, rect.center().y), h);
+        }
     }
     let status = if e.status == EntryStatus::Normal { String::new() } else { format!("\n{}", e.status.label()) };
-    resp.on_hover_text(format!("{} · {}:{}{status}", e.type_label(), e.host, e.port))
+    let live = health.map_or("", live_ui::label);
+    resp.on_hover_text(format!("{} · {}:{}{status}{live}", e.type_label(), e.host, e.port))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -252,17 +277,19 @@ fn folder_row(
         let painter = ui.painter();
         if drop_hover {
             painter.rect(rect, CornerRadius::same(5), p.accent_soft, Stroke::new(1.0, p.accent), egui::StrokeKind::Inside);
-        } else if resp.hovered() {
-            painter.rect_filled(rect, CornerRadius::same(5), p.raised);
+        } else {
+            hover_fill(ui, p, rect, resp.id, resp.hovered());
         }
         let x = rect.left() + 6.0 + indent;
-        painter.text(
-            egui::pos2(x, rect.center().y),
-            Align2::LEFT_CENTER,
-            if open { ic::CHEVRON_DOWN } else { ic::CHEVRON_RIGHT },
-            FontId::new(9.0, egui::FontFamily::Name("icons".into())),
-            p.muted,
-        );
+        // Le chevron tourne vers le bas en dépliant.
+        let time = if open { ui.style().animation_time } else { crate::perf_ui::exit_time(ui.ctx()) };
+        let turn = ui.ctx().animate_bool_with_time(resp.id.with("chevron"), open, time);
+        let font = FontId::new(9.0, egui::FontFamily::Name("icons".into()));
+        let glyph = if turn >= 1.0 { ic::CHEVRON_DOWN } else { ic::CHEVRON_RIGHT };
+        let galley = painter.layout_no_wrap(glyph.into(), font, p.muted);
+        let at = egui::pos2(x, rect.center().y - galley.size().y / 2.0);
+        let angle = if turn >= 1.0 { 0.0 } else { turn * std::f32::consts::FRAC_PI_2 };
+        painter.add(egui::epaint::TextShape::new(at, galley, p.muted).with_angle_and_anchor(angle, Align2::CENTER_CENTER));
         let tint = meta.color.as_deref().and_then(icon_ui::parse_hex);
         icon_ui::paint(
             painter,
@@ -295,8 +322,8 @@ fn group_row(ui: &mut egui::Ui, p: &Palette, db: &Database, g: &LaunchGroup, ind
     let painter = ui.painter();
     if resp.dnd_hover_payload::<Uuid>().is_some() {
         painter.rect(rect, CornerRadius::same(5), p.accent_soft, Stroke::new(1.0, p.accent), egui::StrokeKind::Inside);
-    } else if resp.hovered() {
-        painter.rect_filled(rect, CornerRadius::same(5), p.raised);
+    } else {
+        hover_fill(ui, p, rect, resp.id, resp.hovered());
     }
     let (x, y) = (rect.left() + 10.0 + indent, rect.center().y);
     painter.text(egui::pos2(x, y), Align2::LEFT_CENTER, ic::PLAY, FontId::new(13.0, egui::FontFamily::Name("icons".into())), p.accent);
@@ -474,7 +501,7 @@ impl HublotApp {
                         }
                         return;
                     }
-                    let resp = entry_row(ui, &p, &self.icon_cache, e, selected == Some(e.id), indent, list);
+                    let resp = entry_row(ui, &p, &self.icon_cache, e, self.health.of(e.id), selected == Some(e.id), indent, list);
                     if resp.drag_started() || resp.dragged() {
                         resp.dnd_set_drag_payload(e.id);
                     }
@@ -554,7 +581,23 @@ impl HublotApp {
                     let away = Rect::from_min_size(egui::pos2(-100.0, -100.0), egui::vec2(1.0, 1.0));
                     ui.interact(away, entry_row_id(ui, "arbre", id), Sense::click_and_drag());
                 }
+                // Dossier qui vient d'être déplié : ses lignes arrivent en fondu.
+                let time = ui.style().animation_time;
+                let fresh =
+                    self.unfolding.as_ref().map(|(f, at)| (format!("{f}/"), at.elapsed().as_secs_f32() / time)).filter(|(_, t)| *t < 1.0);
+                let inside =
+                    |folder: &str| fresh.as_ref().is_some_and(|(f, _)| folder.starts_with(f.as_str()) || folder == &f[..f.len() - 1]);
                 for r in &tree.rows[range.clone()] {
+                    let below = match r {
+                        Row::Entry { index, .. } => inside(&self.db.entries[*index].folder),
+                        Row::Group { index, .. } => inside(&self.db.groups[*index].folder),
+                        Row::Folder { path, .. } => path.rsplit_once('/').is_some_and(|(parent, _)| inside(parent)),
+                    };
+                    let shown = fresh.as_ref().filter(|_| below).map_or(1.0, |(_, t)| *t);
+                    ui.set_opacity(shown);
+                    if shown < 1.0 {
+                        ui.ctx().request_repaint();
+                    }
                     let (f, depth, count, open) = match r {
                         Row::Entry { index, depth } => {
                             row(ui, &self.db.entries[*index], *depth as f32 * 14.0, "arbre", &mut self.renaming, &mut act);
@@ -616,7 +659,9 @@ impl HublotApp {
             None => {}
         }
         if let Some(f) = folder_click {
+            self.unfolding = None;
             if !self.open_folders.remove(&f) {
+                self.unfolding = Some((f.clone(), std::time::Instant::now()));
                 self.open_folders.insert(f);
             }
         }

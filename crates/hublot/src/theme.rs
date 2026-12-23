@@ -368,6 +368,23 @@ pub mod ic {
     pub const LAYERS: &str = "\u{E81E}";
 }
 
+/// Fondu d'une page qui vient d'apparaître : première image, ou retour après avoir été masquée.
+/// La page répond aux clics dès le début.
+pub fn fade_in(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug) {
+    let time = ui.style().animation_time;
+    let (id, frame, now) = (egui::Id::unique(("fondu", id)), ui.ctx().cumulative_frame_nr(), ui.input(|i| i.time));
+    let start = ui.data_mut(|d| {
+        let (seen, start) = d.get_temp::<(u64, f64)>(id).filter(|(seen, _)| seen + 1 >= frame).unwrap_or((frame, now));
+        d.insert_temp(id, (frame.max(seen), start));
+        start
+    });
+    let age = (now - start) as f32;
+    if age < time {
+        ui.set_opacity(egui::emath::easing::quadratic_out(age / time).max(0.05));
+        ui.ctx().request_repaint();
+    }
+}
+
 /// Glyphe d'icône (police d'icônes) à la taille donnée.
 pub fn icon(glyph: &str, size: f32) -> RichText {
     RichText::new(glyph).family(FontFamily::Name("icons".into())).size(size)

@@ -8,6 +8,7 @@ use zeroize::Zeroizing;
 use crate::app::{HublotApp, Tab};
 use crate::editor_rdp::{self, Page};
 use crate::theme::{self, ic, Palette};
+use crate::vpn_ui::VpnForm;
 
 pub struct AccountEditor {
     pub account: Credential,
@@ -28,6 +29,8 @@ pub struct FolderSettings {
     /// Porte le domaine et les options RDP pendant l'édition.
     form: Entry,
     page: Page,
+    vpn: VpnForm,
+    live: bool,
 }
 
 impl FolderSettings {
@@ -36,6 +39,8 @@ impl FolderSettings {
             credential: self.credential,
             domain: self.form.domain.trim().to_string(),
             rdp: (self.form.rdp != base_rdp()).then(|| self.form.rdp.clone()),
+            vpn: self.vpn.vpn(),
+            live: self.live,
         }
     }
 }
@@ -251,7 +256,11 @@ impl HublotApp {
         let mut form = Entry::new(folder, Protocol::Rdp);
         form.domain = d.domain;
         form.rdp = d.rdp.unwrap_or_else(base_rdp);
-        self.folder_settings = Some(FolderSettings { folder: folder.into(), credential: d.credential, form, page: Page::Gateway });
+        // En démo, aucune connexion réelle du poste n'apparaît sur une capture.
+        let known = if self.demo { vec!["VPN Armateur".into()] } else { crate::vpn_run::windows_vpns() };
+        let vpn = VpnForm::new(d.vpn, known);
+        self.folder_settings =
+            Some(FolderSettings { folder: folder.into(), credential: d.credential, form, page: Page::Gateway, vpn, live: d.live });
     }
 
     pub fn folder_settings_modal(&mut self, ctx: &egui::Context) {
@@ -275,6 +284,11 @@ impl HublotApp {
                     ui.end_row();
                     ui.label("Domaine").on_hover_text("Pour les fiches RDP et PowerShell qui ont un utilisateur sans domaine");
                     ui.add(egui::TextEdit::singleline(&mut st.form.domain).desired_width(300.0));
+                    ui.end_row();
+                    st.vpn.rows(ui, &p);
+                    ui.label("État en direct")
+                        .on_hover_text("Hublot teste le port de chaque fiche toutes les 30 secondes, fenêtre ouverte");
+                    ui.checkbox(&mut st.live, "Montrer si les serveurs répondent");
                     ui.end_row();
                 });
                 ui.add_space(theme::SPACE_L);
@@ -302,12 +316,13 @@ impl HublotApp {
             });
         });
         // Échap ferme d'abord la fenêtre du compte, dessinée par-dessus.
-        if resp.should_close() && self.account_editor.is_none() {
+        if resp.should_close() && self.account_editor.is_none() && self.vault_dialog.is_none() {
             done.get_or_insert(false);
         }
         match done {
             None => self.folder_settings = Some(st),
             Some(false) => {}
+            Some(true) if !self.vpn_accepted(st.vpn.vpn().as_ref()) => self.folder_settings = Some(st),
             Some(true) => {
                 let mut meta = self.db.folder_meta(&st.folder);
                 meta.defaults = st.defaults();
