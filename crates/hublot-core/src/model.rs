@@ -295,6 +295,9 @@ pub struct Entry {
     /// Page web : accepter sans avertissement le certificat présenté par le site.
     #[serde(default)]
     pub accept_cert: bool,
+    /// Fiche SSH par laquelle passer pour joindre ce serveur (SSH, RDP et pages web).
+    #[serde(default)]
+    pub via: Option<Uuid>,
 }
 
 fn yes() -> bool {
@@ -302,12 +305,34 @@ fn yes() -> bool {
 }
 
 impl Entry {
-    /// Serveur et port à joindre directement ; `None` sans hôte ou derrière une passerelle RDP.
+    /// Passe par une passerelle Bureau à distance.
+    pub fn uses_gateway(&self) -> bool {
+        self.protocol == Protocol::Rdp
+            && !self.rdp.gateway_host.trim().is_empty()
+            && self.rdp.gateway_usage != crate::rdp_options::GatewayUsage::DontUse
+    }
+
+    /// Le rebond SSH vaut pour ce type de fiche.
+    pub fn can_jump(&self) -> bool {
+        matches!(self.protocol, Protocol::Ssh | Protocol::Rdp) || (self.protocol == Protocol::Web && !self.is_hypervisor())
+    }
+
+    /// Fiche SSH par laquelle passer, si ce type de fiche le permet.
+    pub fn jump(&self) -> Option<Uuid> {
+        self.via.filter(|_| self.can_jump())
+    }
+
+    /// Serveur et port à joindre directement ; `None` sans hôte, derrière un rebond SSH ou une passerelle RDP.
     pub fn probe(&self) -> Option<(String, u16)> {
-        let host = self.host.trim();
-        if host.is_empty() {
+        if self.host.trim().is_empty() || self.jump().is_some() || self.uses_gateway() {
             return None;
         }
+        self.address()
+    }
+
+    /// Serveur et port de la fiche, joignables ou non depuis ce PC.
+    pub fn address(&self) -> Option<(String, u16)> {
+        let host = self.host.trim();
         if self.protocol == Protocol::Web {
             let url = crate::launch::web_url(self);
             let (scheme, rest) = url.split_once("://")?;
@@ -318,12 +343,6 @@ impl Entry {
                 _ if authority.is_empty() => None,
                 _ => Some((authority.to_string(), default)),
             };
-        }
-        if self.protocol == Protocol::Rdp
-            && !self.rdp.gateway_host.trim().is_empty()
-            && self.rdp.gateway_usage != crate::rdp_options::GatewayUsage::DontUse
-        {
-            return None;
         }
         Some((host.to_string(), self.port))
     }
@@ -362,6 +381,7 @@ impl Entry {
             password_since: Some(crate::store::now_secs()),
             cert_sha256: None,
             accept_cert: false,
+            via: None,
         }
     }
 

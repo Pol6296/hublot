@@ -100,6 +100,25 @@ fn fill_rdp(own: &RdpOptions, from: &RdpOptions) -> RdpOptions {
 }
 
 impl Database {
+    /// Rebonds de `e`, du plus proche de la cible au premier serveur à joindre.
+    /// Erreur si l'un manque, n'est pas une fiche SSH, ou si la chaîne boucle.
+    pub fn jumps(&self, e: &Entry) -> anyhow::Result<Vec<&Entry>> {
+        let mut chain: Vec<&Entry> = Vec::new();
+        let mut next = e.jump();
+        while let Some(id) = next {
+            let Some(j) = self.get(id) else { anyhow::bail!("le serveur de rebond n'existe plus : choisis-en un autre dans la fiche") };
+            if j.protocol != Protocol::Ssh {
+                anyhow::bail!("« {} » n'est plus une fiche SSH : rebond impossible", j.name);
+            }
+            if id == e.id || chain.iter().any(|x| x.id == id) {
+                anyhow::bail!("les rebonds tournent en rond en passant par « {} »", j.name);
+            }
+            chain.push(j);
+            next = j.jump();
+        }
+        Ok(chain)
+    }
+
     pub fn credential(&self, id: Uuid) -> Option<&Credential> {
         self.credentials.iter().find(|c| c.id == id)
     }
@@ -281,6 +300,26 @@ mod tests {
         let mut e = crate::rdpfile::import("x", b"full address:s:h\r\nusername:s:pol\r\n").unwrap();
         e.folder = "A".into();
         assert_eq!(db.effective(&e, true).entry, e);
+    }
+
+    #[test]
+    fn jumps_are_followed_and_never_skipped() {
+        let mut db = Database::default();
+        let far = entry("", Protocol::Ssh);
+        let near = Entry { via: Some(far.id), ..entry("", Protocol::Ssh) };
+        let e = Entry { via: Some(near.id), ..entry("", Protocol::Rdp) };
+        db.upsert(far.clone());
+        db.upsert(near.clone());
+        assert_eq!(db.jumps(&e).unwrap().iter().map(|j| j.id).collect::<Vec<_>>(), [near.id, far.id]);
+        assert!(e.probe().is_none() && far.probe().is_some());
+        // Une fiche VNC ne passe pas par un rebond.
+        assert!(db.jumps(&Entry { protocol: Protocol::Vnc, ..e.clone() }).unwrap().is_empty());
+        db.get_mut(far.id).unwrap().via = Some(near.id);
+        assert!(db.jumps(&e).unwrap_err().to_string().contains("tournent en rond"));
+        db.get_mut(far.id).unwrap().protocol = Protocol::Rdp;
+        assert!(db.jumps(&e).unwrap_err().to_string().contains("n'est plus une fiche SSH"));
+        db.remove(far.id);
+        assert!(db.jumps(&e).unwrap_err().to_string().contains("n'existe plus"));
     }
 
     #[test]
