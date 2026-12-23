@@ -619,7 +619,7 @@ impl HyperHost {
                 State::Login(why) => {
                     title(ui, &format!("Connexion à {}", self.entry.name));
                     if !why.is_empty() {
-                        ui.label(RichText::new(why).color(p.danger));
+                        theme::error_text(ui, why);
                         ui.add_space(theme::SPACE_M);
                     }
                     let hint = if self.entry.web_kind == WebKind::Proxmox { "root@pam" } else { "administrator@vsphere.local" };
@@ -685,27 +685,37 @@ impl HyperHost {
         }
     }
 
+    fn list_tools(&mut self, ui: &mut egui::Ui, db: &Database, out: &mut Vec<HyperAction>) {
+        if theme::ghost_icon(ui, ic::REFRESH, "Actualiser maintenant").clicked() {
+            self.send(Cmd::Refresh, out);
+        }
+        if ui.button("Créer les fiches…").on_hover_text("Ajoute à Hublot les machines qui n'y sont pas encore").clicked() {
+            self.open_create(db);
+        }
+        ui.checkbox(&mut self.only_on, "Allumées");
+        ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Filtrer").desired_width(150.0));
+    }
+
     fn machines_ui(&mut self, ui: &mut egui::Ui, p: &Palette, db: &Database, out: &mut Vec<HyperAction>) {
+        // Volet étroit : le filtre et les boutons passent sous le titre.
+        let narrow = ui.available_width() < 640.0;
+        let right = egui::Layout::right_to_left(egui::Align::Center);
         let on = self.inv.vms.iter().filter(|v| v.power == Power::On && !v.template).count();
         let total = self.inv.vms.iter().filter(|v| !v.template).count();
         ui.horizontal(|ui| {
             ui.label(RichText::new(if self.inv.product.is_empty() { &self.entry.name } else { &self.inv.product }).heading());
             ui.label(RichText::new(format!("{on} allumée(s) sur {total}")).color(p.muted));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if theme::ghost_icon(ui, ic::REFRESH, "Actualiser maintenant").clicked() {
-                    self.send(Cmd::Refresh, out);
-                }
-                if ui.button("Créer les fiches…").on_hover_text("Ajoute à Hublot les machines qui n'y sont pas encore").clicked() {
-                    self.open_create(db);
-                }
-                ui.checkbox(&mut self.only_on, "Allumées");
-                ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Filtrer").desired_width(150.0));
-            });
+            if !narrow {
+                ui.with_layout(right, |ui| self.list_tools(ui, db, out));
+            }
         });
+        if narrow {
+            ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 30.0), right, |ui| self.list_tools(ui, db, out));
+        }
         if let Some(why) = &self.stale {
             ui.horizontal(|ui| {
                 ui.label(theme::icon(ic::WARNING, 13.0).color(p.danger));
-                ui.label(RichText::new(format!("Liste non actualisée : {why}")).color(p.danger));
+                theme::error_text(ui, format!("Liste non actualisée : {why}"));
             });
         }
         ui.add_space(theme::SPACE_M);
@@ -745,7 +755,7 @@ impl HyperHost {
             .cloned()
             .collect();
         rows.sort_by_cached_key(|v| (v.power != Power::On, v.name.to_lowercase()));
-        let wide = [0.24, 0.12, 0.12, 0.09, 0.15, 0.13, 0.15];
+        let wide = if narrow { [0.22, 0.12, 0.11, 0.08, 0.2, 0.15, 0.12] } else { [0.24, 0.12, 0.12, 0.09, 0.15, 0.13, 0.15] };
         let c = p.muted;
         let head = ["Machine", "État", "Serveur", "CPU", "Mémoire", "Adresse", "Fiche"];
         table_row(ui, p, &std::array::from_fn::<_, 7, _>(|i| (head[i], wide[i], c)), true);
@@ -1007,7 +1017,7 @@ impl HyperHost {
                     ui.spinner();
                 }
                 Some(Err(e)) => {
-                    ui.label(RichText::new(e).color(p.danger));
+                    theme::error_text(ui, e);
                 }
                 Some(Ok(list)) if list.is_empty() => {
                     ui.label(RichText::new("Aucun snapshot.").color(p.muted));

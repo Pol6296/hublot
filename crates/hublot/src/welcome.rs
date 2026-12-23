@@ -299,7 +299,7 @@ fn import_step(ui: &mut egui::Ui, p: &Palette, import: Option<&mut ImportState>,
         }
         ui.label(RichText::new(text + ".").color(p.muted));
     } else if let Some(e) = &st.error {
-        ui.label(RichText::new(e).color(p.danger));
+        theme::error_text(ui, e);
         ui.label(RichText::new(import_ui::EXPORT_HELP).color(p.muted));
         ui.add_space(theme::SPACE_M);
         pick(ui, true);

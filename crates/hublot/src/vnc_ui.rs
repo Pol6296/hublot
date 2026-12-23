@@ -80,7 +80,7 @@ impl VncHost {
                     };
                     ui.label(RichText::new(title).heading());
                     ui.add_space(theme::SPACE_M);
-                    ui.label(RichText::new(detail).color(p.danger));
+                    theme::error_text(ui, detail);
                     ui.add_space(theme::SPACE_M);
                     again = theme::primary_button(ui, ic::REFRESH, "Reconnecter").clicked();
                 });

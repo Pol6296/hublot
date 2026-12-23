@@ -35,7 +35,8 @@ onglets, avec leurs mots de passe dans un coffre chiffré. C'est un seul
 
 `data.json` (le carnet) et `vault.bin` (le coffre) sont créés à côté de l'exe :
 copier le dossier suffit à tout emporter. `journal.jsonl` (le journal des
-connexions) les rejoint à la première connexion.
+connexions) les rejoint à la première connexion, et `hublot.log` garde le journal
+technique.
 
 ## Ce que fait Hublot
 
@@ -141,6 +142,12 @@ mais seule la durée de `mstsc` peut être suivie.
 <p align="center">
   <img src="docs/assets/journal.png" alt="Journal des connexions : début, durée, dossier, compte et utilisateur Windows" width="100%">
 </p>
+
+### Comprendre un problème
+
+Le **journal technique** garde les actions, les erreurs et les plantages, avec
+l'heure. Aucun mot de passe n'y entre, et sa taille est limitée à 4 Mo. Menu ›
+Journal technique, filtre « Erreurs et plantages ».
 
 ### Garder ses secrets et ses données
 
@@ -266,7 +273,7 @@ flowchart LR
   ou dans le fichier `.rdp` : pour RDP, ils vont
   directement au contrôle Bureau à distance ; pour `mstsc`, au Gestionnaire
   d'identification de Windows, nettoyé ensuite.
-- `data.json`, `journal.jsonl` et `scans.json` ne sont **pas chiffrés** : ils
+- `data.json`, `journal.jsonl`, `hublot.log` et `scans.json` ne sont **pas chiffrés** : ils
   contiennent les noms de serveurs, les adresses, les comptes et tes commandes SSH. N'écris pas de mot de passe dans
   une commande.
 - SSH : l'empreinte d'un serveur inconnu est affichée avant tout envoi de mot de

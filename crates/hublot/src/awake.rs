@@ -154,7 +154,8 @@ pub fn set(on: bool, db_path: &Path) -> Result<()> {
     hold(on);
     let file = file(db_path);
     if on {
-        watch_shutdown(&file);
+        let _ = FILE.set(file.clone());
+        watch_shutdown();
         block(&active()?, &file)
     } else {
         unblock(&file)
@@ -164,22 +165,22 @@ pub fn set(on: bool, db_path: &Path) -> Result<()> {
 static FILE: OnceLock<PathBuf> = OnceLock::new();
 
 /// À l'arrêt de Windows, Hublot est coupé sans passer par sa fermeture : une fenêtre invisible est prévenue.
-fn watch_shutdown(file: &Path) {
-    if FILE.set(file.to_owned()).is_err() {
-        return;
-    }
-    std::thread::spawn(|| {
-        // SAFETY : la classe et la fenêtre vivent autant que ce fil, qui traite leurs messages.
-        unsafe {
-            let class = WNDCLASSW { lpfnWndProc: Some(on_message), lpszClassName: w!("HublotVeille"), ..Default::default() };
-            RegisterClassW(&class);
-            let _ = CreateWindowExW(WINDOW_EX_STYLE(0), class.lpszClassName, w!(""), WINDOW_STYLE(0), 0, 0, 0, 0, None, None, None, None);
-            let mut msg = MSG::default();
-            while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
-                DispatchMessageW(&msg);
-            }
+pub fn watch_shutdown() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| _ = std::thread::spawn(shutdown_window));
+}
+
+fn shutdown_window() {
+    // SAFETY : la classe et la fenêtre vivent autant que ce fil, qui traite leurs messages.
+    unsafe {
+        let class = WNDCLASSW { lpfnWndProc: Some(on_message), lpszClassName: w!("HublotVeille"), ..Default::default() };
+        RegisterClassW(&class);
+        let _ = CreateWindowExW(WINDOW_EX_STYLE(0), class.lpszClassName, w!(""), WINDOW_STYLE(0), 0, 0, 0, 0, None, None, None, None);
+        let mut msg = MSG::default();
+        while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
+            DispatchMessageW(&msg);
         }
-    });
+    }
 }
 
 unsafe extern "system" fn on_message(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -187,6 +188,8 @@ unsafe extern "system" fn on_message(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         if let Some(f) = FILE.get() {
             let _ = unblock(f);
         }
+        hublot_core::applog::info("Windows s'arrête ou ferme la session");
+        hublot_core::applog::stop();
     }
     DefWindowProcW(h, msg, wp, lp)
 }

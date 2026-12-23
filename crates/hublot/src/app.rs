@@ -5,6 +5,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
+use hublot_core::applog;
 use hublot_core::external::safe_target;
 use hublot_core::ssh::Target;
 use hublot_core::{launch, CredentialMode, Database, Entry, EntryStatus, OpenMode, Protocol, Vault};
@@ -29,6 +30,7 @@ pub enum Tab {
     MultiPing(Box<crate::netui::MultiPingState>),
     Scanner(Box<crate::netui::ScannerState>),
     Journal(Box<crate::journal_ui::JournalState>),
+    Log(Box<crate::log_ui::LogState>),
     Report(Box<crate::report_ui::ReportState>),
     Wiki,
     /// Session affichée dans Hublot (RDP, SSH, VNC, PowerShell, Web).
@@ -56,7 +58,7 @@ impl Tab {
             (Tab::Editor(a), Tab::Editor(b)) => a.entry.id == b.entry.id,
             (Tab::Tools, Tab::Tools) | (Tab::Settings, Tab::Settings) | (Tab::Wiki, Tab::Wiki) => true,
             (Tab::MultiPing(_), Tab::MultiPing(_)) | (Tab::Scanner(_), Tab::Scanner(_)) => true,
-            (Tab::Journal(_), Tab::Journal(_)) | (Tab::Report(_), Tab::Report(_)) => true,
+            (Tab::Journal(_), Tab::Journal(_)) | (Tab::Log(_), Tab::Log(_)) | (Tab::Report(_), Tab::Report(_)) => true,
             _ => false,
         }
     }
@@ -95,6 +97,9 @@ pub struct HublotApp {
     pub dock: egui_dock::DockState<crate::dock::Pane>,
     /// Dernier onglet mis au premier plan dans le dock.
     pub dock_synced: Option<u64>,
+    /// Onglet à faire défiler jusqu'à l'écran, puis sa place dans la barre.
+    pub tab_reveal: Option<u64>,
+    pub tab_seen: Option<egui::Rect>,
     pub show_status_bar: bool,
     /// Accueil du premier démarrage ou assistant de migration, à la place de l'interface.
     pub welcome: Option<Welcome>,
@@ -245,6 +250,7 @@ impl HublotApp {
             Some("dossier") => app.open_folder_settings("Clients/Armateur du Nord"),
             Some("journal") => app.open_journal(),
             Some("scans") => app.open_scans(),
+            Some("technique") => app.open_log(),
             Some("reconnexion") => app.demo_retry(),
             Some("vpn") => app.demo_vpn(),
             Some(d) if d.starts_with("wiki") => app.open_wiki(d.trim_start_matches("wiki").trim_start_matches('-')),
@@ -342,6 +348,8 @@ impl HublotApp {
             active: 0,
             dock: crate::dock::default_layout(),
             dock_synced: None,
+            tab_reveal: None,
+            tab_seen: None,
             show_status_bar: true,
             welcome: None,
             hwnd: None,
@@ -406,8 +414,9 @@ impl HublotApp {
             self.toasts.error("Carnet illisible au démarrage : modifications non enregistrées pour ne pas l'écraser");
             return;
         }
-        if let Err(e) = self.db.save(&self.db_path) {
-            self.toasts.error(format!("Échec de l'enregistrement : {e:#}"));
+        match self.db.save(&self.db_path) {
+            Ok(()) => applog::info(&format!("Carnet enregistré : {} fiche(s)", self.db.entries.len())),
+            Err(e) => self.toasts.error(format!("Échec de l'enregistrement : {e:#}")),
         }
     }
 
@@ -437,6 +446,7 @@ impl HublotApp {
         if let Some(i) = self.tabs.iter().position(|t| t.same_kind(&tab)) {
             self.active = i;
         } else {
+            applog::info(&format!("Onglet ouvert : {}", crate::tabs::tab_title(self, &tab).1));
             self.tabs.push(tab);
             self.active = self.tabs.len() - 1;
         }
@@ -757,6 +767,8 @@ impl HublotApp {
             (force_external, entry.open_mode) = (false, OpenMode::Integrated);
             self.toasts.info(format!("{} passe par un rebond SSH : ouverte dans Hublot", entry.name));
         }
+        let how = if force_external { ", en externe" } else { "" };
+        applog::info(&format!("{} ({}, {}) : connexion demandée{how}", entry.name, entry.type_label(), entry.host));
         if entry.status == EntryStatus::Locked {
             let why = if entry.status_message.trim().is_empty() { String::new() } else { format!(" : {}", entry.status_message.trim()) };
             self.toasts.error(format!("{} est verrouillée{why}", entry.name));
@@ -1224,7 +1236,7 @@ impl HublotApp {
     }
 
     /// Une image complète de l'interface.
-    fn draw(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn draw(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         if ctx.input(|i| !i.events.is_empty() || i.pointer.is_moving()) {
             self.last_activity = Instant::now();
@@ -1261,6 +1273,7 @@ impl HublotApp {
         if std::mem::replace(&mut self.overlay_seen, overlay) != overlay {
             ctx.request_repaint();
         }
+        crate::log_ui::log_clicks(&ctx);
         self.toasts.show(&ctx);
         if let Some(c) = self.capture.as_mut() {
             // Un onglet masqué n'est plus suivi : seul celui à l'écran compte.

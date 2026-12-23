@@ -53,7 +53,15 @@ const LIFE_ERROR: Duration = Duration::from_secs(7);
 
 impl Toasts {
     pub fn push(&mut self, kind: Kind, text: impl Into<String>) {
-        self.items.push(Toast { text: text.into(), kind, born: None });
+        use hublot_core::applog::{self, Level};
+        let text = text.into();
+        let level = match kind {
+            Kind::Ok | Kind::Info => Level::Info,
+            Kind::Warn => Level::Warn,
+            Kind::Error => Level::Error,
+        };
+        applog::write(level, &text);
+        self.items.push(Toast { text, kind, born: None });
         if self.items.len() > 4 {
             self.items.remove(0);
         }

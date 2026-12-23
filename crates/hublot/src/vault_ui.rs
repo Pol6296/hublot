@@ -52,6 +52,7 @@ impl VaultDialog {
             }
             Some(Some(Err(e))) => {
                 self.pending = None;
+                hublot_core::applog::warn(&format!("Coffre : {e}"));
                 self.error = e;
                 self.pw1.clear();
                 self.pw2.clear();

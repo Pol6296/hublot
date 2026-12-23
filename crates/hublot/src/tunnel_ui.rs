@@ -79,7 +79,7 @@ impl TunnelHost {
             centered(ui, rect, |ui| {
                 ui.label(RichText::new("Tunnel impossible").heading());
                 ui.add_space(theme::SPACE_M);
-                ui.label(RichText::new(why).color(p.danger));
+                theme::error_text(ui, why);
                 ui.add_space(theme::SPACE_L);
                 again = theme::primary_button(ui, ic::REFRESH, "Reconnecter").clicked();
             });

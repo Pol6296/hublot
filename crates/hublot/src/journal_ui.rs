@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::app::{HublotApp, Tab};
 use crate::theme::{self, ic, Palette};
 
-const ROW_H: f32 = 28.0;
+pub const ROW_H: f32 = 28.0;
 
 /// Sessions en cours : fiche → ligne du journal.
 #[derive(Default)]
@@ -197,7 +197,7 @@ impl HublotApp {
         st.filter();
         ui.add_space(theme::SPACE_M);
         if let Err(e) = read {
-            ui.label(RichText::new(format!("{e:#}")).color(p.danger));
+            theme::error_text(ui, format!("{e:#}"));
         }
         let total: u64 = st.shown.iter().filter_map(|i| st.all[*i].seconds()).sum();
         ui.label(RichText::new(format!("{} connexion(s), {} au total", st.shown.len(), journal::duration(total))).small().color(p.muted));
@@ -209,9 +209,13 @@ impl HublotApp {
             ui.label(RichText::new(empty).color(p.muted));
         } else {
             let m = p.muted;
+            // Volet étroit : la date reste entière, l'utilisateur Windows passe dans l'infobulle.
+            let w: [f32; 6] =
+                if ui.available_width() < 700.0 { [0.24, 0.14, 0.22, 0.2, 0.2, 0.0] } else { [0.15, 0.1, 0.2, 0.2, 0.2, 0.15] };
+            let shown = if w[5] > 0.0 { 6 } else { 5 };
             let head =
-                [("Début", 0.15), ("Durée", 0.1), ("Connexion", 0.2), ("Dossier", 0.2), ("Compte", 0.2), ("Utilisateur Windows", 0.15)];
-            table_row(ui, p, &head.map(|(t, w)| (t, w, m)), true);
+                [("Début", w[0]), ("Durée", w[1]), ("Connexion", w[2]), ("Dossier", w[3]), ("Compte", w[4]), ("Utilisateur Windows", w[5])];
+            table_row(ui, p, &head.map(|(t, w)| (t, w, m))[..shown], true);
             // La page défile déjà : le tableau garde sa propre hauteur pour ne dessiner que le visible.
             let height = (ui.ctx().content_rect().bottom() - ui.cursor().top() - 60.0).max(240.0);
             ui.spacing_mut().item_spacing.y = 0.0;
@@ -230,15 +234,16 @@ impl HublotApp {
                         };
                         let start = hublot_core::multiping::fmt_local_date(r.start);
                         let cells = [
-                            (start.as_str(), 0.15, p.text),
-                            (&time, 0.1, color),
-                            (&r.name, 0.2, p.text),
-                            (&r.folder, 0.2, m),
-                            (&r.account, 0.2, m),
-                            (&r.windows_user, 0.15, m),
+                            (start.as_str(), w[0], p.text),
+                            (&time, w[1], color),
+                            (&r.name, w[2], p.text),
+                            (&r.folder, w[3], m),
+                            (&r.account, w[4], m),
+                            (&r.windows_user, w[5], m),
                         ];
                         let external = if r.external { " · ouverte hors de Hublot" } else { "" };
-                        let resp = table_row(ui, p, &cells, false).on_hover_text(format!("{} {}{external}", r.kind, r.host));
+                        let resp = table_row(ui, p, &cells[..shown], false)
+                            .on_hover_text(format!("{} {}{external}\nUtilisateur Windows : {}", r.kind, r.host, r.windows_user));
                         if resp.clicked() {
                             open = Some(r.entry);
                         }

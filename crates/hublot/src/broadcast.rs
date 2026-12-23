@@ -24,6 +24,15 @@ struct Target {
     ready: bool,
 }
 
+/// Nom d'un serveur, puis son compte : un nom long est coupé, la fenêtre garde sa largeur.
+fn target_row(ui: &mut egui::Ui, p: &theme::Palette, who: &str, name: impl FnOnce(&mut egui::Ui)) {
+    ui.scope(|ui| {
+        ui.set_max_width(ui.available_width() * 0.55);
+        name(ui);
+    });
+    ui.add(egui::Label::new(RichText::new(who).monospace().size(12.0).color(p.muted)).truncate()).on_hover_text(who);
+}
+
 impl HublotApp {
     fn ssh_targets(&self) -> Vec<Target> {
         if self.demo {
@@ -76,10 +85,7 @@ impl HublotApp {
                 egui::ScrollArea::vertical().max_height(list_h).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     for t in targets.iter().filter(|t| b.chosen.contains(&t.id)) {
-                        ui.horizontal(|ui| {
-                            ui.label(&t.name);
-                            ui.label(RichText::new(&t.who).monospace().size(12.0).color(p.muted));
-                        });
+                        ui.horizontal(|ui| target_row(ui, &p, &t.who, |ui| _ = ui.add(egui::Label::new(&t.name).truncate())));
                     }
                 });
                 ui.add_space(theme::SPACE_M);
@@ -122,16 +128,17 @@ impl HublotApp {
                 ui.set_width(ui.available_width());
                 for t in &targets {
                     ui.horizontal(|ui| {
-                        let mut on = b.chosen.contains(&t.id);
-                        if ui.add_enabled(t.ready, egui::Checkbox::new(&mut on, &t.name)).changed() {
-                            if on {
-                                b.chosen.insert(t.id);
-                            } else {
-                                b.chosen.remove(&t.id);
+                        target_row(ui, &p, if t.ready { &t.who } else { "non connectée" }, |ui| {
+                            let mut on = b.chosen.contains(&t.id);
+                            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+                            if ui.add_enabled(t.ready, egui::Checkbox::new(&mut on, &t.name)).changed() {
+                                if on {
+                                    b.chosen.insert(t.id);
+                                } else {
+                                    b.chosen.remove(&t.id);
+                                }
                             }
-                        }
-                        let who = if t.ready { t.who.clone() } else { "non connectée".into() };
-                        ui.label(RichText::new(who).monospace().size(12.0).color(p.muted));
+                        });
                     });
                 }
             });

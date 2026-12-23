@@ -90,6 +90,10 @@ impl HublotApp {
                                 ui.close();
                                 self.open_journal();
                             }
+                            if ui.button("Journal technique").clicked() {
+                                ui.close();
+                                self.open_log();
+                            }
                             if ui.button("Bilan des mots de passe").clicked() {
                                 ui.close();
                                 self.open_report();

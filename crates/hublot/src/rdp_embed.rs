@@ -288,6 +288,7 @@ impl RdpHost {
                     return;
                 }
                 let extended = get(c, "ExtendedDisconnectReason").ok().and_then(|v| variant_i32(&v)).unwrap_or(0);
+                hublot_core::applog::info(&format!("{} : bureau RDP terminé, codes {reason:?} et {extended}", self.entry.name));
                 if std::env::args().any(|a| a == "--connect") {
                     eprintln!("rdp : fin {reason:?}/{extended}");
                 }

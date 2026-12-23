@@ -179,14 +179,24 @@ impl HublotApp {
                             ui.horizontal(|ui| {
                                 ui.set_height(ROW_H);
                                 let mut on = at.is_some();
-                                if ui.checkbox(&mut on, &e.name).changed() {
+                                // Le numéro d'ordre reste visible à droite d'un nom long.
+                                let room = ui.available_width() - 48.0;
+                                let name = ui.scope(|ui| {
+                                    ui.set_max_width(room * 0.6);
+                                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+                                    ui.checkbox(&mut on, &e.name)
+                                });
+                                if name.inner.changed() {
                                     match at {
                                         Some(i) => drop(ed.group.entries.remove(i)),
                                         None => ed.group.entries.push(e.id),
                                     }
                                 }
                                 ui.label(theme::icon(theme::entry_glyph(e), 12.0).color(HublotApp::entry_tint(&p, e)));
-                                ui.label(RichText::new(&e.folder).small().color(p.muted));
+                                ui.scope(|ui| {
+                                    ui.set_max_width((ui.available_width() - 48.0).max(0.0));
+                                    ui.add(egui::Label::new(RichText::new(&e.folder).small().color(p.muted)).truncate());
+                                });
                                 if let Some(i) = at {
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                         ui.add_space(theme::SPACE_ML);

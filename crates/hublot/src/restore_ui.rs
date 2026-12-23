@@ -151,7 +151,7 @@ impl HublotApp {
             }
             if let Some(e) = &r.error {
                 ui.add_space(theme::SPACE_M);
-                ui.label(RichText::new(e).color(p.danger));
+                theme::error_text(ui, e);
             }
             ui.add_space(theme::SPACE_L);
             ui.horizontal(|ui| {

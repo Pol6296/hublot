@@ -1,0 +1,295 @@
+//! Passe en revue chaque écran, sans fenêtre : éléments cliquables qui se chevauchent,
+//! textes superposés ou coupés, fenêtres qui sortent de l'écran.
+use eframe::egui::{self, Rect, Shape};
+
+use crate::app::HublotApp;
+use crate::capture::Args;
+use crate::settings_ui::SettingsPage;
+use crate::theme::ic;
+
+const DIALOGS: [&str; 25] = [
+    "coffre",
+    "bitwarden",
+    "accueil",
+    "migration",
+    "compte",
+    "regrouper",
+    "restaurer",
+    "groupee",
+    "dossier",
+    "journal",
+    "scans",
+    "technique",
+    "reconnexion",
+    "vpn",
+    "bilan",
+    "groupe",
+    "supprimer",
+    "renommer",
+    "hyper",
+    "hyper-fiches",
+    "hyper-snapshots",
+    "wiki",
+    "wiki-ssh",
+    "wiki-web",
+    "wiki-reglages",
+];
+
+/// Ce qu'on clique après l'ouverture : début du texte, et bouton droit ou non.
+type Clicks = Vec<(&'static str, bool)>;
+
+/// Écrans atteints en cliquant : menus, sous-onglets, autres outils.
+fn clicked_screens() -> Vec<(String, Args, Clicks)> {
+    let demo = || Args { demo: true, ..Default::default() };
+    let mut v: Vec<(String, Args, Clicks)> = vec![
+        ("menu principal".into(), demo(), vec![(ic::MENU, false)]),
+        ("menu disposition".into(), demo(), vec![(ic::MENU, false), ("Disposition", false)]),
+        ("menu nouvelle".into(), demo(), vec![("+  Nouvelle", false)]),
+        ("menu fiche".into(), demo(), vec![("pare-feu", true)]),
+        ("menu dossier".into(), demo(), vec![("Clients", true)]),
+        ("menu déplacer".into(), demo(), vec![("pare-feu", true), ("Déplacer vers", false)]),
+    ];
+    for t in ["Ping", "DNS", "Wake-on-LAN", "Sous-réseau", "Mot de passe"] {
+        v.push((format!("outil {t}"), Args { tools: true, ..demo() }, vec![(t, false)]));
+    }
+    for t in ["Affichage", "Ressources locales", "Programmes", "Expérience", "Authentification", "RD Gateway", "Avancé"] {
+        v.push((format!("options RDP {t}"), Args { edit: Some("SRV-AD01".into()), ..demo() }, vec![(t, false)]));
+    }
+    v
+}
+
+fn click(app: &mut HublotApp, size: egui::Vec2, text: &str, right: bool) {
+    let mut found = vec![];
+    for s in &frame(app, size, vec![]).shapes {
+        texts(&s.shape, &mut found);
+    }
+    // Les icônes placées devant le texte ne comptent pas.
+    let plain = |t: &str| t.trim_start_matches(|c: char| ('\u{e000}'..'\u{f8ff}').contains(&c) || c == ' ').to_string();
+    let hit = found.iter().rev().find(|(_, t)| t.starts_with(text) || plain(t).starts_with(text));
+    // Sous la ligne de défilement d'une petite fenêtre : vérifié dans la grande.
+    let Some((r, _)) = hit.filter(|(r, _)| Rect::from_min_size(egui::Pos2::ZERO, size).contains_rect(*r)) else { return };
+    let (pos, button) = (r.center(), if right { egui::PointerButton::Secondary } else { egui::PointerButton::Primary });
+    let press = |pressed| egui::Event::PointerButton { pos, button, pressed, modifiers: egui::Modifiers::NONE };
+    frame(app, size, vec![egui::Event::PointerMoved(pos)]);
+    frame(app, size, vec![press(true)]);
+    frame(app, size, vec![press(false)]);
+}
+
+fn frame(app: &mut HublotApp, size: egui::Vec2, events: Vec<egui::Event>) -> egui::FullOutput {
+    let ctx = app.ctx.clone();
+    let screen = Rect::from_min_size(egui::Pos2::ZERO, size);
+    let time = ctx.input(|i| i.time) + 0.2;
+    let input = egui::RawInput { screen_rect: Some(screen), time: Some(time), events, focused: true, ..Default::default() };
+    let mut out = ctx.run_ui(input, |ui| app.draw(ui));
+    out.textures_delta.clear();
+    out
+}
+
+fn screens() -> Vec<(String, Args)> {
+    let demo = || Args { demo: true, ..Default::default() };
+    let mut v = vec![
+        ("fiche".to_string(), demo()),
+        ("outils".into(), Args { tools: true, ..demo() }),
+        ("multiping".into(), Args { multiping: true, ..demo() }),
+        ("scanner".into(), Args { scanner: true, ..demo() }),
+        ("palette".into(), Args { palette: Some("srv".into()), ..demo() }),
+        ("dossier-apparence".into(), Args { look: true, ..demo() }),
+    ];
+    v.extend(DIALOGS.map(|d| (format!("dialogue {d}"), Args { dialog: Some(d.into()), ..demo() })));
+    v.extend(SettingsPage::ALL.map(|p| (format!("réglages {}", p.label()), Args { settings: true, page: Some(p), ..demo() })));
+    for name in ["SRV-AD01", "pare-feu", "proxmox-01", "SRV-EXCH", "poste-labo", "Bureau RDS"] {
+        v.push((format!("éditeur {name}"), Args { edit: Some(name.into()), ..demo() }));
+        v.push((format!("éditeur {name} interface"), Args { edit: Some(name.into()), look: true, ..demo() }));
+    }
+    v
+}
+
+/// Noms bien plus longs que ceux de la démo, comme dans un vrai carnet.
+fn long_names(app: &mut HublotApp) {
+    for e in &mut app.db.entries {
+        e.name = format!("{} - serveur de production du site principal de Dunkerque", e.name);
+        if !e.host.is_empty() {
+            e.host = format!("{}.sous-domaine-tres-long.exemple-de-client.lan", e.host);
+        }
+        e.username = format!("{}.prenom-nom-compose@exemple-de-client.lan", e.username);
+        e.tags = (1..12).map(|i| format!("étiquette-{i}")).collect();
+    }
+}
+
+/// Vrai si cette forme cache entièrement `zone`.
+fn covers(shape: &Shape, clip: Rect, zone: Rect) -> bool {
+    match shape {
+        Shape::Rect(r) => r.fill.a() > 200 && r.rect.intersect(clip).contains_rect(zone),
+        Shape::Vec(v) => v.iter().any(|s| covers(s, clip, zone)),
+        _ => false,
+    }
+}
+
+/// Lignes de texte dessinées, une par une : un paragraphe peut commencer au milieu d'une ligne.
+fn texts(shape: &Shape, out: &mut Vec<(Rect, String)>) {
+    match shape {
+        Shape::Text(t) => {
+            for row in &t.galley.rows {
+                let text = row.text();
+                if !text.trim().is_empty() {
+                    let r = row.visuals.mesh_bounds.translate(t.pos.to_vec2() + row.pos.to_vec2());
+                    out.push((r, text.chars().take(40).collect()));
+                }
+            }
+        }
+        Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+        _ => {}
+    }
+}
+
+/// Le premier et le dernier onglet d'une barre qui défile sont coupés, c'est voulu.
+fn tab_bar(clip: Rect) -> bool {
+    clip.height() <= 26.0
+}
+
+/// Les barres de défilement flottent au-dessus du contenu, c'est voulu.
+fn scroll_bar(w: &egui::WidgetRect) -> bool {
+    w.sense.senses_drag() && w.rect.width().min(w.rect.height()) <= 12.0
+}
+
+fn check(app: &mut HublotApp, size: egui::Vec2) -> Vec<String> {
+    let ctx = app.ctx.clone();
+    let screen = Rect::from_min_size(egui::Pos2::ZERO, size);
+    let mut out = frame(app, size, vec![]);
+    for _ in 0..4 {
+        out = frame(app, size, vec![]);
+    }
+    let mut found = vec![];
+    // Textes : (ordre de dessin, zone visible, texte entier, contenu).
+    let mut shown: Vec<(usize, Rect, Rect, String)> = vec![];
+    for (i, s) in out.shapes.iter().enumerate() {
+        let mut v = vec![];
+        texts(&s.shape, &mut v);
+        for (full, text) in v {
+            let clip = s.clip_rect.intersect(screen);
+            let seen = full.intersect(clip);
+            if !seen.is_positive() {
+                continue;
+            }
+            if !tab_bar(clip) && (full.right() > clip.right() + 2.0 || full.left() < clip.left() - 2.0) {
+                found.push(format!("coupé : « {text} » {full:?} dans {clip:?}"));
+            }
+            shown.push((i, seen, full, text));
+        }
+    }
+    for (a, (i, ra, _, ta)) in shown.iter().enumerate() {
+        for (j, rb, _, tb) in &shown[a + 1..] {
+            let both = ra.shrink(1.5).intersect(rb.shrink(1.5));
+            if !both.is_positive() || both.area() < 6.0 {
+                continue;
+            }
+            let hidden = out.shapes[*i..*j].iter().any(|s| covers(&s.shape, s.clip_rect, both));
+            if !hidden {
+                found.push(format!("superposés : « {ta} » et « {tb} » en {both:?}"));
+            }
+        }
+    }
+    ctx.viewport(|v| {
+        for (layer, widgets) in v.prev_pass.widgets.layers() {
+            // Le fond d'un menu ou d'une fenêtre capte les clics sans être un bouton.
+            let button =
+                |w: &egui::WidgetRect| w.sense.senses_click() && (w.sense.is_focusable() || layer.order == egui::Order::Background);
+            let click: Vec<_> =
+                widgets.iter().filter(|w| w.enabled && button(w) && w.interact_rect.is_positive() && !scroll_bar(w)).collect();
+            for (a, x) in click.iter().enumerate() {
+                for y in &click[a + 1..] {
+                    let (rx, ry) = (x.interact_rect, y.interact_rect);
+                    let both = rx.intersect(ry);
+                    let nested = rx.expand(1.0).contains_rect(ry) || ry.expand(1.0).contains_rect(rx);
+                    if both.width() > 2.0 && both.height() > 2.0 && !nested {
+                        found.push(format!("cliquables : {rx:?} et {ry:?} ({:?})", layer.order));
+                    }
+                }
+            }
+        }
+    });
+    ctx.memory(|m| {
+        for layer in m.areas().visible_layer_ids() {
+            if let Some(r) = m.area_rect(layer.id).filter(|r| r.is_positive() && !screen.expand(1.0).contains_rect(*r)) {
+                found.push(format!("sort de l'écran : {r:?} ({:?})", layer.order));
+            }
+        }
+    });
+    found
+}
+
+fn audit(size: egui::Vec2, long: bool) -> Vec<String> {
+    let mut report = vec![];
+    let plain = screens().into_iter().map(|(n, a)| (n, a, vec![]));
+    let tabs = ("vingt onglets".to_string(), Args { demo: true, ..Default::default() }, vec![]);
+    for (name, args, clicks) in plain.chain(clicked_screens()).chain([tabs]) {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let mut app = HublotApp::load(&ctx, args);
+        if long {
+            long_names(&mut app);
+        }
+        if name == "vingt onglets" {
+            for id in app.db.entries.iter().map(|e| e.id).collect::<Vec<_>>() {
+                app.open_tab(crate::app::Tab::Entry(id));
+            }
+        }
+        for (text, right) in clicks {
+            click(&mut app, size, text, right);
+        }
+        let mode = if long { " noms longs" } else { "" };
+        report.extend(check(&mut app, size).into_iter().map(|f| format!("{}x{}{mode} {name} : {f}", size.x, size.y)));
+    }
+    report
+}
+
+#[test]
+fn aucun_chevauchement() {
+    // Les fenêtres très hautes montrent aussi ce qui demande de défiler.
+    let sizes = [(760.0, 440.0), (760.0, 2400.0), (1180.0, 740.0), (1180.0, 2400.0), (1900.0, 1000.0)].map(|(w, h)| egui::vec2(w, h));
+    let report: Vec<String> = std::thread::scope(|s| {
+        let runs: Vec<_> = sizes.iter().flat_map(|&size| [false, true].map(|long| s.spawn(move || audit(size, long)))).collect();
+        runs.into_iter().flat_map(|r| r.join().unwrap()).collect()
+    });
+    assert!(report.is_empty(), "{} défauts\n{}", report.len(), report.join("\n"));
+}
+
+/// Barre d'onglets pleine : l'onglet qui vient de s'ouvrir doit être visible en entier.
+#[test]
+fn onglet_ouvert_visible() {
+    let size = egui::vec2(760.0, 440.0);
+    let ctx = egui::Context::default();
+    crate::theme::install_fonts(&ctx);
+    let mut app = HublotApp::load(&ctx, Args { demo: true, ..Default::default() });
+    let ids: Vec<_> = app.db.entries.iter().map(|e| e.id).collect();
+    for id in ids.iter().chain(&ids[..2]) {
+        app.show_entry(*id);
+        for _ in 0..4 {
+            frame(&mut app, size, vec![]);
+        }
+        let name: String = app.db.get(*id).unwrap().name.chars().take(12).collect();
+        let seen = frame(&mut app, size, vec![]).shapes.iter().any(|s| {
+            let mut v = vec![];
+            texts(&s.shape, &mut v);
+            tab_bar(s.clip_rect)
+                && s.clip_rect.left() > 100.0
+                && v.iter().any(|(r, t)| t.contains(&name) && s.clip_rect.expand(1.0).contains_rect(*r))
+        });
+        assert!(seen, "onglet « {name} » hors de l'écran");
+    }
+}
+
+/// Un texte à chasse fixe (hôte, IP) doit être à la même hauteur que le texte voisin.
+#[test]
+fn chasse_fixe_alignee() {
+    let ctx = egui::Context::default();
+    crate::theme::install_fonts(&ctx);
+    let middle = |font: egui::FontId| {
+        let g = ctx.fonts_mut(|f| f.layout_no_wrap("H".into(), font, egui::Color32::WHITE));
+        g.rows[0].visuals.mesh_bounds.center().y - g.size().y / 2.0
+    };
+    let mut out = ctx.run_ui(Default::default(), |_| {});
+    out.textures_delta.clear();
+    let (ui, mono) = (middle(egui::FontId::proportional(14.0)), middle(egui::FontId::monospace(13.0)));
+    assert!((ui - mono).abs() <= 0.6, "texte {ui}, chasse fixe {mono}");
+}
