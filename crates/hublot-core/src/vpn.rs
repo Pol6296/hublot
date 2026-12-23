@@ -92,6 +92,16 @@ impl Tracker {
         self.ours.contains_key(vpn)
     }
 
+    /// Un VPN ouvert par Hublot attend la fin de son répit.
+    pub fn any_idle(&self) -> bool {
+        self.ours.values().any(|o| o.idle_since.is_some())
+    }
+
+    /// Hublot se ferme : rend tout de suite ses VPN dont plus rien ne se sert.
+    pub fn finish(&mut self, in_use: &[Vpn]) -> Vec<Vpn> {
+        self.ours.drain().map(|(v, _)| v).filter(|v| !in_use.contains(v)).collect()
+    }
+
     /// À appeler à chaque image avec les VPN des sessions ouvertes, en
     /// reconnexion ou en attente. Rend, une seule fois, ceux à couper.
     pub fn sync(&mut self, in_use: &[Vpn], now: Instant) -> Vec<Vpn> {
@@ -177,6 +187,17 @@ mod tests {
         assert_eq!(t.sync(&[], t0 + s(65)), std::slice::from_ref(&a));
         assert!(!t.is_ours(&a));
         assert!(t.sync(&[], t0 + s(99)).is_empty());
+    }
+
+    #[test]
+    fn finish_closes_ours_unless_in_use() {
+        let (a, b) = (win("a"), win("b"));
+        let mut t = Tracker::default();
+        t.opened(&a, true);
+        t.opened(&b, true);
+        t.opened(&win("c"), false);
+        assert_eq!(t.finish(std::slice::from_ref(&b)), [a]);
+        assert!(!t.is_ours(&b));
     }
 
     #[test]

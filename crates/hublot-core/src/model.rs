@@ -302,6 +302,32 @@ fn yes() -> bool {
 }
 
 impl Entry {
+    /// Serveur et port à joindre directement ; `None` sans hôte ou derrière une passerelle RDP.
+    pub fn probe(&self) -> Option<(String, u16)> {
+        let host = self.host.trim();
+        if host.is_empty() {
+            return None;
+        }
+        if self.protocol == Protocol::Web {
+            let url = crate::launch::web_url(self);
+            let (scheme, rest) = url.split_once("://")?;
+            let authority = rest.split(['/', '?', '#']).next()?.rsplit('@').next()?;
+            let default = if scheme == "http" { 80 } else { 443 };
+            return match authority.rsplit_once(':') {
+                Some((h, p)) if !h.contains(':') => Some((h.to_string(), p.parse().ok()?)),
+                _ if authority.is_empty() => None,
+                _ => Some((authority.to_string(), default)),
+            };
+        }
+        if self.protocol == Protocol::Rdp
+            && !self.rdp.gateway_host.trim().is_empty()
+            && self.rdp.gateway_usage != crate::rdp_options::GatewayUsage::DontUse
+        {
+            return None;
+        }
+        Some((host.to_string(), self.port))
+    }
+
     pub fn new(name: impl Into<String>, protocol: Protocol) -> Self {
         Self {
             id: Uuid::new_v4(),
@@ -517,5 +543,28 @@ mod tests {
         assert_eq!(date_from_days(0), "1970-01-01");
         assert_eq!(date_from_days(20_808), "2026-12-21");
         assert!(valid_date(&today()));
+    }
+}
+
+#[cfg(test)]
+mod probe_tests {
+    use super::*;
+
+    #[test]
+    fn serveur_a_joindre() {
+        let at = |proto, host: &str, port| {
+            let mut e = Entry::new("x", proto);
+            (e.host, e.port) = (host.into(), port);
+            e.probe()
+        };
+        assert_eq!(at(Protocol::Ssh, " srv ", 2222), Some(("srv".into(), 2222)));
+        assert_eq!(at(Protocol::Web, "https://ilo.exemple:8443/a?b=1", 443), Some(("ilo.exemple".into(), 8443)));
+        assert_eq!(at(Protocol::Web, "192.0.2.4", 80), Some(("192.0.2.4".into(), 80)));
+        assert_eq!(at(Protocol::Web, "192.0.2.4", 443), Some(("192.0.2.4".into(), 443)));
+        assert_eq!(at(Protocol::Rdp, "", 3389), None);
+        let mut e = Entry::new("x", Protocol::Rdp);
+        e.host = "srv".into();
+        e.rdp.gateway_host = "passerelle".into();
+        assert_eq!(e.probe(), None, "joignable seulement par la passerelle");
     }
 }

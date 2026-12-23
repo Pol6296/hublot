@@ -108,8 +108,8 @@ impl HublotApp {
             return;
         }
         self.ctx.request_repaint_after(Duration::from_millis(30));
-        if self.vault_dialog.is_some() || self.bw.prompt.is_some() {
-            // Le mot de passe maître est demandé : la file reprend ensuite.
+        if self.vault_dialog.is_some() || self.bw.prompt.is_some() || self.vpn.busy() {
+            // Le mot de passe maître est demandé, ou le VPN s'établit : la file reprend ensuite.
             if let Some((_, since)) = &mut self.launch_queue.current {
                 *since = Instant::now();
             }

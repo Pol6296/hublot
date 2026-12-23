@@ -1,0 +1,284 @@
+//! VPN du dossier : établi avant la connexion, coupé après la dernière session.
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use eframe::egui::{self, RichText};
+use hublot_core::vpn::{contains_secret, Tracker, Vpn};
+use uuid::Uuid;
+
+use crate::app::{HublotApp, Tab};
+use crate::theme::{self, Palette};
+use crate::vpn_run::{self, Opening};
+
+/// Fiches en attente du VPN, avec leur demande d'ouverture externe.
+struct Waiting {
+    vpn: Vpn,
+    opening: Opening,
+    entries: Vec<(Uuid, bool)>,
+}
+
+#[derive(Default)]
+pub struct VpnState {
+    tracker: Tracker,
+    waiting: Option<Waiting>,
+    /// VPN de chaque onglet de session, retenu à l'ouverture : le dossier peut changer ensuite.
+    tabs: HashMap<Uuid, Vpn>,
+    /// Programmes externes ; l'indicateur retombe quand leur fin est connue.
+    externals: Vec<(Vpn, Arc<AtomicBool>)>,
+    /// VPN qui vient d'être établi, pour qu'il compte même si la connexion échoue ensuite.
+    fresh: Option<Vpn>,
+}
+
+impl VpnState {
+    pub fn busy(&self) -> bool {
+        self.waiting.is_some()
+    }
+}
+
+/// Forme d'un VPN pendant l'édition d'un dossier : changer de type ne perd rien.
+#[derive(Clone, Default)]
+pub struct VpnForm {
+    kind: Kind,
+    name: String,
+    connect: String,
+    disconnect: String,
+    /// Connexions connues de Windows.
+    known: Vec<String>,
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Kind {
+    #[default]
+    None,
+    Windows,
+    Command,
+}
+
+impl Kind {
+    fn label(self) -> &'static str {
+        match self {
+            Kind::None => "Aucun",
+            Kind::Windows => "VPN de Windows",
+            Kind::Command => "Autre programme",
+        }
+    }
+}
+
+impl VpnForm {
+    pub fn new(vpn: Option<Vpn>, known: Vec<String>) -> Self {
+        let mut f = Self { known, ..Default::default() };
+        match vpn {
+            None => {}
+            Some(Vpn::Windows { name }) => (f.kind, f.name) = (Kind::Windows, name),
+            Some(Vpn::Command { connect, disconnect }) => (f.kind, f.connect, f.disconnect) = (Kind::Command, connect, disconnect),
+        }
+        f
+    }
+
+    pub fn vpn(&self) -> Option<Vpn> {
+        let vpn = match self.kind {
+            Kind::None => return None,
+            Kind::Windows => Vpn::Windows { name: self.name.trim().into() },
+            Kind::Command => Vpn::Command { connect: self.connect.trim().into(), disconnect: self.disconnect.trim().into() },
+        };
+        (!vpn.is_empty()).then_some(vpn)
+    }
+
+    /// Lignes de la grille des réglages du dossier.
+    pub fn rows(&mut self, ui: &mut egui::Ui, p: &Palette) {
+        ui.label("VPN").on_hover_text("Établi avant d'ouvrir une fiche du dossier, coupé après la dernière si Hublot l'a ouvert");
+        egui::ComboBox::from_id_salt("folder-vpn").selected_text(self.kind.label()).width(300.0).show_ui(ui, |ui| {
+            for k in [Kind::None, Kind::Windows, Kind::Command] {
+                ui.selectable_value(&mut self.kind, k, k.label());
+            }
+        });
+        ui.end_row();
+        match self.kind {
+            Kind::None => {}
+            Kind::Windows => {
+                ui.label("Nom du VPN");
+                ui.vertical(|ui| {
+                    if !self.known.is_empty() {
+                        let shown = if self.name.is_empty() { "Choisir…" } else { &self.name }.to_string();
+                        egui::ComboBox::from_id_salt("folder-vpn-name").selected_text(shown).width(300.0).show_ui(ui, |ui| {
+                            for n in &self.known {
+                                ui.selectable_value(&mut self.name, n.clone(), n);
+                            }
+                        });
+                    } else {
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.name).desired_width(300.0).hint_text("Nom dans les réglages de Windows"),
+                        );
+                    }
+                    let help = "Le mot de passe est celui que Windows a enregistré pour ce VPN.";
+                    ui.label(RichText::new(help).small().color(p.muted));
+                });
+                ui.end_row();
+            }
+            Kind::Command => {
+                let field = |ui: &mut egui::Ui, v: &mut String, hint: &str| {
+                    ui.add(egui::TextEdit::singleline(v).font(egui::TextStyle::Monospace).desired_width(300.0).hint_text(hint));
+                };
+                ui.label("Connexion");
+                field(ui, &mut self.connect, "openvpn-gui.exe --command connect client");
+                ui.end_row();
+                ui.label("Déconnexion");
+                ui.vertical(|ui| {
+                    field(ui, &mut self.disconnect, "openvpn-gui.exe --command disconnect client");
+                    let help = "Sans mot de passe dans la commande. Sans commande de déconnexion, le VPN reste ouvert.";
+                    ui.label(RichText::new(help).small().color(p.muted));
+                });
+                ui.end_row();
+            }
+        }
+    }
+}
+
+impl HublotApp {
+    /// La commande contient-elle un mot de passe du coffre ouvert ?
+    fn vpn_leaks(&self, vpn: &Vpn) -> bool {
+        let (Vpn::Command { connect, disconnect }, Some(vault)) = (vpn, &self.vault) else { return false };
+        let ids = || self.db.entries.iter().map(|e| e.id).chain(self.db.credentials.iter().map(|c| c.id));
+        [connect, disconnect].into_iter().any(|cmd| contains_secret(cmd, ids().filter_map(|id| vault.get(id))))
+    }
+
+    /// Le VPN d'un dossier peut-il être enregistré ? Une commande est d'abord comparée au coffre.
+    pub fn vpn_accepted(&mut self, vpn: Option<&Vpn>) -> bool {
+        let Some(vpn @ Vpn::Command { connect, .. }) = vpn else { return true };
+        if let Err(e) = hublot_core::vpn::split_command(connect) {
+            self.toasts.error(format!("VPN : {e:#}"));
+            return false;
+        }
+        if self.vault.is_none() && self.vault_exists() {
+            self.toasts.info("Ouvre le coffre, puis enregistre : Hublot vérifie que la commande ne contient aucun mot de passe");
+            self.ask_vault();
+            return false;
+        }
+        if self.vpn_leaks(vpn) {
+            self.toasts.error("Cette commande contient un mot de passe du coffre : retire-le, il serait visible par les autres programmes");
+            return false;
+        }
+        true
+    }
+
+    /// Établit le VPN de la fiche s'il en faut un. `true` : la connexion peut s'ouvrir maintenant.
+    pub fn vpn_ready(&mut self, id: Uuid, external: bool) -> bool {
+        let Some(e) = self.db.get(id) else { return false };
+        let Some(vpn) = self.db.vpn_of(&e.folder).map(|(_, v)| v.clone()).filter(|v| !v.is_empty()) else {
+            self.vpn.tabs.remove(&id);
+            return true;
+        };
+        if self.vpn.fresh.as_ref() == Some(&vpn) || (matches!(vpn, Vpn::Command { .. }) && self.vpn.tracker.is_ours(&vpn)) {
+            return true;
+        }
+        if let Some(w) = &mut self.vpn.waiting {
+            if w.vpn == vpn {
+                if !w.entries.iter().any(|(e, _)| *e == id) {
+                    w.entries.push((id, external));
+                }
+            } else {
+                self.toasts.info("Un autre VPN est en cours d'ouverture : réessaie ensuite");
+            }
+            return false;
+        }
+        let probe = self.effective(e).entry.probe();
+        if self.vpn_leaks(&vpn) {
+            self.toasts.error("VPN non lancé : sa commande contient un mot de passe du coffre");
+            self.cancel_launch();
+            return false;
+        }
+        let opening = Opening::start(&self.ctx, vpn.clone(), probe);
+        self.vpn.waiting = Some(Waiting { vpn, opening, entries: vec![(id, external)] });
+        false
+    }
+
+    /// Retient le VPN dont dépend la connexion qui s'ouvre. Rend l'indicateur de vie d'un programme externe.
+    pub fn vpn_used(&mut self, id: Uuid, external: bool) -> Option<Arc<AtomicBool>> {
+        let vpn = self.db.get(id).and_then(|e| self.db.vpn_of(&e.folder)).map(|(_, v)| v.clone()).filter(|v| !v.is_empty())?;
+        if external {
+            let alive = Arc::new(AtomicBool::new(true));
+            self.vpn.externals.push((vpn, alive.clone()));
+            return Some(alive);
+        }
+        self.vpn.tabs.insert(id, vpn);
+        None
+    }
+
+    /// Suit l'ouverture en cours et coupe les VPN devenus inutiles. Un onglet de
+    /// session ouvert garde son VPN, même pendant une reconnexion.
+    pub fn poll_vpn(&mut self) {
+        let result = self.vpn.waiting.as_ref().and_then(|w| w.opening.poll());
+        if let Some(result) = result {
+            let Some(w) = self.vpn.waiting.take() else { return };
+            match result {
+                Ok(by_us) => {
+                    self.vpn.tracker.opened(&w.vpn, by_us);
+                    if by_us {
+                        self.toasts.ok(format!("VPN {} établi", w.vpn.label()));
+                    }
+                    self.vpn.fresh = Some(w.vpn);
+                    for (id, external) in w.entries {
+                        self.connect_with(id, external);
+                    }
+                }
+                Err(e) => {
+                    self.toasts.error(e);
+                    self.cancel_launch();
+                }
+            }
+        }
+        let open: Vec<Uuid> = self.tabs.iter().filter(|t| matches!(t, Tab::Session(_))).filter_map(Tab::entry_id).collect();
+        self.vpn.tabs.retain(|id, _| open.contains(id));
+        self.vpn.externals.retain(|(_, alive)| alive.load(Ordering::Relaxed));
+        let mut used: Vec<Vpn> = self.vpn.tabs.values().cloned().chain(self.vpn.externals.iter().map(|(v, _)| v.clone())).collect();
+        used.extend(self.vpn.fresh.take());
+        used.extend(self.vpn.waiting.as_ref().map(|w| w.vpn.clone()));
+        // Connexion en attente du coffre, juste après l'ouverture du VPN.
+        used.extend(self.pending_connect.and_then(|id| self.db.vpn_of(&self.db.get(id)?.folder)).map(|(_, v)| v.clone()));
+        for vpn in self.vpn.tracker.sync(&used, Instant::now()) {
+            self.toasts.info(format!("VPN {} coupé", vpn.label()));
+            vpn_run::close(vpn);
+        }
+        if self.vpn.tracker.any_idle() {
+            self.ctx.request_repaint_after(Duration::from_secs(1));
+        }
+    }
+
+    /// Fermeture de Hublot : coupe ses VPN, sauf ceux dont un programme externe se sert encore.
+    pub fn close_vpns(&mut self) {
+        if let Some(w) = self.vpn.waiting.take() {
+            w.opening.cancel();
+        }
+        let used: Vec<Vpn> = self.vpn.externals.iter().filter(|(_, a)| a.load(Ordering::Relaxed)).map(|(v, _)| v.clone()).collect();
+        let closing: Vec<_> = self.vpn.tracker.finish(&used).into_iter().map(vpn_run::close).collect();
+        for t in closing {
+            let _ = t.join();
+        }
+    }
+
+    pub fn vpn_window(&mut self, ctx: &egui::Context) {
+        let Some(w) = &self.vpn.waiting else { return };
+        let p = theme::palette(ctx);
+        let name = w.entries.first().and_then(|(id, _)| self.db.get(*id)).map_or("", |e| e.name.as_str());
+        let mut cancel = false;
+        let resp = egui::Modal::new(egui::Id::unique("vpn")).show(ctx, |ui| {
+            ui.set_width(360.0);
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(RichText::new(format!("Ouverture du VPN {}…", w.opening.label())).heading());
+            });
+            ui.add_space(theme::SPACE_S);
+            ui.label(RichText::new(format!("{name} s'ouvrira ensuite.")).color(p.muted));
+            ui.add_space(theme::SPACE_L);
+            cancel = ui.button("Annuler").clicked();
+        });
+        if cancel || resp.should_close() {
+            w.opening.cancel();
+            self.vpn.waiting = None;
+            self.cancel_launch();
+            self.toasts.info("Connexion annulée");
+        }
+    }
+}

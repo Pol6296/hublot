@@ -27,14 +27,6 @@ pub fn windows_vpns() -> Vec<String> {
     names
 }
 
-/// Vrai si la connexion Windows est établie. Une commande ne permet pas de le savoir.
-pub fn is_up(vpn: &Vpn) -> bool {
-    match vpn {
-        Vpn::Windows { name } => ras::is_connected(name),
-        Vpn::Command { .. } => false,
-    }
-}
-
 /// Coupe le VPN en arrière-plan. Attendre le fil rendu n'est utile qu'en quittant Hublot.
 pub fn close(vpn: Vpn) -> JoinHandle<()> {
     std::thread::spawn(move || tear_down(&vpn))
@@ -302,10 +294,6 @@ mod ras {
         }
     }
 
-    pub fn is_connected(name: &str) -> bool {
-        active(name).into_iter().any(|c| status(c) == Ok(true))
-    }
-
     /// Raccroche, puis attend que Windows ait libéré la connexion.
     fn hang_up(conn: HRASCONN) {
         // SAFETY : poignée rendue par RAS ; une poignée périmée est refusée.
@@ -348,8 +336,8 @@ mod ras {
     }
 
     fn hint() -> &'static str {
-        "Windows n'a pas de mot de passe enregistré pour cette connexion. Connectez-la une fois depuis les paramètres VPN de Windows en \
-         cochant « Mémoriser mes informations de connexion », puis réessayez."
+        "Windows n'a pas de mot de passe enregistré pour cette connexion. Connecte-la une fois depuis les réglages VPN de Windows en \
+         cochant « Mémoriser mes informations de connexion », puis réessaie."
     }
 
     /// Paramètres d'appel, mot de passe compris, effacés de la mémoire à la fin.
@@ -592,7 +580,6 @@ mod tests {
     fn windows_side_does_not_crash() {
         let _ = windows_vpns().len();
         let vpn = Vpn::Windows { name: format!("hublot-test-{}", uuid::Uuid::new_v4()) };
-        assert!(!is_up(&vpn) && !is_up(&command(OK, "")));
         assert!(wait(&open(vpn.clone(), None, 5)).unwrap_err().contains("n'existe pas"));
         close(vpn).join().unwrap();
         // Démarre comme dans l'application, sur un nom vide.
