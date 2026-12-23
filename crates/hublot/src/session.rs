@@ -462,7 +462,8 @@ mod tests {
 
     /// Programme réel dans une pseudo-console, suivi jusqu'à sa fin.
     fn shell(ctx: &egui::Context, code: &str) -> Session {
-        let args = vec!["/c".into(), format!("exit {code}")];
+        // Une seconde de vie : alacritty_terminal perd la fin d'un programme arrêté avant qu'il l'écoute.
+        let args = vec!["/c".into(), format!("ping -n 2 127.0.0.1 >nul & exit {code}")];
         let s = session(SessionKind::Shell(Box::new(crate::term_embed::Terminal::spawn(ctx, "cmd.exe".into(), args).unwrap())));
         let start = Instant::now();
         while !s.ended() {
