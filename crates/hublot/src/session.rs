@@ -8,7 +8,7 @@ use crate::app::{HublotApp, Tab};
 use crate::ssh_ui::SshAction;
 use crate::theme::ic;
 use crate::web_embed::WebAction;
-use hublot_core::bitwarden::{entry_page, fill_script, same_origin};
+use hublot_core::bitwarden::{entry_page, fill_script, nas_script, same_origin};
 use hublot_core::session_end::{End, Retry, RETRY_DELAYS};
 use hublot_core::{launch, CredentialMode};
 
@@ -21,6 +21,7 @@ pub enum SessionKind {
     Web(Box<crate::web_embed::WebHost>),
     /// Proxmox, vCenter ou ESXi : machines, consoles et interface web.
     Hyper(Box<crate::hyper_ui::HyperHost>),
+    Veeam(Box<crate::veeam_ui::VeeamHost>),
 }
 
 pub struct Session {
@@ -200,6 +201,16 @@ impl Session {
             SessionKind::Rdp(_) | SessionKind::Vnc(_) => ic::DESKTOP,
             SessionKind::Web(_) => ic::GLOBE,
             SessionKind::Hyper(_) => ic::LAYERS,
+            SessionKind::Veeam(_) => ic::BACKUP,
+        }
+    }
+
+    /// Une fenêtre de l'onglet est ouverte : les sessions voisines passent dessous.
+    pub fn modal(&self) -> bool {
+        match &self.kind {
+            SessionKind::Hyper(h) => h.modal(),
+            SessionKind::Veeam(h) => h.modal(),
+            _ => false,
         }
     }
 
@@ -238,6 +249,7 @@ impl Session {
             SessionKind::Rdp(r) => !r.connecting() && !r.ended(),
             SessionKind::Web(w) => w.open(),
             SessionKind::Hyper(h) => h.ready(),
+            SessionKind::Veeam(h) => h.ready(),
         }
     }
 
@@ -253,6 +265,7 @@ impl Session {
             SessionKind::Rdp(r) => r.ended(),
             SessionKind::Web(_) => false,
             SessionKind::Hyper(h) => h.ended(),
+            SessionKind::Veeam(h) => h.ended(),
         }
     }
 }
@@ -335,6 +348,11 @@ impl HublotApp {
                 w.can_fill = can_fill;
                 w.ui(ui, parent, blocked, &mut self.web_context)
             }
+            SessionKind::Veeam(h) => {
+                self.drawn_hypers.push(s.entry_id);
+                hyper = h.ui(ui);
+                Vec::new()
+            }
             SessionKind::Hyper(h) => {
                 let profile = self.db_path.with_file_name("webview").join(format!("hyper-{}", s.entry_id));
                 self.drawn_hypers.push(s.entry_id);
@@ -396,8 +414,10 @@ impl HublotApp {
             A::Trust(sha) => {
                 let ctx = self.ctx.clone();
                 let Some(Tab::Session(s)) = self.tabs.get_mut(i) else { return None };
-                if let SessionKind::Hyper(h) = &mut s.kind {
-                    h.trust(&ctx, &sha);
+                match &mut s.kind {
+                    SessionKind::Hyper(h) => h.trust(&ctx, &sha),
+                    SessionKind::Veeam(h) => h.trust(&ctx, &sha),
+                    _ => {}
                 }
                 let id = s.entry_id;
                 if let Some(e) = self.db.entries.iter_mut().find(|e| e.id == id) {
@@ -439,6 +459,8 @@ impl HublotApp {
         let Some(Tab::Session(s)) = self.tabs.get(i) else { return };
         let Some(e) = self.db.get(s.entry_id).map(|e| self.effective(e)) else { return };
         let (secret, e) = (e.secret_id(), &e.entry);
+        let nas = matches!(e.web_kind, hublot_core::WebKind::Synology | hublot_core::WebKind::Qnap);
+        let script = if nas { nas_script } else { fill_script };
         let js = if let Some(item_id) = e.bitwarden_item.clone() {
             if !self.bw.vault.is_unlocked() {
                 if !auto {
@@ -447,7 +469,7 @@ impl HublotApp {
                 return;
             }
             match self.bw.vault.get(&item_id) {
-                Some(it) if it.uris.iter().any(|u| same_origin(u, url)) => fill_script(&it.username, &it.password, auto),
+                Some(it) if it.uris.iter().any(|u| same_origin(u, url)) => script(&it.username, &it.password, auto),
                 Some(_) => {
                     if !auto {
                         self.toasts.warn("L'adresse de la page ne correspond à aucune URI de l'élément : remplissage refusé");
@@ -472,7 +494,7 @@ impl HublotApp {
                 return;
             };
             match vault.get(secret) {
-                Some(pw) => fill_script(&e.full_username(), pw, auto),
+                Some(pw) => script(&e.full_username(), pw, auto),
                 None => return,
             }
         };

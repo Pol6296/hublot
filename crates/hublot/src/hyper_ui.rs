@@ -220,7 +220,7 @@ impl Worker {
     }
 }
 
-enum State {
+pub enum State {
     Connecting,
     Ready,
     /// Empreinte à accepter ; `true` : elle remplace une empreinte déjà acceptée.
@@ -284,12 +284,112 @@ pub struct HyperHost {
 }
 
 /// `https://hôte:port` de la fiche, sans chemin.
-fn base(e: &Entry) -> String {
+pub fn base(e: &Entry) -> String {
     let url = hublot_core::launch::web_url(e);
     match url.split_once("://") {
         Some((s, r)) => format!("{s}://{}", r.split(['/', '?', '#']).next().unwrap_or(r)),
         None => url,
     }
+}
+
+/// Ce que demande l'écran affiché avant la connexion.
+pub enum Door {
+    Trust(String),
+    Code,
+    Restart,
+}
+
+/// Avant la connexion : attente, certificat, code, identifiants ou erreur.
+pub fn door(
+    ui: &mut egui::Ui,
+    p: &Palette,
+    state: &State,
+    entry: &mut Entry,
+    password: &mut Zeroizing<String>,
+    code: &mut Zeroizing<String>,
+) -> Option<Door> {
+    let mut act = None;
+    ui.vertical_centered(|ui| {
+            ui.add_space((ui.available_height() * 0.18).clamp(16.0, 160.0));
+            ui.set_max_width(520.0);
+            let title = |ui: &mut egui::Ui, t: &str| {
+                ui.label(RichText::new(t).heading());
+                ui.add_space(theme::SPACE_M);
+            };
+            match state {
+                State::Ready => {}
+                State::Connecting => {
+                    ui.spinner();
+                    ui.add_space(theme::SPACE_M);
+                    ui.label(RichText::new(format!("Connexion à {}…", entry.name)).color(p.muted));
+                }
+                State::Certificate(sha, changed) => {
+                    let sha = sha.clone();
+                    title(ui, if *changed { "Le certificat de ce serveur a changé" } else { "Certificat non reconnu" });
+                    let text = if *changed {
+                        "Ce n'est plus celui que tu avais accepté. C'est normal après un renouvellement ou une réinstallation ; sinon, quelqu'un se fait peut-être passer pour le serveur."
+                    } else {
+                        "Windows ne reconnaît pas ce certificat, ce qui est courant sur un serveur interne (certificat auto-signé). Compare l'empreinte avec celle du serveur si tu as un doute."
+                    };
+                    ui.label(if *changed { RichText::new(text).color(p.danger) } else { RichText::new(text) });
+                    ui.add_space(theme::SPACE_ML);
+                    ui.label(RichText::new("Empreinte SHA-256").small().color(p.muted));
+                    let pairs: Vec<&str> = (0..sha.len()).step_by(2).filter_map(|i| sha.get(i..i + 2)).collect();
+                    for line in pairs.chunks(16) {
+                        ui.label(RichText::new(line.join(":").to_uppercase()).monospace());
+                    }
+                    ui.add_space(theme::SPACE_M);
+                    ui.label(RichText::new("Le mot de passe n'a pas été envoyé.").color(p.muted));
+                    ui.add_space(theme::SPACE_ML);
+                    if theme::primary_button(ui, ic::CHECK, "Accepter ce certificat").clicked() {
+                        act = Some(Door::Trust(sha));
+                    }
+                }
+                State::Code => {
+                    title(ui, "Double authentification");
+                    ui.label("Saisis le code de ton application (TOTP).");
+                    ui.add_space(theme::SPACE_M);
+                    let r = ui.add(egui::TextEdit::singleline(&mut **code).hint_text("123456").desired_width(140.0));
+                    let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    ui.add_space(theme::SPACE_ML);
+                    if (theme::primary_button(ui, ic::CHECK, "Valider").clicked() || enter) && !code.trim().is_empty() {
+                        act = Some(Door::Code);
+                    }
+                }
+                State::Login(why) => {
+                    title(ui, &format!("Connexion à {}", entry.name));
+                    if !why.is_empty() {
+                        theme::error_text(ui, why);
+                        ui.add_space(theme::SPACE_M);
+                    }
+                    let hint = match entry.web_kind {
+ WebKind::Proxmox => "root@pam",
+ WebKind::Veeam => "SERVEUR\\administrateur",
+ _ => "administrator@vsphere.local",
+};
+                    ui.add(egui::TextEdit::singleline(&mut entry.username).hint_text(hint).desired_width(300.0));
+                    ui.add_space(theme::SPACE_S);
+                    let r = ui.add(egui::TextEdit::singleline(&mut **password).password(true).hint_text("Mot de passe").desired_width(300.0));
+                    let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    ui.add_space(theme::SPACE_S);
+                    ui.label(RichText::new("Pour ne plus le saisir, enregistre-le dans la fiche.").small().color(p.muted));
+                    ui.add_space(theme::SPACE_ML);
+                    let full = !password.is_empty() && !entry.username.trim().is_empty();
+                    if (theme::primary_button(ui, ic::PLAY, "Se connecter").clicked() || enter) && full {
+ act = Some(Door::Restart);
+}
+                }
+                State::Failed(why) => {
+                    title(ui, "Connexion impossible");
+                    ui.label(why);
+                    ui.add_space(theme::SPACE_ML);
+                    if theme::primary_button(ui, ic::REFRESH, "Réessayer").clicked() {
+ act = Some(Door::Restart);
+}
+                }
+            }
+        });
+    act
 }
 
 impl HyperHost {
@@ -564,85 +664,15 @@ impl HyperHost {
         out
     }
 
-    /// Avant la connexion : attente, certificat, code, identifiants ou erreur.
     fn door_ui(&mut self, ui: &mut egui::Ui, p: &Palette, out: &mut Vec<HyperAction>) {
-        let ctx = ui.ctx().clone();
-        let mut restart = false;
-        ui.vertical_centered(|ui| {
-            ui.add_space((ui.available_height() * 0.18).clamp(16.0, 160.0));
-            ui.set_max_width(520.0);
-            let title = |ui: &mut egui::Ui, t: &str| {
-                ui.label(RichText::new(t).heading());
-                ui.add_space(theme::SPACE_M);
-            };
-            match &self.state {
-                State::Ready => {}
-                State::Connecting => {
-                    ui.spinner();
-                    ui.add_space(theme::SPACE_M);
-                    ui.label(RichText::new(format!("Connexion à {}…", self.entry.name)).color(p.muted));
-                }
-                State::Certificate(sha, changed) => {
-                    let sha = sha.clone();
-                    title(ui, if *changed { "Le certificat de ce serveur a changé" } else { "Certificat non reconnu" });
-                    let text = if *changed {
-                        "Ce n'est plus celui que tu avais accepté. C'est normal après un renouvellement ou une réinstallation ; sinon, quelqu'un se fait peut-être passer pour le serveur."
-                    } else {
-                        "Windows ne reconnaît pas ce certificat, ce qui est courant pour un hyperviseur (certificat auto-signé). Compare l'empreinte avec celle du serveur si tu as un doute."
-                    };
-                    ui.label(if *changed { RichText::new(text).color(p.danger) } else { RichText::new(text) });
-                    ui.add_space(theme::SPACE_ML);
-                    ui.label(RichText::new("Empreinte SHA-256").small().color(p.muted));
-                    let pairs: Vec<&str> = (0..sha.len()).step_by(2).filter_map(|i| sha.get(i..i + 2)).collect();
-                    for line in pairs.chunks(16) {
-                        ui.label(RichText::new(line.join(":").to_uppercase()).monospace());
-                    }
-                    ui.add_space(theme::SPACE_M);
-                    ui.label(RichText::new("Le mot de passe n'a pas été envoyé.").color(p.muted));
-                    ui.add_space(theme::SPACE_ML);
-                    if theme::primary_button(ui, ic::CHECK, "Accepter ce certificat").clicked() {
-                        out.push(HyperAction::Trust(sha));
-                    }
-                }
-                State::Code => {
-                    title(ui, "Double authentification");
-                    ui.label("Saisis le code de ton application (TOTP).");
-                    ui.add_space(theme::SPACE_M);
-                    let r = ui.add(egui::TextEdit::singleline(&mut *self.code).hint_text("123456").desired_width(140.0));
-                    let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                    ui.add_space(theme::SPACE_ML);
-                    if (theme::primary_button(ui, ic::CHECK, "Valider").clicked() || enter) && !self.code.trim().is_empty() {
-                        let _ = self.tx.send(Cmd::Code(std::mem::take(&mut self.code)));
-                        self.state = State::Connecting;
-                    }
-                }
-                State::Login(why) => {
-                    title(ui, &format!("Connexion à {}", self.entry.name));
-                    if !why.is_empty() {
-                        theme::error_text(ui, why);
-                        ui.add_space(theme::SPACE_M);
-                    }
-                    let hint = if self.entry.web_kind == WebKind::Proxmox { "root@pam" } else { "administrator@vsphere.local" };
-                    ui.add(egui::TextEdit::singleline(&mut self.entry.username).hint_text(hint).desired_width(300.0));
-                    ui.add_space(theme::SPACE_S);
-                    let r = ui.add(egui::TextEdit::singleline(&mut *self.password).password(true).hint_text("Mot de passe").desired_width(300.0));
-                    let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                    ui.add_space(theme::SPACE_S);
-                    ui.label(RichText::new("Pour ne plus le saisir, enregistre-le dans la fiche.").small().color(p.muted));
-                    ui.add_space(theme::SPACE_ML);
-                    let full = !self.password.is_empty() && !self.entry.username.trim().is_empty();
-                    restart = (theme::primary_button(ui, ic::PLAY, "Se connecter").clicked() || enter) && full;
-                }
-                State::Failed(why) => {
-                    title(ui, "Connexion impossible");
-                    ui.label(why);
-                    ui.add_space(theme::SPACE_ML);
-                    restart = theme::primary_button(ui, ic::REFRESH, "Réessayer").clicked();
-                }
+        match door(ui, p, &self.state, &mut self.entry, &mut self.password, &mut self.code) {
+            Some(Door::Trust(sha)) => out.push(HyperAction::Trust(sha)),
+            Some(Door::Code) => {
+                let _ = self.tx.send(Cmd::Code(std::mem::take(&mut self.code)));
+                self.state = State::Connecting;
             }
-        });
-        if restart {
-            self.start(&ctx);
+            Some(Door::Restart) => self.start(&ui.ctx().clone()),
+            None => {}
         }
     }
 

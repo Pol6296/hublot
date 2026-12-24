@@ -48,6 +48,7 @@ mod toast;
 mod tools_ui;
 mod tunnel_ui;
 mod vault_ui;
+mod veeam_ui;
 mod vnc_ui;
 mod vpn_run;
 mod vpn_ui;

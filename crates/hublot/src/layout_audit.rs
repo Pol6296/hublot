@@ -7,7 +7,13 @@ use crate::capture::Args;
 use crate::settings_ui::SettingsPage;
 use crate::theme::ic;
 
-const DIALOGS: [&str; 25] = [
+const DIALOGS: [&str; 31] = [
+    "veeam",
+    "veeam-historique",
+    "veeam-depots",
+    "veeam-confirmer",
+    "wiki-veeam",
+    "wiki-nas",
     "coffre",
     "bitwarden",
     "accueil",

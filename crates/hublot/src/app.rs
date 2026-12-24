@@ -255,6 +255,7 @@ impl HublotApp {
             Some("vpn") => app.demo_vpn(),
             Some(d) if d.starts_with("wiki") => app.open_wiki(d.trim_start_matches("wiki").trim_start_matches('-')),
             Some(d @ ("hyper" | "hyper-fiches" | "hyper-snapshots")) => app.demo_hyper(d),
+            Some(d @ ("veeam" | "veeam-historique" | "veeam-depots" | "veeam-confirmer")) => app.demo_veeam(d),
             Some("bilan") => app.open_report(),
             Some("groupe") => {
                 if let Some(g) = app.db.groups.first().map(|g| g.id) {
@@ -542,7 +543,7 @@ impl HublotApp {
             || self
                 .tabs
                 .iter()
-                .any(|t| matches!(t, Tab::Session(s) if matches!(&s.kind, crate::session::SessionKind::Hyper(h) if h.modal())))
+                .any(|t| matches!(t, Tab::Session(s) if s.modal()))
             // Et non `ctx.any_popup_open` : il ignore un menu dessiné après la session.
             || egui::Popup::is_any_open(&self.ctx)
             || self.ctx.dragged_id().is_some()
@@ -594,6 +595,9 @@ impl HublotApp {
                         return;
                     }
                 }
+            }
+            Protocol::Web if entry.is_veeam() => {
+                SessionKind::Veeam(Box::new(crate::veeam_ui::VeeamHost::new(&self.ctx, entry.clone(), password)))
             }
             Protocol::Web if entry.is_hypervisor() => {
                 SessionKind::Hyper(Box::new(crate::hyper_ui::HyperHost::new(&self.ctx, entry.clone(), password)))
@@ -651,6 +655,16 @@ impl HublotApp {
         self.open_tab(Tab::Session(Box::new(crate::session::Session::new(e.id, kind, record))));
     }
 
+    /// Onglet Veeam fictif, pour la démo et les captures.
+    fn demo_veeam(&mut self, dialog: &str) {
+        let Some(e) = self.db.entries.iter().find(|e| e.is_veeam()).cloned() else { return };
+        let record = hublot_core::journal::Record::new(&e, false);
+        let id = e.id;
+        let host = crate::veeam_ui::VeeamHost::demo(e, demo::backups(), dialog);
+        let kind = crate::session::SessionKind::Veeam(Box::new(host));
+        self.open_tab(Tab::Session(Box::new(crate::session::Session::new(id, kind, record))));
+    }
+
     /// Masque les bureaux RDP dont l'onglet n'a pas été dessiné cette image.
     pub fn hide_hidden_sessions(&mut self) {
         let frame = self.ctx.cumulative_frame_nr();
@@ -660,6 +674,7 @@ impl HublotApp {
                 match &s.kind {
                     crate::session::SessionKind::Rdp(r) if r.shown_frame != frame => r.hide(),
                     crate::session::SessionKind::Web(w) if w.shown_frame != frame => w.hide(),
+                    crate::session::SessionKind::Veeam(h) => h.set_visible(drawn.contains(&s.entry_id)),
                     crate::session::SessionKind::Hyper(h) => h.hide_unseen(frame, drawn.contains(&s.entry_id)),
                     _ => {}
                 }
@@ -1302,6 +1317,7 @@ impl HublotApp {
                         crate::session::SessionKind::Rdp(r) => r.connecting(),
                         crate::session::SessionKind::Web(w) => w.loading(),
                         crate::session::SessionKind::Hyper(h) => h.connecting(),
+                        crate::session::SessionKind::Veeam(h) => h.connecting(),
                         crate::session::SessionKind::Ssh(h) => h.connecting(),
                         crate::session::SessionKind::Vnc(v) => v.connecting(),
                         crate::session::SessionKind::Shell(_) => false,
