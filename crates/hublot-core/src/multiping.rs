@@ -78,7 +78,7 @@ impl HostStats {
 
     /// Temps moyen des réponses reçues.
     pub fn avg(&self) -> Option<f64> {
-        (self.ok > 0).then(|| self.total_rtt as f64 / self.ok as f64)
+        (self.ok > 0).then_some(self.total_rtt as f64 / self.ok as f64)
     }
 
     /// Remet les compteurs à zéro (l'hôte et son IP sont gardés).
