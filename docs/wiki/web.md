@@ -14,7 +14,7 @@ Hublot remplit la page avec l'élément [Bitwarden](bitwarden.md) lié, sinon av
 - les champs sont vides ;
 - c'est une page de connexion, avec un seul champ de mot de passe.
 
-Hublot remplit, mais c'est toi qui valides. Le bouton **Remplir** relance l'opération.
+Hublot remplit, mais c'est toi qui valides, sauf pour un [NAS](nas.md), où il se connecte jusqu'au bout. Le bouton **Remplir** relance l'opération.
 
 ## Votre connexion n'est pas privée
 

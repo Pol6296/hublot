@@ -256,6 +256,11 @@ impl HublotApp {
             Some(d) if d.starts_with("wiki") => app.open_wiki(d.trim_start_matches("wiki").trim_start_matches('-')),
             Some(d @ ("hyper" | "hyper-fiches" | "hyper-snapshots")) => app.demo_hyper(d),
             Some(d @ ("veeam" | "veeam-historique" | "veeam-depots" | "veeam-confirmer")) => app.demo_veeam(d),
+            Some("volet-outils") => {
+                if let Some(path) = app.dock.find_tab(&crate::dock::Pane::Side(crate::sidebar::SidePane::Tools)) {
+                    let _ = app.dock.set_active_tab(path);
+                }
+            }
             Some("bilan") => app.open_report(),
             Some("groupe") => {
                 if let Some(g) = app.db.groups.first().map(|g| g.id) {

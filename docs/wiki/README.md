@@ -16,11 +16,13 @@ Le même contenu s'ouvre dans Hublot avec F1, sans connexion.
 - [SSH et fichiers (SFTP)](ssh.md)
 - [VNC et PowerShell](vnc.md)
 - [Pages web, iLO, iDRAC](web.md)
+- [NAS Synology et QNAP](nas.md)
 
-## Hyperviseurs
+## Hyperviseurs et sauvegardes
 
 - [Proxmox](proxmox.md)
 - [vCenter et ESXi](vcenter.md)
+- [Veeam](veeam.md)
 
 ## Mots de passe
 

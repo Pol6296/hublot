@@ -3,6 +3,10 @@
   function mark(v) { try { if (v) sessionStorage.setItem(KEY, v); return sessionStorage.getItem(KEY); } catch (e) { return null; } }
   // Déjà essayé dans cet onglet : à l'utilisateur de cliquer sur « Remplir ».
   if (auto && mark()) { p = u = ''; return; }
+  // L'utilisateur prend la main : plus rien n'est rempli.
+  if (auto) ['pointerdown', 'keydown'].forEach(function (n) {
+    addEventListener(n, function (e) { if (e.isTrusted) p = u = ''; }, { capture: true, once: true });
+  });
   function vis(e) {
     var r = e.getBoundingClientRect();
     return r.width > 1 && r.height > 1 && r.right > 0 && r.left < innerWidth && !e.disabled &&
@@ -66,7 +70,11 @@
       setTimeout(function () { go(pw); }, 150);
       return true;
     }
-    var name = texts.filter(function (e) { return e.autocomplete === 'username'; })[0] || texts[0];
+    // Session déjà ouverte : un champ quelconque du bureau du NAS n'est pas un identifiant.
+    var name = texts.filter(function (e) {
+      return e.autocomplete === 'username' ||
+        /user|login|account|ident|compte|utilisateur/i.test(e.name + ' ' + e.id + ' ' + e.placeholder + ' ' + e.getAttribute('aria-label'));
+    })[0];
     if (!name) return false;
     if (asked === name) {
       // Le bouton n'a rien fait : essai avec la touche Entrée.
@@ -76,7 +84,7 @@
     if (!u || (auto && name.value && name.value !== u)) return stop();
     if (name.value !== u) set(name, u);
     asked = name;
-    setTimeout(function () { go(name); }, 150);
+    setTimeout(function () { if (u) go(name); }, 150);
     return true;
   }
   (function loop() {

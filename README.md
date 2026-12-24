@@ -53,6 +53,8 @@ double-clic la remplace par la session. « Ouvrir en externe » reste possible.
 - **iLO et iDRAC** : la page s'ouvre et les identifiants se remplissent, seulement
   à l'adresse de la fiche. L'avertissement de certificat peut être levé fiche par
   fiche.
+- **NAS Synology et QNAP** : l'identifiant et le mot de passe sont saisis sur leurs
+  deux pages, et envoyés une seule fois pour ne pas te faire bloquer.
 - **Navigateur au choix** pour chaque fiche web : Hublot, Chrome, Edge, Firefox ou
   celui de Windows.
 
@@ -85,6 +87,19 @@ leur charge. Un double-clic ouvre la fiche RDP ou SSH de la machine.
 Cette partie a été essayée sur des serveurs simulés, pas encore sur un vrai
 Proxmox, vCenter ou ESXi.
 
+### Surveiller les sauvegardes Veeam
+
+Une fiche Veeam affiche les travaux, leur dernier résultat, l'historique et la place
+restante des dépôts. Démarrer, relancer ou arrêter un travail demande une
+confirmation.
+
+<p align="center">
+  <img src="docs/wiki/img/veeam.png" alt="Travaux de sauvegarde d'un serveur Veeam : état, dernier résultat et prochain passage" width="100%">
+</p>
+
+Veeam et les NAS ont été essayés sur des serveurs simulés, pas encore sur de vrais
+équipements.
+
 ### Régler un client une seule fois
 
 - **Comptes partagés** : un compte administrateur sert à toutes les fiches du
@@ -116,13 +131,14 @@ Tout est intégré, sans logiciel tiers ni droits administrateur.
 
 - **Multi-ping** : temps, TTL, pourcentage d'échec et courbe pour chaque hôte.
   Export CSV.
-- **Scanner** : équipements d'une plage avec nom, adresse MAC, fabricant, ports
-  ouverts et version des services. Un clic en fait une fiche.
+- **Scanner** : équipements de plusieurs plages à la fois, avec nom, adresse MAC,
+  fabricant, ports ouverts et version des services. Ports les plus utilisés, ou les
+  65 535. Un clic en fait une fiche.
 - **Comparer deux scans** : équipements apparus ou disparus, ports ouverts ou fermés.
 - **État en direct** : une pastille par fiche dit si le serveur répond. Au choix,
   dossier par dossier.
 - **Modèles** : enregistre un réglage, relance-le d'un clic.
-- **Outils rapides** : ping, ports, DNS, Wake-on-LAN, sous-réseau, mot de passe.
+- **Outils rapides**, dans un onglet à côté des connexions : ping, ports, DNS, Wake-on-LAN, sous-réseau, mot de passe.
 
 <p align="center">
   <img src="docs/assets/multiping.png" alt="Multi-ping : état, temps de réponse, compteurs et courbes" width="49%">

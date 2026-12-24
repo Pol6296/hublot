@@ -19,17 +19,18 @@ use crate::theme::{self, ic, Palette};
 const REFRESH: Duration = Duration::from_secs(30);
 const TIMEOUT_MS: i32 = 15_000;
 const ROW_H: f32 = 32.0;
+const NARROW: f32 = 700.0;
 
 enum Cmd {
     Refresh,
-    Do(Job, JobOp),
+    Do(Box<Job>, JobOp),
 }
 
 enum Event {
     Ready,
     Failed(Error),
     Overview(Result<Overview, Error>),
-    Done(Job, JobOp, Result<(), Error>),
+    Done(Box<Job>, JobOp, Result<(), Error>),
 }
 
 struct Worker {
@@ -326,7 +327,9 @@ impl VeeamHost {
         ui.add_space(theme::SPACE_M);
         let rows: Vec<Job> =
             self.data.jobs.iter().filter(|j| self.matches(&format!("{} {} {}", j.name, j.kind, j.repository))).cloned().collect();
-        let w = [0.24, 0.16, 0.13, 0.14, 0.12, 0.12, 0.09];
+        // Volet étroit : l'essentiel, sans date coupée (part nulle = colonne retirée).
+        let narrow = ui.available_width() < NARROW;
+        let w = if narrow { [0.3, 0.0, 0.2, 0.24, 0.26, 0.0, 0.0] } else { [0.24, 0.16, 0.13, 0.14, 0.12, 0.12, 0.09] };
         head(ui, p, &["Travail", "Type", "État", "Dernier résultat", "Dernier passage", "Prochain", "Objets"], &w);
         if rows.is_empty() {
             return empty(ui, p, self.data.jobs.is_empty(), "Aucun travail visible avec ce compte.");
@@ -347,7 +350,7 @@ impl VeeamHost {
                     (dash(&j.next_run), w[5], p.text),
                     (&objects, w[6], p.muted),
                 ];
-                let r = table_row(ui, p, &cells, false);
+                let r = row(ui, p, &cells, false);
                 if self.selected.as_ref() == Some(&j.id) {
                     ui.painter().rect_stroke(r.rect, theme::RADIUS as f32, egui::Stroke::new(1.0, p.accent), egui::StrokeKind::Inside);
                 }
@@ -371,7 +374,8 @@ impl VeeamHost {
 
     fn history_ui(&self, ui: &mut egui::Ui, p: &Palette) {
         let rows: Vec<_> = self.data.sessions.iter().filter(|s| self.matches(&format!("{} {} {}", s.name, s.kind, s.message))).collect();
-        let w = [0.24, 0.16, 0.14, 0.12, 0.12, 0.22];
+        let narrow = ui.available_width() < NARROW;
+        let w = if narrow { [0.3, 0.0, 0.24, 0.22, 0.0, 0.24] } else { [0.24, 0.16, 0.14, 0.12, 0.12, 0.22] };
         head(ui, p, &["Travail", "Type", "Résultat", "Début", "Fin", "Message"], &w);
         if rows.is_empty() {
             return empty(ui, p, self.data.sessions.is_empty(), "Aucun passage récent visible avec ce compte.");
@@ -388,7 +392,7 @@ impl VeeamHost {
                     (end, w[4], p.text),
                     (dash(&s.message), w[5], p.muted),
                 ];
-                let r = table_row(ui, p, &cells, false);
+                let r = row(ui, p, &cells, false);
                 if !s.message.is_empty() {
                     r.on_hover_text(&s.message);
                 }
@@ -420,7 +424,7 @@ impl VeeamHost {
                     (&text, w[3], if full { p.danger } else { p.text }),
                     (state, w[4], c),
                 ];
-                table_row(ui, p, &cells, false);
+                row(ui, p, &cells, false);
             }
         });
     }
@@ -466,14 +470,19 @@ impl VeeamHost {
             if !self.demo {
                 self.busy = Some(job.id.clone());
             }
-            self.send(Cmd::Do(job, op), out);
+            self.send(Cmd::Do(Box::new(job), op), out);
         }
     }
 }
 
 fn head(ui: &mut egui::Ui, p: &Palette, names: &[&str], w: &[f32]) {
     let cells: Vec<_> = names.iter().zip(w).map(|(n, w)| (*n, *w, p.muted)).collect();
-    table_row(ui, p, &cells, true);
+    row(ui, p, &cells, true);
+}
+
+fn row(ui: &mut egui::Ui, p: &Palette, cells: &[(&str, f32, Color32)], head: bool) -> egui::Response {
+    let shown: Vec<_> = cells.iter().filter(|c| c.1 > 0.0).copied().collect();
+    table_row(ui, p, &shown, head)
 }
 
 fn empty(ui: &mut egui::Ui, p: &Palette, none: bool, text: &str) {

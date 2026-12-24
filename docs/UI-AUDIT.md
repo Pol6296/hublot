@@ -91,7 +91,7 @@ Un test automatique, `layout_audit::aucun_chevauchement`, dessine chaque écran 
 - deux boutons qui se chevauchent ;
 - une fenêtre qui sort de l'écran.
 
-Il parcourt 67 écrans (pages, boîtes de dialogue, menus ouverts, sous-onglets, vingt onglets ouverts), en 5 tailles de fenêtre, avec des noms courts puis très longs. Il tourne avec les autres tests : un défaut de ce type bloque désormais la vérification GitHub.
+Il parcourt 74 écrans (pages, boîtes de dialogue, menus ouverts, sous-onglets, vingt onglets ouverts), en 5 tailles de fenêtre, avec des noms courts puis très longs. Il tourne avec les autres tests : un défaut de ce type bloque désormais la vérification GitHub.
 
 ## Problèmes et corrections
 
@@ -109,6 +109,8 @@ Il parcourt 67 écrans (pages, boîtes de dialogue, menus ouverts, sous-onglets,
 | 26 | Proxmox et vCenter dans un volet étroit : le compteur passait sous le filtre. | Filtre et boutons sur une deuxième ligne. |
 | 27 | Journal des connexions dans un volet étroit : dates et durées tronquées. | Colonnes élargies ; l'utilisateur Windows passe dans l'infobulle. |
 | 28 | Multi-ping : « surveillance arrêté ». | « arrêtée ». |
+| 29 | Un outil ouvert depuis une page (carte « Multi-ping » ou « Scanner réseau ») s'ouvrait derrière elle. | Il passe devant. Test `volet_outils_ajoute_une_seule_fois`. |
+| 30 | Veeam dans un volet étroit : dates et résultats coupés. | Quatre colonnes au lieu de sept. |
 
 ## Non vérifié ici
 
