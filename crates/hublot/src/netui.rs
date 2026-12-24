@@ -434,16 +434,11 @@ impl ScannerState {
             Ok(p) => p,
             Err(e) => return self.error = Some(format!("Ports : {e:#}")),
         };
-        // Longue liste de ports : réservée à un seul hôte, scanné en parallèle.
-        if ports.len() > 1025 && targets.len() > 1 {
-            return self.error =
-                Some("Plus de 1025 ports : indique une seule adresse, ou utilise le bouton des ports sur un équipement.".into());
-        }
         self.devices.clear();
         self.coverage = None;
         self.covering = Some((self.ranges.trim().into(), self.ports.trim().into()));
         self.summary = None;
-        self.one_host = ports.len() > 1025;
+        self.one_host = ports.len() > netscan::LONG_LIST && targets.len() == 1;
         if self.demo {
             self.devices = demo_devices();
             self.coverage = self.covering.take();
@@ -454,6 +449,7 @@ impl ScannerState {
         let timeout = Duration::from_millis(self.timeout_ms as u64);
         self.scan = Some(match targets[..] {
             [ip] if self.one_host => Scan::start_host(ip, ports, timeout, notify),
+            _ if ports.len() > netscan::LONG_LIST => Scan::start_deep(targets, ports, timeout, notify),
             _ => Scan::start(targets, ports, timeout, notify),
         });
     }
@@ -954,7 +950,7 @@ impl HublotApp {
         let layout = if side_by_side { egui::Layout::left_to_right(egui::Align::Min) } else { egui::Layout::top_down(egui::Align::Min) };
         ui.with_layout(layout, |ui| {
             ui.vertical(|ui| {
-                ui.label(RichText::new("Plages (une par ligne)").strong());
+                ui.label(RichText::new("Plages d'adresses (une par ligne)").strong());
                 ui.add_enabled(
                     !scanning,
                     egui::TextEdit::multiline(&mut st.ranges)
@@ -964,7 +960,12 @@ impl HublotApp {
                         .hint_text("192.168.1.0/24\n10.0.0.1-10.0.0.50\n10.0.0.1-50"),
                 );
                 if st.range_count.0 != st.ranges {
-                    let n = netscan::parse_ranges(&st.ranges).map(|v| format!("{} adresses", v.len())).unwrap_or_default();
+                    let plages = st.ranges.split(['\n', ',', ';']).filter(|p| !p.trim().is_empty()).count();
+                    let n = netscan::parse_ranges(&st.ranges)
+                        .map(
+                            |v| if plages > 1 { format!("{plages} plages, {} adresses", v.len()) } else { format!("{} adresses", v.len()) },
+                        )
+                        .unwrap_or_default();
                     st.range_count = (st.ranges.clone(), n);
                 }
                 let count = st.range_count.1.clone();
@@ -980,11 +981,17 @@ impl HublotApp {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("Préréglages").color(p.muted));
                     for (name, list) in netscan::PRESETS {
-                        if ui.add_enabled(!scanning, egui::Button::new(name).small()).on_hover_text(list).clicked() {
+                        let on = st.ports.trim() == list;
+                        if ui.add_enabled(!scanning, egui::Button::new(name).small().selected(on)).on_hover_text(list).clicked() {
                             st.ports = list.to_string();
                         }
                     }
                 });
+                if tools::parse_ports(&st.ports).is_ok_and(|l| l.len() > netscan::LONG_LIST) {
+                    let note = "Longue liste : Hublot cherche d'abord les équipements présents, puis teste tous ces ports sur chacun. \
+                                Compte jusqu'à quelques minutes par équipement.";
+                    ui.label(RichText::new(note).small().color(p.muted));
+                }
                 ui.add_space(theme::SPACE_S);
                 ui.horizontal_wrapped(|ui| {
                     ui.label("Délai par port");
@@ -1036,15 +1043,14 @@ impl HublotApp {
 
         ui.add_space(theme::SPACE_M);
         if let Some(scan) = &st.scan {
-            let done = scan.done();
-            let frac = if scan.total == 0 { 1.0 } else { done as f32 / scan.total as f32 };
-            ui.add(egui::ProgressBar::new(frac).desired_width(ui.available_width().min(720.0)).text(format!(
-                "{done} / {} {} · {} trouvé(s) · {} s",
-                scan.total,
-                if st.one_host { "ports" } else { "adresses" },
-                st.devices.len(),
-                scan.started.elapsed().as_secs()
-            )));
+            let secs = scan.started.elapsed().as_secs();
+            let (done, total, what) = match scan.deep_progress() {
+                Some((n, tested, ports)) => (tested, ports, format!("ports, sur {n} équipement(s)")),
+                None => (scan.done(), scan.total, if st.one_host { "ports" } else { "adresses" }.to_string()),
+            };
+            let frac = if total == 0 { 1.0 } else { done as f32 / total as f32 };
+            let text = format!("{done} / {total} {what} · {} trouvé(s) · {secs} s", st.devices.len());
+            ui.add(egui::ProgressBar::new(frac).desired_width(ui.available_width().min(720.0)).text(text));
             ui.ctx().request_repaint_after(Duration::from_millis(500));
         } else if st.resolving.is_some() {
             ui.label(RichText::new("Recherche de l'adresse…").color(p.muted));

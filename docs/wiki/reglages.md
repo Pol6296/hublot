@@ -4,7 +4,7 @@ Ctrl+, ouvre les réglages, rangés en six catégories. Chaque changement est en
 
 ## Apparence
 
-Onze thèmes, appliqués immédiatement. **Comme Windows** suit le mode clair ou sombre de Windows.
+Onze thèmes, appliqués immédiatement. **Comme Windows** suit le mode clair ou sombre de Windows. Le bouton soleil ou lune, en haut à droite, passe de ton dernier thème clair à ton dernier thème sombre.
 
 ![Les thèmes](img/themes.png)
 

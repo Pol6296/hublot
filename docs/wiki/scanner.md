@@ -1,6 +1,6 @@
 # Scanner réseau
 
-Il trouve les équipements d'une plage d'adresses et leurs ports ouverts.
+Il trouve les équipements d'une ou plusieurs plages d'adresses et leurs ports ouverts.
 
 ![Le scanner réseau](img/scanner.png)
 
@@ -8,14 +8,17 @@ Il trouve les équipements d'une plage d'adresses et leurs ports ouverts.
 
 ## Plages et ports
 
-Une plage par ligne, en IPv4 : `192.168.1.0/24`, `10.0.0.1-10.0.0.50`, `10.0.0.1-50` ou une adresse seule. Un scan accepte 65 536 adresses au plus.
+Écris autant de plages que tu veux, une par ligne, en IPv4 : `192.168.1.0/24`, `10.0.0.1-10.0.0.50`, `10.0.0.1-50` ou une adresse seule. Elles sont scannées en une fois. Un scan accepte 65 536 adresses au plus.
 
 | Préréglage | Ports |
 |---|---|
-| Courants | 21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443 |
+| Rapide | 21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443 |
 | Web | 80, 443, 8000, 8008, 8080, 8443, 8888, 9443 |
 | Windows | 135, 139, 445, 3389, 5985, 5986 |
-| Tous | 1 à 65535, sur une seule adresse |
+| Ports les plus utilisés | Une centaine : systèmes, serveurs, bases de données, NAS, sauvegardes, hyperviseurs, imprimantes, caméras |
+| Tous les ports | 1 à 65535, sur toutes les plages |
+
+Avec plus de 1025 ports, Hublot travaille en deux temps : il cherche d'abord les équipements présents, puis teste tous les ports de chacun, quatre équipements à la fois. Un pare-feu qui ne répond pas rallonge le scan : compte jusqu'à quelques minutes par équipement. Un équipement qui ne répond ni au ping ni sur un port courant n'est pas trouvé.
 
 ## Ce qui est mesuré
 

@@ -22,6 +22,69 @@ pub fn bitwarden() -> hublot_core::bitwarden::Bitwarden {
     hublot_core::bitwarden::Bitwarden::demo(items)
 }
 
+/// Sauvegardes fictives d'un serveur Veeam.
+pub fn backups() -> hublot_core::veeam::Overview {
+    use hublot_core::veeam::{Job, Outcome, Overview, Repository, Session};
+    let job = |id: &str, name: &str, kind: &str, status: &str, last, run: &str, repo: &str, objects, progress| Job {
+        id: id.into(),
+        name: name.into(),
+        kind: kind.into(),
+        status: status.into(),
+        last,
+        last_run: run.into(),
+        next_run: if status == "disabled" { String::new() } else { "25/12 22:00".into() },
+        repository: repo.into(),
+        objects,
+        progress,
+    };
+    let session = |name: &str, kind: &str, outcome, start: &str, end: &str, message: &str| Session {
+        name: name.into(),
+        kind: kind.into(),
+        outcome,
+        running: end.is_empty(),
+        start: start.into(),
+        end: end.into(),
+        message: message.into(),
+    };
+    let repo = |name: &str, host: &str, path: &str, capacity_gb, free_gb, online| Repository {
+        name: name.into(),
+        host: host.into(),
+        path: path.into(),
+        capacity_gb,
+        free_gb,
+        online: Some(online),
+    };
+    Overview {
+        server: "srv-veeam.chantier.lan".into(),
+        version: "12.1.0.2131".into(),
+        jobs: vec![
+            job("1", "Postes de l'atelier", "Agent Windows", "running", Outcome::Success, "24/12 09:00", "NAS sauvegarde", 12, Some(64)),
+            job("2", "Copie hors site", "Copie de sauvegarde", "inactive", Outcome::Failed, "24/12 03:00", "Dépôt distant", 6, None),
+            job("3", "Serveurs critiques", "Sauvegarde", "inactive", Outcome::Warning, "24/12 01:00", "NAS sauvegarde", 4, None),
+            job("4", "Serveurs quotidiens", "Sauvegarde", "inactive", Outcome::Success, "23/12 22:00", "NAS sauvegarde", 9, None),
+            job("5", "Archive 2025", "Sauvegarde", "disabled", Outcome::None, "", "Dépôt distant", 3, None),
+        ],
+        sessions: vec![
+            session("Postes de l'atelier", "Agent Windows", Outcome::None, "24/12 09:00", "", ""),
+            session(
+                "Copie hors site",
+                "Copie de sauvegarde",
+                Outcome::Failed,
+                "24/12 03:00",
+                "24/12 03:02",
+                "Le dépôt distant ne répond pas",
+            ),
+            session("Serveurs critiques", "Sauvegarde", Outcome::Warning, "24/12 01:00", "24/12 01:48", "Peu d'espace libre sur le dépôt"),
+            session("Serveurs quotidiens", "Sauvegarde", Outcome::Success, "23/12 22:00", "23/12 22:37", ""),
+        ],
+        repositories: vec![
+            repo("NAS sauvegarde", "srv-veeam", "\\\\nas\\veeam", 8000.0, 640.0, true),
+            repo("Dépôt distant", "srv-distant", "E:\\Sauvegardes", 4000.0, 2100.0, false),
+        ],
+        missing: Vec::new(),
+    }
+}
+
 /// Machines fictives d'un hyperviseur.
 pub fn machines() -> Inventory {
     const GB: u64 = 1 << 30;
@@ -105,7 +168,8 @@ pub fn database() -> Database {
             "administrator@vsphere.local",
         ),
         board("iDRAC SRV-FICHIERS", "Clients/Chantier Naval", hublot_core::WebKind::Idrac, "10.30.0.110", "root"),
-        e("NAS-SAUVEGARDE", "Clients/Chantier Naval", Protocol::Web, "https://nas.chantier.lan:5001", "", false),
+        board("NAS-SAUVEGARDE", "Clients/Chantier Naval", hublot_core::WebKind::Synology, "nas.chantier.lan", "admin"),
+        board("Veeam Chantier", "Clients/Chantier Naval", hublot_core::WebKind::Veeam, "srv-veeam.chantier.lan", "CHANTIER\\sauvegarde"),
         e("SRV-FICHIERS", "Clients/Chantier Naval", Protocol::Rdp, "srv-fic.chantier.lan", "support", false),
         e("proxmox-01", "Infra/Hyperviseurs", Protocol::Ssh, "192.168.10.5", "root", true),
         e("proxmox-02", "Infra/Hyperviseurs", Protocol::Ssh, "192.168.10.6", "root", false),

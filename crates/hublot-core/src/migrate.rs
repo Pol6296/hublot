@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 /// Version de schéma produite par ce programme.
-pub const LATEST: u32 = 13;
+pub const LATEST: u32 = 14;
 
 /// Version d'un JSON brut (`1` si absente).
 pub fn version_of(v: &Value) -> u32 {
@@ -60,12 +60,26 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
             10 => migrate_10_to_11(value),
             11 => migrate_11_to_12(value),
             12 => migrate_12_to_13(value),
+            13 => migrate_13_to_14(value),
             _ => bail!("aucune migration depuis le schéma {v}"),
         }
         v += 1;
         value["version"] = json!(v);
     }
     Ok(())
+}
+
+/// v14 : thème clair et thème sombre retenus, dossiers créés vides, fiches Veeam et NAS.
+fn migrate_13_to_14(value: &mut Value) {
+    if let Some(s) = value.as_object_mut().and_then(|o| o.entry("settings").or_insert_with(|| json!({})).as_object_mut()) {
+        s.entry("light_theme").or_insert(json!("Light"));
+        s.entry("dark_theme").or_insert(json!("Dark"));
+    }
+    for m in value.get_mut("folders").and_then(Value::as_object_mut).into_iter().flat_map(|f| f.values_mut()) {
+        if let Some(m) = m.as_object_mut() {
+            m.entry("kept").or_insert(json!(false));
+        }
+    }
 }
 
 /// v13 : rebond SSH.
@@ -370,6 +384,17 @@ mod tests {
         migrate_value(&mut v).unwrap();
         assert_eq!(v["entries"][0]["web_kind"], "Site");
         assert_eq!(v["entries"][0]["browser"], "System");
+    }
+
+    #[test]
+    fn v13_vers_v14() {
+        let mut v = json!({"version": 13, "entries": [], "settings": {"theme": "Oled"}, "folders": {"A": {"color": "#112233"}}});
+        migrate_value(&mut v).unwrap();
+        assert_eq!(v["version"], LATEST);
+        let db: crate::Database = serde_json::from_value(v).unwrap();
+        let s = &db.settings;
+        assert_eq!((s.theme, s.light_theme, s.dark_theme), (crate::ThemeChoice::Oled, crate::ThemeChoice::Light, crate::ThemeChoice::Dark));
+        assert!(!db.folders["A"].kept && db.folder_tree().is_empty(), "une ancienne apparence ne fait pas revenir un dossier");
     }
 
     #[test]

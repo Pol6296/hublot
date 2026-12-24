@@ -101,7 +101,7 @@ impl HublotApp {
                             ui.separator();
                             ui.menu_button("Disposition", |ui| {
                                 use crate::sidebar::SidePane;
-                                for (pane, label) in [(SidePane::Tree, "Volet Connexions"), (SidePane::Favorites, "Volet Favoris")] {
+                                for (pane, label) in SidePane::ALL {
                                     let mut on = self.side_visible(pane);
                                     if ui.checkbox(&mut on, label).clicked() {
                                         self.toggle_side(pane);
@@ -158,6 +158,8 @@ impl HublotApp {
                                         type_label(proto, kind),
                                         match proto {
                                             Protocol::Web if matches!(kind, WebKind::Proxmox | WebKind::VCenter) => "Hyperviseur",
+                                            Protocol::Web if kind == WebKind::Veeam => "Sauvegardes",
+                                            Protocol::Web if matches!(kind, WebKind::Synology | WebKind::Qnap) => "NAS",
                                             Protocol::Web if kind != WebKind::Site => "Carte de gestion",
                                             Protocol::Rdp => "Bureau à distance",
                                             Protocol::Ssh => "Terminal sécurisé",

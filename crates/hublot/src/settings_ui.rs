@@ -170,8 +170,7 @@ impl HublotApp {
                 ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_ML, theme::SPACE_M);
                 for c in ThemeChoice::ALL {
                     if theme_card(ui, p, c, s.theme == c).clicked() && s.theme != c {
-                        s.theme = c;
-                        theme::apply(ui.ctx(), c);
+                        theme::choose(ui.ctx(), s, c);
                         changed = true;
                     }
                 }

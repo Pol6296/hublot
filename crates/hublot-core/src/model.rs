@@ -157,6 +157,12 @@ pub enum WebKind {
     Proxmox,
     /// VMware vCenter, ou ESXi seul.
     VCenter,
+    /// Veeam Backup & Replication.
+    Veeam,
+    /// NAS Synology (DSM).
+    Synology,
+    /// NAS QNAP (QTS, QuTS hero).
+    Qnap,
 }
 
 /// Navigateur d'une fiche web ouverte hors de Hublot.
@@ -184,7 +190,7 @@ impl Browser {
 }
 
 /// Types proposés à la création d'une fiche : protocole et nature web.
-pub const ENTRY_TYPES: [(Protocol, WebKind); 9] = [
+pub const ENTRY_TYPES: [(Protocol, WebKind); 12] = [
     (Protocol::Rdp, WebKind::Site),
     (Protocol::Ssh, WebKind::Site),
     (Protocol::Vnc, WebKind::Site),
@@ -193,6 +199,9 @@ pub const ENTRY_TYPES: [(Protocol, WebKind); 9] = [
     (Protocol::Web, WebKind::Idrac),
     (Protocol::Web, WebKind::Proxmox),
     (Protocol::Web, WebKind::VCenter),
+    (Protocol::Web, WebKind::Veeam),
+    (Protocol::Web, WebKind::Synology),
+    (Protocol::Web, WebKind::Qnap),
     (Protocol::PowerShell, WebKind::Site),
 ];
 
@@ -203,6 +212,9 @@ pub fn type_label(protocol: Protocol, kind: WebKind) -> &'static str {
         (Protocol::Web, WebKind::Idrac) => "iDRAC",
         (Protocol::Web, WebKind::Proxmox) => "Proxmox",
         (Protocol::Web, WebKind::VCenter) => "vCenter",
+        (Protocol::Web, WebKind::Veeam) => "Veeam",
+        (Protocol::Web, WebKind::Synology) => "Synology",
+        (Protocol::Web, WebKind::Qnap) => "QNAP",
         _ => protocol.label(),
     }
 }
@@ -388,6 +400,15 @@ impl Entry {
     /// Proxmox ou vCenter : ouvre la liste de ses machines.
     pub fn is_hypervisor(&self) -> bool {
         self.protocol == Protocol::Web && matches!(self.web_kind, WebKind::Proxmox | WebKind::VCenter)
+    }
+
+    pub fn is_veeam(&self) -> bool {
+        self.protocol == Protocol::Web && self.web_kind == WebKind::Veeam
+    }
+
+    /// Fiche web qui s'ouvre sur un écran de Hublot et non sur une page.
+    pub fn is_native(&self) -> bool {
+        self.is_hypervisor() || self.is_veeam()
     }
 
     /// Nom affiché du type : protocole, carte de gestion ou hyperviseur.

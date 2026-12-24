@@ -33,6 +33,7 @@ pub mod store;
 pub mod tools;
 pub mod tunnel;
 pub mod vault;
+pub mod veeam;
 pub mod vnc;
 pub mod vpn;
 pub mod wincred;

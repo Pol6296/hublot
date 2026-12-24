@@ -44,9 +44,13 @@ const SECTIONS: [(&str, &[Page]); 6] = [
             page!("ssh", "SSH et fichiers (SFTP)", ic::TERMINAL),
             page!("vnc", "VNC et PowerShell", ic::EXTERNAL),
             page!("web", "Pages web, iLO, iDRAC", ic::GLOBE),
+            page!("nas", "NAS Synology et QNAP", ic::DISK),
         ],
     ),
-    ("Hyperviseurs", &[page!("proxmox", "Proxmox", ic::LAYERS), page!("vcenter", "vCenter et ESXi", ic::LAYERS)]),
+    (
+        "Hyperviseurs et sauvegardes",
+        &[page!("proxmox", "Proxmox", ic::LAYERS), page!("vcenter", "vCenter et ESXi", ic::LAYERS), page!("veeam", "Veeam", ic::BACKUP)],
+    ),
     (
         "Mots de passe",
         &[
@@ -108,6 +112,8 @@ images!(
     "snapshots",
     "technique",
     "themes",
+    "veeam",
+    "volet-outils",
 );
 
 /// Largeur de lecture du texte ; les images peuvent aller au-delà.

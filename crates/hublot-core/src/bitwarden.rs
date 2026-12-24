@@ -326,9 +326,30 @@ pub fn fill_script(username: &str, password: &str, auto: bool) -> Zeroizing<Stri
     ))
 }
 
+/// Connexion à un NAS (Synology, QNAP) : l'identifiant sur une première page, le mot de
+/// passe sur la suivante, que la page se recharge ou se redessine sur place. Les champs
+/// sont reconnus à leur rôle. Le mot de passe n'est envoyé qu'une fois par onglet : un NAS
+/// bloque l'adresse après plusieurs refus. `auto` : rien n'est écrasé ni renvoyé.
+pub fn nas_script(username: &str, password: &str, auto: bool) -> Zeroizing<String> {
+    let u = serde_json::to_string(username).unwrap_or_else(|_| "\"\"".into());
+    let p = Zeroizing::new(serde_json::to_string(password).unwrap_or_else(|_| "\"\"".into()));
+    let head = Zeroizing::new(format!("(function(){{ var u={u}, p={}, auto={auto};", p.as_str()));
+    Zeroizing::new(format!("{}{}", head.as_str(), include_str!("nas.js")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Écrit le script avec des identifiants fictifs, pour l'essai dans un vrai navigateur.
+    #[test]
+    #[ignore]
+    fn ecrit_le_script_nas() {
+        let path = std::env::var("ESSAI_NAS").unwrap();
+        for auto in [true, false] {
+            std::fs::write(format!("{path}-{auto}.js"), nas_script("admin-fictif", "mdp \"fictif\" </script>", auto).as_bytes()).unwrap();
+        }
+    }
 
     #[test]
     fn origines() {

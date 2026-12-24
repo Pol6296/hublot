@@ -29,6 +29,9 @@ enum Act {
     Move(Uuid, String),
     Delete(Uuid),
     NewIn(Protocol, WebKind, String),
+    /// Nouveau dossier, rangé dans celui-ci (vide : à la racine).
+    NewFolder(String),
+    DeleteFolder(String),
     RenameFolder(String),
     FolderLook(String),
     FolderSettings(String),
@@ -83,6 +86,9 @@ impl TreeCache {
         }
         for g in &db.groups {
             (g.id, &g.name, &g.folder).hash(&mut h);
+        }
+        for (path, _) in db.folders.iter().filter(|(_, m)| m.kept) {
+            path.hash(&mut h);
         }
         let key = h.finish();
         if self.key == Some(key) {
@@ -150,6 +156,12 @@ fn tree_rows(db: &Database, folders: &[String], open: &BTreeSet<String>) -> Vec<
 pub enum SidePane {
     Tree,
     Favorites,
+    Tools,
+}
+
+impl SidePane {
+    pub const ALL: [(SidePane, &'static str); 3] =
+        [(SidePane::Tree, "Volet Connexions"), (SidePane::Tools, "Volet Outils"), (SidePane::Favorites, "Volet Favoris")];
 }
 
 fn favs_empty_hint(db: &hublot_core::Database) -> bool {
@@ -358,6 +370,36 @@ fn group_row(ui: &mut egui::Ui, p: &Palette, db: &Database, g: &LaunchGroup, ind
     });
 }
 
+/// Types de fiches à créer dans `folder`.
+fn new_entry_menu(ui: &mut egui::Ui, label: &str, folder: &str, act: &mut Option<Act>) {
+    ui.menu_button(label, |ui| {
+        for (proto, kind) in ENTRY_TYPES {
+            if ui.button(type_label(proto, kind)).clicked() {
+                *act = Some(Act::NewIn(proto, kind, folder.to_string()));
+                ui.close();
+            }
+        }
+    });
+}
+
+/// Ligne du volet Outils ; `true` au clic.
+fn tool_row(ui: &mut egui::Ui, p: &Palette, glyph: &str, name: &str, tip: &str, selected: bool) -> bool {
+    let (_, rect) = ui.allocate_space(egui::vec2(ui.available_width(), ROW_H));
+    let resp = ui.interact(rect, ui.scope_id().with(("outil", name)), Sense::click());
+    if selected {
+        ui.painter().rect_filled(rect, CornerRadius::same(5), p.accent_soft);
+    } else {
+        hover_fill(ui, p, rect, resp.id, resp.hovered());
+    }
+    let (x, y) = (rect.left() + 10.0, rect.center().y);
+    let painter = ui.painter();
+    painter.text(egui::pos2(x, y), Align2::LEFT_CENTER, glyph, FontId::new(14.0, egui::FontFamily::Name("icons".into())), p.accent);
+    let galley = one_line(painter, name, FontId::proportional(14.0), p.text, rect.right() - (x + 22.0) - 8.0);
+    painter.galley(egui::pos2(x + 22.0, y - galley.size().y / 2.0), galley, p.text);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+    resp.on_hover_text(tip).clicked()
+}
+
 fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], groups: &[LaunchGroup], act: &mut Option<Act>) {
     let mut item = |ui: &mut egui::Ui, glyph: &str, label: &str, hint: &str, a: Act| {
         let mut job = egui::text::LayoutJob::default();
@@ -444,6 +486,9 @@ impl HublotApp {
     /// affiché dans un onglet du dock.
     pub fn side_pane(&mut self, ui: &mut egui::Ui, pane: SidePane) {
         let p = theme::palette(ui.ctx());
+        if pane == SidePane::Tools {
+            return self.tools_pane(ui, &p);
+        }
         let mut act: Option<Act> = None;
         let mut tree = std::mem::take(&mut self.tree);
         tree.refresh(&self.db, &self.open_folders, &self.filter);
@@ -453,6 +498,15 @@ impl HublotApp {
 
         egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 12)).show(ui, |ui| {
             ui.set_min_size(ui.available_size());
+            // Sous les lignes : le clic droit dans le vide ajoute à la racine.
+            let empty = ui.interact(ui.max_rect().expand2(egui::vec2(8.0, 12.0)), ui.scope_id().with("vide"), Sense::click());
+            empty.context_menu(|ui| {
+                new_entry_menu(ui, "Nouvelle connexion", "", &mut act);
+                if ui.button("Nouveau dossier…").clicked() {
+                    act = Some(Act::NewFolder(String::new()));
+                    ui.close();
+                }
+            });
             // Filtre
             if pane == SidePane::Tree {
                 ui.horizontal(|ui| {
@@ -515,11 +569,11 @@ impl HublotApp {
                     resp.context_menu(|ui| entry_menu(ui, e, folders, &self.db.groups, act));
                 };
 
-            if self.db.entries.is_empty() {
+            if self.db.entries.is_empty() && (pane == SidePane::Favorites || folders.is_empty() && self.db.groups.is_empty()) {
                 ui.add_space(theme::SPACE_XXL);
                 ui.vertical_centered(|ui| {
                     ui.label(RichText::new("Ton carnet est vide").strong());
-                    ui.label(RichText::new("Crée une connexion avec Ctrl+N ou importe tes entrées.").small().color(p.muted));
+                    ui.label(RichText::new("Clic droit ici, ou Ctrl+N, pour ajouter une connexion.").small().color(p.muted));
                 });
                 return;
             }
@@ -619,14 +673,11 @@ impl HublotApp {
                         folder_click = Some(f.clone());
                     }
                     resp.context_menu(|ui| {
-                        ui.menu_button("Nouvelle connexion ici", |ui| {
-                            for (proto, kind) in ENTRY_TYPES {
-                                if ui.button(type_label(proto, kind)).clicked() {
-                                    act = Some(Act::NewIn(proto, kind, f.clone()));
-                                    ui.close();
-                                }
-                            }
-                        });
+                        new_entry_menu(ui, "Nouvelle connexion ici", f, &mut act);
+                        if ui.button("Nouveau sous-dossier…").clicked() {
+                            act = Some(Act::NewFolder(f.clone()));
+                            ui.close();
+                        }
                         if ui.button("Nouveau groupe de lancement…").clicked() {
                             act = Some(Act::NewGroup(f.clone(), Vec::new()));
                             ui.close();
@@ -642,6 +693,11 @@ impl HublotApp {
                         }
                         if ui.button("Icône et couleur…").clicked() {
                             act = Some(Act::FolderLook(f.clone()));
+                            ui.close();
+                        }
+                        // Un dossier qui contient encore quelque chose ne se supprime pas d'un clic.
+                        if self.db.folder_is_empty(f) && ui.button("Supprimer le dossier vide").clicked() {
+                            act = Some(Act::DeleteFolder(f.clone()));
                             ui.close();
                         }
                     });
@@ -693,6 +749,16 @@ impl HublotApp {
             Some(Act::Move(id, folder)) => self.move_entry(id, &folder),
             Some(Act::Delete(id)) => self.confirm_delete = Some(id),
             Some(Act::NewIn(proto, kind, folder)) => self.new_entry(proto, kind, Some(folder)),
+            Some(Act::NewFolder(parent)) => {
+                let start = if parent.is_empty() { parent } else { format!("{parent}/") };
+                self.folder_rename = Some((String::new(), start));
+            }
+            Some(Act::DeleteFolder(f)) => {
+                if self.db.remove_empty_folder(&f) {
+                    self.save();
+                    self.toasts.ok(format!("Dossier « {f} » supprimé"));
+                }
+            }
             Some(Act::RenameFolder(f)) => self.folder_rename = Some((f.clone(), f)),
             Some(Act::NewGroup(folder, entries)) => self.new_group(&folder, entries),
             Some(Act::AddToGroup(group, entry)) => self.add_to_group(group, entry),
@@ -702,6 +768,37 @@ impl HublotApp {
             Some(Act::FolderSettings(f)) => self.open_folder_settings(&f),
             Some(Act::FolderLook(f)) => self.folder_look = Some((f.clone(), self.db.folder_meta(&f))),
         }
+    }
+
+    /// Volet « Outils » : un clic ouvre l'outil.
+    fn tools_pane(&mut self, ui: &mut egui::Ui, p: &Palette) {
+        egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 12)).show(ui, |ui| {
+            ui.set_min_size(ui.available_size());
+            egui::ScrollArea::vertical().id_salt("volet-outils").auto_shrink([false, false]).show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = ROW_GAP;
+                let (mut multiping, mut scanner, mut tools) = (false, false, false);
+                match self.tabs.get(self.active) {
+                    Some(Tab::MultiPing(_)) => multiping = true,
+                    Some(Tab::Scanner(_)) => scanner = true,
+                    Some(Tab::Tools) => tools = true,
+                    _ => {}
+                }
+                section(ui, p, ic::NETWORK, "Surveiller et scanner");
+                if tool_row(ui, p, ic::NETWORK, "Multi-ping", "Surveiller plusieurs hôtes en continu", multiping) {
+                    self.open_multiping();
+                }
+                if tool_row(ui, p, ic::SEARCH, "Scanner réseau et ports", "Trouver les équipements et leurs ports ouverts", scanner) {
+                    self.open_scanner();
+                }
+                section(ui, p, ic::TOOLS, "Outils");
+                for (i, (glyph, name, tip)) in crate::tools_ui::ToolsState::list().enumerate() {
+                    if tool_row(ui, p, glyph, name, tip, tools && self.tools.current() == i) {
+                        self.tools.open(i);
+                        self.open_tab(Tab::Tools);
+                    }
+                }
+            });
+        });
     }
 
     /// Clic simple : affiche la fiche dans l'onglet de fiche courant (aperçu),
@@ -734,17 +831,23 @@ impl HublotApp {
         let p = theme::palette(ctx);
         let Some((from, buf)) = self.folder_rename.as_mut() else { return };
         let mut done = None;
+        // Sans nom de départ : création.
+        let (title, hint, glyph, verb) = if from.is_empty() {
+            ("Nouveau dossier", "Utilise / pour créer un dossier dans un autre.", ic::ADD, "Créer")
+        } else {
+            ("Renommer le dossier", "Les sous-dossiers suivent. Utilise / pour changer de niveau.", ic::RENAME, "Renommer")
+        };
         let resp = egui::Modal::new(egui::Id::unique("folder-rename")).show(ctx, |ui| {
             ui.set_width(360.0);
-            ui.label(RichText::new("Renommer le dossier").heading());
+            ui.label(RichText::new(title).heading());
             ui.add_space(theme::SPACE_M);
-            ui.label(RichText::new("Les sous-dossiers suivent. Utilise / pour changer de niveau.").color(p.muted));
+            ui.label(RichText::new(hint).color(p.muted));
             ui.add_space(theme::SPACE_M);
             let r = ui.add(egui::TextEdit::singleline(buf).desired_width(f32::INFINITY));
             r.request_focus();
             ui.add_space(theme::SPACE_M);
             ui.horizontal(|ui| {
-                if theme::primary_button(ui, ic::RENAME, "Renommer").clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                if theme::primary_button(ui, glyph, verb).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     done = Some(true);
                 }
                 if ui.button("Annuler").clicked() {
@@ -758,6 +861,12 @@ impl HublotApp {
         match done {
             Some(true) => {
                 let (from, to) = (from.clone(), buf.clone());
+                if from.is_empty() {
+                    if self.create_folder(&to) {
+                        self.folder_rename = None;
+                    }
+                    return;
+                }
                 self.folder_rename = None;
                 self.rename_folder(&from, &to);
             }
