@@ -301,6 +301,20 @@ pub fn look(choice: ThemeChoice) -> Option<Look> {
     }
 }
 
+/// Change de thème en retenant celui qu'on quitte et celui qu'on prend : le bouton
+/// clair / sombre revient au dernier de chaque sorte, OLED compris.
+pub fn choose(ctx: &egui::Context, s: &mut hublot_core::Settings, choice: ThemeChoice) {
+    for t in [s.theme, choice] {
+        match look(t) {
+            Some(l) if l.dark => s.dark_theme = t,
+            Some(_) => s.light_theme = t,
+            None => {}
+        }
+    }
+    s.theme = choice;
+    apply(ctx, choice);
+}
+
 fn palette_id() -> egui::Id {
     egui::Id::unique("hublot-palette")
 }
@@ -364,6 +378,8 @@ pub mod ic {
     pub const FORWARD: &str = "\u{E72A}";
     pub const REFRESH: &str = "\u{E72C}";
     pub const EXTERNAL: &str = "\u{E8A7}";
+    /// Flèche qui revient : les sauvegardes.
+    pub const BACKUP: &str = "\u{E777}";
     /// Couches empilées : un hyperviseur.
     pub const LAYERS: &str = "\u{E81E}";
 }
@@ -692,7 +708,11 @@ pub fn entry_glyph(e: &hublot_core::Entry) -> &'static str {
     if e.is_hypervisor() {
         ic::LAYERS
     } else if e.protocol == Protocol::Web && e.web_kind != WebKind::Site {
-        ic::BOARD
+        match e.web_kind {
+            WebKind::Veeam => ic::BACKUP,
+            WebKind::Synology | WebKind::Qnap => ic::DISK,
+            _ => ic::BOARD,
+        }
     } else {
         protocol_icon(e.protocol)
     }

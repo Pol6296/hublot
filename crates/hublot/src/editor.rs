@@ -158,6 +158,8 @@ impl HublotApp {
                 theme::wrapped(ui, |ui| {
                     ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, "Hublot").on_hover_text(if e.is_hypervisor() {
                         "Machines, consoles et interface web dans un onglet"
+                    } else if e.is_veeam() {
+                        "Travaux, historique et dépôts dans un onglet"
                     } else {
                         "Dans un onglet, identifiants remplis automatiquement"
                     });
@@ -170,7 +172,7 @@ impl HublotApp {
                     }
                 });
                 ui.end_row();
-                if e.open_mode == OpenMode::Integrated && !e.is_hypervisor() {
+                if e.open_mode == OpenMode::Integrated && !e.is_native() {
                     ui.label("Certificat");
                     theme::wrapped(ui, |ui| {
                         ui.checkbox(&mut e.accept_cert, "Ouvrir sans l'avertissement « Votre connexion n'est pas privée »").on_hover_text(
@@ -222,6 +224,9 @@ impl HublotApp {
                         (Protocol::Web, WebKind::Site) => "https://intranet.domaine.lan",
                         (Protocol::Web, WebKind::Proxmox) => "10.0.0.5 (port 8006) ou https://pve.domaine.lan:8006",
                         (Protocol::Web, WebKind::VCenter) => "vcenter.domaine.lan, ou l'adresse d'un ESXi",
+                        (Protocol::Web, WebKind::Veeam) => "10.0.0.5 (port 9419), le serveur Veeam",
+                        (Protocol::Web, WebKind::Synology) => "10.0.0.5 (port 5001) ou http://nas.lan:5000",
+                        (Protocol::Web, WebKind::Qnap) => "10.0.0.5 (port 443) ou http://nas.lan:8080",
                         (Protocol::Web, _) => "10.0.0.5 ou https://ilo-srv01.domaine.lan",
                         _ => "srv01.domaine.lan ou 10.0.0.5",
                     },
@@ -282,6 +287,8 @@ impl HublotApp {
                 (Protocol::Web, WebKind::Idrac) => "root",
                 (Protocol::Web, WebKind::Proxmox) => "root@pam, ou un jeton : hublot@pve!jeton",
                 (Protocol::Web, WebKind::VCenter) => "administrator@vsphere.local",
+                (Protocol::Web, WebKind::Veeam) => "SERVEUR\\administrateur",
+                (Protocol::Web, WebKind::Synology | WebKind::Qnap) => "admin",
                 _ => "",
             };
             if linked {
@@ -369,6 +376,7 @@ impl HublotApp {
                 ui.label("");
                 let what = match e.protocol {
                     Protocol::Web if e.is_hypervisor() => "fournit l'utilisateur et le mot de passe de l'hyperviseur",
+                    Protocol::Web if e.is_veeam() => "fournit l'utilisateur et le mot de passe du serveur Veeam",
                     Protocol::Web => "remplit la page quand son adresse correspond à une URI de l'élément",
                     Protocol::Ssh => "fournit l'utilisateur ; le mot de passe est mis au presse-papiers 30 s",
                     _ => "fournit l'utilisateur et le mot de passe à la connexion (prioritaire sur le coffre)",

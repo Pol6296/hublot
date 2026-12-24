@@ -553,7 +553,7 @@ impl HublotApp {
     fn open_session(&mut self, mut entry: Entry, password: Option<Zeroizing<String>>, via: Option<Target>) {
         use crate::session::{Session, SessionKind};
         let record = hublot_core::journal::Record::new(&entry, false);
-        let web = (entry.protocol == Protocol::Web && !entry.is_hypervisor()).then(|| launch::web_url(&entry));
+        let web = (entry.protocol == Protocol::Web && !entry.is_native()).then(|| launch::web_url(&entry));
         let (via, tunnel) = match via {
             Some(via) if entry.protocol != Protocol::Ssh => {
                 let route = entry.address().map(|(host, port)| {
@@ -792,7 +792,7 @@ impl HublotApp {
         }
         // Élément Bitwarden lié : utilisateur et mot de passe viennent du coffre Bitwarden.
         let mut bw_password: Option<Zeroizing<String>> = None;
-        if let Some(item_id) = entry.bitwarden_item.clone().filter(|_| entry.protocol != Protocol::Web || entry.is_hypervisor()) {
+        if let Some(item_id) = entry.bitwarden_item.clone().filter(|_| entry.protocol != Protocol::Web || entry.is_native()) {
             if !self.bw.vault.is_unlocked() {
                 self.ask_bitwarden(crate::bw_ui::BwPending::Connect(id));
                 return;
@@ -815,7 +815,7 @@ impl HublotApp {
             return;
         }
         // Une page web liée à Bitwarden est remplie par Bitwarden, sans ouvrir le coffre.
-        let web_bitwarden = entry.protocol == Protocol::Web && !entry.is_hypervisor() && entry.bitwarden_item.is_some();
+        let web_bitwarden = entry.protocol == Protocol::Web && !entry.is_native() && entry.bitwarden_item.is_some();
         let wants_password = entry.credentials == CredentialMode::Stored && bw_password.is_none() && !web_bitwarden;
         if wants_password && self.vault.is_none() && Vault::exists(&self.vault_path) {
             self.pending_connect = Some(id);
@@ -852,7 +852,7 @@ impl HublotApp {
             }
         }
         match entry.protocol {
-            Protocol::Web if integrated && !entry.is_hypervisor() => return self.open_session(entry, None, via),
+            Protocol::Web if integrated && !entry.is_native() => return self.open_session(entry, None, via),
             Protocol::Web if integrated => return self.open_session(entry, password, via),
             Protocol::Ssh | Protocol::Vnc | Protocol::PowerShell if integrated => return self.open_session(entry, password, via),
             Protocol::Rdp if integrated => match crate::rdp_embed::external_only(&entry) {
@@ -961,6 +961,23 @@ impl HublotApp {
         self.open_tab(Tab::Editor(Box::new(Editor::new(e, true))));
     }
 
+    /// Crée un dossier vide et l'affiche ; `false` si le nom ne convient pas.
+    pub fn create_folder(&mut self, folder: &str) -> bool {
+        let folder = hublot_core::store::normalize_folder(folder);
+        if !self.db.create_folder(&folder) {
+            let why = if folder.is_empty() { "Donne un nom au dossier".into() } else { format!("Le dossier « {folder} » existe déjà") };
+            self.toasts.error(why);
+            return false;
+        }
+        self.filter.clear();
+        if let Some((parent, _)) = folder.rsplit_once('/') {
+            self.reveal(parent);
+        }
+        self.save();
+        self.toasts.ok(format!("Dossier « {folder} » créé"));
+        true
+    }
+
     pub fn duplicate(&mut self, id: Uuid) {
         if let Some(e) = self.db.get(id) {
             let d = e.duplicate();
@@ -1010,8 +1027,9 @@ impl HublotApp {
     /// Renomme un dossier et ses sous-dossiers ; ils restent dépliés s'ils l'étaient.
     pub fn rename_folder(&mut self, from: &str, to: &str) {
         use hublot_core::store::normalize_folder;
+        let known = self.db.folder_tree().contains(&normalize_folder(from));
         let n = self.db.rename_folder(from, to);
-        if n == 0 {
+        if n == 0 && !known {
             return;
         }
         let (from, to) = (normalize_folder(from), normalize_folder(to));
@@ -1063,10 +1081,9 @@ impl HublotApp {
     }
 
     pub fn toggle_theme(&mut self, ctx: &egui::Context) {
-        use hublot_core::ThemeChoice;
-        let dark = ctx.theme() == egui::Theme::Dark;
-        self.db.settings.theme = if dark { ThemeChoice::Light } else { ThemeChoice::Dark };
-        theme::apply(ctx, self.db.settings.theme);
+        let s = &mut self.db.settings;
+        let next = if ctx.theme() == egui::Theme::Dark { s.light_theme } else { s.dark_theme };
+        theme::choose(ctx, s, next);
         self.save();
     }
 
@@ -1400,6 +1417,106 @@ mod tests {
         step(app, vec![egui::Event::PointerMoved(pos)]);
         step(app, vec![button(pos, true)]);
         step(app, vec![button(pos, false)]);
+    }
+
+    /// Le bouton clair / sombre revient au thème sombre choisi, pas au sombre de base.
+    #[test]
+    fn bouton_de_theme_revient_au_theme_choisi() {
+        use hublot_core::ThemeChoice::*;
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        let ctx = app.ctx.clone();
+        // Base d'avant la 0.14 : seul le thème en cours est connu.
+        app.db.settings.theme = Oled;
+        theme::apply(&ctx, Oled);
+        app.toggle_theme(&ctx);
+        assert_eq!(app.db.settings.theme, Light);
+        app.toggle_theme(&ctx);
+        assert_eq!(app.db.settings.theme, Oled);
+        // Choisis dans les réglages, l'un puis l'autre.
+        theme::choose(&ctx, &mut app.db.settings, RetroVert);
+        theme::choose(&ctx, &mut app.db.settings, Corail);
+        app.toggle_theme(&ctx);
+        assert_eq!(app.db.settings.theme, RetroVert);
+        app.toggle_theme(&ctx);
+        assert_eq!(app.db.settings.theme, Corail);
+    }
+
+    fn right_click(app: &mut HublotApp, pos: egui::Pos2) {
+        let b =
+            |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Secondary, pressed, modifiers: Default::default() };
+        step(app, vec![egui::Event::PointerMoved(pos)]);
+        step(app, vec![b(true)]);
+        step(app, vec![b(false)]);
+        step(app, vec![]);
+    }
+
+    #[test]
+    fn clic_droit_dans_le_vide() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        for empty in [false, true] {
+            if empty {
+                app.db.entries.clear();
+                app.db.groups.clear();
+                app.db.folders.clear();
+            }
+            for _ in 0..3 {
+                step(&mut app, vec![]);
+            }
+            // Bas du volet, sous la dernière ligne.
+            let below = egui::pos2(side_edge(&app) / 2.0, 700.0);
+            right_click(&mut app, below);
+            click(&mut app, "Nouveau dossier…");
+            assert_eq!(app.folder_rename, Some((String::new(), String::new())), "carnet vide : {empty}");
+            step(&mut app, vec![]);
+            step(&mut app, vec![egui::Event::Text(format!("Port {empty}"))]);
+            click(&mut app, "Créer");
+            assert!(app.folder_rename.is_none());
+            let out = step(&mut app, vec![]);
+            text_at(&out, &format!("Port {empty}"));
+        }
+        let below = egui::pos2(side_edge(&app) / 2.0, 700.0);
+        right_click(&mut app, below);
+        click(&mut app, "Nouvelle connexion");
+        for _ in 0..3 {
+            step(&mut app, vec![]);
+        }
+        click(&mut app, "Synology");
+        assert!(matches!(app.tabs.get(app.active), Some(Tab::Editor(ed)) if ed.entry.web_kind == hublot_core::WebKind::Synology));
+        app.rename_folder("Port true", "Quai");
+        assert_eq!(app.db.folder_tree(), ["Quai"]);
+    }
+
+    /// Disposition enregistrée avant la 0.14 : le volet Outils arrive une fois, et reste fermé si on le ferme.
+    #[test]
+    fn volet_outils_ajoute_une_seule_fois() {
+        use crate::sidebar::SidePane;
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        app.db_path = dir.path().join("data.json");
+        app.toggle_side(SidePane::Tools);
+        assert!(!app.side_visible(SidePane::Tools));
+        app.write_layout();
+        let path = crate::layout::path_for(&app.db_path);
+        let now = std::fs::read_to_string(&path).unwrap();
+        let mut old: serde_json::Value = serde_json::from_str(&now).unwrap();
+        old.as_object_mut().unwrap().remove("tools_pane");
+        std::fs::write(&path, old.to_string()).unwrap();
+        app.load_layout();
+        assert!(app.side_visible(SidePane::Tools) && app.side_visible(SidePane::Tree));
+        std::fs::write(&path, now).unwrap();
+        app.load_layout();
+        assert!(!app.side_visible(SidePane::Tools), "fermé par l'utilisateur");
+        app.demo = true;
+        app.toggle_side(SidePane::Tools);
+        step(&mut app, vec![]);
+        step(&mut app, vec![]);
+        click(&mut app, "DNS");
+        assert!(matches!(app.tabs.get(app.active), Some(Tab::Tools)));
+        click(&mut app, "Multi-ping");
+        assert!(matches!(app.tabs.get(app.active), Some(Tab::MultiPing(_))));
     }
 
     #[test]

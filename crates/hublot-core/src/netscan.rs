@@ -25,12 +25,21 @@ const PORT_THREADS: usize = 4;
 pub const HOST_THREADS: usize = 256;
 
 /// Préréglages de ports (libellé, liste).
-pub const PRESETS: [(&str, &str); 4] = [
-    ("Courants", "21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443"),
+pub const PRESETS: [(&str, &str); 5] = [
+    ("Rapide", "21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443"),
+    ("Ports les plus utilisés", COMMON),
     ("Web", "80, 443, 8000, 8008, 8080, 8443, 8888, 9443"),
     ("Windows", "135, 139, 445, 3389, 5985, 5986"),
-    ("Tous (un seul hôte)", "1-65535"),
+    ("Tous les ports", "1-65535"),
 ];
+
+/// Services courants des systèmes, serveurs, bases de données, NAS, sauvegardes,
+/// hyperviseurs, imprimantes, caméras et équipements réseau.
+const COMMON: &str = "20-23, 25, 53, 80, 81, 88, 110, 111, 119, 123, 135, 139, 143, 161, 179, 389, 427, 443-445, 465, 500, 502, 514, 515, \
+    543, 548, 554, 587, 593, 623, 631, 636, 873, 902, 990, 993, 995, 1080, 1194, 1433, 1434, 1521, 1723, 1812, 1883, 2049, 2082, 2083, \
+    2179, 2222, 2375, 2376, 3000, 3128, 3260, 3268, 3269, 3306, 3389, 4443, 4444, 5000, 5001, 5060, 5061, 5432, 5480, 5601, 5631, 5672, \
+    5900, 5901, 5985, 5986, 6379, 6443, 7070, 7547, 8000, 8006, 8008, 8009, 8080, 8081, 8083, 8086, 8088, 8123, 8291, 8443, 8530, 8531, \
+    8728, 8834, 8883, 8888, 9000, 9090, 9100, 9200, 9392, 9398, 9401, 9419, 9443, 10000, 10050, 10051, 15672, 17988, 27017, 32400, 49152";
 
 /// Liste de ports par défaut.
 pub fn default_ports() -> &'static str {
@@ -260,6 +269,39 @@ pub fn service(port: u16) -> Option<&'static str> {
         139 => "NetBIOS",
         443 => "HTTPS",
         445 => "SMB",
+        88 => "Kerberos",
+        111 => "RPC (Unix)",
+        110 => "POP3",
+        143 => "IMAP",
+        389 => "LDAP",
+        502 => "Modbus",
+        515 => "Impression (LPD)",
+        554 => "Vidéo (RTSP)",
+        587 | 465 => "Envoi d'e-mails",
+        623 => "IPMI",
+        631 => "Impression (IPP)",
+        636 => "LDAPS",
+        873 => "rsync",
+        902 => "VMware",
+        993 => "IMAPS",
+        995 => "POP3S",
+        1433 => "SQL Server",
+        1521 => "Oracle",
+        1723 => "VPN (PPTP)",
+        2049 => "NFS",
+        2179 => "Hyper-V",
+        3260 => "iSCSI",
+        3268 | 3269 => "Catalogue global AD",
+        3306 => "MySQL / MariaDB",
+        5000 | 5001 => "Synology DSM, ou autre",
+        5060 | 5061 => "Téléphonie (SIP)",
+        5432 => "PostgreSQL",
+        6379 => "Redis",
+        8006 => "Proxmox",
+        8291 => "MikroTik (Winbox)",
+        9100 => "Impression directe",
+        9392 | 9398 | 9401 | 9419 => "Veeam",
+        10050 | 10051 => "Zabbix",
         3389 => "RDP",
         5900 => "VNC",
         5985 => "WinRM",
@@ -386,6 +428,32 @@ pub fn probe(ip: Ipv4Addr, ports: &[u16], timeout: Duration, cancel: &AtomicBool
     Some(Device { ip, name: icmp::reverse_dns(IpAddr::V4(ip)), vendor: mac.as_ref().and_then(vendor), mac, rtt, open_ports, banners })
 }
 
+/// Au-delà de ce nombre de ports, un scan de plage cherche d'abord les équipements.
+pub const LONG_LIST: usize = 1025;
+/// Équipements dont tous les ports sont testés en même temps.
+const DEEP_HOSTS: usize = 4;
+
+/// Teste `ports` sur un seul hôte, en parallèle ; `step` est appelé après chaque port.
+fn open_ports(ip: Ipv4Addr, ports: &[u16], threads: usize, timeout: Duration, cancel: &AtomicBool, step: &(dyn Fn() + Sync)) -> Vec<u16> {
+    let next = AtomicUsize::new(0);
+    let open = std::sync::Mutex::new(Vec::new());
+    std::thread::scope(|s| {
+        for _ in 0..threads.min(ports.len()) {
+            s.spawn(|| {
+                while let (false, Some(&port)) = (cancel.load(Ordering::Relaxed), ports.get(next.fetch_add(1, Ordering::Relaxed))) {
+                    if TcpStream::connect_timeout(&SocketAddr::new(IpAddr::V4(ip), port), timeout).is_ok() {
+                        open.lock().unwrap().push(port);
+                    }
+                    step();
+                }
+            });
+        }
+    });
+    let mut open = open.into_inner().unwrap();
+    open.sort_unstable();
+    open
+}
+
 /// Rappel appelé à chaque progrès (ex. : redessiner l'interface).
 pub type Notify = Arc<dyn Fn() + Send + Sync>;
 
@@ -397,6 +465,15 @@ pub struct Scan {
     done: Arc<AtomicUsize>,
     cancel: Arc<AtomicBool>,
     finished: Arc<AtomicBool>,
+    deep: Option<Arc<Deep>>,
+}
+
+/// Avancement de la seconde étape d'un scan en profondeur.
+#[derive(Default)]
+struct Deep {
+    ports: usize,
+    found: AtomicUsize,
+    tested: AtomicUsize,
 }
 
 impl Scan {
@@ -435,7 +512,7 @@ impl Scan {
             f.store(true, Ordering::SeqCst);
             notify();
         });
-        Self { rx, total, started: Instant::now(), done, cancel, finished }
+        Self { rx, total, started: Instant::now(), done, cancel, finished, deep: None }
     }
 
     /// Scan de tous les `ports` d'une seule adresse, en parallèle ; `total` et
@@ -448,31 +525,95 @@ impl Scan {
         let finished = Arc::new(AtomicBool::new(false));
         let (d, c, f) = (done.clone(), cancel.clone(), finished.clone());
         std::thread::spawn(move || {
-            let next = AtomicUsize::new(0);
-            let open = std::sync::Mutex::new(Vec::new());
-            std::thread::scope(|s| {
-                for _ in 0..HOST_THREADS.min(total) {
-                    s.spawn(|| {
-                        while let (false, Some(&port)) = (c.load(Ordering::Relaxed), ports.get(next.fetch_add(1, Ordering::Relaxed))) {
-                            if TcpStream::connect_timeout(&SocketAddr::new(IpAddr::V4(ip), port), timeout).is_ok() {
-                                open.lock().unwrap().push(port);
-                            }
-                            if d.fetch_add(1, Ordering::Relaxed) % 64 == 0 {
-                                notify();
-                            }
-                        }
-                    });
+            let step = || {
+                if d.fetch_add(1, Ordering::Relaxed) % 64 == 0 {
+                    notify();
                 }
-            });
+            };
+            let open = open_ports(ip, &ports, HOST_THREADS, timeout, &c, &step);
             // Nom, MAC et annonces des seuls ports ouverts. Un scan annulé garde ce qu'il a trouvé.
-            let open = open.into_inner().unwrap();
             if let Some(dev) = probe(ip, &open, timeout.max(Duration::from_millis(500)), &AtomicBool::new(false)) {
                 let _ = tx.send(dev);
             }
             f.store(true, Ordering::SeqCst);
             notify();
         });
-        Self { rx, total, started: Instant::now(), done, cancel, finished }
+        Self { rx, total, started: Instant::now(), done, cancel, finished, deep: None }
+    }
+
+    /// Longue liste de ports sur des plages : d'abord les équipements présents (ping et
+    /// ports les plus utilisés), puis tous les `ports` de chacun. Les équipements arrivent
+    /// sur `rx` une première fois dès qu'ils répondent, puis complétés.
+    pub fn start_deep(targets: Vec<Ipv4Addr>, ports: Vec<u16>, timeout: Duration, notify: Notify) -> Self {
+        let (tx, rx) = channel();
+        let total = targets.len();
+        let done = Arc::new(AtomicUsize::new(0));
+        let cancel = Arc::new(AtomicBool::new(false));
+        let finished = Arc::new(AtomicBool::new(false));
+        let deep = Arc::new(Deep { ports: ports.len(), ..Default::default() });
+        let (d, c, f, dp) = (done.clone(), cancel.clone(), finished.clone(), deep.clone());
+        std::thread::spawn(move || {
+            let common = crate::tools::parse_ports(COMMON).unwrap_or_default();
+            let next = AtomicUsize::new(0);
+            let alive = std::sync::Mutex::new(Vec::new());
+            std::thread::scope(|s| {
+                for _ in 0..THREADS.min(total) {
+                    s.spawn(|| {
+                        while let (false, Some(&ip)) = (c.load(Ordering::Relaxed), targets.get(next.fetch_add(1, Ordering::Relaxed))) {
+                            if let Some(dev) = probe(ip, &common, timeout, &c) {
+                                alive.lock().unwrap().push(dev.clone());
+                                let _ = tx.send(dev);
+                            }
+                            d.fetch_add(1, Ordering::Relaxed);
+                            notify();
+                        }
+                    });
+                }
+            });
+            let mut alive = alive.into_inner().unwrap();
+            alive.sort_by_key(|d| d.ip);
+            dp.found.store(alive.len(), Ordering::Relaxed);
+            let next = AtomicUsize::new(0);
+            std::thread::scope(|s| {
+                for _ in 0..DEEP_HOSTS.min(alive.len()) {
+                    s.spawn(|| {
+                        while let (false, Some(dev)) = (c.load(Ordering::Relaxed), alive.get(next.fetch_add(1, Ordering::Relaxed))) {
+                            let step = || {
+                                if dp.tested.fetch_add(1, Ordering::Relaxed) % 256 == 0 {
+                                    notify();
+                                }
+                            };
+                            let mut open = open_ports(dev.ip, &ports, HOST_THREADS / DEEP_HOSTS, timeout, &c, &step);
+                            // Un port vu à la découverte n'est pas perdu si l'hôte sature ensuite.
+                            open.extend(dev.open_ports.iter().filter(|p| ports.contains(p)));
+                            open.sort_unstable();
+                            open.dedup();
+                            let mut full = dev.clone();
+                            for &port in open.iter().filter(|p| dev.banner(**p).is_none()) {
+                                if let Ok(mut s) = TcpStream::connect_timeout(&SocketAddr::new(IpAddr::V4(dev.ip), port), timeout) {
+                                    full.banners.extend(identify(&mut s, dev.ip, port, timeout).map(|b| (port, b)));
+                                }
+                            }
+                            full.banners.retain(|(p, _)| open.contains(p));
+                            full.banners.sort_by_key(|b| b.0);
+                            full.open_ports = open;
+                            let _ = tx.send(full);
+                            notify();
+                        }
+                    });
+                }
+            });
+            f.store(true, Ordering::SeqCst);
+            notify();
+        });
+        Self { rx, total, started: Instant::now(), done, cancel, finished, deep: Some(deep) }
+    }
+
+    /// Seconde étape d'un scan en profondeur : (équipements, ports testés, ports à tester).
+    pub fn deep_progress(&self) -> Option<(usize, usize, usize)> {
+        let d = self.deep.as_ref()?;
+        let found = d.found.load(Ordering::Relaxed);
+        (found > 0).then(|| (found, d.tested.load(Ordering::Relaxed), found * d.ports))
     }
 
     /// Adresses (ou ports, pour un seul hôte) déjà sondées.
@@ -554,6 +695,11 @@ mod tests {
             assert!(!crate::tools::parse_ports(list).unwrap().is_empty());
         }
         assert_eq!(crate::tools::parse_ports(default_ports()).unwrap().len(), 14);
+        let common = crate::tools::parse_ports(COMMON).unwrap();
+        assert!((100..=150).contains(&common.len()), "{}", common.len());
+        // Tout ce que Hublot sait ouvrir ou nommer est cherché.
+        assert!([22, 80, 443, 3389, 5001, 5900, 5985, 8006, 8080, 9419].iter().all(|p| common.contains(p)));
+        assert_eq!(crate::tools::parse_ports(PRESETS[4].1).unwrap().len(), 65_535);
     }
 
     #[test]
@@ -680,6 +826,41 @@ mod tests {
         assert_eq!(scan.done(), ports.len());
         // Port hors liste : rien ne lui est envoyé ni demandé.
         assert_eq!(dev.banner(port), None);
+    }
+
+    /// Longue liste sur plusieurs plages : les ports rares des équipements présents sont trouvés.
+    #[cfg(windows)]
+    #[test]
+    fn scan_en_profondeur_de_plusieurs_plages() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let ports: Vec<u16> = (port.saturating_sub(1200)..=port).collect();
+        let targets = parse_ranges("127.0.0.1\n192.0.2.1-2").unwrap();
+        let scan = Scan::start_deep(targets, ports.clone(), Duration::from_millis(60), Arc::new(|| {}));
+        let t = Instant::now();
+        while !scan.is_finished() && t.elapsed() < Duration::from_secs(60) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(scan.is_finished());
+        let got: Vec<Device> = scan.rx.try_iter().collect();
+        assert_eq!(got.len(), 2, "vu à la découverte, puis complété");
+        assert!(got.iter().all(|d| d.ip == Ipv4Addr::LOCALHOST));
+        assert!(got[1].open_ports.contains(&port));
+        assert!(got[1].open_ports.iter().all(|p| ports.contains(p)), "seulement les ports demandés");
+        assert_eq!((scan.done(), scan.deep_progress()), (3, Some((1, ports.len(), ports.len()))));
+    }
+
+    #[test]
+    fn scan_en_profondeur_annulable() {
+        let targets = parse_ranges("127.0.0.1").unwrap();
+        let scan = Scan::start_deep(targets, (1..=u16::MAX).collect(), Duration::from_millis(300), Arc::new(|| {}));
+        std::thread::sleep(Duration::from_millis(300));
+        scan.cancel();
+        let t = Instant::now();
+        while !scan.is_finished() && t.elapsed() < Duration::from_secs(15) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(scan.is_finished());
     }
 
     #[test]

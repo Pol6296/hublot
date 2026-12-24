@@ -20,6 +20,9 @@ pub struct FolderMeta {
     /// Réglages repris par les fiches du dossier.
     #[serde(default)]
     pub defaults: crate::shared::FolderDefaults,
+    /// Créé à la main : affiché même sans fiche.
+    #[serde(default)]
+    pub kept: bool,
 }
 
 /// Normalise un chemin de dossier : `\` → `/`, segments vides et espaces
@@ -160,6 +163,9 @@ pub struct Settings {
     /// Ouvre SSH / PowerShell dans Windows Terminal si disponible.
     pub use_windows_terminal: bool,
     pub theme: ThemeChoice,
+    /// Dernier thème clair et dernier thème sombre utilisés, repris par le bouton clair / sombre.
+    pub light_theme: ThemeChoice,
+    pub dark_theme: ThemeChoice,
     /// Dernier résultat du benchmark (Réglages › Performances).
     pub last_bench: Option<crate::bench::BenchReport>,
     /// Terminal utilisé pour ouvrir SSH en externe.
@@ -214,6 +220,8 @@ impl Default for Settings {
         Self {
             use_windows_terminal: true,
             theme: ThemeChoice::System,
+            light_theme: ThemeChoice::Light,
+            dark_theme: ThemeChoice::Dark,
             last_bench: None,
             ssh_terminal: SshTerminal::default(),
             command_templates: BTreeMap::new(),
@@ -454,10 +462,37 @@ impl Database {
         }
     }
 
+    /// Crée un dossier vide ; `false` si le nom est vide ou déjà pris.
+    pub fn create_folder(&mut self, folder: &str) -> bool {
+        let key = normalize_folder(folder);
+        if key.is_empty() || self.folder_tree().iter().any(|f| f.to_lowercase() == key.to_lowercase()) {
+            return false;
+        }
+        self.folders.entry(key).or_default().kept = true;
+        true
+    }
+
+    /// Aucune fiche ni aucun groupe dans le dossier et ses sous-dossiers.
+    pub fn folder_is_empty(&self, folder: &str) -> bool {
+        let inside = |f: &str| f == folder || f.strip_prefix(folder).is_some_and(|r| r.starts_with('/'));
+        !self.entries.iter().any(|e| inside(&e.folder)) && !self.groups.iter().any(|g| inside(&g.folder))
+    }
+
+    /// Supprime un dossier vide et ses sous-dossiers ; `false` s'il contient quelque chose.
+    pub fn remove_empty_folder(&mut self, folder: &str) -> bool {
+        let key = normalize_folder(folder);
+        if key.is_empty() || !self.folder_is_empty(&key) {
+            return false;
+        }
+        self.folders.retain(|k, _| *k != key && !k.strip_prefix(&key).is_some_and(|r| r.starts_with('/')));
+        true
+    }
+
     /// Tous les chemins de dossiers, parents intermédiaires compris, triés sans casse.
     pub fn folder_tree(&self) -> Vec<String> {
         let mut set = BTreeSet::new();
-        for folder in self.entries.iter().map(|e| &e.folder).chain(self.groups.iter().map(|g| &g.folder)) {
+        let kept = self.folders.iter().filter(|(_, m)| m.kept).map(|(k, _)| k);
+        for folder in self.entries.iter().map(|e| &e.folder).chain(self.groups.iter().map(|g| &g.folder)).chain(kept) {
             let mut path = String::new();
             for seg in folder.split('/').filter(|s| !s.is_empty()) {
                 if !path.is_empty() {
@@ -505,6 +540,28 @@ mod tests {
         assert_eq!(keys("df -h"), "df -h\r");
         assert_eq!(keys("cd /var\r\nls\n\n"), "cd /var\rls\r");
         assert_eq!(keys("  "), "");
+    }
+
+    #[test]
+    fn dossier_vide_cree_renomme_puis_supprime() {
+        let mut db = Database::default();
+        assert!(!db.create_folder("  ") && db.create_folder("Clients / Port\\"));
+        assert!(!db.create_folder("clients/port"), "même nom, autre casse");
+        assert_eq!(db.folder_tree(), ["Clients", "Clients/Port"]);
+        db.rename_folder("Clients", "Sites");
+        assert_eq!(db.folder_tree(), ["Sites", "Sites/Port"]);
+        // Changer sa couleur ou ses réglages ne le fait pas disparaître.
+        let mut meta = db.folder_meta("Sites/Port");
+        meta.color = None;
+        db.set_folder_meta("Sites/Port", meta);
+        assert_eq!(db.folder_tree().len(), 2);
+        let mut e = Entry::new("srv", Protocol::Rdp);
+        e.folder = "Sites/Port".into();
+        let id = e.id;
+        db.upsert(e);
+        assert!(!db.remove_empty_folder("Sites"), "il contient une fiche");
+        db.remove(id);
+        assert!(db.remove_empty_folder("Sites") && db.folder_tree().is_empty());
     }
 
     #[test]

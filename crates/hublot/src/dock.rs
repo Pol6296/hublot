@@ -131,11 +131,17 @@ fn learn_sides(tree: &Tree<Pane>, size: egui::Vec2, held: &[(NodeIndex, f32)], s
     }
 }
 
-/// Disposition par défaut : favoris au-dessus de l'arbre à gauche, documents à droite.
+/// Ajoute `new` dans la zone de `beside`, sans le mettre devant ; `false` si cette zone n'existe pas.
+pub fn add_beside<T: PartialEq>(dock: &mut DockState<T>, beside: &T, new: T) -> bool {
+    let Some(path) = dock.find_tab(beside) else { return false };
+    dock.leaf_mut(path.node_path()).map(|l| l.tabs.push(new)).is_ok()
+}
+
+/// Disposition par défaut : favoris au-dessus de l'arbre et des outils à gauche, documents à droite.
 pub fn default_layout() -> DockState<Pane> {
     let mut d = DockState::new(vec![Pane::Side(SidePane::Favorites)]);
     let tree = d.main_surface_mut();
-    tree.split_below(NodeIndex::root(), 0.3, vec![Pane::Side(SidePane::Tree)]);
+    tree.split_below(NodeIndex::root(), 0.3, vec![Pane::Side(SidePane::Tree), Pane::Side(SidePane::Tools)]);
     tree.split_right(NodeIndex::root(), 0.23, vec![Pane::Home]);
     d
 }
@@ -256,6 +262,10 @@ impl HublotApp {
             remove_pane(&mut self.dock, &Pane::Side(pane));
         } else if self.dock.main_surface().is_empty() {
             self.dock = DockState::new(vec![Pane::Side(pane)]);
+        } else if pane == SidePane::Tools && add_beside(&mut self.dock, &Pane::Side(SidePane::Tree), Pane::Side(pane)) {
+            if let Some(path) = self.dock.find_tab(&Pane::Side(pane)) {
+                let _ = self.dock.set_active_tab(path);
+            }
         } else {
             self.dock.main_surface_mut().split_left(NodeIndex::root(), 0.23, vec![Pane::Side(pane)]);
         }
@@ -272,6 +282,7 @@ impl HublotApp {
     /// Zone principale : le dock entier.
     pub fn center(&mut self, ui: &mut egui::Ui) {
         self.sync_dock();
+        let before = self.tab_key(self.active);
         let p = theme::palette(ui.ctx());
         let mut dock = std::mem::replace(&mut self.dock, DockState::new(Vec::new()));
         let mut style = egui_dock::Style::from_egui(ui.style());
@@ -332,6 +343,10 @@ impl HublotApp {
                 }
             }
         }
+        // Une page vient d'ouvrir un onglet : c'est lui qui passe devant, pas la page cliquée.
+        if self.tab_key(self.active) != before {
+            return;
+        }
         // Le focus choisi à la souris devient l'onglet actif.
         if let Some((_, Pane::Doc(k))) = self.dock.find_active_focused().map(|(r, p)| (r, *p)) {
             if let Some(i) = self.tab_index(k) {
@@ -363,6 +378,7 @@ impl TabViewer for Viewer<'_> {
     fn title(&mut self, tab: &mut Pane) -> WidgetText {
         let (glyph, title) = match *tab {
             Pane::Side(SidePane::Tree) => (ic::DESKTOP, "Connexions".to_string()),
+            Pane::Side(SidePane::Tools) => (ic::TOOLS, "Outils".to_string()),
             Pane::Side(SidePane::Favorites) => (ic::STAR, "Favoris".to_string()),
             Pane::Home => (ic::INFO, "Accueil".to_string()),
             Pane::Doc(k) => match self.app.tab_index(k).and_then(|i| self.app.tabs.get(i)) {

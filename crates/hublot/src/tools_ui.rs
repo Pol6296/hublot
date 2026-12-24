@@ -182,6 +182,22 @@ impl ToolsState {
         self.select(Tab::Ping);
     }
 
+    /// Icône, nom et utilité de chaque outil, pour le volet de gauche.
+    pub fn list() -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
+        Tab::ALL.into_iter().map(|(_, glyph, name, tip)| (glyph, name, tip))
+    }
+
+    /// Rang de l'outil affiché dans [`ToolsState::list`].
+    pub fn current(&self) -> usize {
+        Tab::ALL.iter().position(|t| t.0 == self.tab).unwrap_or(0)
+    }
+
+    pub fn open(&mut self, i: usize) {
+        if let Some(t) = Tab::ALL.get(i).filter(|t| t.0 != self.tab) {
+            self.select(t.0);
+        }
+    }
+
     /// Prépare un Wake-on-LAN pour une machine vue par le scanner.
     pub fn prefill_wol(&mut self, mac: String) {
         self.mac = mac;

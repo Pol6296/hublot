@@ -25,6 +25,20 @@ pub enum SavedPane {
     Settings,
     MultiPing,
     Scanner,
+    /// Volet « Outils » (la page des outils est `Tools`).
+    ToolsPane,
+}
+
+/// Volets latéraux et leur nom enregistré.
+const SIDES: [(SidePane, SavedPane); 3] =
+    [(SidePane::Tree, SavedPane::Tree), (SidePane::Favorites, SavedPane::Favorites), (SidePane::Tools, SavedPane::ToolsPane)];
+
+fn saved_side(pane: SidePane) -> SavedPane {
+    SIDES.iter().find(|s| s.0 == pane).map_or(SavedPane::Tree, |s| s.1)
+}
+
+fn side_of(pane: SavedPane) -> Option<SidePane> {
+    SIDES.iter().find(|s| s.1 == pane).map(|s| s.0)
 }
 
 #[derive(Serialize, Deserialize)]
@@ -38,6 +52,9 @@ pub struct LayoutFile {
     /// Taille des volets latéraux : (volet, largeur plutôt que hauteur, points).
     #[serde(default)]
     pub side_sizes: Vec<(SavedPane, bool, f32)>,
+    /// Le volet Outils a déjà été proposé : fermé ensuite, il le reste.
+    #[serde(default)]
+    pub tools_pane: bool,
 }
 
 /// Les rectangles d'affichage sont recalculés à chaque image ; non dessinés,
@@ -105,8 +122,7 @@ impl HublotApp {
         // Les onglets non durables (éditeurs, imports) deviennent l'accueil :
         // la structure des zones reste intacte.
         let dock = self.dock.map_tabs(|p| match *p {
-            Pane::Side(SidePane::Tree) => SavedPane::Tree,
-            Pane::Side(SidePane::Favorites) => SavedPane::Favorites,
+            Pane::Side(s) => saved_side(s),
             Pane::Home => SavedPane::Home,
             Pane::Doc(k) => match self.tab_keys.iter().position(|x| *x == k).and_then(|i| self.tabs.get(i)) {
                 Some(Tab::Entry(id)) => SavedPane::Entry(*id),
@@ -121,15 +137,15 @@ impl HublotApp {
         });
         let mut dock = dock;
         clear_rects(&mut dock);
-        let saved = |p: SidePane| if p == SidePane::Tree { SavedPane::Tree } else { SavedPane::Favorites };
-        let mut side_sizes: Vec<_> = self.side_sizes.iter().map(|((p, h), v)| (saved(*p), *h, v.round())).collect();
-        side_sizes.sort_by_key(|(p, h, _)| (*p == SavedPane::Tree, *h));
+        let mut side_sizes: Vec<_> = self.side_sizes.iter().map(|((p, h), v)| (saved_side(*p), *h, v.round())).collect();
+        side_sizes.sort_by_key(|(p, h, _)| (SIDES.iter().position(|s| s.1 == *p), *h));
         LayoutFile {
             version: VERSION,
             status_bar: self.show_status_bar,
             dock,
             open_folders: self.open_folders.iter().cloned().collect(),
             side_sizes,
+            tools_pane: true,
         }
     }
 
@@ -140,16 +156,21 @@ impl HublotApp {
             self.toasts.warn("Disposition illisible : disposition par défaut");
             return;
         };
-        let dock = prune(&file.dock, |id| self.db.get(id).is_some());
+        let mut dock = prune(&file.dock, |id| self.db.get(id).is_some());
+        if !file.tools_pane && dock.find_tab(&SavedPane::ToolsPane).is_none() {
+            // Disposition d'avant la 0.14 : les outils arrivent à côté des connexions.
+            crate::dock::add_beside(&mut dock, &SavedPane::Tree, SavedPane::ToolsPane);
+        }
         let demo = self.demo;
         let mut tabs = Vec::new();
         let mut keys = Vec::new();
         let mut next = self.next_key;
         let restored = dock.map_tabs(|p| match *p {
-            SavedPane::Tree => Pane::Side(SidePane::Tree),
-            SavedPane::Favorites => Pane::Side(SidePane::Favorites),
             SavedPane::Home => Pane::Home,
             other => {
+                if let Some(s) = side_of(other) {
+                    return Pane::Side(s);
+                }
                 let tab = match other {
                     SavedPane::Entry(id) => Tab::Entry(id),
                     SavedPane::Tools => Tab::Tools,
@@ -173,7 +194,7 @@ impl HublotApp {
             .side_sizes
             .iter()
             .filter(|(_, _, v)| v.is_finite() && *v > 0.0)
-            .map(|(p, h, v)| ((if *p == SavedPane::Tree { SidePane::Tree } else { SidePane::Favorites }, *h), *v))
+            .filter_map(|(p, h, v)| Some(((side_of(*p)?, *h), *v)))
             .collect();
         self.show_status_bar = file.status_bar;
         self.open_folders = file.open_folders.iter().cloned().collect();
@@ -228,6 +249,7 @@ mod tests {
             dock,
             open_folders: vec!["Clients".into(), "Clients/Armateur".into()],
             side_sizes: vec![(SavedPane::Tree, true, 300.0)],
+            tools_pane: false,
         }
     }
 

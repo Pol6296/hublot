@@ -260,8 +260,10 @@ pub fn web_url(e: &Entry) -> String {
     let scheme = if e.port == 80 { "http" } else { "https" };
     let has_port = h.rsplit_once(':').is_some_and(|(_, p)| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()));
     match e.port {
-        // Proxmox écoute sur 8006 ; un port écrit dans l'adresse passe avant.
-        443 if e.web_kind == crate::WebKind::Proxmox && !has_port => format!("{scheme}://{h}:8006"),
+        // Ports habituels de ces produits ; un port écrit dans l'adresse passe avant.
+        443 if !has_port && e.web_kind == crate::WebKind::Proxmox => format!("{scheme}://{h}:8006"),
+        443 if !has_port && e.web_kind == crate::WebKind::Veeam => format!("{scheme}://{h}:9419"),
+        443 if !has_port && e.web_kind == crate::WebKind::Synology => format!("{scheme}://{h}:5001"),
         80 | 443 => format!("{scheme}://{h}"),
         p => format!("{scheme}://{h}:{p}"),
     }
