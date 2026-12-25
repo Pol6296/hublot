@@ -40,6 +40,9 @@ technique.
 
 ## Ce que fait Hublot
 
+Ces animations montrent le vrai logiciel en mode démo, avec des clients et des
+serveurs fictifs.
+
 ### Se connecter
 
 RDP, SSH, VNC, PowerShell à distance et pages web s'ouvrent **dans Hublot**, un
@@ -59,7 +62,7 @@ double-clic la remplace par la session. « Ouvrir en externe » reste possible.
   celui de Windows.
 
 <p align="center">
-  <img src="docs/assets/palette.png" alt="La palette Ctrl+K : la recherche « prox » trouve les hyperviseurs Proxmox" width="100%">
+  <img src="docs/assets/session.gif" alt="Animation : Ctrl+K, proxmox-01, Entrée ; le terminal SSH s'ouvre, une commande enregistrée part d'un clic, puis l'onglet est glissé à côté d'une fiche" width="100%">
 </p>
 
 - **Onglets sans ménage** : tu te déconnectes, l'onglet se ferme. Le réseau coupe,
@@ -81,7 +84,7 @@ leur charge. Un double-clic ouvre la fiche RDP ou SSH de la machine.
 - **Certificat inconnu** montré avant tout envoi du mot de passe.
 
 <p align="center">
-  <img src="docs/wiki/img/proxmox.png" alt="Machines d'un cluster Proxmox : état, adresse, processeur, mémoire et fiche associée" width="100%">
+  <img src="docs/assets/proxmox.gif" alt="Animation : machines d'un cluster Proxmox, fenêtre des snapshots, puis création des fiches manquantes" width="100%">
 </p>
 
 Cette partie a été essayée sur des serveurs simulés, pas encore sur un vrai
@@ -94,11 +97,21 @@ restante des dépôts. Démarrer, relancer ou arrêter un travail demande une
 confirmation.
 
 <p align="center">
-  <img src="docs/wiki/img/veeam.png" alt="Travaux de sauvegarde d'un serveur Veeam : état, dernier résultat et prochain passage" width="100%">
+  <img src="docs/assets/veeam.gif" alt="Animation : travaux, historique et dépôts d'un serveur Veeam, puis confirmation avant de relancer un travail" width="100%">
 </p>
 
 Veeam et les NAS ont été essayés sur des serveurs simulés, pas encore sur de vrais
 équipements.
+
+### Ajouter une fiche
+
+**+ Nouvelle**, choisis le type, remplis l'adresse et le compte, puis
+<kbd>Ctrl</kbd>+<kbd>S</kbd>. La fiche apparaît dans le dossier du client. Un clic
+droit dans le vide de l'arbre permet aussi d'ajouter une connexion ou un dossier.
+
+<p align="center">
+  <img src="docs/assets/fiche.gif" alt="Animation : création d'une fiche Synology, du menu Nouvelle à la fiche enregistrée" width="100%">
+</p>
 
 ### Régler un client une seule fois
 
@@ -141,12 +154,12 @@ Tout est intégré, sans logiciel tiers ni droits administrateur.
 - **Outils rapides**, dans un onglet à côté des connexions : ping, ports, DNS, Wake-on-LAN, sous-réseau, mot de passe.
 
 <p align="center">
-  <img src="docs/assets/multiping.png" alt="Multi-ping : état, temps de réponse, compteurs et courbes" width="49%">
-  <img src="docs/assets/scanner.png" alt="Scanner réseau : équipements découverts avec leurs ports ouverts" width="49%">
+  <img src="docs/assets/outils.gif" alt="Animation : onglet Outils, scanner réseau avec les ports les plus utilisés, puis multi-ping" width="100%">
 </p>
 
 <p align="center">
-  <img src="docs/assets/outils.png" alt="Outils réseau : test des ports d'un serveur" width="100%">
+  <img src="docs/assets/multiping.png" alt="Multi-ping : état, temps de réponse, compteurs et courbes" width="49%">
+  <img src="docs/assets/scanner.png" alt="Scanner réseau : équipements découverts avec leurs ports ouverts" width="49%">
 </p>
 
 ### Savoir qui s'est connecté
@@ -184,7 +197,7 @@ explique chaque épreuve, et cinq optimisations annoncent ce qu'elles font et ce
 qu'elles coûtent avant que tu les coches.
 
 <p align="center">
-  <img src="docs/assets/themes.png" alt="Réglages, Apparence : les onze thèmes en vignettes" width="49%">
+  <img src="docs/assets/themes.gif" alt="Animation : le thème change d'un clic, clair, OLED, lagon, nuit polaire, rétro" width="49%">
   <img src="docs/assets/benchmark.png" alt="Réglages, Performances : score du benchmark expliqué" width="49%">
 </p>
 
@@ -275,6 +288,29 @@ flowchart LR
 | `Group` | Dossier |
 
 </details>
+
+## Hublot et RDM : performances
+
+Mesures du 25 décembre 2026 sur le même PC : Core i7-11800H, 32 Go de mémoire,
+Windows 11. Chaque logiciel a été lancé cinq fois de suite. Le tableau donne la
+médiane, avec le minimum et le maximum.
+
+| | Hublot 0.14.0 | Remote Desktop Manager 2027.1.8 |
+|---|---|---|
+| Fenêtre principale affichée | **0,6 s** (0,6 à 1,1) | 1,4 s (1,4 à 7,4) |
+| Temps processeur, 30 s après le lancement | **1,3 s** (1,2 à 2,1) | 8,0 s (7,2 à 10,6) |
+| Mémoire au repos | **188 Mo** (186 à 189) | 322 Mo (307 à 323) |
+| Processeur au repos | 0,03 % | 0,13 % |
+| Place sur le disque | **31 Mo**, 1 fichier | 1 023 Mo, 1 125 fichiers |
+
+À lire avec ces limites :
+
+- Aucune session n'était ouverte : la vitesse d'un bureau à distance n'est pas comparée.
+- Hublot avait 152 fiches et pas de coffre. RDM utilisait sa base habituelle et
+  affichait une boîte de dialogue au démarrage, laissée ouverte pendant la mesure.
+- La fenêtre de RDM occupait tout l'écran, celle de Hublot 1180 × 740.
+- « Fenêtre affichée » ne veut pas dire que tout est chargé derrière.
+- RDM fait bien plus de choses que Hublot, ce qui explique une partie de l'écart.
 
 ## Sécurité
 
