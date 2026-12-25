@@ -2340,10 +2340,12 @@ mod tests {
         app.open_tab(Tab::Settings);
         let delay = |o: &egui::FullOutput| o.viewport_output.values().map(|v| v.repaint_delay).min().unwrap();
         assert_eq!(delay(&step(&mut app, vec![])), Duration::ZERO, "l'animation demande ses images");
-        // Le temps d'egui avance d'une image à l'autre, même sans horloge.
-        let t = Instant::now();
-        while t.elapsed() < Duration::from_millis(400) {
+        // Le temps d'egui avance d'une image à l'autre, même sans horloge : il faut assez
+        // d'images, et pas seulement assez de temps, sur une machine lente.
+        let (t, mut images) = (Instant::now(), 0);
+        while t.elapsed() < Duration::from_millis(400) || images < 60 {
             step(&mut app, vec![]);
+            images += 1;
         }
         let rest = delay(&step(&mut app, vec![]));
         assert!(rest > Duration::from_millis(100), "redessin continu : {rest:?}");
