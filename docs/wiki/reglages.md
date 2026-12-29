@@ -17,7 +17,7 @@ Onze thèmes, appliqués immédiatement. **Comme Windows** suit le mode clair ou
 
 ## Mots de passe
 
-Comptes partagés, [verrouillage du coffre](coffre.md), bilan, [Bitwarden](bitwarden.md) et récupération depuis [Remote Desktop Manager](import.md).
+Comptes partagés, [verrouillage du coffre](coffre.md), [chiffrement du carnet](securite.md), bilan, [Bitwarden](bitwarden.md) et récupération depuis [Remote Desktop Manager](import.md).
 
 ## Sauvegardes
 

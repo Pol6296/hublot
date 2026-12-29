@@ -2,7 +2,7 @@
 
 Une fiche **Synology** ou **QNAP** ouvre l'interface du NAS dans un onglet et s'y connecte seule.
 
-> Cette partie a été essayée sur des pages de connexion simulées, pas encore sur un vrai NAS.
+> Cette partie a été essayée sur des pages de connexion simulées, pas encore sur un vrai NAS. Voir [ce qui a été essayé](fiabilite.md).
 
 ## Créer la fiche
 

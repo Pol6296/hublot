@@ -54,10 +54,15 @@ fn broken(c: &Content) -> bool {
     }
 }
 
+/// « 1 machine éteinte », « 3 machines éteintes ».
+fn count(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n > 1 { many } else { one })
+}
+
 fn names(list: &[String]) -> String {
     let mut out = list.iter().take(NAMES).cloned().collect::<Vec<_>>().join(", ");
     if list.len() > NAMES {
-        out.push_str(&format!(" et {} autre(s)", list.len() - NAMES));
+        out.push_str(&format!(" et {}", count(list.len() - NAMES, "autre", "autres")));
     }
     out
 }
@@ -73,27 +78,27 @@ enum Tone {
 /// Phrases d'un relevé, de la plus grave à la moins grave.
 fn describe(c: &Content) -> Vec<(Tone, String)> {
     let mut out = Vec::new();
-    let mut say = |list: &[String], tone, what: &str| {
+    let mut say = |list: &[String], tone, one: &str, many: &str| {
         if !list.is_empty() {
-            out.push((tone, format!("{} {what} : {}", list.len(), names(list))));
+            out.push((tone, format!("{} : {}", count(list.len(), one, many), names(list))));
         }
     };
     match c {
         Content::Machines { on, stopped, other, nodes_down } => {
-            say(nodes_down, Tone::Error, "nœud(s) hors ligne");
-            say(other, Tone::Warning, "machine(s) suspendue(s) ou d'état inconnu");
-            say(stopped, Tone::Info, "machine(s) éteinte(s)");
-            out.push((Tone::Ok, format!("{on} machine(s) allumée(s)")));
+            say(nodes_down, Tone::Error, "nœud hors ligne", "nœuds hors ligne");
+            say(other, Tone::Warning, "machine suspendue ou d'état inconnu", "machines suspendues ou d'état inconnu");
+            say(stopped, Tone::Info, "machine éteinte", "machines éteintes");
+            out.push((Tone::Ok, count(*on, "machine allumée", "machines allumées")));
         }
         Content::Backups { jobs, failed, warnings, unknown, repositories_down } => {
-            say(failed, Tone::Error, "sauvegarde(s) en échec");
-            say(repositories_down, Tone::Error, "dépôt(s) hors ligne");
-            say(warnings, Tone::Warning, "sauvegarde(s) avec avertissement");
+            say(failed, Tone::Error, "sauvegarde en échec", "sauvegardes en échec");
+            say(repositories_down, Tone::Error, "dépôt hors ligne", "dépôts hors ligne");
+            say(warnings, Tone::Warning, "sauvegarde avec avertissement", "sauvegardes avec avertissement");
             if *unknown > 0 {
-                out.push((Tone::Info, format!("{unknown} travail(aux) sans résultat connu")));
+                out.push((Tone::Info, count(*unknown, "travail sans résultat connu", "travaux sans résultat connu")));
             }
             let good = jobs.saturating_sub(failed.len() + warnings.len() + unknown);
-            out.push((Tone::Ok, format!("{good} travail(aux) réussi(s) sur {jobs}")));
+            out.push((Tone::Ok, format!("{} sur {jobs}", count(good, "travail réussi", "travaux réussis"))));
         }
     }
     out
@@ -178,7 +183,7 @@ impl HublotApp {
         ui.horizontal_wrapped(|ui| {
             let (text, color) = match alerts {
                 0 => ("Aucune erreur connue".to_string(), p.muted),
-                n => (format!("{n} client(s) avec une erreur"), p.danger),
+                n => (format!("{} avec une erreur", count(n, "client", "clients")), p.danger),
             };
             ui.label(RichText::new(text).strong().color(color));
             ui.add_space(theme::SPACE_L);
@@ -233,7 +238,7 @@ fn card_ui(ui: &mut egui::Ui, p: &Palette, c: &Card, now: u64, open: &mut Option
             ui.horizontal_wrapped(|ui| {
                 let name = if c.name.is_empty() { "Sans dossier".to_string() } else { c.name.replace('/', " › ") };
                 ui.label(RichText::new(name).size(15.0).family(theme::semibold()));
-                ui.label(RichText::new(format!("{} connexion(s)", c.entries)).color(p.muted));
+                ui.label(RichText::new(count(c.entries, "connexion", "connexions")).color(p.muted));
             });
             ui.add_space(theme::SPACE_S);
             egui::Grid::new(("carte", &c.name)).num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
@@ -253,7 +258,7 @@ fn card_ui(ui: &mut egui::Ui, p: &Palette, c: &Card, now: u64, open: &mut Option
                         link(ui, *id, &format!("{name} ne répond pas"), p.danger, open);
                     }
                     if c.up > 0 {
-                        line(ui, p, Tone::Ok, &format!("{} répond(ent)", c.up));
+                        line(ui, p, Tone::Ok, &count(c.up, "répond", "répondent"));
                     }
                     if c.unknown > 0 {
                         line(ui, p, Tone::Info, &format!("{} sans réponse connue", c.unknown));
@@ -357,7 +362,7 @@ mod tests {
     fn long_lists_are_shortened_and_worst_comes_first() {
         let failed: Vec<String> = (1..=6).map(|i| format!("j{i}")).collect();
         let d = describe(&Content::Backups { jobs: 8, failed, warnings: vec![], unknown: 1, repositories_down: vec![] });
-        assert_eq!(d[0], (Tone::Error, "6 sauvegarde(s) en échec : j1, j2, j3, j4 et 2 autre(s)".into()));
-        assert_eq!(d.last().unwrap().1, "1 travail(aux) réussi(s) sur 8");
+        assert_eq!(d[0], (Tone::Error, "6 sauvegardes en échec : j1, j2, j3, j4 et 2 autres".into()));
+        assert_eq!(d.last().unwrap().1, "1 travail réussi sur 8");
     }
 }

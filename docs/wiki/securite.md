@@ -6,19 +6,38 @@ Tout est à côté de `hublot.exe`.
 
 | Fichier | Contenu | Chiffré |
 |---|---|---|
-| `data.json` | Fiches, dossiers, groupes, réglages | Non |
+| `data.json` | Fiches, dossiers, groupes, réglages | Au choix |
 | `vault.bin` | Mots de passe | Oui |
-| `journal.jsonl` | Journal des connexions | Non |
+| `journal.jsonl` | Journal des connexions | Au choix |
 | `hublot.log`, `hublot-ancien.log` | Journal technique | Non |
-| `scans.json` | Scans réseau enregistrés | Non |
-| `layout.json` | Disposition de la fenêtre | Non |
+| `scans.json` | Scans réseau enregistrés | Au choix |
+| `releves.json` | Derniers états lus pour le [tableau de bord](tableau.md) | Au choix |
+| `layout.json` | Disposition de la fenêtre | Au choix |
 | `icons/` | Images importées | Non |
 | `webview/` | Cookies et cache des pages web | Par Windows, en partie |
 | `veille.json` | Réglages d'alimentation de Windows à remettre | Non |
-| `avant-restauration/` | Copies faites avant une restauration | Coffre seulement |
+| `avant-restauration/` | Copies faites avant une restauration ou un chiffrement | Coffre, et carnet s'il l'était |
 | `data.json.vN.bak` | Copie faite avant une conversion de format | Non |
 
-> Les noms de serveurs, les comptes et les commandes SSH sont donc lisibles par qui ouvre ce dossier. N'y écris pas de mot de passe, et protège le disque avec BitLocker.
+> Sans carnet chiffré, les noms de serveurs, les comptes et les commandes SSH sont lisibles par qui ouvre ce dossier. N'écris jamais de mot de passe dans une commande ou une note, et protège le disque avec BitLocker.
+
+## Chiffrer le carnet
+
+**Réglages › Mots de passe › Protection du carnet › Chiffrer le carnet…** Facultatif, et réversible.
+
+![La confirmation avant de chiffrer](img/chiffrer.png)
+
+- Les fichiers « Au choix » du tableau sont chiffrés avec XChaCha20-Poly1305, comme le coffre. Leur clé est tirée au hasard et rangée **dans le coffre**.
+- Hublot demande le mot de passe maître à chaque démarrage. Rien ne s'affiche avant.
+- Une copie vérifiée du carnet est faite juste avant, dans `avant-restauration/`. Elle est en clair : supprime-la depuis le même réglage une fois rassuré.
+
+Les limites à connaître :
+
+- **Mot de passe maître oublié, ou `vault.bin` perdu : le carnet est perdu aussi.** Garde une sauvegarde planifiée, elle contient les deux.
+- Le journal technique, les profils des pages web et tes anciennes sauvegardes restent lisibles.
+- Verrouiller le coffre ne masque pas un carnet déjà ouvert à l'écran.
+- L'optimisation « carte graphique rapide » n'est pas appliquée : ce réglage se lit avant l'ouverture du carnet.
+- Une version de Hublot plus ancienne que la 0.15 ne lit pas un carnet chiffré. **Remettre en clair…** d'abord.
 
 ## Ce que Hublot fait sur le réseau
 

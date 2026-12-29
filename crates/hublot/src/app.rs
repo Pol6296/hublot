@@ -274,8 +274,11 @@ impl HublotApp {
             }
             Some("bilan") => app.open_report(),
             Some("tableau") => app.open_dashboard(),
+            Some("chiffrer") => app.protection.demo(),
+            Some("verrouille") => app.locked_notebook = Some(Default::default()),
             Some("diagnostic") => {
-                if let Some(id) = app.db.entries.first().map(|e| e.id) {
+                if let Some(id) = app.db.entries.iter().find(|e| e.name == "pare-feu").map(|e| e.id) {
+                    app.show_entry(id);
                     app.diagnose(id);
                 }
             }
@@ -2613,7 +2616,7 @@ mod tests {
         app.record_reading(id, Err("délai dépassé".into()));
         let shown = texts(&step(&mut app, vec![]));
         assert!(
-            shown.contains("1 sauvegarde(s) en échec : Nuit") && shown.contains("délai dépassé") && shown.contains("1 client(s)"),
+            shown.contains("1 sauvegarde en échec : Nuit") && shown.contains("délai dépassé") && shown.contains("1 client avec une erreur"),
             "{shown}"
         );
         app.save_readings(true);

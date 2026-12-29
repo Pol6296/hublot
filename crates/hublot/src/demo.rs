@@ -292,12 +292,12 @@ pub fn diagnosis() -> Vec<hublot_core::diag::Step> {
         advice: advice.iter().map(|a| a.to_string()).collect(),
     };
     vec![
-        step("Nom (DNS)", Verdict::Ok, "srv-ad01.armateur.lan → 10.20.0.10 (4 ms)", &[]),
+        step("Nom (DNS)", Verdict::Ok, "10.20.0.1 est une adresse : aucun nom à chercher.", &[]),
         step("Réseau", Verdict::Ok, "Le serveur répond au ping.", &[]),
         step(
             "Port",
             Verdict::Failed,
-            "La machine est en ligne, mais le port 3389 ne répond pas : probablement un pare-feu, ou un service arrêté.",
+            "La machine est en ligne, mais le port 4444 ne répond pas : probablement un pare-feu, ou un service arrêté.",
             &["Vérifie que le pare-feu autorise ce PC sur ce port.", "Vérifie le numéro de port de la fiche."],
         ),
     ]

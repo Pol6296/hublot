@@ -31,6 +31,13 @@ pub struct Protection {
     copies: Option<(Instant, Vec<PathBuf>)>,
 }
 
+impl Protection {
+    /// Confirmation montrée en démo et dans les captures.
+    pub fn demo(&mut self) {
+        self.asking = Some(Ask::Protect);
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Ask {
     Protect,

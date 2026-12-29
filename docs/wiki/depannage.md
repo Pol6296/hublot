@@ -1,6 +1,6 @@
 # Dépannage
 
-Commence par **Menu › Journal technique**, filtre **Erreurs et plantages**, voir [Journaux](journal.md).
+Pour une connexion qui échoue, commence par **[Diagnostiquer](diagnostic.md)** sur la fiche. Pour le reste, ouvre **Menu › Journal technique**, filtre **Erreurs et plantages**, voir [Journaux](journal.md).
 
 | Problème | À vérifier |
 |---|---|
@@ -26,4 +26,6 @@ Commence par **Menu › Journal technique**, filtre **Erreurs et plantages**, vo
 | Le PC se met quand même en veille | Coche **Réglages › Système › Veille**, puis voir [Réglages](reglages.md) pour les cas que Windows garde |
 | Hublot dit qu'il ne s'est pas fermé normalement | Le [journal technique](journal.md) montre ce qui précède, et la cause si elle est connue |
 | Le carnet est illisible ou perdu | **Réglages › Sauvegardes › Restaurer une sauvegarde…** |
+| « Ton carnet est chiffré », et le coffre est refusé | `vault.bin` et `data.json` doivent venir du même dossier. Sinon, restaure une [sauvegarde](sauvegardes.md) |
+| La barre du bas signale une sauvegarde | Clique dessus : la ligne **Contrôle** donne la raison |
 | Le carnet est en lecture seule | Il vient d'une version plus récente de Hublot |

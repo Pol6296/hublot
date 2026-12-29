@@ -121,36 +121,66 @@ fn decode(bytes: &[u8]) -> Result<String> {
     }
 }
 
-type DupKey = (Protocol, String, u16, String);
+type DupKey = (Protocol, String, u16, String, String);
 
-/// Même protocole, hôte, port et utilisateur (insensible à la casse) = doublon.
-fn dup_key(e: &Entry) -> DupKey {
-    (e.protocol, e.host.trim().to_lowercase(), e.port, e.username.trim().to_lowercase())
+/// Même protocole, hôte, port, utilisateur et cible (insensible à la casse) = doublon.
+/// `None` sans adresse : rien ne dit alors que deux fiches désignent la même machine.
+fn dup_key(e: &Entry) -> Option<DupKey> {
+    let plain = |s: &str| s.trim().to_lowercase();
+    let r = &e.rdp;
+    // Un même hôte porte plusieurs consoles Hyper-V ou plusieurs applications.
+    let target = [&r.vm_id, &r.remote_app_program, &r.remote_app_cmdline, &r.alternate_shell].map(|s| plain(s)).join("\n");
+    Some((e.protocol, plain(&e.host), e.port, plain(&e.username), target)).filter(|k| !k.1.is_empty())
 }
 
-/// Fiches de la base par clé de doublon ; la première l'emporte.
-fn dup_index(db: &Database) -> HashMap<DupKey, Uuid> {
-    let mut m = HashMap::with_capacity(db.entries.len());
-    for e in &db.entries {
-        m.entry(dup_key(e)).or_insert(e.id);
+/// Reconnaît les fiches déjà dans la base, et celles répétées dans le fichier.
+struct Known {
+    base: HashMap<DupKey, Uuid>,
+    /// Dans un même fichier, le dossier compte : deux clients ont souvent les mêmes adresses privées.
+    file: HashMap<(DupKey, String), Uuid>,
+}
+
+impl Known {
+    fn new(db: &Database) -> Self {
+        let mut base = HashMap::with_capacity(db.entries.len());
+        for e in &db.entries {
+            if let Some(k) = dup_key(e) {
+                base.entry(k).or_insert(e.id);
+            }
+        }
+        Self { base, file: HashMap::new() }
     }
-    m
+
+    fn find(&self, e: &Entry) -> Option<Uuid> {
+        let k = dup_key(e)?;
+        self.base.get(&k).or_else(|| self.file.get(&(k.clone(), e.folder.to_lowercase()))).copied()
+    }
+
+    fn add(&mut self, e: &Entry) {
+        if let Some(k) = dup_key(e) {
+            self.file.entry((k, e.folder.to_lowercase())).or_insert(e.id);
+        }
+    }
 }
 
-/// Pour chaque entrée lue : existe-t-elle déjà dans la base ?
+/// Pour chaque entrée lue : existe-t-elle déjà dans la base, ou plus haut dans le fichier ?
 pub fn duplicates(db: &Database, items: &[Imported]) -> Vec<bool> {
-    let index = dup_index(db);
-    items.iter().map(|it| index.contains_key(&dup_key(&it.entry))).collect()
+    let mut known = Known::new(db);
+    let mut seen = |e: &Entry| {
+        let found = known.find(e).is_some();
+        known.add(e);
+        found
+    };
+    items.iter().map(|it| seen(&it.entry)).collect()
 }
 
 /// Ajoute les entrées à la base ; les mots de passe vont uniquement dans le
 /// coffre (écrit par [`Vault::set`]). La base n'est pas enregistrée ici.
 pub fn apply(db: &mut Database, mut vault: Option<&mut Vault>, items: Vec<Imported>, policy: DupPolicy) -> Result<Report> {
     let mut report = Report::default();
-    let mut index = dup_index(db);
+    let mut known = Known::new(db);
     for Imported { mut entry, password, .. } in items {
-        let key = dup_key(&entry);
-        let target = match (index.get(&key).copied(), policy) {
+        let target = match (known.find(&entry), policy) {
             (Some(_), DupPolicy::Skip) => {
                 report.skipped += 1;
                 None
@@ -165,8 +195,8 @@ pub fn apply(db: &mut Database, mut vault: Option<&mut Vault>, items: Vec<Import
             _ => {
                 entry.id = Uuid::new_v4();
                 let id = entry.id;
+                known.add(&entry);
                 db.entries.push(entry);
-                index.entry(key).or_insert(id);
                 report.added += 1;
                 Some(id)
             }

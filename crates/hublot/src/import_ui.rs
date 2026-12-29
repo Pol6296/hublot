@@ -252,7 +252,7 @@ impl HublotApp {
             stat(ui, p, selected.len(), "connexions à importer", p.text);
             stat(ui, p, folders.len(), "dossiers", p.text);
             stat(ui, p, n_pw, "mots de passe en clair", p.ok);
-            stat(ui, p, n_dup, "déjà présentes", if n_dup > 0 { p.warn } else { p.muted });
+            stat(ui, p, n_dup, "doublons", if n_dup > 0 { p.warn } else { p.muted });
             if n_enc > 0 {
                 stat(ui, p, n_enc, "mots de passe chiffrés", p.warn);
             }
