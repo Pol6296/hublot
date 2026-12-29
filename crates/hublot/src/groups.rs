@@ -218,7 +218,7 @@ impl HublotApp {
                 if ui.button("Annuler").clicked() {
                     done = Some(false);
                 }
-                ui.label(RichText::new(format!("{n} connexion(s)")).color(p.muted));
+                ui.label(RichText::new(hublot_core::accord!("{n} connexion(s)")).color(p.muted));
             });
         });
         if resp.should_close() {

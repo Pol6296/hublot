@@ -44,21 +44,23 @@ pub fn centered(ui: &mut egui::Ui, rect: egui::Rect, add: impl FnOnce(&mut egui:
 /// Champ de mot de passe ; `true` quand on valide.
 pub fn secret_form(ui: &mut egui::Ui, value: &mut Zeroizing<String>, echo: bool, label: &str) -> bool {
     let r = ui.add(egui::TextEdit::singleline(&mut **value).password(!echo).desired_width(f32::INFINITY));
+    // Avant de reprendre le focus : `lost_focus` regarde le focus du moment, pas celui de l'ajout.
+    let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
     if ui.memory(|m| m.focused().is_none()) {
         r.request_focus();
     }
-    let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
     ui.add_space(theme::SPACE_M);
     theme::primary_button(ui, ic::PLAY, label).clicked() || enter
 }
 
 pub fn human_size(n: u64) -> String {
-    match n {
+    let text = match n {
         0..=1023 => format!("{n} o"),
         1024..=1_048_575 => format!("{:.1} Kio", n as f64 / 1024.0),
         1_048_576..=1_073_741_823 => format!("{:.1} Mio", n as f64 / 1_048_576.0),
         _ => format!("{:.2} Gio", n as f64 / 1_073_741_824.0),
-    }
+    };
+    text.replace('.', ",")
 }
 
 /// Question d'une connexion SSH ; rend `Some(true)` quand on répond, `Some(false)` quand on annule.
@@ -231,6 +233,7 @@ impl SshHost {
                                 if b.on_hover_text(&c.command).clicked() {
                                     // Sans nom, le bouton montre la commande : elle n'entre pas au journal technique.
                                     ui.output_mut(|o| o.events.clear());
+                                    crate::session::want_keyboard(ui.ctx());
                                     let name = if c.name.trim().is_empty() { "sans nom" } else { c.name.trim() };
                                     hublot_core::applog::action(&format!("Commande SSH enregistrée : {name}"));
                                     self.client().write(c.keys());
@@ -480,7 +483,31 @@ mod tests {
     #[test]
     fn tailles_lisibles() {
         assert_eq!(super::human_size(512), "512 o");
-        assert_eq!(super::human_size(1536), "1.5 Kio");
-        assert_eq!(super::human_size(5 * 1024 * 1024), "5.0 Mio");
+        assert_eq!(super::human_size(1536), "1,5 Kio");
+        assert_eq!(super::human_size(5 * 1024 * 1024), "5,0 Mio");
+    }
+
+    /// Entrée valide la réponse, et le champ reste prêt pour la suivante après un refus.
+    #[test]
+    fn entree_valide_le_mot_de_passe() {
+        use eframe::egui::{self, Event, Key, Modifiers};
+        let ctx = egui::Context::default();
+        let mut typed = zeroize::Zeroizing::new(String::new());
+        let mut frame = |events: Vec<Event>| {
+            let mut ok = false;
+            let mut out = ctx.run_ui(egui::RawInput { events, ..Default::default() }, |ui| {
+                ok = super::secret_form(ui, &mut typed, false, "Se connecter");
+            });
+            out.textures_delta.clear();
+            ok
+        };
+        let enter = |pressed| Event::Key { key: Key::Enter, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+        for _ in 0..2 {
+            assert!(!frame(vec![]));
+            assert!(!frame(vec![Event::Text("bon".into())]));
+            assert!(frame(vec![enter(true)]), "Entrée valide");
+            assert!(!frame(vec![enter(false)]));
+        }
+        assert_eq!(typed.as_str(), "bonbon");
     }
 }

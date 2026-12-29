@@ -1,6 +1,7 @@
 //! Cœur de Hublot : modèle de données, stockage, coffre chiffré,
 //! lancement des connexions et outils réseau. Aucune dépendance à l'UI.
 
+pub mod accord;
 pub mod applog;
 pub mod backup;
 pub mod bench;

@@ -661,7 +661,8 @@ impl HublotApp {
     fn ping_templates(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize, notify: &Notify) {
         let Some(Tab::MultiPing(st)) = self.tabs.get_mut(i) else { return };
         let list = &mut self.db.settings.ping_templates;
-        let tip = |t: &PingTemplate| format!("{} hôte(s), toutes les {} s", multiping::parse_hosts(&t.hosts).len(), t.interval_s);
+        let tip =
+            |t: &PingTemplate| hublot_core::accord!("{} hôte(s), toutes les {} s", multiping::parse_hosts(&t.hosts).len(), t.interval_s);
         let items: Vec<_> = list.iter().map(|t| (t.name.clone(), tip(t))).collect();
         let msg = match template_bar(ui, p, &items, &mut st.template_name, true) {
             None => return,
@@ -809,7 +810,7 @@ impl HublotApp {
         if !add.is_empty() {
             match st.add_hosts(&add, notify.clone()) {
                 0 => toasts.info("Déjà dans la liste"),
-                n => toasts.ok(format!("{n} hôte(s) ajouté(s)")),
+                n => toasts.ok(hublot_core::accord!("{n} hôte(s) ajouté(s)")),
             }
         }
 
@@ -1045,11 +1046,11 @@ impl HublotApp {
         if let Some(scan) = &st.scan {
             let secs = scan.started.elapsed().as_secs();
             let (done, total, what) = match scan.deep_progress() {
-                Some((n, tested, ports)) => (tested, ports, format!("ports, sur {n} équipement(s)")),
+                Some((n, tested, ports)) => (tested, ports, hublot_core::accord!("ports, sur {n} équipement(s)")),
                 None => (scan.done(), scan.total, if st.one_host { "ports" } else { "adresses" }.to_string()),
             };
             let frac = if total == 0 { 1.0 } else { done as f32 / total as f32 };
-            let text = format!("{done} / {total} {what} · {} trouvé(s) · {secs} s", st.devices.len());
+            let text = hublot_core::accord!("{done} / {total} {what} · {} trouvé(s) · {secs} s", st.devices.len());
             ui.add(egui::ProgressBar::new(frac).desired_width(ui.available_width().min(720.0)).text(text));
             ui.ctx().request_repaint_after(Duration::from_millis(500));
         } else if st.resolving.is_some() {

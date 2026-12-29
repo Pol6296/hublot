@@ -60,10 +60,10 @@ impl Loaded {
     pub fn summary(&self) -> String {
         let vault = match (&self.vault, self.passwords) {
             (None, _) => "pas de coffre dans cette sauvegarde".into(),
-            (_, Some(n)) => format!("coffre ouvert, {n} mot(s) de passe lisible(s)"),
+            (_, Some(n)) => crate::accord!("coffre ouvert, {n} mot(s) de passe lisible(s)"),
             (_, None) => "coffre présent, mais pas ouvert : saisis son mot de passe maître pour le contrôler aussi".into(),
         };
-        format!("Carnet lu en entier, {} fiche(s) ; {vault}.", self.db.entries.len())
+        crate::accord!("Carnet lu en entier, {} fiche(s) ; {vault}.", self.db.entries.len())
     }
 
     /// Tout a été lu, coffre compris.
@@ -354,7 +354,7 @@ mod tests {
         assert!(!quick.complete() && quick.summary().contains("pas ouvert"), "{}", quick.summary());
         let checker = Some(Vault::open(&l.vault(), "maître-1").unwrap().checker());
         let full = load(&saved, &Access { checker, ..Default::default() }).unwrap();
-        assert!(full.complete() && full.summary().contains("1 fiche(s) ; coffre ouvert, 1 mot"), "{}", full.summary());
+        assert!(full.complete() && full.summary().contains("1 fiche ; coffre ouvert, 1 mot"), "{}", full.summary());
         // Coffre d'un autre mot de passe : il faut celui du jour de la sauvegarde.
         let master = |m: &str| Access { master: Some(Zeroizing::new(m.into())), ..Default::default() };
         assert!(load(&saved, &master("maître-1")).unwrap().complete());

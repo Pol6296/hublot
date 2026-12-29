@@ -630,7 +630,7 @@ impl HublotApp {
                     act = Some(Act::Move(*id, String::new()));
                 }
             } else {
-                section(ui, &p, ic::SEARCH, &format!("{} résultat(s)", tree.rows.len()));
+                section(ui, &p, ic::SEARCH, &hublot_core::accord!("{} résultat(s)", tree.rows.len()));
                 if tree.rows.is_empty() {
                     ui.add_space(theme::SPACE_L);
                     ui.vertical_centered(|ui| {
@@ -842,6 +842,7 @@ impl HublotApp {
         self.account_modal(ctx);
         self.group_modal(ctx);
         self.signature_modal(ctx);
+        self.unsaved_modal(ctx);
         self.broadcast_modal(ctx);
         self.regroup_modal(ctx);
         self.restore_modal(ctx);

@@ -167,7 +167,7 @@ impl HublotApp {
                     });
                     ui.add_space(theme::SPACE_ML);
                 }
-                egui::ScrollArea::vertical().max_height(list_max).auto_shrink([false, true]).show(ui, |ui| {
+                egui::ScrollArea::vertical().max_height(list_max).min_scrolled_height(list_max).auto_shrink([false, true]).show(ui, |ui| {
                     for (i, it) in items.iter().enumerate() {
                         let (glyph, title, sub, color) = match it {
                             Item::Entry(id) => {

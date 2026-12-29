@@ -52,6 +52,14 @@ impl Editor {
 }
 
 impl Editor {
+    /// Une saisie serait perdue si l'onglet se fermait.
+    pub fn unsaved(&self) -> bool {
+        self.password_touched
+            || self.entry != self.base
+            || self.tags != self.base.tags.join(", ")
+            || self.expires != self.base.expires.clone().unwrap_or_default()
+    }
+
     /// Le compte partagé `id` n'existe plus.
     pub fn forget_account(&mut self, id: uuid::Uuid) {
         for e in [&mut self.entry, &mut self.base] {
@@ -605,6 +613,47 @@ fn strength_ui(ui: &mut egui::Ui, p: &theme::Palette, a: &pwcheck::Analysis, reu
 }
 
 impl HublotApp {
+    /// Onglet d'éditeur fermé avec une saisie en cours : confirmation.
+    pub fn unsaved_modal(&mut self, ctx: &egui::Context) {
+        let Some(id) = self.unsaved_prompt else { return };
+        let found = self.tabs.iter().position(|t| matches!(t, Tab::Editor(ed) if ed.entry.id == id));
+        let (Some(i), Some(Tab::Editor(ed))) = (found, found.and_then(|i| self.tabs.get(i))) else {
+            self.unsaved_prompt = None;
+            return;
+        };
+        let p = theme::palette(ctx);
+        let name = ed.entry.name.clone();
+        let mut done = None;
+        let resp = egui::Modal::new(egui::Id::unique("unsaved")).show(ctx, |ui| {
+            ui.set_width(400.0);
+            ui.label(RichText::new("Fermer sans enregistrer ?").heading());
+            ui.add_space(theme::SPACE_M);
+            ui.label(format!("Tes modifications de « {name} » seront perdues."));
+            ui.add_space(theme::SPACE_L);
+            ui.horizontal(|ui| {
+                if theme::primary_button(ui, ic::CHECK, "Enregistrer").clicked() {
+                    done = Some(Some(true));
+                }
+                if ui.button(RichText::new("Fermer sans enregistrer").color(p.danger)).clicked() {
+                    done = Some(Some(false));
+                }
+                if ui.button("Revenir à l'éditeur").clicked() {
+                    done = Some(None);
+                }
+            });
+        });
+        if resp.should_close() {
+            done.get_or_insert(None);
+        }
+        let Some(choice) = done else { return };
+        self.unsaved_prompt = None;
+        match choice {
+            Some(true) => self.save_editor(i),
+            Some(false) => self.close_tab(i),
+            None => {}
+        }
+    }
+
     /// « La signature sera perdue » : confirmation avant d'enregistrer.
     pub fn signature_modal(&mut self, ctx: &egui::Context) {
         let Some((id, keys)) = self.signature_prompt.clone() else { return };

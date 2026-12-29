@@ -289,7 +289,7 @@ impl VeeamHost {
                 (count(Outcome::Success), "réussi(s)", p.ok),
                 (running, "en cours", p.accent),
             ] {
-                ui.label(RichText::new(format!("{n} {what}")).color(if n > 0 { color } else { p.muted }));
+                ui.label(RichText::new(hublot_core::accord!("{n} {what}")).color(if n > 0 { color } else { p.muted }));
                 ui.add_space(theme::SPACE_S);
             }
         });

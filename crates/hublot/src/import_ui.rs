@@ -133,7 +133,7 @@ fn dropped_ui(ui: &mut egui::Ui, p: &Palette, res: &ImportResult) {
         .id_salt("import-dropped")
         .show(ui, |ui| {
             for (what, n) in &res.dropped {
-                ui.label(RichText::new(format!("{what} : {n} connexion(s)")).color(p.muted));
+                ui.label(RichText::new(hublot_core::accord!("{what} : {n} connexion(s)")).color(p.muted));
             }
         });
     ui.add_space(theme::SPACE_M);
@@ -201,18 +201,16 @@ impl HublotApp {
             dropped_ui(ui, p, res);
             if encrypted > 0 && res.mremoteng {
                 ui.label(
-                    RichText::new(format!(
-                        "{encrypted} mot(s) de passe sont chiffrés par mRemoteNG : Hublot ne sait pas les lire. Saisis-les dans les fiches, ou regroupe-les dans un compte partagé."
+                    RichText::new(hublot_core::accord!(
+                        "{encrypted} mot(s) de passe chiffré(s) par mRemoteNG : Hublot ne sait pas (le|les) lire. Saisis tes mots de passe dans les fiches, ou dans un compte partagé."
                     ))
                     .color(p.warn),
                 );
                 ui.add_space(theme::SPACE_M);
             } else if encrypted > 0 {
                 ui.label(
-                    RichText::new(format!(
-                        "{encrypted} mot(s) de passe sont chiffrés par RDM dans ce fichier : ils n'ont pas été importés."
-                    ))
-                    .color(p.warn),
+                    RichText::new(hublot_core::accord!("{encrypted} mot(s) de passe chiffré(s) par RDM dans ce fichier : non importé(s)."))
+                        .color(p.warn),
                 );
                 ui.add_space(theme::SPACE_M);
                 if theme::primary_button(ui, ic::KEY, "Récupérer les mots de passe depuis RDM").clicked() {
@@ -285,9 +283,9 @@ impl HublotApp {
         if n_enc > 0 {
             ui.add_space(theme::SPACE_M);
             let text = if res.mremoteng {
-                format!("{n_enc} mot(s) de passe sont chiffrés par mRemoteNG : Hublot ne sait pas les lire, ils ne seront pas importés.")
+                hublot_core::accord!("{n_enc} mot(s) de passe chiffré(s) par mRemoteNG : Hublot ne sait pas (le|les) lire, (il ne sera pas importé|ils ne seront pas importés).")
             } else {
-                format!("{n_enc} mot(s) de passe sont chiffrés par RDM : ce fichier ne permet pas de les lire. Après l'import, Hublot pourra les récupérer directement dans RDM.")
+                hublot_core::accord!("{n_enc} mot(s) de passe chiffré(s) par RDM : ce fichier ne permet pas de (le|les) lire. Après l'import, Hublot pourra (le|les) récupérer directement dans RDM.")
             };
             ui.label(RichText::new(text).small().color(p.warn));
         }
@@ -307,7 +305,7 @@ impl HublotApp {
         }
         ui.add_space(theme::SPACE_L);
         ui.horizontal(|ui| {
-            let label = format!("Importer {} connexion(s)", selected.len());
+            let label = hublot_core::accord!("Importer {} connexion(s)", selected.len());
             if ui.add_enabled_ui(!selected.is_empty(), |ui| theme::primary_button(ui, ic::IMPORT, &label)).inner.clicked() {
                 run = true;
             }
@@ -396,7 +394,7 @@ impl HublotApp {
         match st.apply(&mut self.db, self.vault.as_mut()) {
             Ok(n) => {
                 self.save();
-                self.toasts.ok(format!("{n} connexion(s) importée(s)"));
+                self.toasts.ok(hublot_core::accord!("{n} connexion(s) importée(s)"));
             }
             Err(e) => self.toasts.error(format!("Import interrompu : {e:#}")),
         }

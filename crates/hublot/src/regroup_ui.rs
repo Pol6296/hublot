@@ -61,7 +61,7 @@ impl HublotApp {
                 if ui.link(if all { "Tout décocher" } else { "Tout cocher" }).clicked() {
                     r.list.iter_mut().for_each(|(_, on)| *on = !all);
                 }
-                egui::ScrollArea::vertical().max_height(list_h).auto_shrink([false, true]).show(ui, |ui| {
+                egui::ScrollArea::vertical().max_height(list_h).min_scrolled_height(list_h).auto_shrink([false, true]).show(ui, |ui| {
                     for (i, (g, on)) in r.list.iter_mut().enumerate() {
                         ui.push_id(i, |ui| {
                             ui.separator();
@@ -88,7 +88,7 @@ impl HublotApp {
             }
             if r.missing > 0 {
                 ui.add_space(theme::SPACE_M);
-                let text = format!("{} fiche(s) sans mot de passe enregistré : non comparées.", r.missing);
+                let text = hublot_core::accord!("{} fiche(s) sans mot de passe enregistré : non comparée(s).", r.missing);
                 ui.label(RichText::new(text).color(p.muted));
             }
             ui.add_space(theme::SPACE_L);
@@ -132,7 +132,7 @@ impl HublotApp {
         self.save();
         match error {
             Some(e) => self.toasts.error(format!("Regroupement incomplet. {e}")),
-            None => self.toasts.ok(format!("{linked} fiche(s) reliées à {accounts} compte(s) partagé(s)")),
+            None => self.toasts.ok(hublot_core::accord!("{linked} fiche(s) reliée(s) à {accounts} compte(s) partagé(s)")),
         }
     }
 }

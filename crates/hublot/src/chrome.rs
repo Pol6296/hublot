@@ -252,7 +252,7 @@ impl HublotApp {
                             ui.label(small(format!("{} connexions", self.db.entries.len())));
                             sep(ui, &p);
                             let (glyph, text, color) = match &self.vault {
-                                Some(v) => (ic::UNLOCK, format!("Coffre ouvert · {} mot(s) de passe", v.len()), p.ok),
+                                Some(v) => (ic::UNLOCK, hublot_core::accord!("Coffre ouvert · {} mot(s) de passe", v.len()), p.ok),
                                 None if self.vault_exists() => (ic::LOCK, "Coffre verrouillé".to_string(), p.muted),
                                 None => (ic::LOCK, "Pas de coffre".to_string(), p.muted),
                             };
@@ -291,6 +291,7 @@ impl HublotApp {
             || self.group_editor.is_some()
             || self.folder_look.is_some()
             || self.signature_prompt.is_some()
+            || self.unsaved_prompt.is_some()
             || self.bw.prompt.is_some()
             || self.rdm.is_some();
         // Dans un terminal ou un bureau VNC, le clavier est au serveur (Ctrl+L, Ctrl+K,
@@ -331,6 +332,7 @@ impl HublotApp {
         }
         if pressed(Modifiers::CTRL, Key::Tab) && !self.tabs.is_empty() {
             self.active = (self.active + 1) % self.tabs.len();
+            crate::session::want_keyboard(ctx);
         }
         if pressed(Modifiers::CTRL, Key::Comma) {
             self.open_tab(Tab::Settings);

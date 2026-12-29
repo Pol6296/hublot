@@ -113,9 +113,9 @@ impl HublotApp {
                 }
                 for line in [
                     if self.locked_notebook.is_some() || self.read_only {
-                        format!("Le carnet affichera {count} fiche(s).")
+                        hublot_core::accord!("Le carnet affichera {count} fiche(s).")
                     } else {
-                        format!("Le carnet affichera {count} fiche(s), au lieu de {}.", self.db.entries.len())
+                        hublot_core::accord!("Le carnet affichera {count} fiche(s), au lieu de {}.", self.db.entries.len())
                     },
                     if f.info.vault {
                         "Le coffre revient aussi à cette date : utilise le mot de passe maître de ce jour-là.".into()
@@ -154,7 +154,7 @@ impl HublotApp {
                     ui.label("Aucune sauvegarde trouvée. Choisis le dossier où elles se trouvent.");
                 }
                 Some(list) => {
-                    egui::ScrollArea::vertical().max_height(list_h).auto_shrink([false, true]).show(ui, |ui| {
+                    egui::ScrollArea::vertical().max_height(list_h).min_scrolled_height(list_h).auto_shrink([false, true]).show(ui, |ui| {
                         egui::Grid::new("restore-list").num_columns(4).spacing([20.0, 8.0]).show(ui, |ui| {
                             for (origin, f) in list {
                                 let on = r.chosen.as_ref() == Some(&f.dir);
@@ -214,7 +214,7 @@ impl HublotApp {
             }
             if sessions > 0 {
                 ui.add_space(theme::SPACE_M);
-                ui.label(RichText::new(format!("Ferme d'abord les {sessions} session(s) ouverte(s).")).color(p.warn));
+                ui.label(RichText::new(hublot_core::accord!("Ferme d'abord les {sessions} session(s) ouverte(s).")).color(p.warn));
             }
             if let Some(e) = &r.error {
                 ui.add_space(theme::SPACE_M);
@@ -277,7 +277,7 @@ impl HublotApp {
         theme::apply(&self.ctx, self.db.settings.theme);
         self.apply_awake();
         self.vault_dialog = Vault::exists(&self.vault_path).then(|| VaultDialog::new(Mode::Unlock));
-        self.toasts.ok(format!("Sauvegarde restaurée : {} fiche(s)", self.db.entries.len()));
+        self.toasts.ok(hublot_core::accord!("Sauvegarde restaurée : {} fiche(s)", self.db.entries.len()));
         Ok(())
     }
 }

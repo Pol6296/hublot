@@ -373,6 +373,9 @@ pub fn door(
                     ui.add_space(theme::SPACE_M);
                     let r = ui.add(egui::TextEdit::singleline(&mut **code).hint_text("123456").desired_width(140.0));
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    if ui.memory(|m| m.focused().is_none()) {
+                        r.request_focus();
+                    }
                     ui.add_space(theme::SPACE_ML);
                     if (theme::primary_button(ui, ic::CHECK, "Valider").clicked() || enter) && !code.trim().is_empty() {
                         act = Some(Door::Code);
@@ -393,6 +396,9 @@ pub fn door(
                     ui.add_space(theme::SPACE_S);
                     let r = ui.add(egui::TextEdit::singleline(&mut **password).password(true).hint_text("Mot de passe").desired_width(300.0));
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    if !entry.username.is_empty() && ui.memory(|m| m.focused().is_none()) {
+                        r.request_focus();
+                    }
                     ui.add_space(theme::SPACE_S);
                     ui.label(RichText::new("Pour ne plus le saisir, enregistre-le dans la fiche.").small().color(p.muted));
                     ui.add_space(theme::SPACE_ML);
@@ -764,7 +770,7 @@ impl HyperHost {
         let total = self.inv.vms.iter().filter(|v| !v.template).count();
         ui.horizontal(|ui| {
             ui.label(RichText::new(if self.inv.product.is_empty() { &self.entry.name } else { &self.inv.product }).heading());
-            ui.label(RichText::new(format!("{on} allumée(s) sur {total}")).color(p.muted));
+            ui.label(RichText::new(hublot_core::accord!("{on} allumée(s) sur {total}")).color(p.muted));
             if !narrow {
                 ui.with_layout(right, |ui| self.list_tools(ui, db, out));
             }
@@ -1021,7 +1027,7 @@ impl HyperHost {
                     }
                 });
                 ui.add_space(theme::SPACE_M);
-                egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                egui::ScrollArea::vertical().max_height(320.0).min_scrolled_height(320.0).show(ui, |ui| {
                     egui::Grid::new("hyper-create-rows").num_columns(4).spacing([16.0, 6.0]).show(ui, |ui| {
                         for (vm, on, proto, far) in &mut d.rows {
                             ui.checkbox(on, vm.name.as_str());
@@ -1083,7 +1089,7 @@ impl HyperHost {
                     ui.label(RichText::new("Aucun snapshot.").color(p.muted));
                 }
                 Some(Ok(list)) => {
-                    egui::ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
+                    egui::ScrollArea::vertical().max_height(240.0).min_scrolled_height(240.0).show(ui, |ui| {
                         egui::Grid::new("hyper-snap-rows").num_columns(4).spacing([16.0, 6.0]).show(ui, |ui| {
                             for s in list {
                                 ui.horizontal(|ui| {

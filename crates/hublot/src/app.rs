@@ -135,6 +135,8 @@ pub struct HublotApp {
     pub folder_look: Option<(String, hublot_core::FolderMeta)>,
     /// Fiche dont l'enregistrement ferait perdre la signature du `.rdp`, et clés en cause.
     pub signature_prompt: Option<(Uuid, Vec<String>)>,
+    /// Éditeur à fermer malgré une saisie en cours.
+    pub unsaved_prompt: Option<Uuid>,
     /// Sauvegardes planifiées en cours et dernier contrôle.
     pub backups: crate::backup_ui::BackupState,
     /// Images d'icônes importées, chargées en textures.
@@ -399,6 +401,7 @@ impl HublotApp {
             launch_queue: Default::default(),
             folder_look: None,
             signature_prompt: None,
+            unsaved_prompt: None,
             backups: Default::default(),
             icon_cache: Default::default(),
             confirm_delete: None,
@@ -466,7 +469,7 @@ impl HublotApp {
             return;
         }
         match self.db.save(&self.db_path) {
-            Ok(()) => applog::info(&format!("Carnet enregistré : {} fiche(s)", self.db.entries.len())),
+            Ok(()) => applog::info(&hublot_core::accord!("Carnet enregistré : {} fiche(s)", self.db.entries.len())),
             Err(e) => self.toasts.error(format!("Échec de l'enregistrement : {e:#}")),
         }
     }
@@ -589,6 +592,7 @@ impl HublotApp {
             || self.diagnosis.is_some()
             || self.broadcast.is_some()
             || self.signature_prompt.is_some()
+            || self.unsaved_prompt.is_some()
             || self.bw.prompt.is_some()
             || self.rdm.is_some()
             || self.vpn.busy()
@@ -682,7 +686,8 @@ impl HublotApp {
             Some(i) => self.put_tab(i, tab),
             None => self.open_tab(tab),
         }
-        self.toasts.ok(format!("Connexion à {}", entry.name));
+        crate::session::want_keyboard(&self.ctx);
+        self.toasts.info(format!("Connexion à {}…", entry.name));
     }
 
     /// Session coupée fictive, en attente de son prochain essai.
@@ -854,6 +859,7 @@ impl HublotApp {
         if !force_external {
             if let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::Session(s) if s.entry_id == id && !s.ended())) {
                 self.active = i;
+                crate::session::want_keyboard(&self.ctx);
                 return;
             }
         }
@@ -1220,7 +1226,7 @@ impl HublotApp {
                 self.vault = Some(vault);
                 match purged {
                     0 => self.toasts.ok("Coffre ouvert"),
-                    n => self.toasts.ok(format!("Coffre ouvert, {n} mot(s) de passe orphelin(s) supprimé(s)")),
+                    n => self.toasts.ok(hublot_core::accord!("Coffre ouvert, {n} mot(s) de passe orphelin(s) supprimé(s)")),
                 }
                 if let Some(id) = self.pending_connect.take() {
                     self.connect(id);
@@ -1253,10 +1259,12 @@ impl HublotApp {
         let groups: Vec<&str> = self.db.groups.iter().filter(|g| g.entries.contains(&id)).map(|g| g.name.as_str()).collect();
         let mut uses = Vec::new();
         if !jumps.is_empty() {
-            uses.push(format!("Sert de rebond SSH à {} : ces fiches ne se connecteront plus.", quoted(jumps)));
+            let verb = if jumps.len() == 1 { "qui ne pourra" } else { "qui ne pourront" };
+            uses.push(format!("Sert de rebond SSH à {}, {verb} plus se connecter.", quoted(jumps)));
         }
         if !groups.is_empty() {
-            uses.push(format!("Sera retirée du ou des groupes {}.", quoted(groups)));
+            let of = if groups.len() == 1 { "du groupe" } else { "des groupes" };
+            uses.push(format!("Sera retirée {of} {}.", quoted(groups)));
         }
         if self.tabs.iter().any(|t| matches!(t, Tab::Session(s) if s.entry_id == id && !s.ended())) {
             uses.push("Sa session en cours sera fermée.".into());
@@ -1358,6 +1366,9 @@ impl HublotApp {
         self.poll_bench();
         if self.hwnd.is_none() {
             self.hwnd = crate::rdp_embed::main_window();
+            if let Some(h) = self.hwnd {
+                crate::cursor::leave_to_children(h);
+            }
         }
         if self.locked_notebook.is_some() {
             self.locked_ui(ui);
@@ -1388,6 +1399,7 @@ impl HublotApp {
         }
         crate::log_ui::log_clicks(&ctx);
         self.toasts.show(&ctx);
+        crate::cursor::calm(&ctx);
         if let Some(c) = self.capture.as_mut() {
             // Un onglet masqué n'est plus suivi : seul celui à l'écran compte.
             let connecting = self.launch_queue.busy()
@@ -1931,6 +1943,56 @@ mod tests {
         assert_eq!(Database::load(&app.db_path).unwrap().settings.lock_with_windows, !before);
     }
 
+    /// Fermer l'onglet d'un éditeur ne jette pas une saisie sans prévenir.
+    #[test]
+    fn editeur_modifie_ferme_apres_confirmation() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        let id = app.db.entries[0].id;
+        app.edit(id);
+        let editing = |app: &HublotApp| app.tabs.iter().any(|t| matches!(t, Tab::Editor(_)));
+        let cross = |app: &mut HublotApp| {
+            let title = format!("Modifier {}", app.db.get(id).unwrap().name);
+            step(app, vec![]);
+            let out = step(app, vec![]);
+            // Clic du milieu sur l'onglet, comme la croix.
+            let at = out
+                .shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    egui::Shape::Text(t) if t.galley.text().contains(&title) => Some(t.pos + t.galley.size() / 2.0),
+                    _ => None,
+                })
+                .expect("onglet affiché");
+            for pressed in [true, false] {
+                let button = egui::PointerButton::Middle;
+                step(
+                    app,
+                    vec![
+                        egui::Event::PointerMoved(at),
+                        egui::Event::PointerButton { pos: at, button, pressed, modifiers: Default::default() },
+                    ],
+                );
+            }
+            step(app, vec![]);
+        };
+        // Rien de modifié : fermé tout de suite.
+        cross(&mut app);
+        assert!(!editing(&app) && app.unsaved_prompt.is_none());
+        app.edit(id);
+        if let Some(Tab::Editor(ed)) = app.tabs.get_mut(app.active) {
+            ed.entry.host = "10.9.9.9".into();
+        }
+        cross(&mut app);
+        assert!(editing(&app), "la saisie est toujours là");
+        assert_eq!(app.unsaved_prompt, Some(id));
+        let at = text_at(&step(&mut app, vec![]), "Fermer sans enregistrer");
+        click_at(&mut app, at);
+        step(&mut app, vec![]);
+        assert!(!editing(&app));
+        assert_ne!(app.db.get(id).unwrap().host, "10.9.9.9");
+    }
+
     /// Seules les lignes visibles sont dessinées, même avec un gros carnet.
     #[test]
     fn arbre_dessine_seulement_le_visible() {
@@ -2089,6 +2151,42 @@ mod tests {
         text_at(&out, "Portail");
         app.lock();
         text_at(&step(&mut app, vec![]), "Le coffre est verrouillé.");
+    }
+
+    #[test]
+    fn clavier_rendu_au_terminal_sans_clic() {
+        use crate::session::{keyboard_taken, Session, SessionKind};
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        let ids: Vec<Uuid> = app.db.entries.iter().take(2).map(|e| e.id).collect();
+        for id in &ids {
+            let shell = crate::term_embed::Terminal::spawn(&app.ctx, "cmd.exe".into(), vec![]).unwrap();
+            let record = hublot_core::journal::Record::new(app.db.get(*id).unwrap(), false);
+            app.open_tab(Tab::Session(Box::new(Session::new(*id, SessionKind::Shell(Box::new(shell)), record))));
+        }
+        crate::session::want_keyboard(&app.ctx);
+        let settle = |app: &mut HublotApp| (0..4).for_each(|_| drop(step(app, vec![])));
+        settle(&mut app);
+        assert!(keyboard_taken(&app.ctx), "à l'ouverture");
+        let ctrl_tab = [true, false].map(|pressed| egui::Event::Key {
+            key: egui::Key::Tab,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: egui::Modifiers::CTRL,
+        });
+        // Au terminal, Ctrl+Tab lui appartient : on passe par la fiche de l'autre.
+        app.ctx.memory_mut(|m| m.focused().inspect(|id| m.surrender_focus(*id)));
+        let before = app.active;
+        step(&mut app, ctrl_tab.to_vec());
+        settle(&mut app);
+        assert_ne!(app.active, before);
+        assert!(keyboard_taken(&app.ctx), "après un changement d'onglet");
+        // Un clic dans l'arbre montre la session, sans lui donner F2 ni Suppr.
+        let other = *ids.iter().find(|id| app.entry_tab(**id) != Some(app.active)).unwrap();
+        app.preview(other);
+        settle(&mut app);
+        assert!(!keyboard_taken(&app.ctx), "après un clic dans l'arbre");
     }
 
     #[test]
@@ -2253,7 +2351,7 @@ mod tests {
         modal_click(&mut app, &date);
         // Essai seul : tout est lu, coffre compris, et rien ne change.
         modal_click(&mut app, "Vérifier");
-        while !texts(&step(&mut app, vec![])).contains("Carnet lu en entier, 2 fiche(s) ; coffre ouvert") {
+        while !texts(&step(&mut app, vec![])).contains("Carnet lu en entier, 2 fiches ; coffre ouvert") {
             assert!(start.elapsed() < Duration::from_secs(20));
             std::thread::sleep(Duration::from_millis(5));
         }
@@ -2560,12 +2658,24 @@ mod tests {
         app.filter = "client:acme type:rdp".into();
         step(&mut app, vec![]);
         let shown = texts(&step(&mut app, vec![]));
-        assert!(shown.contains("SRV-HV-01") && shown.contains("1 résultat(s)"), "{shown}");
+        assert!(shown.contains("SRV-HV-01") && shown.contains("1 résultat"), "{shown}");
         app.filter = "type:ssh".into();
         step(&mut app, vec![]);
         let shown = texts(&step(&mut app, vec![]));
         assert!(shown.contains("Aucune connexion ne correspond") && shown.contains("client:acme"), "l'aide apparaît");
         app.filter.clear();
+        // Aucun résultat, puis plusieurs : la liste reprend toute sa hauteur.
+        app.palette = Some(crate::palette::PaletteState { query: "zzzz".into(), sel: 0 });
+        for _ in 0..3 {
+            step(&mut app, vec![]);
+        }
+        app.palette.as_mut().unwrap().query.clear();
+        for _ in 0..3 {
+            step(&mut app, vec![]);
+        }
+        let out = step(&mut app, vec![]);
+        let list = out.shapes.iter().find(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text().starts_with("Entrée")));
+        assert!(list.unwrap().clip_rect.height() > 200.0, "la liste reste coincée : {:?}", list.unwrap().clip_rect);
         app.palette = Some(crate::palette::PaletteState { query: "type:web".into(), sel: 0 });
         step(&mut app, vec![]);
         step(&mut app, vec![key(egui::Key::Enter, egui::Modifiers::CTRL)]);

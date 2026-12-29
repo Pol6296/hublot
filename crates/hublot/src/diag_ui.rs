@@ -103,7 +103,7 @@ impl HublotApp {
             ui.set_width((ctx.content_rect().width() - 64.0).min(600.0));
             ui.add(egui::Label::new(RichText::new(format!("Diagnostic de {}", d.name)).heading()).truncate());
             ui.add_space(theme::SPACE_M);
-            egui::ScrollArea::vertical().max_height(height).auto_shrink([false, true]).show(ui, |ui| {
+            egui::ScrollArea::vertical().max_height(height).min_scrolled_height(height).auto_shrink([false, true]).show(ui, |ui| {
                 for s in &d.steps {
                     let (glyph, color) = match s.verdict {
                         Verdict::Ok => (ic::CHECK, p.ok),

@@ -446,7 +446,10 @@ pub fn error_text(ui: &mut egui::Ui, text: impl Into<String>) {
     }
     ui.data_mut(|d| d.insert_temp(id, frame));
     let danger = palette(ui.ctx()).danger;
-    ui.label(egui::RichText::new(text).color(danger));
+    // Les messages du cœur s'enchaînent après « : » et commencent en minuscule ; seuls à l'écran, non.
+    let mut chars = text.chars();
+    let shown: String = chars.next().into_iter().flat_map(char::to_uppercase).chain(chars).collect();
+    ui.add(egui::Label::new(egui::RichText::new(shown).color(danger)).selectable(true));
 }
 
 /// Texte sur une ligne, coupé par « … » au-delà de `width`.
@@ -525,6 +528,9 @@ fn style_and_visuals(ctx: &egui::Context) {
             s.spacing.menu_margin = Margin::same(8);
             s.spacing.window_margin = Margin::same(16);
             s.spacing.indent = 14.0;
+            // Sinon le curseur « texte » apparaît sur chaque libellé. Les pages dont on copie le
+            // contenu le rétablissent.
+            s.interaction.selectable_labels = false;
         });
         let p = if theme == Theme::Dark { DARK } else { LIGHT };
         ctx.set_visuals_of(theme, visuals(p, theme == Theme::Dark, false));

@@ -381,7 +381,7 @@ pub fn check_text(i: &Inspection, p: &Palette) -> (String, egui::Color32) {
     if let Some(why) = &i.problem {
         return (format!("Inutilisable : {why}"), p.danger);
     }
-    let entries = i.entries.map_or("carnet présent".into(), |n| format!("{n} fiche(s)"));
+    let entries = i.entries.map_or("carnet présent".into(), |n| hublot_core::accord!("{n} fiche(s)"));
     let vault = if i.vault { "coffre présent" } else { "sans coffre" };
     let hashed = if i.hashed { "fichiers identiques à l'original" } else { "sauvegarde d'avant la 0.15, sans empreintes à comparer" };
     (format!("Celle du {} : {entries}, {vault}, {hashed}", fmt_local(i.at)), p.ok)

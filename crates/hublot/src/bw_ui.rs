@@ -104,7 +104,7 @@ impl HublotApp {
                         let n = vault.items().len();
                         self.bw.vault = vault;
                         self.bw.prompt = None;
-                        self.toasts.ok(format!("Bitwarden déverrouillé : {n} identifiant(s)"));
+                        self.toasts.ok(hublot_core::accord!("Bitwarden déverrouillé : {n} identifiant(s)"));
                         if let Some(BwPending::Connect(id)) = self.bw.pending.take() {
                             self.connect(id);
                         }
@@ -153,11 +153,10 @@ impl HublotApp {
                     .hint_text("Mot de passe maître")
                     .desired_width(f32::INFINITY),
             );
-            if !busy {
-                r.request_focus();
-            }
             if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 submit = true;
+            } else if !busy {
+                r.request_focus();
             }
             if let Some(e) = &prompt.error {
                 ui.add_space(theme::SPACE_M);
@@ -227,7 +226,7 @@ impl HublotApp {
         ui.horizontal(|ui| {
             if self.bw.vault.is_unlocked() {
                 ui.label(theme::icon(ic::UNLOCK, 13.0).color(p.ok));
-                ui.label(format!("Déverrouillé : {} identifiant(s)", self.bw.vault.items().len()));
+                ui.label(hublot_core::accord!("Déverrouillé : {} identifiant(s)", self.bw.vault.items().len()));
                 if ui.button("Verrouiller").clicked() {
                     self.bw.vault.lock();
                     self.toasts.info("Bitwarden verrouillé");

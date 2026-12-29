@@ -67,7 +67,7 @@ fn dot(ui: &mut egui::Ui, color: egui::Color32) {
 fn show_job(ui: &mut egui::Ui, p: &Palette, job: &Job) {
     let Some(out) = job.lock().unwrap().clone() else { return };
     let title = match &out {
-        Out::Ports(l) => format!("{} port(s) ouvert(s) sur {}", l.iter().filter(|(_, open)| *open).count(), l.len()),
+        Out::Ports(l) => hublot_core::accord!("{} port(s) ouvert(s) sur {}", l.iter().filter(|(_, open)| *open).count(), l.len()),
         _ => "Résultat".into(),
     };
     block(ui, p, &title, "", |ui| match &out {

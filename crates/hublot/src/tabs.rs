@@ -43,6 +43,9 @@ pub fn keycap(ui: &mut egui::Ui, p: &Palette, key: &str) {
 impl HublotApp {
     /// Contenu d'un onglet de document (hors sessions intégrées).
     pub fn doc_ui(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize) {
+        if matches!(self.tabs[i], Tab::Wiki | Tab::Log(_) | Tab::Tools | Tab::Scanner(_)) {
+            ui.style_mut().interaction.selectable_labels = true;
+        }
         match &self.tabs[i] {
             Tab::Entry(id) => {
                 let id = *id;
@@ -227,6 +230,7 @@ impl HublotApp {
                 egui::Grid::new("card-details").num_columns(2).spacing([24.0, 8.0]).show(ui, |ui| {
                     let line = |ui: &mut egui::Ui, k: &str, v: String, mono: bool| {
                         ui.label(RichText::new(k).color(p.muted));
+                        let filled = !v.is_empty();
                         let t = if v.is_empty() {
                             RichText::new("—").color(p.muted)
                         } else if mono {
@@ -234,7 +238,7 @@ impl HublotApp {
                         } else {
                             RichText::new(v)
                         };
-                        ui.add(egui::Label::new(t).wrap());
+                        ui.add(egui::Label::new(t).wrap().selectable(filled));
                         ui.end_row();
                     };
                     line(ui, "Utilisateur", e.full_username(), true);
@@ -325,7 +329,7 @@ impl HublotApp {
                 .inner_margin(egui::Margin::same(16))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width().min(720.0));
-                    ui.label(&e.notes);
+                    ui.add(egui::Label::new(&e.notes).selectable(true));
                 });
         }
 

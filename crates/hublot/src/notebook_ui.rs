@@ -152,7 +152,10 @@ impl HublotApp {
         let n = self.protection.copies.as_ref().map_or(0, |c| c.1.len());
         if n > 0 {
             ui.add_space(theme::SPACE_M);
-            ui.label(RichText::new(format!("{n} ancienne(s) copie(s) du carnet restent en clair à côté de hublot.exe.")).color(p.warn));
+            ui.label(
+                RichText::new(hublot_core::accord!("{n} ancienne(s) copie(s) du carnet (reste|restent) en clair à côté de hublot.exe."))
+                    .color(p.warn),
+            );
             if ui.button("Les supprimer…").clicked() {
                 self.protection.asking = Some(Ask::DeleteCopies);
             }
@@ -207,7 +210,7 @@ impl HublotApp {
                     ui.label(RichText::new(name.display().to_string()).monospace().size(12.0));
                 }
                 if copies.len() > 8 {
-                    ui.label(format!("et {} autre(s)", copies.len() - 8));
+                    ui.label(hublot_core::accord!("et {} autre(s)", copies.len() - 8));
                 }
             }
             if let Some(e) = &self.protection.error {
@@ -224,7 +227,9 @@ impl HublotApp {
             let done = match ask {
                 Ask::Protect => self.protect(),
                 Ask::Unprotect => sealed::unprotect(&self.db, &self.db_path).map(|()| "Carnet remis en clair".into()),
-                Ask::DeleteCopies => sealed::delete_copies(&copies).map(|()| format!("{} copie(s) supprimée(s)", copies.len())),
+                Ask::DeleteCopies => {
+                    sealed::delete_copies(&copies).map(|()| hublot_core::accord!("{} copie(s) supprimée(s)", copies.len()))
+                }
             };
             self.protection.copies = None;
             match done {
