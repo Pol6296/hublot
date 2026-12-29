@@ -3,8 +3,10 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};
 
 use eframe::egui::{self, RichText};
-use hublot_core::restore::{self, Found, Loaded, SAFETY_DIR};
-use hublot_core::Vault;
+use hublot_core::backup::Inspection;
+use hublot_core::restore::{self, Access, Found, Loaded, SAFETY_DIR};
+use hublot_core::{sealed, Vault};
+use zeroize::Zeroizing;
 
 use crate::app::HublotApp;
 use crate::backup_ui::{fmt_local, now_unix};
@@ -21,6 +23,12 @@ pub struct Restore {
     chosen: Option<PathBuf>,
     confirm: bool,
     loading: Option<Receiver<Result<Loaded, String>>>,
+    /// La lecture en cours est un essai : rien ne sera remplacé.
+    trial: bool,
+    /// Résultat du dernier essai, et tout a-t-il été contrôlé ?
+    tried: Option<(PathBuf, String, bool)>,
+    /// Mot de passe maître du jour de la sauvegarde, facultatif.
+    master: Zeroizing<String>,
     error: Option<String>,
 }
 
@@ -30,7 +38,7 @@ fn search(ctx: &egui::Context, dirs: Vec<(String, PathBuf)>) -> Receiver<Listed>
     let ctx = ctx.clone();
     std::thread::spawn(move || {
         let mut out: Listed = dirs.iter().flat_map(|(name, d)| restore::find(d).into_iter().map(move |f| (name.clone(), f))).collect();
-        out.sort_by_key(|(_, f)| std::cmp::Reverse(f.at));
+        out.sort_by_key(|(_, f)| std::cmp::Reverse(f.info.at));
         let _ = tx.send(out);
         ctx.request_repaint();
     });
@@ -49,7 +57,10 @@ impl HublotApp {
 
     /// Liste fictive, pour les captures.
     pub fn demo_restore(&mut self) {
-        let row = |origin: &str, at, entries| (origin.into(), Found { dir: format!("{origin}/{at}").into(), at, entries, vault: true });
+        let row = |origin: &str, at, entries| {
+            let info = Inspection { at, entries, vault: true, sealed: false, hashed: true, problem: None };
+            (origin.into(), Found { dir: format!("{origin}/{at}").into(), info })
+        };
         let day = 86_400;
         let last = 1_766_430_000;
         let found: Listed = vec![
@@ -70,6 +81,11 @@ impl HublotApp {
         if let Some(result) = r.loading.as_ref().and_then(|rx| rx.try_recv().ok()) {
             r.loading = None;
             match result {
+                Ok(loaded) if r.trial => {
+                    let dir = r.chosen.clone().unwrap_or_default();
+                    hublot_core::applog::info(&format!("Essai de restauration réussi : {}", dir.display()));
+                    (r.tried, r.error) = (Some((dir, loaded.summary(), loaded.complete())), None);
+                }
                 Ok(loaded) => match self.apply_restore(loaded) {
                     Ok(()) => return,
                     Err(e) => (r.error, r.confirm) = (Some(e), false),
@@ -78,20 +94,30 @@ impl HublotApp {
             }
         }
         let sessions = self.tabs.iter().filter(|t| t.is_session()).count();
-        let (mut close, mut go, mut browse) = (false, false, false);
-        let list_h = (ctx.content_rect().height() - 340.0).clamp(100.0, 380.0);
+        let (mut close, mut go, mut browse, mut verify) = (false, false, false, false);
+        let sealed_now = sealed::key_for(&self.db_path).is_some();
+        let list_h = (ctx.content_rect().height() - 420.0).clamp(90.0, 340.0);
         let resp = egui::Modal::new(egui::Id::unique("restore")).show(ctx, |ui| {
             ui.set_width(600.0);
             ui.label(RichText::new("Restaurer une sauvegarde").heading());
             ui.add_space(theme::SPACE_S);
             let chosen = r.found.iter().flatten().find(|(_, f)| Some(&f.dir) == r.chosen.as_ref());
             if let (true, Some((origin, f))) = (r.confirm, chosen) {
-                ui.label(format!("Revenir au {} ({origin}) ?", fmt_local(f.at)));
+                ui.label(format!("Revenir au {} ({origin}) ?", fmt_local(f.info.at)));
                 ui.add_space(theme::SPACE_M);
-                let n = f.entries.unwrap_or(0);
+                let count = f.info.entries.map_or("un nombre inconnu de".into(), |n| n.to_string());
+                if sealed_now && !f.info.sealed {
+                    let text = "Cette sauvegarde est en clair : ton carnet ne sera plus chiffré. Tu pourras le chiffrer de nouveau dans les réglages.";
+                    ui.label(RichText::new(text).color(p.warn));
+                    ui.add_space(theme::SPACE_S);
+                }
                 for line in [
-                    format!("Le carnet affichera {n} fiche(s), au lieu de {}.", self.db.entries.len()),
-                    if f.vault {
+                    if self.locked_notebook.is_some() || self.read_only {
+                        format!("Le carnet affichera {count} fiche(s).")
+                    } else {
+                        format!("Le carnet affichera {count} fiche(s), au lieu de {}.", self.db.entries.len())
+                    },
+                    if f.info.vault {
                         "Le coffre revient aussi à cette date : utilise le mot de passe maître de ce jour-là.".into()
                     } else {
                         "Cette sauvegarde n'a pas de coffre : le coffre actuel est gardé.".to_string()
@@ -132,16 +158,57 @@ impl HublotApp {
                         egui::Grid::new("restore-list").num_columns(4).spacing([20.0, 8.0]).show(ui, |ui| {
                             for (origin, f) in list {
                                 let on = r.chosen.as_ref() == Some(&f.dir);
-                                let pick = ui.add_enabled(f.entries.is_some(), egui::RadioButton::new(on, fmt_local(f.at)));
-                                if pick.on_hover_text(f.dir.display().to_string()).clicked() {
+                                let date = if f.info.at == 0 { "date inconnue".into() } else { fmt_local(f.info.at) };
+                                let pick = ui.add_enabled(f.info.problem.is_none(), egui::RadioButton::new(on, date));
+                                let tip = f.dir.display().to_string();
+                                if pick.on_hover_text(&tip).on_disabled_hover_text(&tip).clicked() {
                                     r.chosen = Some(f.dir.clone());
                                 }
-                                ui.label(f.entries.map_or_else(|| "illisible".into(), |n| format!("{n} fiches")));
-                                ui.label(RichText::new(if f.vault { "avec coffre" } else { "sans coffre" }).color(p.muted));
+                                if let Some(why) = &f.info.problem {
+                                    ui.label(RichText::new("inutilisable").color(p.danger)).on_hover_text(why);
+                                    ui.label(RichText::new(shorten(why)).color(p.danger)).on_hover_text(why);
+                                } else {
+                                    ui.label(f.info.entries.map_or_else(|| "chiffrée".into(), |n| format!("{n} fiches")));
+                                    let vault = match (f.info.vault, f.info.sealed) {
+                                        (true, true) => "chiffrée, avec coffre",
+                                        (true, false) => "avec coffre",
+                                        _ => "sans coffre",
+                                    };
+                                    ui.label(RichText::new(vault).color(p.muted));
+                                }
                                 ui.label(RichText::new(origin).color(p.muted));
                                 ui.end_row();
                             }
                         });
+                    });
+                }
+            }
+            if let Some((_, f)) = chosen {
+                ui.add_space(theme::SPACE_M);
+                ui.separator();
+                ui.horizontal_wrapped(|ui| {
+                    if f.info.vault {
+                        ui.add(
+                            egui::TextEdit::singleline(&mut *r.master)
+                                .password(true)
+                                .hint_text("Mot de passe maître de ce jour-là (facultatif)")
+                                .desired_width(300.0),
+                        );
+                    }
+                    if r.loading.is_some() {
+                        ui.spinner();
+                        ui.label("Lecture…");
+                    } else {
+                        let tip = "Essai complet de restauration, sans rien remplacer";
+                        verify = ui.button("Vérifier").on_hover_text(tip).clicked();
+                    }
+                });
+                if let Some((_, text, complete)) = r.tried.as_ref().filter(|t| t.0 == f.dir) {
+                    ui.add_space(theme::SPACE_S);
+                    let (glyph, color) = if *complete { (ic::CHECK, p.ok) } else { (ic::INFO, p.warn) };
+                    ui.horizontal_top(|ui| {
+                        ui.label(theme::icon(glyph, 12.0).color(color));
+                        ui.add(egui::Label::new(RichText::new(text).color(color)).wrap());
                     });
                 }
             }
@@ -155,7 +222,7 @@ impl HublotApp {
             }
             ui.add_space(theme::SPACE_L);
             ui.horizontal(|ui| {
-                let ok = chosen.is_some() && sessions == 0;
+                let ok = chosen.is_some() && sessions == 0 && r.loading.is_none();
                 if ui.add_enabled_ui(ok, |ui| theme::primary_button(ui, ic::FORWARD, "Continuer")).inner.clicked() {
                     (r.confirm, r.error) = (true, None);
                 }
@@ -169,11 +236,17 @@ impl HublotApp {
                 r = Restore { listing: Some(search(ctx, vec![(name, dir)])), ..Default::default() };
             }
         }
-        if let (true, Some(dir)) = (go && !self.demo, r.chosen.clone()) {
+        if let (true, Some(dir)) = ((go || verify) && !self.demo, r.chosen.clone()) {
             let (tx, rx) = channel();
             let ctx = ctx.clone();
+            let access = Access {
+                key: sealed::key_for(&self.db_path),
+                checker: self.vault.as_ref().map(Vault::checker),
+                master: (!r.master.is_empty()).then(|| r.master.clone()),
+            };
+            (r.trial, r.error) = (verify, None);
             std::thread::spawn(move || {
-                let _ = tx.send(restore::load(&dir).map_err(|e| format!("{e:#}")));
+                let _ = tx.send(restore::load(&dir, &access).map_err(|e| format!("{e:#}")));
                 ctx.request_repaint();
             });
             r.loading = Some(rx);
@@ -193,6 +266,7 @@ impl HublotApp {
         let db = restore::apply(loaded, &self.db, &self.db_path, &self.vault_path, &icons, now_unix()).map_err(|e| format!("{e:#}"))?;
         self.db = db;
         self.read_only = false;
+        self.locked_notebook = None;
         self.vault = None;
         (self.pending_connect, self.pending_copy, self.pending_rdm, self.pending_regroup) = (None, None, false, false);
         while !self.tabs.is_empty() {
@@ -206,4 +280,12 @@ impl HublotApp {
         self.toasts.ok(format!("Sauvegarde restaurée : {} fiche(s)", self.db.entries.len()));
         Ok(())
     }
+}
+
+/// Raison coupée pour tenir dans la liste ; entière dans l'infobulle.
+fn shorten(why: &str) -> String {
+    if why.chars().count() <= 34 {
+        return why.into();
+    }
+    why.chars().take(33).chain(['…']).collect()
 }

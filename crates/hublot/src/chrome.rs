@@ -77,6 +77,10 @@ impl HublotApp {
                                 self.export_json();
                             }
                             ui.separator();
+                            if ui.button("Tableau de bord").clicked() {
+                                ui.close();
+                                self.open_dashboard();
+                            }
                             if ui.button("Multi-ping").clicked() {
                                 ui.close();
                                 self.open_multiping();
@@ -256,6 +260,16 @@ impl HublotApp {
                                 | ui.add(egui::Label::new(RichText::new(text).size(12.0).color(color)).sense(Sense::click()));
                             if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && self.vault.is_none() {
                                 self.ask_vault();
+                            }
+                            if let Some((text, color)) = self.backup_alert(&p) {
+                                sep(ui, &p);
+                                let r = ui.add(egui::Label::new(theme::icon(ic::BACKUP, 11.0).color(color)).sense(Sense::click()))
+                                    | ui.add(egui::Label::new(RichText::new(text).size(12.0).color(color)).sense(Sense::click()));
+                                if r.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text("Ouvrir les réglages de sauvegarde").clicked()
+                                {
+                                    self.settings_page = crate::settings_ui::SettingsPage::Backups;
+                                    self.open_tab(Tab::Settings);
+                                }
                             }
                             if self.demo {
                                 sep(ui, &p);

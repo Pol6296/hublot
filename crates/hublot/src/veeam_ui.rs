@@ -195,6 +195,11 @@ impl VeeamHost {
         matches!(self.state, State::Failed(_))
     }
 
+    /// Dernier refus ou échec affiché.
+    pub fn failure(&self) -> Option<String> {
+        self.state.failure()
+    }
+
     pub fn modal(&self) -> bool {
         self.confirm.is_some()
     }
@@ -209,6 +214,7 @@ impl VeeamHost {
             match ev {
                 Event::Ready => self.state = State::Ready,
                 Event::Failed(e) | Event::Overview(Err(e @ Error::Login(_))) => {
+                    out.push(HyperAction::Reading(Err(e.to_string())));
                     self.state = match e {
                         Error::Certificate(sha) => State::Certificate(sha, false),
                         Error::CertificateChanged(sha) => State::Certificate(sha, true),
@@ -216,8 +222,14 @@ impl VeeamHost {
                         e => State::Failed(e.to_string()),
                     }
                 }
-                Event::Overview(Ok(o)) => (self.data, self.loaded, self.stale) = (o, true, None),
-                Event::Overview(Err(e)) => (self.loaded, self.stale) = (true, Some(e.to_string())),
+                Event::Overview(Ok(o)) => {
+                    out.push(HyperAction::Reading(Ok((&o).into())));
+                    (self.data, self.loaded, self.stale) = (o, true, None);
+                }
+                Event::Overview(Err(e)) => {
+                    out.push(HyperAction::Reading(Err(e.to_string())));
+                    (self.loaded, self.stale) = (true, Some(e.to_string()));
+                }
                 Event::Done(job, op, r) => {
                     self.busy = None;
                     out.push(match r {

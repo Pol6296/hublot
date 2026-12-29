@@ -35,6 +35,8 @@ pub enum HyperAction {
     Copy(String),
     Ok(String),
     Error(String),
+    /// État lu, ou raison de l'échec : pour le tableau de bord.
+    Reading(Result<hublot_core::overview::Content, String>),
 }
 
 #[derive(Clone, PartialEq)]
@@ -240,6 +242,15 @@ pub enum State {
     /// Identifiants à saisir, avec la raison du refus.
     Login(String),
     Failed(String),
+}
+
+impl State {
+    pub fn failure(&self) -> Option<String> {
+        match self {
+            State::Failed(why) | State::Login(why) if !why.is_empty() => Some(why.clone()),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, PartialEq)]
@@ -501,6 +512,11 @@ impl HyperHost {
         matches!(self.state, State::Failed(_))
     }
 
+    /// Dernier refus ou échec affiché.
+    pub fn failure(&self) -> Option<String> {
+        self.state.failure()
+    }
+
     /// Page web affichée en ce moment.
     pub fn web(&self) -> Option<&WebHost> {
         match &self.view {
@@ -550,6 +566,7 @@ impl HyperHost {
                     self.state = State::Code;
                 }
                 Event::Failed(e) => {
+                    out.push(HyperAction::Reading(Err(e.to_string())));
                     self.state = match e {
                         Error::Certificate(sha) => State::Certificate(sha, false),
                         Error::CertificateChanged(sha) => State::Certificate(sha, true),
@@ -558,12 +575,14 @@ impl HyperHost {
                     }
                 }
                 Event::Inventory(Ok(inv)) => {
+                    out.push(HyperAction::Reading(Ok((&inv).into())));
                     self.inv = inv;
                     self.loaded = true;
                     self.stale = None;
                     self.apply_details();
                 }
                 Event::Inventory(Err(e)) => {
+                    out.push(HyperAction::Reading(Err(e.to_string())));
                     self.loaded = true;
                     self.stale = Some(e.to_string());
                 }

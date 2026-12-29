@@ -47,6 +47,11 @@ impl VpnState {
         }
     }
 
+    /// VPN ouvert par Hublot et toujours suivi.
+    pub fn is_ours(&self, vpn: &Vpn) -> bool {
+        self.tracker.is_ours(vpn)
+    }
+
     pub fn busy(&self) -> bool {
         self.waiting.is_some()
     }

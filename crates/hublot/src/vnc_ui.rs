@@ -34,6 +34,13 @@ impl VncHost {
         matches!(self.client.status(), Status::Closed | Status::Failed(_))
     }
 
+    pub fn failure(&self) -> Option<String> {
+        match self.client.status() {
+            Status::Failed(why) => Some(why),
+            _ => None,
+        }
+    }
+
     pub fn connecting(&self) -> bool {
         self.client.status() == Status::Connecting
     }

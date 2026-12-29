@@ -21,6 +21,7 @@ pub fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
         Tab::Scanner(_) => (ic::SEARCH, "Scanner réseau".into()),
         Tab::Journal(_) => (ic::RECENT, "Journal des connexions".into()),
         Tab::Log(_) => (ic::WARNING, "Journal technique".into()),
+        Tab::Dashboard => (ic::BOARD, "Tableau de bord".into()),
         Tab::Wiki => (ic::HELP, "Wiki".into()),
         Tab::Report(_) => (ic::KEY, "Bilan des mots de passe".into()),
         Tab::Session(sess) => (sess.glyph(), app.db.get(sess.entry_id).map(|e| e.title().to_string()).unwrap_or_else(|| "Session".into())),
@@ -59,6 +60,7 @@ impl HublotApp {
             Tab::Journal(_) => self.journal_ui(ui, p, i),
             Tab::Log(_) => self.log_ui(ui, p, i),
             Tab::Report(_) => self.report_ui(ui, p, i),
+            Tab::Dashboard => self.dashboard_ui(ui, p),
             Tab::Wiki => self.wiki_ui(ui, p),
             Tab::Session(_) => {}
         }
@@ -204,6 +206,12 @@ impl HublotApp {
             }
             if theme::icon_button(ui, ic::KEY, "Copier le mot de passe").clicked() {
                 self.copy_password(id);
+            }
+            if theme::icon_button(ui, ic::HELP, "Diagnostiquer")
+                .on_hover_text("Nom, réseau, port, certificat ou clé, identifiants : trouver ce qui bloque")
+                .clicked()
+            {
+                self.diagnose(id);
             }
         });
         ui.add_space(theme::SPACE_L + 4.0);

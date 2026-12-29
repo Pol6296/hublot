@@ -1,4 +1,4 @@
-//! Import (Remote Desktop Manager .rdm/.xml, CSV, JSON) : lecture en tâche de
+//! Import (Remote Desktop Manager .rdm/.xml, mRemoteNG, CSV, JSON) : lecture en tâche de
 //! fond, aperçu (arborescence, doublons, non reconnues), choix, puis rapport.
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -99,11 +99,14 @@ impl ImportState {
 pub const EXPORT_HELP: &str =
     "Dans Remote Desktop Manager : Fichier › Exporter › Exporter toutes les entrées, au format .rdm (XML) ou CSV.";
 
+/// Où trouver le fichier de mRemoteNG.
+const MREMOTENG_HELP: &str = "Depuis mRemoteNG : prends directement confCons.xml, dans %APPDATA%\\mRemoteNG.";
+
 /// Demande le fichier à importer ; `None` si annulé.
 pub fn pick_file() -> Option<PathBuf> {
     rfd::FileDialog::new()
         .set_title("Importer des connexions")
-        .add_filter("Remote Desktop Manager, CSV, export Hublot, fichier .rdp", &["rdm", "xml", "csv", "json", "rdp"])
+        .add_filter("Remote Desktop Manager, mRemoteNG, CSV, export Hublot, fichier .rdp", &["rdm", "xml", "csv", "json", "rdp"])
         .pick_file()
 }
 
@@ -119,6 +122,21 @@ fn stat(ui: &mut egui::Ui, p: &Palette, value: usize, label: &str, color: egui::
     painter.rect(rect, CornerRadius::same(8), p.surface, Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
     painter.galley(rect.min + egui::vec2(12.0, 8.0), number, color);
     painter.galley(egui::pos2(rect.min.x + 12.0, rect.max.y - 8.0 - text.size().y), text, p.muted);
+}
+
+/// Réglages du fichier que Hublot ne reprend pas.
+fn dropped_ui(ui: &mut egui::Ui, p: &Palette, res: &ImportResult) {
+    if res.dropped.is_empty() {
+        return;
+    }
+    egui::CollapsingHeader::new(RichText::new(format!("Réglages non repris  ·  {}", res.dropped.len())).color(p.muted))
+        .id_salt("import-dropped")
+        .show(ui, |ui| {
+            for (what, n) in &res.dropped {
+                ui.label(RichText::new(format!("{what} : {n} connexion(s)")).color(p.muted));
+            }
+        });
+    ui.add_space(theme::SPACE_M);
 }
 
 impl HublotApp {
@@ -152,6 +170,7 @@ impl HublotApp {
             });
             ui.add_space(8.0);
             ui.label(RichText::new(EXPORT_HELP).color(p.muted));
+            ui.label(RichText::new(MREMOTENG_HELP).color(p.muted));
             return;
         }
         let Some(res) = &st.result else {
@@ -179,7 +198,16 @@ impl HublotApp {
             });
             let encrypted = st.encrypted;
             ui.add_space(theme::SPACE_L);
-            if encrypted > 0 {
+            dropped_ui(ui, p, res);
+            if encrypted > 0 && res.mremoteng {
+                ui.label(
+                    RichText::new(format!(
+                        "{encrypted} mot(s) de passe sont chiffrés par mRemoteNG : Hublot ne sait pas les lire. Saisis-les dans les fiches, ou regroupe-les dans un compte partagé."
+                    ))
+                    .color(p.warn),
+                );
+                ui.add_space(theme::SPACE_M);
+            } else if encrypted > 0 {
                 ui.label(
                     RichText::new(format!(
                         "{encrypted} mot(s) de passe sont chiffrés par RDM dans ce fichier : ils n'ont pas été importés."
@@ -226,7 +254,7 @@ impl HublotApp {
             stat(ui, p, n_pw, "mots de passe en clair", p.ok);
             stat(ui, p, n_dup, "déjà présentes", if n_dup > 0 { p.warn } else { p.muted });
             if n_enc > 0 {
-                stat(ui, p, n_enc, "mots de passe chiffrés RDM", p.warn);
+                stat(ui, p, n_enc, "mots de passe chiffrés", p.warn);
             }
             if n_remote > 0 {
                 stat(ui, p, n_remote, "avec programme distant ou passerelle", p.warn);
@@ -256,9 +284,16 @@ impl HublotApp {
         });
         if n_enc > 0 {
             ui.add_space(theme::SPACE_M);
-            ui.label(RichText::new(format!(
-                "{n_enc} mot(s) de passe sont chiffrés par RDM : ce fichier ne permet pas de les lire. Après l'import, Hublot pourra les récupérer directement dans RDM."
-            )).small().color(p.warn));
+            let text = if res.mremoteng {
+                format!("{n_enc} mot(s) de passe sont chiffrés par mRemoteNG : Hublot ne sait pas les lire, ils ne seront pas importés.")
+            } else {
+                format!("{n_enc} mot(s) de passe sont chiffrés par RDM : ce fichier ne permet pas de les lire. Après l'import, Hublot pourra les récupérer directement dans RDM.")
+            };
+            ui.label(RichText::new(text).small().color(p.warn));
+        }
+        if !res.dropped.is_empty() {
+            ui.add_space(theme::SPACE_M);
+            dropped_ui(ui, p, res);
         }
         if n_pw > 0 && !vault_open {
             ui.add_space(theme::SPACE_M);
@@ -317,8 +352,11 @@ impl HublotApp {
                                 ui.label(theme::icon(ic::KEY, 11.0).color(p.ok))
                                     .on_hover_text("Mot de passe en clair : ira dans le coffre");
                             } else if it.encrypted_password {
-                                ui.label(theme::icon(ic::KEY, 11.0).color(p.warn))
-                                    .on_hover_text("Mot de passe chiffré par RDM : à récupérer dans RDM après l'import");
+                                ui.label(theme::icon(ic::KEY, 11.0).color(p.warn)).on_hover_text(if res.mremoteng {
+                                    "Mot de passe chiffré par mRemoteNG : à ressaisir"
+                                } else {
+                                    "Mot de passe chiffré par RDM : à récupérer dans RDM après l'import"
+                                });
                             }
                             if dups[i] {
                                 ui.label(RichText::new("déjà présente").small().color(p.warn));

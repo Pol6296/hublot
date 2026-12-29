@@ -105,6 +105,17 @@ impl Session {
         }
     }
 
+    /// Dernier échec affiché dans l'onglet ; `None` si la session vit.
+    pub fn failure(&self) -> Option<String> {
+        match (&self.kind, self.end()) {
+            (_, Some(End::Network(m) | End::Other(m))) => Some(m),
+            (SessionKind::Hyper(h), _) => h.failure(),
+            (SessionKind::Veeam(h), _) => h.failure(),
+            (SessionKind::Vnc(v), _) => v.failure(),
+            _ => None,
+        }
+    }
+
     /// Suit la vie de la session et la relance après une coupure.
     /// `true` : l'utilisateur s'est déconnecté, l'onglet peut se fermer.
     fn step(&mut self, ctx: &egui::Context, now: Instant) -> bool {
@@ -318,6 +329,22 @@ impl HublotApp {
             self.web_context = Some(wry::WebContext::new(Some(dir)));
         }
         let can_fill = self.web_can_fill(i);
+        let failed = match self.tabs.get(i) {
+            Some(Tab::Session(s)) => s.failure().is_some().then_some(s.entry_id),
+            _ => None,
+        };
+        if let Some(id) = failed {
+            let p = crate::theme::palette(ui.ctx());
+            egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(12, 6)).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(egui::RichText::new("La connexion n'aboutit pas ?").color(p.muted));
+                    if crate::theme::icon_button(ui, ic::HELP, "Chercher la cause").clicked() {
+                        self.diagnose(id);
+                    }
+                });
+            });
+        }
         let Some(Tab::Session(s)) = self.tabs.get_mut(i) else { return };
         if s.retrying() {
             return s.retry_ui(ui);
@@ -431,6 +458,11 @@ impl HublotApp {
             }
             A::Ok(m) => self.toasts.ok(m),
             A::Error(m) => self.toasts.error(m),
+            A::Reading(r) => {
+                if let Some(id) = self.tabs.get(i).and_then(Tab::entry_id) {
+                    self.record_reading(id, r);
+                }
+            }
         }
         None
     }

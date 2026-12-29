@@ -5,6 +5,7 @@ use crate::fuzzy::{contains, score};
 use crate::live::Health;
 use crate::model::EntryStatus;
 use crate::Entry;
+use uuid::Uuid;
 
 /// Aide affichée sous une recherche.
 pub const HELP: &str = "Filtres : client:acme  type:ssh  nom:srv  hote:10.0  compte:admin  tag:prod  etat:injoignable";
@@ -91,6 +92,14 @@ impl Query {
     /// Score de la fiche, `None` si elle ne correspond pas.
     pub fn score(&self, e: &Entry, key: &str, health: Health) -> Option<i32> {
         self.accepts(e, health).then(|| score(&self.text, key)).flatten()
+    }
+
+    /// Position des fiches trouvées, la meilleure d'abord.
+    pub fn rank(&self, entries: &[Entry], health: impl Fn(Uuid) -> Health) -> Vec<usize> {
+        let mut found: Vec<(usize, i32)> =
+            entries.iter().enumerate().filter_map(|(i, e)| Some((i, self.score(e, &e.search_key(), health(e.id))?))).collect();
+        found.sort_by_key(|(_, s)| std::cmp::Reverse(*s));
+        found.into_iter().map(|(i, _)| i).collect()
     }
 }
 
