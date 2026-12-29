@@ -173,3 +173,72 @@ fn settings_roundtrip() {
     let old: Destination = serde_json::from_str(r#"{"path":"E:\\"}"#).unwrap();
     assert_eq!(old.keep, 10);
 }
+
+/// Ce qui est arrivé à une sauvegarde après coup est vu à la relecture.
+#[test]
+fn inspection_finds_missing_changed_or_truncated_files() {
+    let src = tempfile::tempdir().unwrap();
+    let dest = tempfile::tempdir().unwrap();
+    let (snap, vault) = snapshot(src.path(), true);
+    let checker = vault.as_ref().unwrap().checker();
+    let make = |i: u64| dest.path().join(run(dest.path(), &snap, Some(&checker), 20, T0 + i * DAY).unwrap());
+    let good = inspect(&make(0));
+    let want = Inspection { at: T0, entries: Some(1), vault: true, sealed: false, hashed: true, problem: None };
+    assert_eq!(good, want);
+    let broken = |i: u64, f: &dyn Fn(&Path)| {
+        let d = make(i);
+        f(&d);
+        inspect(&d).problem.unwrap_or_else(|| panic!("cas {i} non vu"))
+    };
+    let flip = |p: &Path| {
+        let mut b = fs::read(p).unwrap();
+        let mid = b.len() / 2;
+        b[mid] ^= 1;
+        fs::write(p, b).unwrap();
+    };
+    assert!(broken(1, &|d| fs::remove_file(d.join("vault.bin")).unwrap()).contains("vault.bin"));
+    assert!(broken(2, &|d| flip(&d.join("vault.bin"))).contains("abîmé"));
+    assert!(broken(3, &|d| fs::write(d.join("data.json"), "{\"entries\":[").unwrap()).contains("data.json"));
+    assert!(broken(4, &|d| fs::write(d.join(MARKER), "").unwrap()).contains("marque"));
+    assert!(broken(5, &|d| flip(&d.join("icons/0123456789abcdef.png"))).contains("icons"));
+    // Une sauvegarde d'avant la 0.15 n'a pas d'empreintes : elle reste valable.
+    let old = make(6);
+    fs::write(old.join(MARKER), format!(r#"{{"created":{T0},"app":"0.14.0","files":["data.json","vault.bin"]}}"#)).unwrap();
+    let old = inspect(&old);
+    assert_eq!((old.hashed, old.problem, old.entries), (false, None, Some(1)));
+}
+
+#[test]
+fn latest_backup_check() {
+    let src = tempfile::tempdir().unwrap();
+    let dest = tempfile::tempdir().unwrap();
+    let (snap, _) = snapshot(src.path(), false);
+    assert!(check_latest(&dest.path().join("absent")).unwrap_err().to_string().contains("inaccessible"));
+    assert!(check_latest(dest.path()).unwrap_err().to_string().contains("aucune sauvegarde"));
+    run(dest.path(), &snap, None, 5, T0).unwrap();
+    let last = run(dest.path(), &snap, None, 5, T0 + DAY).unwrap();
+    assert_eq!(check_latest(dest.path()).unwrap().at, T0 + DAY);
+    fs::remove_file(dest.path().join(last).join("data.json")).unwrap();
+    assert!(check_latest(dest.path()).unwrap().problem.is_some(), "la plus récente compte, même abîmée");
+}
+
+#[test]
+fn troubles_and_retries() {
+    let mut d = Destination { path: "D:\\s".into(), ..Default::default() };
+    let status = |at, ok| BackupStatus { at, ok, message: "disque absent".into() };
+    assert_eq!(d.trouble(T0), Some(Trouble::Never));
+    d.record(status(T0, true));
+    assert_eq!(d.trouble(T0 + DAY), None);
+    assert_eq!(d.trouble(T0 + 2 * DAY + 1), Some(Trouble::Old(T0)));
+    // Échec : retenté après une demi-heure, sans attendre le lendemain.
+    let next = T0 + DAY;
+    d.record(status(next, false));
+    assert_eq!(d.trouble(next), Some(Trouble::Failed { since: Some(T0), why: "disque absent".into() }));
+    assert!(!d.is_due(next + RETRY_AFTER - 1, 0) && d.is_due(next + RETRY_AFTER, 0));
+    d.record(status(next + RETRY_AFTER, true));
+    assert_eq!((d.trouble(next + RETRY_AFTER), d.is_due(next + RETRY_AFTER + 60, 0)), (None, false));
+    d.enabled = false;
+    assert!(d.trouble(T0 + 90 * DAY).is_none() && !d.is_due(T0 + 90 * DAY, 0));
+    let hourly = Destination { path: "E:\\".into(), schedule: Schedule::Interval { minutes: 60 }, last_ok: Some(T0), ..Default::default() };
+    assert_eq!((hourly.trouble(T0 + DAY), hourly.trouble(T0 + DAY + 1)), (None, Some(Trouble::Old(T0))));
+}

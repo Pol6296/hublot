@@ -446,6 +446,39 @@ mod tests {
         assert!(server(&Fake::new(|_| ok("<html>"))).login().unwrap_err().to_string().contains("bien un serveur Veeam"));
     }
 
+    /// Coupure, délai, page d'erreur ou réponse coupée : une erreur claire, jamais « aucun travail ».
+    #[test]
+    fn pannes_pendant_la_lecture_des_travaux() {
+        type Reply = fn() -> Result<crate::hyper::Response>;
+        let cases: [(Reply, &str); 7] = [
+            (|| Err(Error::Timeout), "ne répond pas"),
+            (|| Err(Error::Unreachable("connexion interrompue".into())), "injoignable"),
+            (|| fail(500, "", r#"{"message":"base indisponible"}"#), "base indisponible"),
+            (|| fail(503, "", "<html>"), "erreur 503"),
+            (|| ok("<html>mandataire</html>"), "Réponse inattendue"),
+            (|| ok(r#"{"data":[{"id":"#), "Réponse inattendue"),
+            (|| ok(r#"{"data":null}"#), "Réponse inattendue"),
+        ];
+        for (reply, want) in cases {
+            let f = Fake::new(move |r| if r.path.contains("jobs/states") { reply() } else { answers(r) });
+            let mut v = server(&f);
+            v.login().unwrap();
+            let e = v.overview().unwrap_err().to_string();
+            assert!(e.contains(want) && !e.contains("fictif"), "{want} : {e}");
+        }
+        // Champs absents : le travail reste listé, sans résultat inventé.
+        let f = Fake::new(|r| if r.path.contains("jobs/states") { ok(r#"{"data":[{"name":"n"},{}]}"#) } else { answers(r) });
+        let mut v = server(&f);
+        v.login().unwrap();
+        let o = v.overview().unwrap();
+        assert!(o.jobs.len() == 2 && o.jobs.iter().all(|j| j.last == Outcome::None && !j.running()));
+        // Coupure pendant une partie facultative : l'actualisation échoue en entier, rien n'est mélangé.
+        let f = Fake::new(|r| if r.path.contains("sessions") { Err(Error::Timeout) } else { answers(r) });
+        let mut v = server(&f);
+        v.login().unwrap();
+        assert_eq!(v.overview().err(), Some(Error::Timeout));
+    }
+
     #[test]
     fn plusieurs_pages_de_travaux() {
         let f = Fake::new(|r| {

@@ -143,7 +143,12 @@ impl Vsphere {
                 self.session = Zeroizing::new(c.split(';').next().unwrap_or_default().to_string());
             }
         }
-        let doc = Document::parse(&r.body).map_err(|_| unexpected())?;
+        // Une erreur vSphere arrive en XML, même avec un code 500 ; une page HTML, non.
+        let doc = Document::parse(&r.body).map_err(|_| match r.status {
+            503 => Error::Other("Le serveur répond « service indisponible » (503) : ses services démarrent peut-être encore".into()),
+            s @ 500.. => Error::Other(format!("Le serveur a répondu par une erreur {s}")),
+            _ => unexpected(),
+        })?;
         let body = doc.descendants().find(|n| n.tag_name().name() == "Body").ok_or_else(unexpected)?;
         if let Some(f) = child(body, "Fault") {
             return Err(fault(f));
@@ -473,7 +478,7 @@ impl Hypervisor for Vsphere {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{fail, vm, wait, Fake};
+    use super::super::tests::{fail, ok, vm, wait, Fake};
     use super::*;
 
     fn soap(inner: &str) -> Result<Response> {
@@ -603,6 +608,37 @@ mod tests {
         assert_eq!(c.inventory(), Err(Error::Expired));
         let (mut c, _) = client(|_| fail(404, "Not Found", "<html><p>routeur</html>"));
         assert!(c.login(None).unwrap_err().to_string().contains("vCenter"));
+    }
+
+    /// Coupure, délai, page d'erreur ou réponse coupée : une erreur claire, jamais une liste vide.
+    #[test]
+    fn pannes_pendant_l_inventaire() {
+        type Reply = fn() -> Result<Response>;
+        let cases: [(Reply, &str); 6] = [
+            (|| Err(Error::Timeout), "ne répond pas"),
+            (|| Err(Error::Unreachable("connexion interrompue".into())), "injoignable"),
+            (|| fail(503, "Service Unavailable", "503 Service Unavailable"), "503"),
+            (|| fail(502, "", "<html><p></html>"), "erreur 502"),
+            (|| ok("<soapenv:Envelope"), "bien un serveur vCenter"),
+            (|| ok(""), "bien un serveur vCenter"),
+        ];
+        for (reply, want) in cases {
+            let (mut c, _) = client(move |r: &Request| if r.body.contains("RetrievePropertiesEx") { reply() } else { server(r) });
+            c.login(None).unwrap();
+            let e = c.inventory().unwrap_err().to_string();
+            assert!(e.contains(want), "{want} : {e}");
+        }
+    }
+
+    /// Un mot de passe refusé n'est envoyé qu'une fois.
+    #[test]
+    fn refus_envoye_une_seule_fois() {
+        let (mut c, fake) = client(|r: &Request| match r.body.contains("<Login") {
+            true => fault_of("InvalidLogin", "Cannot complete login", ""),
+            false => server(r),
+        });
+        assert!(matches!(c.login(None), Err(Error::Login(_))));
+        assert_eq!(fake.seen.lock().unwrap().iter().filter(|s| s.3.contains("<Login")).count(), 1);
     }
 
     #[test]

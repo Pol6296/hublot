@@ -1,8 +1,8 @@
 //! Import de connexions : export Remote Desktop Manager (XML `.rdm`/`.xml`),
-//! CSV, ou export JSON de Hublot. L'analyse ne touche jamais la base : seul
+//! `confCons.xml` de mRemoteNG, CSV, ou export JSON de Hublot. L'analyse ne touche jamais la base : seul
 //! [`apply`] la modifie, une fois l'aperçu validé.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::path::Path;
 
@@ -14,6 +14,7 @@ use crate::store::Database;
 use crate::vault::Vault;
 
 mod csv;
+mod mremoteng;
 mod rdm_xml;
 
 pub use self::csv::parse_csv;
@@ -46,6 +47,11 @@ pub struct ImportResult {
     pub items: Vec<Imported>,
     /// Entrées de type non géré, sous la forme « Nom (Type) ».
     pub unsupported: Vec<String>,
+    /// Réglages présents dans le fichier mais sans équivalent dans Hublot, et
+    /// nombre de connexions concernées.
+    pub dropped: BTreeMap<&'static str, usize>,
+    /// Le fichier vient de mRemoteNG, et non de RDM.
+    pub mremoteng: bool,
 }
 
 /// Que faire d'une entrée déjà présente dans la base.
@@ -89,12 +95,13 @@ pub fn parse_file(path: &Path) -> Result<ImportResult> {
         // Le fichier entier est gardé dans la fiche : ordre, clés inconnues et signature compris.
         let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "Connexion RDP".into());
         let entry = crate::rdpfile::import(&name, &bytes).with_context(|| format!("fichier .rdp invalide : {}", path.display()))?;
-        return Ok(ImportResult { items: vec![Imported { entry, password: None, encrypted_password: false }], unsupported: Vec::new() });
+        return Ok(ImportResult { items: vec![Imported { entry, password: None, encrypted_password: false }], ..Default::default() });
     }
     let text = decode(&bytes).with_context(|| format!("encodage illisible dans {}", path.display()))?;
     match ext.as_str() {
         "csv" => parse_csv(&text),
         "json" => parse_json(&text).with_context(|| format!("export Hublot invalide dans {}", path.display())),
+        _ if mremoteng::is_mremoteng(&text) => mremoteng::parse(&text),
         _ => parse_rdm_xml(&text),
     }
 }
@@ -225,7 +232,7 @@ pub fn parse_json(text: &str) -> Result<ImportResult> {
             Imported { entry, password: None, encrypted_password: false }
         })
         .collect();
-    Ok(ImportResult { items, unsupported: Vec::new() })
+    Ok(ImportResult { items, ..Default::default() })
 }
 
 /// `A\B\C` (ou `A/B/C`) → `A/B/C`, segments rognés ; vides, `.` et `..` retirés.

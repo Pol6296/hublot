@@ -214,7 +214,18 @@ impl Worker {
                     details = inv.vms.iter().filter(|v| !v.template).cloned().collect();
                     details.sort_by_key(|v| v.power == Power::On);
                 }
-                self.send(Event::Inventory(inv));
+                match inv {
+                    // Mot de passe changé depuis : ne pas insister, le compte serait bloqué.
+                    Err(e @ Error::Login(_)) => return self.send(Event::Failed(e)),
+                    Err(Error::Code) => {
+                        if !self.login() {
+                            return;
+                        }
+                        self.send(Event::Ready);
+                        next = Instant::now();
+                    }
+                    inv => self.send(Event::Inventory(inv)),
+                }
             }
         }
     }
@@ -1212,11 +1223,16 @@ mod tests {
     struct Stub {
         logins: Arc<Mutex<u32>>,
         polls: u32,
+        refuse: bool,
     }
 
     impl Hypervisor for Stub {
         fn login(&mut self, _: Option<&str>) -> Result<(), Error> {
             *self.logins.lock().unwrap() += 1;
+            // Deuxième connexion refusée : le mot de passe a changé sur le serveur.
+            if self.refuse && *self.logins.lock().unwrap() > 1 {
+                return Err(Error::Login(String::new()));
+            }
             Ok(())
         }
         fn inventory(&mut self) -> Result<Inventory, Error> {
@@ -1268,7 +1284,7 @@ mod tests {
         let logins = Arc::new(Mutex::new(0));
         let (tx, rx) = channel();
         let (etx, erx) = channel();
-        let client = Box::new(Stub { logins: logins.clone(), polls: 0 });
+        let client = Box::new(Stub { logins: logins.clone(), polls: 0, refuse: false });
         let w = Worker { client, rx, tx: etx, ctx: Default::default(), visible: Arc::new(AtomicBool::new(true)) };
         let t = std::thread::spawn(move || w.run());
         let next = || erx.recv_timeout(Duration::from_secs(10)).unwrap();
@@ -1282,6 +1298,19 @@ mod tests {
         drop(tx);
         t.join().unwrap();
         assert_eq!(*logins.lock().unwrap(), 100, "session fermée avec l'onglet");
+    }
+
+    /// Mot de passe changé pendant que l'onglet est ouvert : un seul refus, pas un toutes les 15 s.
+    #[test]
+    fn mot_de_passe_refuse_en_cours_de_route() {
+        let logins = Arc::new(Mutex::new(0));
+        let (_tx, rx) = channel();
+        let (etx, erx) = channel();
+        let client = Box::new(Stub { logins: logins.clone(), polls: 0, refuse: true });
+        Worker { client, rx, tx: etx, ctx: Default::default(), visible: Arc::new(AtomicBool::new(true)) }.run();
+        assert!(matches!(erx.recv().unwrap(), Event::Ready));
+        assert!(matches!(erx.recv().unwrap(), Event::Failed(Error::Login(_))), "l'onglet redemande les identifiants");
+        assert_eq!(*logins.lock().unwrap(), 2);
     }
 
     /// Dessine l'onglet seul et rend les textes affichés avec leur position.

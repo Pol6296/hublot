@@ -305,6 +305,57 @@ impl SshClient {
     }
 }
 
+/// Ce que l'on sait de la clé d'un serveur, sans s'y identifier.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HostKey {
+    Known,
+    /// Jamais acceptée ; empreinte SHA-256.
+    New(String),
+    /// Différente de celle acceptée ; ligne de `known_hosts`.
+    Changed(usize),
+}
+
+struct Peek {
+    host: String,
+    port: u16,
+    known_hosts: PathBuf,
+    seen: Arc<Mutex<Option<HostKey>>>,
+}
+
+impl client::Handler for Peek {
+    type Error = anyhow::Error;
+
+    async fn check_server_key(&mut self, key: &PublicKeyOrCertificate) -> Result<bool> {
+        if let PublicKeyOrCertificate::PublicKey { key, .. } = key {
+            let found = match keys::known_hosts::check_known_hosts_path(&self.host, self.port, key, &self.known_hosts) {
+                Ok(true) => Some(HostKey::Known),
+                Ok(false) => Some(HostKey::New(key.fingerprint(HashAlg::Sha256).to_string())),
+                Err(keys::Error::KeyChanged { line }) => Some(HostKey::Changed(line)),
+                Err(_) => None,
+            };
+            *self.seen.lock().unwrap() = found;
+        }
+        // Rien de plus à savoir : la connexion s'arrête avant tout identifiant.
+        Ok(false)
+    }
+}
+
+/// Lit la clé du serveur et la compare à `known_hosts`, sans rien envoyer d'autre ni rien enregistrer.
+pub fn host_key(t: &Target, limit: Duration) -> Result<HostKey> {
+    let seen = Arc::new(Mutex::new(None));
+    let peek = Peek { host: t.host.clone(), port: t.port, known_hosts: t.known_hosts.clone(), seen: seen.clone() };
+    let config = Arc::new(client::Config { preferred: preferred(t), ..Default::default() });
+    let failed = runtime().block_on(async {
+        let connect = async { client::connect_stream(config, dial(&t.host, t.port).await?, peek).await.map(|_| ()) };
+        match tokio::time::timeout(limit, connect).await {
+            Ok(r) => r.err(),
+            Err(_) => Some(anyhow!("pas de réponse SSH")),
+        }
+    });
+    let found = seen.lock().unwrap().take();
+    found.ok_or_else(|| failed.unwrap_or_else(|| anyhow!("clé du serveur illisible")))
+}
+
 pub(crate) struct Checker {
     host: String,
     port: u16,
@@ -432,6 +483,7 @@ async fn dial(host: &str, port: u16) -> Result<tokio::net::TcpStream> {
         .map_err(|_| Net(format!("{host} ne répond pas sur le port {port}")))?
         .map_err(|e| match e.kind() {
             std::io::ErrorKind::ConnectionRefused => Net(format!("{host} refuse la connexion sur le port {port}")),
+            _ if crate::diag::name_error(&e) => Net(format!("le nom {host} est introuvable (DNS)")),
             _ => Net(format!("{host} est injoignable")),
         })?;
     let _ = stream.set_nodelay(true);

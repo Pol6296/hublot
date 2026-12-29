@@ -440,6 +440,28 @@ fn cle_d_hote_changee_refusee_sans_question_ni_mot_de_passe() {
     assert!(l.seen.lock().unwrap().is_empty());
 }
 
+/// Diagnostic : la clé est lue et comparée, sans mot de passe envoyé ni clé enregistrée.
+#[test]
+fn cle_d_hote_lue_sans_s_identifier() {
+    let l = lab(Mode::Password, 1);
+    let read = || host_key(&l.target(Some("bon"), vec![]), Duration::from_secs(10)).unwrap();
+    assert!(matches!(read(), HostKey::New(f) if f.starts_with("SHA256:")));
+    assert!(!l.known_hosts().exists(), "rien n'est accepté à la place de l'utilisateur");
+    l.trust(1);
+    assert_eq!(read(), HostKey::Known);
+    std::fs::remove_file(l.known_hosts()).unwrap();
+    l.trust(2);
+    assert!(matches!(read(), HostKey::Changed(_)));
+    assert!(l.seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn nom_introuvable_dit_comme_tel() {
+    let l = lab(Mode::Password, 1);
+    let c = l.run(Target { host: "serveur.invalid".into(), ..l.target(None, vec![]) });
+    assert!(matches!(wait_end(&c), Status::Lost(e) if e.contains("introuvable (DNS)")));
+}
+
 #[test]
 fn mot_de_passe_refuse_puis_saisi_a_la_main() {
     let l = lab(Mode::Password, 1);
