@@ -2846,7 +2846,9 @@ mod tests {
             step(&mut app, vec![]);
             images += 1;
         }
-        let rest = delay(&step(&mut app, vec![]));
+        // La mesure du PC réveille l'écran toutes les 2 s, pour une ou deux images : une
+        // animation sans fin, elle, les demande toutes.
+        let rest = (0..5).map(|_| delay(&step(&mut app, vec![]))).max().unwrap();
         assert!(rest > Duration::from_millis(100), "redessin continu : {rest:?}");
     }
 
