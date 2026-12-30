@@ -137,6 +137,7 @@ Il parcourt 74 écrans (pages, boîtes de dialogue, menus ouverts, sous-onglets,
 |---|---|---|
 | 40 | « Vérifier les mises à jour » ajouté au menu principal : il dépassait un écran de 440 points de haut. | Action retirée du menu, placée dans la palette et la barre du bas. |
 | 41 | Barre de progression sans fond visible en thème clair. | Fond de la couleur des bordures. |
+| 42 | Fenêtre étroite : l'annonce d'une mise à jour poussait l'état du coffre hors de la barre du bas. | Annonce plus courte, et nombre de connexions masqué tant qu'elle est là. Le test des écrans utilise maintenant une barre toujours pleine. |
 
 ## Non vérifié ici
 

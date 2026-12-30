@@ -51,7 +51,7 @@ pub struct UpdateState {
     check: Option<Receiver<Result<Option<Release>>>>,
     /// Demandée à la main : le résultat est toujours annoncé.
     asked: bool,
-    found: Option<Release>,
+    pub found: Option<Release>,
     download: Option<Download>,
     error: Option<String>,
     /// La nouvelle version est en place, elle attend un redémarrage.
@@ -254,14 +254,17 @@ impl HublotApp {
     }
 
     /// À droite du numéro de version, dans la barre du bas. `wide` : place pour le texte.
-    pub fn update_badge(&mut self, ui: &mut egui::Ui, p: &Palette, wide: bool) {
+    pub fn update_badge(&mut self, ui: &mut egui::Ui, p: &Palette, width: f32) {
         let u = &self.updates;
+        let narrow = width < 980.0;
         let (text, color) = match (&u.found, &u.download) {
+            (Some(_), _) if u.installed && narrow => ("Redémarrer".into(), p.accent),
             (Some(r), _) if u.installed => (format!("Redémarrer pour passer à la {}", r.version), p.accent),
             (Some(r), Some(d)) => (format!("Téléchargement {} %", d.received * 100 / r.size), p.accent),
+            (Some(r), None) if narrow => (format!("Installer la {}", r.version), p.accent),
             (Some(r), None) => (format!("Installer la version {}", r.version), p.accent),
             _ if u.check.is_some() => ("Vérification…".into(), p.muted),
-            _ if wide => ("Vérifier les mises à jour".into(), p.muted),
+            _ if width >= 1300.0 => ("Vérifier les mises à jour".into(), p.muted),
             _ => (String::new(), p.muted),
         };
         let known = u.found.is_some();

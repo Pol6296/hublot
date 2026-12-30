@@ -49,6 +49,23 @@ impl SysMon {
         Self { latest, seen, slow }
     }
 
+    /// Mesures figées, aussi larges que possible à l'écran.
+    #[cfg(test)]
+    pub fn fixed() -> Self {
+        let snap = Snapshot {
+            cpu: 100.0,
+            temp_c: Some(100.0),
+            gpu_temp_c: None,
+            ram_used: 127 << 30,
+            ram_total: 128 << 30,
+            disk_free: 888 << 30,
+            disk_total: 999 << 30,
+            net_rx_bps: 888 << 20,
+            net_tx_bps: 888 << 20,
+        };
+        Self { latest: Arc::new(Mutex::new(Some(snap))), seen: Default::default(), slow: Default::default() }
+    }
+
     pub fn set_slow(&self, on: bool) {
         self.slow.store(on, Ordering::Relaxed);
     }

@@ -244,6 +244,8 @@ fn audit(size: egui::Vec2, long: bool) -> Vec<String> {
         let ctx = egui::Context::default();
         crate::theme::install_fonts(&ctx);
         let mut app = HublotApp::load(&ctx, args);
+        // Sans attendre les vraies mesures : la barre du bas est déjà pleine.
+        app.sysmon = crate::sysmon::SysMon::fixed();
         if long {
             long_names(&mut app);
         }

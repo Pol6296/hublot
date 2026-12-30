@@ -248,9 +248,12 @@ impl HublotApp {
                             ui.set_clip_rect(left.intersect(ui.clip_rect()));
                             ui.spacing_mut().item_spacing.x = theme::SPACE_M;
                             ui.label(small(format!("v{}", crate::update_ui::CURRENT))).on_hover_text("Version de Hublot");
-                            self.update_badge(ui, &p, full.width() >= 1300.0);
-                            sep(ui, &p);
-                            ui.label(small(hublot_core::accord!("{} connexion(s)", self.db.entries.len())));
+                            self.update_badge(ui, &p, full.width());
+                            // Fenêtre étroite : l'annonce d'une mise à jour prend la place du compte.
+                            if !(narrow && self.updates.found.is_some()) {
+                                sep(ui, &p);
+                                ui.label(small(hublot_core::accord!("{} connexion(s)", self.db.entries.len())));
+                            }
                             sep(ui, &p);
                             let (glyph, text, color) = match &self.vault {
                                 Some(v) => (ic::UNLOCK, hublot_core::accord!("Coffre ouvert · {} mot(s) de passe", v.len()), p.ok),

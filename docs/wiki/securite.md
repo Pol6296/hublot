@@ -55,7 +55,7 @@ L'[état en direct](clients.md) est coupé au départ. Une fois activé, il test
 
 ## Mettre Hublot à jour
 
-Quand une version plus récente est publiée, Hublot l'annonce et **Installer la version…** apparaît en bas à gauche, à côté du numéro de version. Clique dessus pour lire les nouveautés, puis **Installer** ou **Plus tard**. Pour chercher toi-même : l'icône au même endroit, ou « mise à jour » dans la palette Ctrl+K.
+Quand une version plus récente est publiée, Hublot l'annonce et **Installer la version…** (« Installer la… » en fenêtre étroite) apparaît en bas à gauche, à côté du numéro de version. Clique dessus pour lire les nouveautés, puis **Installer** ou **Plus tard**. Pour chercher toi-même : l'icône au même endroit, ou « mise à jour » dans la palette Ctrl+K.
 
 ![La nouvelle version, ses notes et le bouton Installer](img/mise-a-jour.png)
 
