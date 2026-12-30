@@ -7,7 +7,7 @@ Hublot range tes connexions distantes dans un arbre et les ouvre dans des onglet
 ## Première ouverture
 
 1. Range `hublot.exe` dans un dossier où tu as le droit d'écrire. Hublot y crée ses fichiers.
-2. Lance-le. Une page présente le logiciel, puis un assistant propose de reprendre tes connexions de Remote Desktop Manager (voir [Venir de RDM](import.md)).
+2. Lance-le et choisis ta langue parmi les huit proposées. Une page présente ensuite le logiciel, puis un assistant propose de reprendre tes connexions de Remote Desktop Manager (voir [Venir de RDM](import.md)).
 3. Crée ta première fiche avec **+ Nouvelle** ou Ctrl+N, donne-lui un nom et une adresse, puis **Enregistrer**.
 4. Double-clique sur la fiche dans l'arbre : la session s'ouvre dans un onglet.
 

@@ -314,7 +314,7 @@ fn server_ui(ui: &mut egui::Ui, p: &Palette, reading: Option<&Reading>, now: u64
     for (tone, text) in describe(content) {
         line(ui, p, tone, &text);
     }
-    let when = tr!("Relevé {}{}", age(now, *at), if old { ", à rafraîchir" } else { "" });
+    let when = if old { tr!("Relevé {}, à rafraîchir", age(now, *at)) } else { tr!("Relevé {}", age(now, *at)) };
     ui.label(RichText::new(when).small().color(if old { p.warn } else { p.muted }));
 }
 

@@ -28,6 +28,7 @@ Hublot tient deux journaux : un pour les connexions, un pour comprendre un probl
 - Le filtre **Erreurs et plantages** va droit au problème. **Sans les clics** montre ce que Hublot a fait.
 - La recherche porte sur le message, la date et l'heure.
 - Un clic sur une ligne la copie. **Enregistrer une copie…** crée un fichier texte avec les lignes affichées.
+- Ses lignes restent en français quelle que soit la langue choisie, sauf les messages affichés à l'écran : un journal envoyé pour de l'aide se lit toujours pareil.
 - Si Hublot s'est fermé brutalement, il te le dit au démarrage suivant, et le journal garde la cause quand elle est connue.
 
 | Type | Ce qui est noté |

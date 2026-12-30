@@ -1063,7 +1063,7 @@ impl HyperHost {
             ui.add_space(theme::SPACE_ML);
             ui.horizontal(|ui| {
                 let n = d.rows.iter().filter(|r| r.1).count();
-                let label = tr!("Créer {n} fiche{}", if n > 1 { "s" } else { "" }, n = n);
+                let label = trn!("Créer {} fiche(s)", n);
                 if n > 0 && theme::primary_button(ui, ic::ADD, &label).clicked() {
                     let made = d.rows.iter().filter(|r| r.1).map(|r| hyper::entry_for(&r.0, r.2, &d.folder)).collect();
                     out.push(HyperAction::Create(made));

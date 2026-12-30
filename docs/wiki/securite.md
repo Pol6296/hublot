@@ -13,6 +13,7 @@ Tout est à côté de `hublot.exe`.
 | `scans.json` | Scans réseau enregistrés | Au choix |
 | `releves.json` | Derniers états lus pour le [tableau de bord](tableau.md) | Au choix |
 | `layout.json` | Disposition de la fenêtre | Au choix |
+| `langue.txt` | Langue choisie | Non |
 | `icons/` | Images importées | Non |
 | `webview/` | Cookies et cache des pages web | Par Windows, en partie |
 | `veille.json` | Réglages d'alimentation de Windows à remettre | Non |
@@ -72,4 +73,4 @@ Si une étape échoue, la version en place reste en service. Les préversions ne
 
 ## Revenir à une version précédente
 
-Une nouvelle version peut convertir le carnet. Elle garde l'ancien en `data.json.vN.bak`. Pour revenir de la 0.18 à la 0.17 : ferme Hublot, garde `data.json` de côté, renomme `data.json.v16.bak` en `data.json`, puis remets l'exe de la 0.17, disponible dans les versions publiées sur GitHub. Tu retrouves le carnet d'avant la mise à jour ; `vault.bin` ne change pas. Une version trop ancienne refuse d'enregistrer un carnet plus récent, pour ne pas l'abîmer.
+Une nouvelle version peut convertir le carnet. Elle garde l'ancien en `data.json.vN.bak`. Pour revenir de la 0.18.2 à la 0.18.1 : ferme Hublot, garde `data.json` de côté, renomme `data.json.v17.bak` en `data.json`, puis remets l'exe de la 0.18.1, disponible dans les versions publiées sur GitHub. Tu retrouves le carnet d'avant la mise à jour ; `vault.bin` ne change pas. Une version trop ancienne refuse d'enregistrer un carnet plus récent, pour ne pas l'abîmer.
