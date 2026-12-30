@@ -22,6 +22,7 @@ mod diag_ui;
 mod dock;
 mod editor;
 mod editor_rdp;
+mod elevate;
 mod groups;
 mod http;
 mod hyper_ui;
@@ -36,6 +37,8 @@ mod layout_audit;
 mod live_ui;
 mod log_ui;
 mod logos;
+mod netcard;
+mod netprofile_ui;
 mod netui;
 mod notebook_ui;
 mod openvpn_ui;
@@ -94,6 +97,10 @@ fn graphics(fast: bool) -> eframe::egui_wgpu::WgpuConfiguration {
 }
 
 fn main() {
+    // Avant tout le reste : lancé avec les droits d'administrateur, Hublot n'ouvre ni fenêtre, ni carnet, ni journal.
+    if let Some(code) = elevate::entry() {
+        std::process::exit(code);
+    }
     let args = capture::Args::parse();
     let abrupt = !args.demo && hublot_core::Database::default_path().is_ok_and(|p| log_ui::start(&p));
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon-256.png")).expect("icône PNG valide");

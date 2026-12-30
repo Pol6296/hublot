@@ -21,7 +21,6 @@ Fragen des Servers, etwa nach einem Einmalcode, erscheinen im Tab.
 - Markiere mit der Maus, dann kopiert Strg+C. Ohne Markierung unterbricht Strg+C das Programm auf dem Server.
 - Das Mausrad blättert im Verlauf zurück. In `less` oder `vim` sendet es Pfeiltasten.
 - Strg+Umschalt+K öffnet die Palette von Hublot.
-
 - `exit` schließt den Tab, außer wenn gerade eine Datei übertragen wird.
 - Nach einem Netzwerkausfall [verbindet sich Hublot selbst neu](rdp.md), höchstens fünfmal. Das Programm auf dem Server ist allerdings verloren: Verwende `tmux` oder `screen`, um es zu behalten.
 

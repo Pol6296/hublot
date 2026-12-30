@@ -1,78 +1,78 @@
-# Clients et dossiers
+# Clientes e pastas
 
-Trois fonctions évitent de répéter les mêmes réglages pour chaque serveur d'un client.
+Três recursos evitam repetir as mesmas configurações em cada servidor de um cliente.
 
-## Comptes partagés
+## Contas compartilhadas
 
-Un compte partagé contient un utilisateur, un domaine et un mot de passe. Toutes les fiches qui l'utilisent suivent : tu changes le mot de passe à un seul endroit.
+Uma conta compartilhada contém um usuário, um domínio e uma senha. Todas as entradas que a usam acompanham: você altera a senha em um só lugar.
 
-- Crée-le dans **Réglages › Mots de passe › Comptes partagés**, ou depuis une fiche avec **Nouveau compte partagé…**.
-- Le supprimer efface aussi son mot de passe. Ses fiches reprennent le leur, ou le redemandent.
+- Crie-a em **Configurações › Senhas › Contas compartilhadas**, ou a partir de uma entrada com **Nova conta compartilhada…**.
+- Excluí-la também apaga a senha dela. As entradas voltam a usar a própria senha, ou a pedem de novo.
 
-## Regrouper les comptes répétés
+## Agrupar contas repetidas
 
-**Réglages › Mots de passe › Regrouper les comptes répétés…** cherche, chez un même client, les fiches qui se connectent avec le même compte. Un client est un dossier de premier niveau.
+**Configurações › Senhas › Agrupar contas repetidas…** procura, em um mesmo cliente, as entradas que se conectam com a mesma conta. Um cliente é uma pasta de primeiro nível.
 
-![Les comptes répétés à regrouper](../img/pt/regrouper.png)
+![As contas repetidas a agrupar](../img/pt/regrouper.png)
 
-- Rien n'est coché d'avance : tu choisis chaque regroupement et le nom du compte.
-- Une fiche sans mot de passe enregistré n'est pas comparée. Celles liées à Bitwarden ou importées d'un fichier .rdp sont laissées de côté.
-- Chaque fiche garde son ancien utilisateur et son ancien mot de passe. Supprime le compte partagé pour revenir en arrière.
+- Nada vem marcado: você escolhe cada agrupamento e o nome da conta.
+- Uma entrada sem senha salva não é comparada. As vinculadas ao Bitwarden ou importadas de um arquivo .rdp ficam de fora.
+- Cada entrada guarda o usuário e a senha antigos. Exclua a conta compartilhada para voltar atrás.
 
-## Réglages du dossier
+## Configurações da pasta
 
-Clic droit sur un dossier, **Réglages du dossier…**. Le compte, le domaine et les options RDP choisis valent pour ses fiches et ses sous-dossiers.
+Clique direito em uma pasta, **Configurações da pasta…**. A conta, o domínio e as opções de RDP escolhidos valem para as entradas e subpastas dela.
 
-![Les réglages d'un dossier client](../img/pt/dossier.png)
+![As configurações de uma pasta de cliente](../img/pt/dossier.png)
 
-Hublot complète une fiche dans cet ordre :
+O Hublot completa uma entrada nesta ordem:
 
-1. Ce que la fiche précise elle-même.
-2. Le dossier le plus proche.
-3. Les dossiers au-dessus, jusqu'à la racine.
+1. O que a própria entrada define.
+2. A pasta mais próxima.
+3. As pastas acima, até a raiz.
 
-- Le **compte** du dossier sert aux fiches RDP, SSH et PowerShell qui n'ont ni utilisateur ni mot de passe.
-- Une **option RDP** suit le dossier tant qu'elle reste à sa valeur de départ dans la fiche.
-- Décoche **Compléter avec les réglages du dossier** dans une fiche pour l'en exclure.
+- A **conta** da pasta serve para as entradas RDP, SSH e PowerShell que não têm usuário nem senha.
+- Uma **opção de RDP** segue a pasta enquanto continuar com o valor inicial na entrada.
+- Desmarque **Completar com as configurações da pasta** em uma entrada para excluí-la disso.
 
-## VPN du client
+## VPN do cliente
 
-Dans **Réglages du dossier…**, choisis le VPN du client. Hublot l'établit avant d'ouvrir une fiche du dossier, puis attend 45 secondes au plus. **Annuler** arrête tout.
+Em **Configurações da pasta…**, escolha a VPN do cliente. O Hublot a estabelece antes de abrir uma entrada da pasta e espera no máximo 45 segundos. **Cancelar** interrompe tudo.
 
-| Choix | Ce qu'il faut renseigner |
+| Escolha | O que informar |
 |---|---|
-| VPN de Windows | La connexion, choisie dans la liste. Connecte-la une fois depuis Windows en gardant le mot de passe |
-| Autre programme | La commande de connexion et celle de déconnexion de Sophos, FortiClient, OpenVPN… |
+| VPN do Windows | A conexão, escolhida na lista. Conecte-a uma vez pelo Windows, salvando a senha |
+| Outro programa | O comando de conexão e o de desconexão do Sophos, FortiClient, OpenVPN… |
 
-- Hublot coupe le VPN 5 secondes après la fermeture du dernier onglet du client, **seulement s'il l'a ouvert lui-même**.
-- Avec un autre programme, le VPN est considéré établi quand le serveur de la fiche répond. Derrière une passerelle RDP, c'est quand la commande se termine sans erreur.
-- Si le serveur répond déjà avant le lancement, Hublot ne lance pas l'autre programme et te le dit. Vérifie alors que tu es sur le bon réseau : deux clients peuvent avoir les mêmes adresses.
-- En RDP dans un onglet, Windows t'avertit s'il ne peut pas vérifier l'identité du serveur. Le niveau se change dans la fiche.
-- Une commande qui contient un mot de passe du coffre est refusée : les autres programmes pourraient la lire.
-- Un programme externe dont Hublot ne voit pas la fin, comme PuTTY, garde le VPN ouvert jusqu'à la fermeture du PC ou du VPN lui-même.
+- O Hublot desliga a VPN 5 segundos depois de fechada a última aba do cliente, **somente se foi ele que a ligou**.
+- Com outro programa, a VPN é considerada estabelecida quando o servidor da entrada responde. Atrás de um gateway RDP, é quando o comando termina sem erro.
+- Se o servidor já responde antes da execução, o Hublot não executa o outro programa e avisa você. Nesse caso, verifique se está na rede certa: dois clientes podem ter os mesmos endereços.
+- No RDP em uma aba, o Windows avisa se não conseguir verificar a identidade do servidor. O nível é alterado na entrada.
+- Um comando que contenha uma senha do cofre é recusado: os outros programas poderiam lê-la.
+- Um programa externo cujo término o Hublot não enxerga, como o PuTTY, mantém a VPN ligada até o PC ou a própria VPN serem desligados.
 
-## État en direct
+## Status em tempo real
 
-Coche **Montrer si les serveurs répondent** dans les réglages du dossier. Hublot teste alors le port de chaque fiche toutes les 30 secondes.
+Marque **Mostrar se os servidores respondem** nas configurações da pasta. O Hublot passa a testar a porta de cada entrada a cada 30 segundos.
 
-| Repère | Sens |
+| Marca | Significado |
 |---|---|
-| Point plein | Le port répond |
-| Croix | Le port ne répond pas |
-| Anneau vide | Inconnu : pas encore testé, résultat trop ancien, ou serveur derrière une passerelle RDP ou un rebond SSH |
+| Ponto cheio | A porta responde |
+| Cruz | A porta não responde |
+| Anel vazio | Desconhecido: ainda não testado, resultado antigo demais, ou servidor atrás de um gateway RDP ou de um host de salto SSH |
 
-- Rien n'est testé quand la fenêtre est réduite. Au plus 16 tests partent ensemble.
-- Chaque test ouvre puis referme une connexion : certains serveurs l'inscrivent dans leur journal.
-- Un port qui répond ne prouve pas que le service fonctionne.
+- Nada é testado com a janela minimizada. No máximo 16 testes são feitos ao mesmo tempo.
+- Cada teste abre e fecha uma conexão: alguns servidores a registram no log deles.
+- Uma porta que responde não prova que o serviço funciona.
 
-## Groupes de lancement
+## Grupos de abertura
 
-Un groupe ouvre plusieurs connexions d'un coup : les bureaux, la page web et le terminal d'une régie, par exemple.
+Um grupo abre várias conexões de uma vez: as estações, a página web e o terminal de um atendimento no cliente, por exemplo.
 
-1. Clic droit sur le dossier du client, **Nouveau groupe de lancement…**.
-2. Coche les fiches. Elles s'ouvriront dans l'ordre où tu les coches.
-3. Double-clique sur le groupe pour tout lancer. La palette le propose aussi.
+1. Clique direito na pasta do cliente, **Novo grupo de abertura…**.
+2. Marque as entradas. Elas serão abertas na ordem em que você as marcar.
+3. Dê um clique duplo no grupo para abrir tudo. A paleta também o oferece.
 
-![L'éditeur d'un groupe de lancement](../img/pt/groupe.png)
+![O editor de um grupo de abertura](../img/pt/groupe.png)
 
-Le coffre n'est demandé qu'une fois. Supprimer un groupe garde ses fiches.
+O cofre é pedido uma única vez. Excluir um grupo mantém as entradas dele.

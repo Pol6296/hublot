@@ -21,7 +21,6 @@ Las preguntas del servidor, como un código de un solo uso, aparecen en la pesta
 - Selecciona con el ratón y Ctrl+C copia. Sin selección, Ctrl+C interrumpe el programa remoto.
 - La rueda sube por el historial. En `less` o `vim`, envía flechas.
 - Ctrl+Mayús+K abre la paleta de Hublot.
-
 - `exit` cierra la pestaña, salvo si hay una transferencia de archivos en curso.
 - Tras un corte de red, Hublot se [reconecta solo](rdp.md), cinco veces como máximo. El programa remoto, en cambio, se pierde: usa `tmux` o `screen` para conservarlo.
 

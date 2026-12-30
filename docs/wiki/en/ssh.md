@@ -21,7 +21,6 @@ The server's questions, such as a one-time code, are shown in the tab.
 - Select with the mouse, then Ctrl+C copies. Without a selection, Ctrl+C interrupts the remote program.
 - The wheel scrolls back through history. In `less` or `vim`, it sends arrow keys.
 - Ctrl+Shift+K opens the Hublot palette.
-
 - `exit` closes the tab, unless a file transfer is in progress.
 - After a network drop, Hublot [reconnects on its own](rdp.md), five times at most. The remote program, however, is lost: use `tmux` or `screen` to keep it.
 

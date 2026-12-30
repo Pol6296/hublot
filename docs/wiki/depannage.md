@@ -10,7 +10,7 @@ Pour une connexion qui échoue, commence par **[Diagnostiquer](diagnostic.md)** 
 | Hublot ne se reconnecte pas tout seul | Il ne le fait qu'après une coupure réseau, jamais après un refus, voir [RDP](rdp.md) |
 | Le VPN ne s'ouvre pas | Connecte-le une fois depuis Windows en gardant le mot de passe, voir [Clients](clients.md) |
 | Fiche OpenVPN : « n'est pas installé », ou profil introuvable | Il faut OpenVPN GUI, avec le profil déjà importé, voir [OpenVPN](openvpn.md) |
-| Fiche OpenVPN : reste « en cours » | OpenVPN GUI attend peut-être ton identifiant : regarde sa fenêtre |
+| Fiche OpenVPN : reste sur « Connexion en cours » | OpenVPN GUI attend peut-être ton identifiant : regarde sa fenêtre |
 | Une fiche RDP s'ouvre dans mstsc | Elle utilise une option que l'onglet ne gère pas, voir [RDP](rdp.md) |
 | SSH : la clé du serveur a changé | Vérifie que le serveur a été réinstallé, puis `ssh-keygen -R nom-du-serveur` |
 | Rebond : « interdit les rebonds » | Le bastion a `AllowTcpForwarding no` dans sa configuration SSH |

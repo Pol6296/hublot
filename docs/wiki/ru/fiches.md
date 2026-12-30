@@ -1,61 +1,61 @@
-# Fiches
+# Записи
 
-Une fiche décrit une connexion. **+ Nouvelle** propose treize types : RDP, SSH, VNC, PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, Veeam, Synology et QNAP.
+Запись описывает одно подключение. **+ Создать** предлагает тринадцать типов: RDP, SSH, VNC, PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, Veeam, Synology и QNAP.
 
-![L'éditeur d'une fiche](../img/ru/editeur.png)
+![Редактор записи](../img/ru/editeur.png)
 
-## Champs principaux
+## Основные поля
 
-| Champ | À savoir |
+| Поле | Что знать |
 |---|---|
-| Nom | Obligatoire. Affiché dans l'arbre et sur l'onglet |
-| Hôte | Nom DNS, adresse IPv4 ou IPv6, ou adresse web |
-| Port | Rempli selon le type : RDP 3389, SSH 22, VNC 5900, Web 443, PowerShell 5985 |
-| Dossier | `/` sépare les niveaux, par exemple `Clients/Acme` |
-| Utilisateur et domaine | Vides, ils peuvent venir du dossier ou d'un compte partagé |
-| Identifiants | Voir ci-dessous |
-| Ouverture | Intégrée (onglet de Hublot) ou Externe (programme de Windows) |
+| Имя | Обязательно. Видно в дереве и на вкладке |
+| Хост | Имя DNS, адрес IPv4 или IPv6 либо веб-адрес |
+| Порт | Заполняется по типу: RDP 3389, SSH 22, VNC 5900, Web 443, PowerShell 5985 |
+| Папка | `/` разделяет уровни, например `Clients/Acme` |
+| Пользователь и домен | Если пусты, могут браться из папки или общей учётной записи |
+| Учётные данные | См. ниже |
+| Открытие | Встроенный (вкладка Hublot) или Внешний (программа Windows) |
 
-## Identifiants
+## Учётные данные
 
-- **Mot de passe enregistré** : chiffré dans le [coffre](coffre.md).
-- **Toujours demander le mot de passe** : rien n'est enregistré.
-- **Aucun** : Hublot ne fournit rien.
-- **Compte partagé** : celui choisi dans la liste, voir [Clients et dossiers](clients.md).
-- **Bitwarden** : l'élément lié passe avant le coffre, voir [Bitwarden](bitwarden.md).
+- **Сохранённый пароль**: зашифрован в [хранилище](coffre.md).
+- **Всегда запрашивать пароль**: ничего не сохраняется.
+- **Нет**: Hublot ничего не подставляет.
+- **Общая учётная запись**: та, что выбрана в списке, см. [Клиенты и папки](clients.md).
+- **Bitwarden**: привязанный элемент важнее хранилища, см. [Bitwarden](bitwarden.md).
 
-L'éditeur donne un **score** au mot de passe, de 0 à 4 (faible, moyen ou fort), estime le temps nécessaire pour le deviner et propose des améliorations. Le score ne dépend que de ce mot de passe. Tout se passe sur ce PC, sans réseau, voir [Coffre et bilan](coffre.md).
+Редактор даёт паролю **оценку** от 0 до 4 (Слабый, Средний или Надёжный), прикидывает, сколько времени нужно, чтобы его подобрать, и предлагает улучшения. Оценка зависит только от этого пароля. Всё происходит на этом ПК, без сети, см. [Хранилище и аудит](coffre.md).
 
-## Organisation
+## Организация
 
-- **Étiquettes** : des mots séparés par des virgules, retrouvés par la recherche.
-- **Statut** : Normal, En maintenance, Hors service ou Verrouillé, avec un message. « Verrouillé » empêche la connexion.
-- **Date d'expiration** : `AAAA-MM-JJ`. Une fiche expirée affiche un avertissement avant la connexion.
-- **Priorité** : les plus grandes en premier, dans un dossier que tu n'as pas rangé à la main.
-- **Titre de l'onglet** : remplace le nom sur l'onglet.
+- **Метки**: слова через запятую, по ним работает поиск.
+- **Статус**: Обычный, На обслуживании, Выведен из эксплуатации или Заблокировано, с сообщением. «Заблокировано» запрещает подключение.
+- **Срок действия**: `ГГГГ-ММ-ДД`. Запись с истёкшим сроком показывает предупреждение перед подключением.
+- **Приоритет**: чем больше, тем выше, в папке, которую вы не упорядочивали вручную.
+- **Заголовок вкладки**: заменяет имя на вкладке.
 
-## Logo, icône et couleur
+## Логотип, значок и цвет
 
-Chaque fiche porte le logo de son type : Windows pour le RDP, SSH, VNC, PowerShell, iLO, iDRAC, Proxmox, vCenter, ESXi, Veeam, Synology, QNAP ou OpenVPN. Un RDP vers une console **Hyper-V**, ou dont le nom contient « Hyper-V », prend le logo Hyper-V.
+У каждой записи есть логотип её типа: Windows для RDP, SSH, VNC, PowerShell, iLO, iDRAC, Proxmox, vCenter, ESXi, Veeam, Synology, QNAP или OpenVPN. RDP к консоли **Hyper-V** или с «Hyper-V» в имени получает логотип Hyper-V.
 
-Une fiche **Web** ordinaire prend celui du constructeur nommé dans son titre : « FortiGate Lyon », « Aruba Central », « Sophos siège » ou « UniFi ». Une adresse sur le port 4444, celui de la console Sophos, prend le logo Sophos. Sinon, c'est un globe.
+Обычная запись **Web** получает логотип производителя, названного в заголовке: «FortiGate Lyon», «Aruba Central», «Sophos siège» или «UniFi». Адрес на порту 4444 (консоль Sophos) получает логотип Sophos. Иначе это глобус.
 
-Pour en changer : **Modifier**, onglet **Interface**. Les autres logos sont sous les icônes. La première case remet le logo automatique. Les dossiers peuvent prendre les mêmes logos.
+Чтобы сменить его: **Изменить**, вкладка **Интерфейс**. Остальные логотипы под значками. Первая клетка возвращает автоматический логотип. Папкам можно назначать те же логотипы.
 
-Aruba, HPE, vCenter, ESXi, Hyper-V, SSH, VNC, iLO et Sophos ont un repère **dessiné pour Hublot**, car leur logo officiel n'est pas librement redistribuable. Les autres viennent de Simple Icons. Tous sont dans l'exe : rien n'est téléchargé.
+У Aruba, HPE, vCenter, ESXi, Hyper-V, SSH, VNC, iLO и Sophos стоит знак, **нарисованный для Hublot**, потому что их официальный логотип нельзя свободно распространять. Остальные взяты из Simple Icons. Все они внутри exe: ничего не скачивается.
 
-![Le choix d'une icône ou d'un logo](../img/ru/logos.png)
+![Выбор значка или логотипа](../img/ru/logos.png)
 
-Choisis une icône du jeu intégré ou importe une image PNG, SVG ou ICO de 2 Mio au plus. Elle est copiée dans `icons/`, à côté de `hublot.exe`. La couleur se prend dans la palette ou au choix. Les dossiers ont les mêmes réglages, par un clic droit.
+Выберите значок из встроенного набора или импортируйте изображение PNG, SVG или ICO размером не более 2 МиБ. Оно копируется в `icons/`, рядом с `hublot.exe`. Цвет берётся из палитры или задаётся свой. У папок те же настройки, по щелчку правой кнопкой.
 
-## Voir le mot de passe
+## Просмотр пароля
 
-**Afficher**, à côté du mot de passe, le montre en clair sur la fiche ou dans l'éditeur. Coffre verrouillé, Hublot demande d'abord le mot de passe maître.
+**Показать** рядом с паролем открывает его в записи или в редакторе. Если хранилище заблокировано, Hublot сначала запросит мастер-пароль.
 
-- Il se masque seul au bout de 30 secondes, quand le coffre se verrouille, ou avec **Masquer**.
-- Une fiche qui utilise un compte partagé montre celui du compte.
-- Pour t'en servir ailleurs, préfère **Copier le mot de passe** : ce que tu sélectionnes à la main dans l'éditeur entre dans l'historique de Windows.
+- Пароль скрывается сам через 30 секунд, при блокировке хранилища или по кнопке **Скрыть**.
+- Запись с общей учётной записью показывает пароль этой учётной записи.
+- Чтобы использовать пароль в другом месте, лучше нажмите **Копировать пароль**: то, что вы выделяете вручную в редакторе, попадает в журнал Windows.
 
-## Mot de passe copié
+## Скопированный пароль
 
-**Copier le mot de passe** le met au presse-papiers pendant 30 secondes. Il n'entre pas dans l'historique de Windows (Win+V) ni dans sa synchronisation.
+**Копировать пароль** кладёт его в буфер обмена на 30 секунд. Он не попадает в журнал буфера обмена Windows (Win+V) и не синхронизируется.

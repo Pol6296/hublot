@@ -1,36 +1,36 @@
-# Ce qui a été essayé, et sur quoi
+# Was geprüft wurde, und womit
 
-Cette page sépare ce qui a tourné sur du vrai matériel de ce qui n'a été essayé que sur des serveurs **simulés**. Un essai simulé vérifie les réponses décrites par la documentation du fabricant. Il ne prouve pas que ta version répond pareil.
+Diese Seite trennt, was auf echter Hardware gelaufen ist, von dem, was nur an **simulierten** Servern getestet wurde. Ein simulierter Test prüft die in der Herstellerdokumentation beschriebenen Antworten. Er beweist nicht, dass deine Version genauso antwortet.
 
-| Fonction | Essais automatiques | Vrai service |
+| Funktion | Automatische Tests | Echter Dienst |
 |---|---|---|
-| Proxmox VE | Serveur simulé | **Jamais essayé** |
-| vCenter | Serveur simulé | **Jamais essayé** |
-| ESXi seul | Serveur simulé | **Jamais essayé** |
-| Veeam Backup & Replication | Serveur simulé | **Jamais essayé** |
-| NAS Synology et QNAP | Pages de connexion imitées | **Jamais essayé** |
-| iLO et iDRAC | Pages de connexion imitées | **Jamais essayé** |
-| SSH, SFTP, rebond et tunnels | Serveur SSH de test, sur ce PC | Aucun équipement réel |
-| VNC | Serveur de test, sur ce PC | Aucun équipement réel |
-| RDP dans un onglet | Port fermé, clavier et curseur, sans bureau distant | Aucun serveur RDP dans les essais |
-| OpenVPN | Faux OpenVPN GUI, et tunnel isolé entre deux programmes de ce PC | Aucun VPN de client, aucun ordre donné au vrai OpenVPN GUI |
-| Import RDM, mRemoteNG | Fichiers fictifs | Aucun fichier mRemoteNG réel |
-| Sauvegarde, restauration, carnet chiffré | Fichiers fictifs, dans l'application | Dossiers de ce PC seulement |
+| Proxmox VE | Simulierter Server | **Nie getestet** |
+| vCenter | Simulierter Server | **Nie getestet** |
+| Einzelner ESXi | Simulierter Server | **Nie getestet** |
+| Veeam Backup & Replication | Simulierter Server | **Nie getestet** |
+| Synology- und QNAP-NAS | Nachgebildete Anmeldeseiten | **Nie getestet** |
+| iLO und iDRAC | Nachgebildete Anmeldeseiten | **Nie getestet** |
+| SSH, SFTP, Sprunghost und Tunnel | Test-SSH-Server auf diesem PC | Kein echtes Gerät |
+| VNC | Testserver auf diesem PC | Kein echtes Gerät |
+| RDP in einem Tab | Geschlossener Port, Tastatur und Mauszeiger, ohne Remotedesktop | Kein RDP-Server in den Tests |
+| OpenVPN | Nachgebildetes OpenVPN GUI und isolierter Tunnel zwischen zwei Programmen dieses PCs | Kein Kunden-VPN, kein Befehl an das echte OpenVPN GUI |
+| Import aus RDM, mRemoteNG | Fiktive Dateien | Keine echte mRemoteNG-Datei |
+| Sicherung, Wiederherstellung, verschlüsseltes Notizbuch | Fiktive Dateien, in der Anwendung | Nur Ordner dieses PCs |
 
-## Pannes simulées
+## Simulierte Störungen
 
-Pour Proxmox, vCenter, ESXi et Veeam, les essais couvrent aussi :
+Für Proxmox, vCenter, ESXi und Veeam decken die Tests auch ab:
 
-- le serveur injoignable, trop lent, ou coupé au milieu ;
-- une page d'erreur à la place de la réponse attendue, une réponse vide ou incomplète ;
-- un mot de passe refusé, un compte sans droit, une session expirée, un code à deux facteurs ;
-- un certificat inconnu ou changé.
+- der Server ist nicht erreichbar, zu langsam oder mittendrin getrennt;
+- eine Fehlerseite anstelle der erwarteten Antwort, eine leere oder unvollständige Antwort;
+- ein abgelehntes Passwort, ein Konto ohne Rechte, eine abgelaufene Sitzung, ein Zwei-Faktor-Code;
+- ein unbekanntes oder geändertes Zertifikat.
 
-Après un mot de passe refusé, Hublot **ne réessaie jamais seul** : il redemande.
+Nach einem abgelehnten Passwort versucht es Hublot **nie von selbst** erneut: Es fragt noch einmal.
 
-## Premier essai sur un vrai serveur
+## Erster Test an einem echten Server
 
-1. Prends un compte en **lecture seule**.
-2. Ouvre la fiche et compare la liste avec l'interface du fabricant.
-3. Essaie les actions (démarrer, snapshot…) sur une machine sans risque.
-4. En cas d'écart, **menu › Journal technique** garde le message, sans mot de passe.
+1. Nimm ein Konto mit **nur Lesezugriff**.
+2. Öffne den Eintrag und vergleiche die Liste mit der Oberfläche des Herstellers.
+3. Probiere die Aktionen (Starten, Snapshot…) an einer unkritischen Maschine aus.
+4. Bei Abweichungen hält **Menü › Technisches Protokoll** die Meldung fest, ohne Passwort.
