@@ -824,4 +824,37 @@ mod tests {
         db.save(&path).unwrap();
         assert_eq!(Database::load(&path).unwrap(), db);
     }
+
+    /// Enregistrement et relecture du carnet. À lancer en version optimisée :
+    /// `cargo test --release -p hublot-core mesure_carnet -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "mesure, sans critère de réussite"]
+    fn mesure_carnet() {
+        for n in [100, 1000, 5000, 20_000] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("data.json");
+            let mut db = Database::default();
+            for i in 0..n {
+                let mut e = Entry::new(format!("SRV-{i:05}"), crate::model::Protocol::ALL[i % 5]);
+                e.folder = format!("Clients/Client {:03}/Site {}", i / 40, i % 3);
+                e.host = format!("srv-{i:05}.exemple.lan");
+                db.entries.push(e);
+            }
+            let median = |f: &mut dyn FnMut()| {
+                let mut v: Vec<f64> = (0..15)
+                    .map(|_| {
+                        let t = std::time::Instant::now();
+                        f();
+                        t.elapsed().as_secs_f64() * 1000.0
+                    })
+                    .collect();
+                v.sort_by(f64::total_cmp);
+                v[7]
+            };
+            let save = median(&mut || db.save(&path).unwrap());
+            let load = median(&mut || drop(Database::load(&path).unwrap()));
+            let kb = std::fs::metadata(&path).unwrap().len() / 1024;
+            println!("{n:>6} fiches, {kb:>6} Ko : enregistrer {save:>7.2} ms, relire {load:>7.2} ms");
+        }
+    }
 }

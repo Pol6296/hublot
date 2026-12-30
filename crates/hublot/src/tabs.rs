@@ -345,7 +345,10 @@ impl HublotApp {
                 });
         }
 
-        // Outils sur cet hôte.
+        // Un profil OpenVPN n'est pas un hôte.
+        if e.protocol == Protocol::OpenVpn {
+            return;
+        }
         ui.add_space(theme::SPACE_L + 4.0);
         ui.label(RichText::new("Outils sur cet hôte").strong());
         ui.add_space(theme::SPACE_S);

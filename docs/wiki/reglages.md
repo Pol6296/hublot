@@ -8,9 +8,12 @@ Onze thèmes, appliqués immédiatement. **Comme Windows** suit le mode clair ou
 
 ![Les thèmes](img/themes.png)
 
+**Colonne de gauche** : trois présentations, Classique, Compact et Confort, voir [Interface](interface.md).
+
 ## Connexions
 
-- **Sessions** : fermer ou non l'onglet quand tu te déconnectes, voir [RDP](rdp.md).
+- **Sessions** : fermer ou non l'onglet quand tu te déconnectes, voir [RDP](rdp.md), et demander avant de fermer une session connectée.
+- **OpenVPN** : le client utilisé par les fiches [OpenVPN](openvpn.md).
 - **Terminal** : programme utilisé pour ouvrir SSH hors de Hublot.
 - **Commandes d'ouverture externe** : pour VNC, Web et PowerShell, voir [VNC et PowerShell](vnc.md).
 - **Commandes SSH** : les boutons affichés au-dessus du [terminal](ssh.md).

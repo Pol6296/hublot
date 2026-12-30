@@ -18,6 +18,7 @@ Le même contenu s'ouvre dans Hublot avec F1, sans connexion.
 - [VNC et PowerShell](vnc.md)
 - [Pages web, iLO, iDRAC](web.md)
 - [NAS Synology et QNAP](nas.md)
+- [OpenVPN](openvpn.md)
 
 ## Hyperviseurs et sauvegardes
 

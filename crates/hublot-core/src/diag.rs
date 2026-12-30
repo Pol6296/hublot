@@ -110,15 +110,9 @@ pub fn run(s: &Subject, tls: impl Fn(&Entry) -> Tls, mut tell: impl FnMut(Step) 
         say(step("Adresse", Verdict::Failed, "La fiche n'a pas d'adresse utilisable.", &["Modifie la fiche et remplis « Hôte »."]));
         return;
     };
-    if s.vpn == Some(false) {
-        if !say(step(
-            "VPN",
-            Verdict::Warning,
-            "Ce client a un VPN, et Hublot ne l'a pas ouvert.",
-            &["Ouvre le VPN du client, puis relance le diagnostic."],
-        )) {
-            return;
-        }
+    let no_vpn = |hint| step("VPN", Verdict::Warning, "Ce client a un VPN, et Hublot ne l'a pas ouvert.", &[hint]);
+    if s.vpn == Some(false) && !say(no_vpn("Ouvre le VPN du client, puis relance le diagnostic.")) {
+        return;
     }
     let Some(ips) = resolve(&host, &mut say) else { return };
     let ping = ips.iter().any(|ip| matches!(icmp::ping(*ip, Duration::from_millis(1500)), Ok(Some(_))));

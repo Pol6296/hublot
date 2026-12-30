@@ -1,6 +1,6 @@
 # Fiches
 
-Une fiche décrit une connexion. **+ Nouvelle** propose neuf types : RDP, SSH, VNC, PowerShell, Web, iLO, iDRAC, Proxmox et vCenter.
+Une fiche décrit une connexion. **+ Nouvelle** propose treize types : RDP, SSH, VNC, PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, Veeam, Synology et QNAP.
 
 ![L'éditeur d'une fiche](img/editeur.png)
 
@@ -24,7 +24,7 @@ Une fiche décrit une connexion. **+ Nouvelle** propose neuf types : RDP, SSH, V
 - **Compte partagé** : celui choisi dans la liste, voir [Clients et dossiers](clients.md).
 - **Bitwarden** : l'élément lié passe avant le coffre, voir [Bitwarden](bitwarden.md).
 
-L'éditeur mesure la **robustesse** du mot de passe (faible, moyen ou fort), estime le temps nécessaire pour le casser, donne des conseils et signale s'il sert déjà ailleurs. Tout se passe sur ce PC, sans réseau.
+L'éditeur donne un **score** au mot de passe, de 0 à 4 (faible, moyen ou fort), estime le temps nécessaire pour le deviner et propose des améliorations. Le score ne dépend que de ce mot de passe. Tout se passe sur ce PC, sans réseau, voir [Coffre et bilan](coffre.md).
 
 ## Organisation
 
@@ -36,11 +36,13 @@ L'éditeur mesure la **robustesse** du mot de passe (faible, moyen ou fort), est
 
 ## Logo, icône et couleur
 
-Chaque fiche porte le logo de son type : Windows pour le RDP, SSH, VNC, PowerShell, iLO, iDRAC, Proxmox, VMware, Veeam, Synology ou QNAP.
+Chaque fiche porte le logo de son type : Windows pour le RDP, SSH, VNC, PowerShell, iLO, iDRAC, Proxmox, vCenter, ESXi, Veeam, Synology, QNAP ou OpenVPN. Un RDP vers une console **Hyper-V**, ou dont le nom contient « Hyper-V », prend le logo Hyper-V.
 
-Une fiche **Web** ordinaire prend celui du constructeur nommé dans son titre : « FortiGate Lyon », « Sophos siège » ou « UniFi ». Une adresse sur le port 4444, celui de la console Sophos, prend le logo Sophos. Sinon, c'est un globe.
+Une fiche **Web** ordinaire prend celui du constructeur nommé dans son titre : « FortiGate Lyon », « Aruba Central », « Sophos siège » ou « UniFi ». Une adresse sur le port 4444, celui de la console Sophos, prend le logo Sophos. Sinon, c'est un globe.
 
-Pour en changer : **Modifier**, onglet **Interface**. Les autres logos sont sous les icônes. La première case remet le logo automatique.
+Pour en changer : **Modifier**, onglet **Interface**. Les autres logos sont sous les icônes. La première case remet le logo automatique. Les dossiers peuvent prendre les mêmes logos.
+
+Aruba, HPE, vCenter, ESXi, Hyper-V, SSH, VNC, iLO et Sophos ont un repère **dessiné pour Hublot**, car leur logo officiel n'est pas librement redistribuable. Les autres viennent de Simple Icons. Tous sont dans l'exe : rien n'est téléchargé.
 
 ![Le choix d'une icône ou d'un logo](img/logos.png)
 

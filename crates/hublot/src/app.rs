@@ -296,6 +296,11 @@ impl HublotApp {
                 }
                 app.active = 1;
             }
+            Some("openvpn") => {
+                if let Some(id) = app.db.entries.iter().find(|e| e.protocol == Protocol::OpenVpn).map(|e| e.id) {
+                    app.show_entry(id);
+                }
+            }
             Some("volet-outils") => {
                 if let Some(path) = app.dock.find_tab(&crate::dock::Pane::Side(crate::sidebar::SidePane::Tools)) {
                     let _ = app.dock.set_active_tab(path);

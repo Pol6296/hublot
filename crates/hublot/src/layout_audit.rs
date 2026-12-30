@@ -8,8 +8,9 @@ use crate::capture::Args;
 use crate::settings_ui::SettingsPage;
 use crate::theme::ic;
 
-const DIALOGS: [&str; 42] = [
+const DIALOGS: [&str; 43] = [
     "colonne",
+    "openvpn",
     "maj",
     "maj-cours",
     "maj-echec",

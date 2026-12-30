@@ -20,6 +20,8 @@ const REFRESH_FAST: Duration = Duration::from_millis(500);
 /// Sans refus dans ce délai, OpenVPN GUI vient de s'ouvrir et reste en marche.
 const SETTLE: Duration = Duration::from_secs(3);
 
+/// Fiche, profil, ordre donné et réponse d'OpenVPN GUI.
+type Answer = (String, String, Order, Result<(), String>);
 type Finder = Arc<dyn Fn() -> Setup + Send + Sync>;
 
 /// Ce qui vient d'être lu sur ce PC.
@@ -40,7 +42,7 @@ pub struct OpenVpnState {
     asked: HashMap<String, (Order, SystemTime)>,
     /// Ordres refusés par OpenVPN GUI, ou impossibles à donner.
     refused: HashMap<String, String>,
-    answers: (Sender<(String, String, Order, Result<(), String>)>, Receiver<(String, String, Order, Result<(), String>)>),
+    answers: (Sender<Answer>, Receiver<Answer>),
     /// Une page a besoin des profils, même sans fiche OpenVPN.
     wanted: bool,
 }
@@ -127,6 +129,8 @@ impl HublotApp {
             self.openvpn.reading = None;
             let done = |k: &str| r.states.get(k) == Some(&State::Disconnected);
             self.openvpn.asked.retain(|k, (order, _)| *order == Order::Connect || !done(k));
+            // Ouvert depuis OpenVPN GUI entre-temps : le refus passé ne compte plus.
+            self.openvpn.refused.retain(|k, _| r.states.get(k) != Some(&State::Connected));
             self.openvpn.read = Some(r);
         }
         let wanted = std::mem::take(&mut self.openvpn.wanted);
@@ -504,6 +508,14 @@ mod tests {
         until(&mut app, id, |s| *s == State::Disconnected);
         app.connect(id);
         until(&mut app, id, |s| s.why().is_some_and(|w| w.contains("refusé d'ouvrir")));
+        // Ouvert ensuite à la main dans OpenVPN GUI : la fiche le voit.
+        use std::os::windows::fs::OpenOptionsExt;
+        let log = dir.path().join("log").join("Client.log");
+        fs::write(&log, "Initialization Sequence Completed\n").unwrap();
+        let held = fs::OpenOptions::new().append(true).share_mode(1).open(&log).unwrap();
+        until(&mut app, id, |s| *s == State::Connected);
+        drop(held);
+        until(&mut app, id, |s| *s == State::Disconnected);
         fs::remove_file(dir.path().join("config").join("Client.ovpn")).unwrap();
         app.connect(id);
         until(&mut app, id, |s| s.why().is_some_and(|w| w.contains("Importe-le")));

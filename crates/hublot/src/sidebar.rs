@@ -517,7 +517,11 @@ fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], groups: &[Launch
         }
     };
     item(ui, ic::PLAY, "Se connecter", "Entrée", Act::Connect(e.id));
-    item(ui, ic::EXPORT, "Ouvrir en externe", "", Act::External(e.id));
+    // Le profil s'ouvre toujours dans OpenVPN GUI, qui garde ses identifiants.
+    let vpn = e.protocol == Protocol::OpenVpn;
+    if !vpn {
+        item(ui, ic::EXPORT, "Ouvrir en externe", "", Act::External(e.id));
+    }
     item(ui, ic::INFO, "Ouvrir dans un nouvel onglet", "Ctrl+clic", Act::OpenNewTab(e.id));
     item(ui, ic::EDIT, "Modifier", "Ctrl+E", Act::Edit(e.id));
     item(ui, ic::RENAME, "Renommer", "F2", Act::Rename(e.id));
@@ -530,11 +534,13 @@ fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], groups: &[Launch
         Act::Favorite(e.id),
     );
     ui.separator();
-    item(ui, ic::COPY, "Copier l'hôte", "", Act::CopyHost(e.id));
+    item(ui, ic::COPY, if vpn { "Copier le nom du profil" } else { "Copier l'hôte" }, "", Act::CopyHost(e.id));
     if e.protocol == Protocol::Rdp {
         item(ui, ic::EXPORT, "Exporter en .rdp…", "", Act::ExportRdp(e.id));
     }
-    item(ui, ic::KEY, "Copier le mot de passe", "", Act::CopyPassword(e.id));
+    if !vpn {
+        item(ui, ic::KEY, "Copier le mot de passe", "", Act::CopyPassword(e.id));
+    }
     item(ui, ic::HELP, "Diagnostiquer", "", Act::Diagnose(e.id));
     group_menu(ui, &[e.id], &e.folder, groups, act);
     move_menu(ui, &[e.id], Some(&e.folder), folders, act);
