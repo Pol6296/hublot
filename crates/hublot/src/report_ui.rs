@@ -2,7 +2,7 @@
 use std::sync::mpsc::{channel, Receiver};
 
 use eframe::egui::{self, RichText};
-use hublot_core::pwcheck::Level;
+use hublot_core::pwcheck::{self, Level};
 use hublot_core::pwreport::{self, Row};
 
 use crate::app::{HublotApp, Tab};
@@ -14,25 +14,18 @@ enum Show {
     #[default]
     Issues,
     Weak,
-    Reused,
     Old,
     All,
 }
 
 impl Show {
-    const ALL: [(Show, &'static str); 5] = [
-        (Show::Issues, "À revoir"),
-        (Show::Weak, "Faibles"),
-        (Show::Reused, "Réutilisés"),
-        (Show::Old, "Plus d'un an"),
-        (Show::All, "Tous"),
-    ];
+    const ALL: [(Show, &'static str); 4] =
+        [(Show::Issues, "À revoir"), (Show::Weak, "Faibles"), (Show::Old, "Plus d'un an"), (Show::All, "Tous")];
 
     fn keeps(self, r: &Row) -> bool {
         match self {
             Show::Issues => r.issues() > 0,
             Show::Weak => r.weak(),
-            Show::Reused => r.reused(),
             Show::Old => r.old(),
             Show::All => true,
         }
@@ -43,6 +36,8 @@ impl Show {
 pub struct ReportState {
     rx: Option<Receiver<Vec<Row>>>,
     rows: Option<Vec<Row>>,
+    /// Fiches sans mot de passe dans le coffre.
+    missing: usize,
     show: Show,
 }
 
@@ -58,22 +53,27 @@ impl ReportState {
             .entries
             .iter()
             .enumerate()
-            .map(|(i, e)| Row {
-                id: e.id,
-                name: e.name.clone(),
-                folder: e.folder.clone(),
-                shared: false,
-                level: [Level::Faible, Level::Fort, Level::Moyen, Level::Fort][i % 4],
-                same: if i % 5 == 1 {
-                    vec!["routeur-lab".into(), "SRV-FICHIERS".into()].into_iter().filter(|n: &String| *n != e.name).collect()
-                } else {
-                    Vec::new()
-                },
-                days: Some([12, 420, 96, 700, 31][i % 5]),
+            .map(|(i, e)| {
+                let (score, level, time) = [
+                    (1, Level::Faible, "3 minutes"),
+                    (4, Level::Fort, "des siècles"),
+                    (2, Level::Moyen, "4 jours"),
+                    (3, Level::Fort, "7 ans"),
+                ][i % 4];
+                Row {
+                    id: e.id,
+                    name: e.name.clone(),
+                    folder: e.folder.clone(),
+                    shared: false,
+                    level,
+                    score,
+                    crack_time: time.into(),
+                    days: Some([12, 420, 96, 700, 31][i % 5]),
+                }
             })
             .collect();
         rows.sort_by_key(|r| std::cmp::Reverse(r.issues()));
-        Self { rows: Some(rows), ..Default::default() }
+        Self { rows: Some(rows), missing: 2, ..Default::default() }
     }
 }
 
@@ -117,6 +117,11 @@ impl HublotApp {
                         }
                     });
                     ui.add_space(theme::SPACE_M);
+                    if st.missing > 0 {
+                        let text = hublot_core::accord!("{} fiche(s) sans mot de passe dans le coffre : pas de score.", st.missing);
+                        ui.label(RichText::new(text).color(p.muted));
+                        ui.add_space(theme::SPACE_S);
+                    }
                     open = rows_ui(ui, p, rows, st.show);
                 } else {
                     ui.horizontal(|ui| {
@@ -127,6 +132,7 @@ impl HublotApp {
                 }
                 if let (true, Some(v)) = (again, vault) {
                     let items = pwreport::collect(&self.db, v);
+                    st.missing = pwreport::missing(&self.db, v);
                     let (tx, rx) = channel();
                     st.rx = Some(rx);
                     let ctx = ui.ctx().clone();
@@ -157,8 +163,7 @@ fn rows_ui(ui: &mut egui::Ui, p: &Palette, rows: &[Row], show: Show) -> Option<(
         return None;
     }
     let mut open = None;
-    let head =
-        [("Fiche ou compte", 0.26), ("Dossier", 0.24), ("Robustesse", 0.12), ("Même mot de passe que", 0.24), ("Inchangé depuis", 0.14)];
+    let head = [("Fiche ou compte", 0.26), ("Dossier", 0.24), ("Score", 0.16), ("Temps pour le deviner", 0.2), ("Inchangé depuis", 0.14)];
     table_row(ui, p, &head.map(|(t, w)| (t, w, p.muted)), true);
     let height = (ui.ctx().content_rect().bottom() - ui.cursor().top() - 100.0).max(240.0);
     ui.scope(|ui| {
@@ -175,19 +180,16 @@ fn rows_ui(ui: &mut egui::Ui, p: &Palette, rows: &[Row], show: Show) -> Option<(
                         Level::Fort => p.ok,
                     };
                     let folder = if r.shared { "Compte partagé" } else { &r.folder };
-                    let same = r.same.join(", ");
+                    let score = format!("{} · {}/4", r.level.label(), r.score);
                     let days = r.days.map(|d| hublot_core::accord!("{d} jour(s)")).unwrap_or_else(|| "date inconnue".into());
                     let cells = [
                         (r.name.as_str(), 0.26, p.text),
                         (folder, 0.24, p.muted),
-                        (r.level.label(), 0.12, color),
-                        (&same, 0.24, if r.reused() { p.danger } else { p.muted }),
+                        (&score, 0.16, color),
+                        (&r.crack_time, 0.2, p.muted),
                         (&days, 0.14, if r.old() { p.warn } else { p.muted }),
                     ];
-                    let mut resp = table_row(ui, p, &cells, false);
-                    if r.reused() {
-                        resp = resp.on_hover_text(format!("Aussi utilisé par : {same}"));
-                    }
+                    let resp = table_row(ui, p, &cells, false).on_hover_text(pwcheck::CRITERIA);
                     if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                         open = Some((r.id, r.shared));
                     }
@@ -196,7 +198,7 @@ fn rows_ui(ui: &mut egui::Ui, p: &Palette, rows: &[Row], show: Show) -> Option<(
         );
     });
     ui.add_space(theme::SPACE_M);
-    let tip = "Clique une ligne pour changer le mot de passe. Le même sur plusieurs fiches d'un client ? Crée un compte partagé. \
+    let tip = "Clique une ligne pour changer le mot de passe. Le score juge chaque mot de passe pour lui-même. \
                La durée part du dernier changement fait dans Hublot, ou de l'arrivée de la fiche ici.";
     ui.label(RichText::new(tip).small().color(p.muted));
     open

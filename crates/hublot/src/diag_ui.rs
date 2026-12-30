@@ -17,6 +17,7 @@ pub struct Diagnosis {
     steps: Vec<Step>,
     /// `None` : terminé.
     rx: Option<Receiver<Step>>,
+    stopped: bool,
 }
 
 /// Présente-t-il un certificat reconnu ? La page est demandée sans aucun identifiant.
@@ -67,21 +68,28 @@ impl HublotApp {
         let Some(subject) = self.diagnosis_subject(id) else { return };
         let name = subject.entry.name.clone();
         if self.demo {
-            self.diagnosis = Some(Diagnosis { id, name, steps: crate::demo::diagnosis(), rx: None });
+            self.diagnosis = Some(Diagnosis { id, name, steps: crate::demo::diagnosis(), rx: None, stopped: false });
             return;
         }
         hublot_core::applog::info(&format!("{name} : diagnostic demandé"));
         let (tx, rx) = channel();
         let ctx = self.ctx.clone();
+        let vpn = (subject.entry.protocol == Protocol::OpenVpn).then(|| self.openvpn_diagnosis(&subject.entry));
         std::thread::spawn(move || {
-            diag::run(&subject, certificate, |s| {
-                let _ = tx.send(s);
+            // Fenêtre fermée ou diagnostic arrêté : personne n'écoute plus, on s'arrête là.
+            let mut tell = |s: Step| {
+                let heard = tx.send(s).is_ok();
                 ctx.request_repaint();
-            });
+                heard
+            };
+            match vpn {
+                Some(run) => run(&mut tell),
+                None => diag::run(&subject, certificate, &mut tell),
+            }
             drop(tx);
             ctx.request_repaint();
         });
-        self.diagnosis = Some(Diagnosis { id, name, steps: Vec::new(), rx: Some(rx) });
+        self.diagnosis = Some(Diagnosis { id, name, steps: Vec::new(), rx: Some(rx), stopped: false });
     }
 
     pub fn diagnosis_modal(&mut self, ctx: &egui::Context) {
@@ -117,7 +125,7 @@ impl HublotApp {
                             ui.label(RichText::new(s.name).strong());
                             ui.add(egui::Label::new(&s.text).wrap());
                             for a in &s.advice {
-                                ui.add(egui::Label::new(RichText::new(format!("•  {a}")).color(p.muted)).wrap());
+                                ui.add(egui::Label::new(RichText::new(format!("À essayer : {a}")).color(p.muted)).wrap());
                             }
                         });
                     });
@@ -128,6 +136,8 @@ impl HublotApp {
                         ui.spinner();
                         ui.label("Vérification…");
                     });
+                } else if d.stopped {
+                    ui.label(RichText::new("Diagnostic arrêté avant la fin.").strong());
                 } else {
                     ui.separator();
                     ui.add_space(theme::SPACE_S);
@@ -136,6 +146,9 @@ impl HublotApp {
             });
             ui.add_space(theme::SPACE_ML);
             ui.horizontal_wrapped(|ui| {
+                if d.rx.is_some() && theme::icon_button(ui, ic::CLOSE, "Arrêter").clicked() {
+                    (d.rx, d.stopped) = (None, true);
+                }
                 close = theme::primary_button(ui, ic::CHECK, "Fermer").clicked();
                 if d.rx.is_none() {
                     again = theme::icon_button(ui, ic::REFRESH, "Relancer").clicked();

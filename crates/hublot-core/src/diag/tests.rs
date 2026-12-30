@@ -12,7 +12,14 @@ fn steps(s: &Subject) -> Vec<Step> {
 
 fn steps_tls(s: &Subject, tls: Tls) -> Vec<Step> {
     let mut out = Vec::new();
-    run(s, |_| tls.clone(), |s| out.push(s));
+    run(
+        s,
+        |_| tls.clone(),
+        |s| {
+            out.push(s);
+            true
+        },
+    );
     out
 }
 

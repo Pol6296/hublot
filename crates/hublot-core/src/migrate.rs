@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 /// Version de schéma produite par ce programme.
-pub const LATEST: u32 = 16;
+pub const LATEST: u32 = 17;
 
 /// Version d'un JSON brut (`1` si absente).
 pub fn version_of(v: &Value) -> u32 {
@@ -63,12 +63,29 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
             13 => migrate_13_to_14(value),
             14 => migrate_14_to_15(value),
             15 => migrate_15_to_16(value),
+            16 => migrate_16_to_17(value),
             _ => bail!("aucune migration depuis le schéma {v}"),
         }
         v += 1;
         value["version"] = json!(v);
     }
     Ok(())
+}
+
+/// v17 : fiches OpenVPN, présentation de la colonne, historique des sauvegardes.
+fn migrate_16_to_17(value: &mut Value) {
+    if let Some(s) = value.as_object_mut().and_then(|o| o.entry("settings").or_insert_with(|| json!({})).as_object_mut()) {
+        for (k, v) in
+            [("sidebar", json!("Classique")), ("confirm_close", json!(true)), ("openvpn_gui", json!("")), ("restore_tested", Value::Null)]
+        {
+            s.entry(k).or_insert(v);
+        }
+        for d in s.get_mut("backups").and_then(Value::as_array_mut).into_iter().flatten().filter_map(Value::as_object_mut) {
+            // La dernière tentative connue ouvre l'historique.
+            let known = d.get("last").filter(|l| l.is_object()).map_or(json!([]), |l| json!([l]));
+            d.entry("history").or_insert(known);
+        }
+    }
 }
 
 /// v16 : place choisie à la main dans l'arbre.
@@ -436,6 +453,24 @@ mod tests {
         let s = &db.settings;
         assert_eq!((s.theme, s.light_theme, s.dark_theme), (crate::ThemeChoice::Oled, crate::ThemeChoice::Light, crate::ThemeChoice::Dark));
         assert!(!db.folders["A"].kept && db.folder_tree().is_empty(), "une ancienne apparence ne fait pas revenir un dossier");
+    }
+
+    #[test]
+    fn v16_vers_v17() {
+        let last = json!({"at": 7, "ok": false, "message": "absent"});
+        let mut v = json!({"version": 16, "entries": [], "settings": {"backups": [{"path": "D:\\a", "last": last}, {"path": "D:\\b", "last": null}]}});
+        migrate_value(&mut v).unwrap();
+        assert_eq!(v["version"], LATEST);
+        let db: crate::Database = serde_json::from_value(v.clone()).unwrap();
+        let s = &db.settings;
+        assert_eq!((s.sidebar, s.confirm_close, s.restore_tested), (crate::store::SidebarStyle::Classique, true, None));
+        assert_eq!(s.backups.iter().map(|d| d.history.len()).collect::<Vec<_>>(), [1, 0]);
+        // Présentation d'une version future : le carnet reste lisible.
+        for unknown in [json!("Futuriste"), json!(3), Value::Null] {
+            v["settings"]["sidebar"] = unknown;
+            let db: crate::Database = serde_json::from_value(v.clone()).unwrap();
+            assert_eq!(db.settings.sidebar, crate::store::SidebarStyle::Classique);
+        }
     }
 
     #[test]

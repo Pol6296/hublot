@@ -1,6 +1,6 @@
 //! Zone centrale : barre d'onglets, fiche de connexion, état vide, réglages.
 use eframe::egui::{self, CornerRadius, RichText, Sense, Stroke};
-use hublot_core::{CredentialMode, EntryStatus, Protocol};
+use hublot_core::{CredentialMode, Entry, EntryStatus, Protocol};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
@@ -141,6 +141,30 @@ impl HublotApp {
             .clone()
     }
 
+    fn card_actions(&mut self, ui: &mut egui::Ui, e: &Entry) {
+        ui.horizontal_wrapped(|ui| {
+            if theme::primary_button(ui, ic::PLAY, "Se connecter").on_hover_text("Entrée").clicked() {
+                self.connect(e.id);
+            }
+            if theme::icon_button(ui, ic::EDIT, "Modifier").on_hover_text("Ctrl+E").clicked() {
+                self.edit(e.id);
+            }
+            if theme::icon_button(ui, ic::COPY, "Copier l'hôte").clicked() {
+                ui.ctx().copy_text(e.host.clone());
+                self.toasts.ok("Hôte copié");
+            }
+            if theme::icon_button(ui, ic::KEY, "Copier le mot de passe").clicked() {
+                self.copy_password(e.id);
+            }
+            if theme::icon_button(ui, ic::HELP, "Diagnostiquer")
+                .on_hover_text("Nom, réseau, port, certificat ou clé, identifiants : trouver ce qui bloque")
+                .clicked()
+            {
+                self.diagnose(e.id);
+            }
+        });
+    }
+
     fn card(&mut self, ui: &mut egui::Ui, p: &Palette, id: Uuid) {
         let Some(eff) = self.db.get(id).map(|e| self.effective(e)) else {
             ui.label("Cette connexion n'existe plus.");
@@ -187,8 +211,7 @@ impl HublotApp {
                 });
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(e.type_label()).color(color).strong());
-                    let addr = if e.protocol == hublot_core::Protocol::Web { e.host.clone() } else { format!("{}:{}", e.host, e.port) };
-                    ui.label(RichText::new(addr).monospace().color(p.muted));
+                    ui.label(RichText::new(e.target_label()).monospace().color(p.muted));
                     if !e.folder.is_empty() {
                         ui.label(theme::icon(ic::FOLDER, 11.0).color(p.muted));
                         ui.label(RichText::new(e.folder.replace('/', " › ")).color(p.muted));
@@ -199,29 +222,13 @@ impl HublotApp {
         ui.add_space(theme::SPACE_L + 4.0);
 
         // Actions.
-        ui.horizontal_wrapped(|ui| {
-            if theme::primary_button(ui, ic::PLAY, "Se connecter").on_hover_text("Entrée").clicked() {
-                self.connect(id);
-            }
-            if theme::icon_button(ui, ic::EDIT, "Modifier").on_hover_text("Ctrl+E").clicked() {
-                self.edit(id);
-            }
-            if theme::icon_button(ui, ic::COPY, "Copier l'hôte").clicked() {
-                ui.ctx().copy_text(e.host.clone());
-                self.toasts.ok("Hôte copié");
-            }
-            if theme::icon_button(ui, ic::KEY, "Copier le mot de passe").clicked() {
-                self.copy_password(id);
-            }
-            if theme::icon_button(ui, ic::HELP, "Diagnostiquer")
-                .on_hover_text("Nom, réseau, port, certificat ou clé, identifiants : trouver ce qui bloque")
-                .clicked()
-            {
-                self.diagnose(id);
-            }
-        });
+        let vpn = e.protocol == Protocol::OpenVpn;
+        if vpn {
+            self.openvpn_card(ui, p, &e);
+        } else {
+            self.card_actions(ui, &e);
+        }
         ui.add_space(theme::SPACE_L + 4.0);
-
         // Détails.
         egui::Frame::new()
             .fill(p.surface)
@@ -244,7 +251,12 @@ impl HublotApp {
                         ui.add(egui::Label::new(t).wrap().selectable(filled));
                         ui.end_row();
                     };
-                    line(ui, "Utilisateur", e.full_username(), true);
+                    if vpn {
+                        line(ui, "Profil", e.host.clone(), true);
+                        line(ui, "Fichier", self.openvpn_file(&e), true);
+                    } else {
+                        line(ui, "Utilisateur", e.full_username(), true);
+                    }
                     if let Some(c) = eff.account.and_then(|a| self.db.credential(a)) {
                         let from = eff.account_folder.as_ref().map(|f| format!(", défini par le dossier {}", f.replace('/', " › ")));
                         line(ui, "Compte partagé", format!("{}{}", c.name, from.unwrap_or_default()), false);
@@ -256,7 +268,9 @@ impl HublotApp {
                         None if self.vault_exists() => "coffre verrouillé".to_string(),
                         None => String::new(),
                     };
-                    line(ui, "Mot de passe", pw, false);
+                    if !vpn {
+                        line(ui, "Mot de passe", pw, false);
+                    }
                     if e.protocol == hublot_core::Protocol::Web {
                         let nav = if e.open_mode == hublot_core::OpenMode::Integrated { "Hublot (onglet)" } else { e.browser.label() };
                         line(ui, "Navigateur", nav.to_string(), false);
@@ -280,7 +294,7 @@ impl HublotApp {
                         let msg = if e.expire_message.is_empty() { String::new() } else { format!(" — {}", e.expire_message) };
                         line(ui, "Expiration", format!("{d}{}{msg}", if expired { " (expirée)" } else { "" }), false);
                     }
-                    if e.credentials != CredentialMode::Stored {
+                    if e.credentials != CredentialMode::Stored && !vpn {
                         line(ui, "Identifiants", e.credentials.label().to_string(), false);
                     }
                     if e.protocol == hublot_core::Protocol::Rdp {

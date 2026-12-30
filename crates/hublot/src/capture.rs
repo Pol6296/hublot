@@ -6,13 +6,15 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use hublot_core::ThemeChoice;
+use hublot_core::{SidebarStyle, ThemeChoice};
 
 #[derive(Default)]
 pub struct Args {
     /// Données fictives en mémoire, jamais enregistrées.
     pub demo: bool,
     pub theme: Option<ThemeChoice>,
+    /// Présentation de la colonne de gauche (`--sidebar compact`).
+    pub sidebar: Option<SidebarStyle>,
     pub screenshot: Option<PathBuf>,
     /// Ouvre la palette avec cette recherche (captures du README).
     pub palette: Option<String>,
@@ -54,6 +56,7 @@ impl Args {
                 "--demo" => a.demo = true,
                 "--bench" => a.bench = true,
                 "--theme" => a.theme = it.next().as_deref().and_then(ThemeChoice::from_key),
+                "--sidebar" => a.sidebar = it.next().as_deref().and_then(SidebarStyle::from_key),
                 "--screenshot" => a.screenshot = it.next().map(PathBuf::from),
                 "--import" => a.import = it.next().map(PathBuf::from),
                 "--multiping" => a.multiping = true,

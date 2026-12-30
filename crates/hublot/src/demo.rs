@@ -170,10 +170,12 @@ pub fn database() -> Database {
         board("iDRAC SRV-FICHIERS", "Clients/Chantier Naval", hublot_core::WebKind::Idrac, "10.30.0.110", "root"),
         board("NAS-SAUVEGARDE", "Clients/Chantier Naval", hublot_core::WebKind::Synology, "nas.chantier.lan", "admin"),
         board("Veeam Chantier", "Clients/Chantier Naval", hublot_core::WebKind::Veeam, "srv-veeam.chantier.lan", "CHANTIER\\sauvegarde"),
+        e("VPN Chantier Naval", "Clients/Chantier Naval", Protocol::OpenVpn, "Chantier Naval", "", false),
         e("SRV-FICHIERS", "Clients/Chantier Naval", Protocol::Rdp, "srv-fic.chantier.lan", "support", false),
         e("proxmox-01", "Infra/Hyperviseurs", Protocol::Ssh, "192.168.10.5", "root", true),
         e("proxmox-02", "Infra/Hyperviseurs", Protocol::Ssh, "192.168.10.6", "root", false),
         e("SRV-EXCH", "Infra/Messagerie", Protocol::PowerShell, "exch01.interne.lan", "adm-exch", false),
+        e("SW-ARUBA-01", "Infra/Réseau", Protocol::Ssh, "192.168.10.2", "admin", false),
         e("poste-labo", "Lab", Protocol::Vnc, "192.168.50.20", "", false),
         e("routeur-lab", "Lab", Protocol::Ssh, "192.168.50.1", "admin", false),
     ] {

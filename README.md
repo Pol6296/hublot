@@ -205,8 +205,8 @@ Journal technique, filtre « Erreurs et plantages ».
 
 ### Garder ses secrets et ses données
 
-- **Bilan des mots de passe** : faibles, réutilisés ou inchangés depuis plus d'un an,
-  sur tout le carnet et sans rien envoyer.
+- **Bilan des mots de passe** : le score de chacun, et ceux inchangés depuis plus
+  d'un an, sur tout le carnet et sans rien envoyer.
 - **Coffre** chiffré par un mot de passe maître, verrouillé seul après le
   délai de ton choix et quand tu verrouilles Windows.
 - **Bitwarden** : identifiants fournis par la CLI officielle `bw`, gardés en mémoire.

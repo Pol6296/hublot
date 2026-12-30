@@ -11,7 +11,7 @@ Un compte partagé contient un utilisateur, un domaine et un mot de passe. Toute
 
 ## Regrouper les comptes répétés
 
-**Réglages › Mots de passe › Regrouper les comptes répétés…** cherche, chez un même client, les fiches qui ont le même utilisateur **et le même mot de passe**. Un client est un dossier de premier niveau.
+**Réglages › Mots de passe › Regrouper les comptes répétés…** cherche, chez un même client, les fiches qui se connectent avec le même compte. Un client est un dossier de premier niveau.
 
 ![Les comptes répétés à regrouper](img/regrouper.png)
 

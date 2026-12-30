@@ -182,6 +182,7 @@ pub struct HublotApp {
     pub folder_settings: Option<crate::accounts_ui::FolderSettings>,
     /// Sessions en cours, pour le journal.
     pub vpn: crate::vpn_ui::VpnState,
+    pub openvpn: crate::openvpn_ui::OpenVpnState,
     /// « Effets d'animation » de Windows, lu au démarrage.
     os_animations: bool,
     /// Dossier qui vient d'être déplié : ses lignes apparaissent en fondu.
@@ -280,6 +281,17 @@ impl HublotApp {
             Some(d) if d.starts_with("wiki") => app.open_wiki(d.trim_start_matches("wiki").trim_start_matches('-')),
             Some(d @ ("hyper" | "hyper-fiches" | "hyper-snapshots")) => app.demo_hyper(d),
             Some(d @ ("veeam" | "veeam-historique" | "veeam-depots" | "veeam-confirmer")) => app.demo_veeam(d),
+            // Plusieurs onglets, dont deux sur la même fiche : les repères de la colonne de gauche.
+            Some("colonne") => {
+                let id = |name: &str| app.db.entries.iter().find(|e| e.name == name).map(|e| e.id);
+                for id in ["proxmox-01", "VPN Chantier Naval", "pare-feu"].map(id).into_iter().flatten() {
+                    app.open_tab(Tab::Entry(id));
+                }
+                if let Some(e) = app.db.entries.iter().find(|e| e.name == "proxmox-01").cloned() {
+                    app.open_tab(Tab::Editor(Box::new(Editor::new(e, false))));
+                }
+                app.active = 1;
+            }
             Some("volet-outils") => {
                 if let Some(path) = app.dock.find_tab(&crate::dock::Pane::Side(crate::sidebar::SidePane::Tools)) {
                     let _ = app.dock.set_active_tab(path);
@@ -360,6 +372,9 @@ impl HublotApp {
             }
         }
         theme::apply(ctx, args.theme.unwrap_or(app.db.settings.theme));
+        if let Some(style) = args.sidebar {
+            app.db.settings.sidebar = style;
+        }
         app
     }
 
@@ -446,6 +461,7 @@ impl HublotApp {
             overlay_seen: false,
             windows_locked: None,
             vpn: Default::default(),
+            openvpn: Default::default(),
             os_animations: crate::perf_ui::windows_animations(),
             unfolding: None,
             health: crate::live_ui::HealthState::new(ctx),
@@ -873,6 +889,9 @@ impl HublotApp {
         if self.demo {
             self.toasts.info(format!("Démo : connexion à {} simulée", entry.name));
             return;
+        }
+        if entry.protocol == Protocol::OpenVpn {
+            return self.openvpn_order(id, hublot_core::openvpn::Order::Connect);
         }
         // Session déjà ouverte : on y revient, sans se reconnecter.
         if !force_external {
@@ -1472,6 +1491,7 @@ impl HublotApp {
         self.poll_journal(ctx);
         self.poll_sessions(ctx);
         self.poll_vpn();
+        self.poll_openvpn(ctx);
         self.poll_health(ctx);
         self.save_readings(false);
         self.poll_clipboard(false);
@@ -1549,11 +1569,11 @@ impl HublotApp {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// Application hors démo, sur une base temporaire ; rien ne s'affiche ni ne se connecte.
-    fn app(dir: &std::path::Path) -> HublotApp {
+    pub(crate) fn app(dir: &std::path::Path) -> HublotApp {
         let mut app = HublotApp::open(&egui::Context::default(), Database::default(), dir.join("data.json"), None, dir.join("vault.bin"));
         for (name, proto) in [("SRV-HV-01", Protocol::Rdp), ("Portail", Protocol::Web)] {
             let mut e = Entry::new(name, proto);

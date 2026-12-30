@@ -206,6 +206,7 @@ pub fn plan(e: &Entry, settings: &Settings) -> Result<Plan> {
         Protocol::Vnc => {
             bail!("VNC s'ouvre dans Hublot ; pour un autre client, indique sa commande dans les Réglages")
         }
+        Protocol::OpenVpn => bail!("un profil OpenVPN s'ouvre depuis sa fiche, par OpenVPN GUI"),
         Protocol::Rdp => Plan::new("mstsc.exe", &[]),
     })
 }

@@ -26,8 +26,14 @@ Un mauvais mot de passe et un fichier altéré donnent la même erreur : le chif
 
 ## Bilan des mots de passe
 
-**Menu › Bilan des mots de passe** examine tout le coffre sur ce PC. Il signale les mots de passe faibles, réutilisés, ou inchangés depuis plus d'un an.
+**Menu › Bilan des mots de passe** examine tout le coffre sur ce PC. Chaque mot de passe reçoit un score de 0 à 4, pour lui-même : **Faible** (0 ou 1), **Moyen** (2) ou **Fort** (3 ou 4). Ceux inchangés depuis plus d'un an sont aussi signalés.
 
 ![Le bilan des mots de passe](img/bilan.png)
+
+Le score estime combien d'essais il faut pour deviner le mot de passe. Il tient compte de la longueur, des mots courants, des dates, des répétitions et des suites de touches.
+
+- Il ne dépend que du mot de passe : les autres fiches ne comptent pas.
+- Tout est calculé sur ce PC. Hublot n'interroge aucun service : il ne sait pas si un mot de passe a déjà fuité.
+- Une fiche sans mot de passe dans le coffre n'a pas de score. Coffre verrouillé, rien n'est affiché.
 
 Un clic sur une ligne ouvre la fiche ou le compte à corriger.

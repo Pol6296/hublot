@@ -1,18 +1,18 @@
 //! Barre latérale : filtre, favoris, récents et arbre des dossiers, avec
 //! rangement par glisser-déposer, choix de plusieurs fiches et renommage sur place (F2).
-use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke};
+use eframe::egui::{self, Align2, CornerRadius, FontId, Rect, RichText, Sense, Stroke};
 use std::collections::{BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
 
 use hublot_core::model::{type_label, ENTRY_TYPES};
 use hublot_core::query::{self, Query};
 use hublot_core::tree::Tree;
-use hublot_core::{fuzzy, Database, Entry, EntryStatus, FolderMeta, Item, LaunchGroup, Protocol, Spot, WebKind};
+use hublot_core::{fuzzy, Database, Entry, Item, LaunchGroup, Protocol, Spot, WebKind};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Removal, Tab};
-use crate::icon_ui::{self, IconCache};
-use crate::live_ui::{self, Health};
+use crate::live_ui::Health;
+use crate::side_rows::{self, focus_ring, hover_fill, one_line, FolderLook, Look, Rows};
 use crate::theme::{self, ic, Palette};
 
 enum Act {
@@ -58,9 +58,6 @@ struct Dragged {
     source: Item,
     items: Vec<Item>,
 }
-
-const ROW_H: f32 = 28.0;
-const ROW_GAP: f32 = 1.0;
 
 /// Ligne de l'arbre. Toutes ont la même hauteur : seules celles à l'écran sont dessinées.
 #[derive(Debug, PartialEq)]
@@ -144,9 +141,11 @@ pub struct TreeCache {
     key: Option<u64>,
     rows: Vec<Row>,
     folders: Vec<String>,
-    /// Lignes dessinées à la dernière image, et hauteur visible.
+    /// Lignes dessinées à la dernière image, hauteur visible, défilement et pas des lignes.
     shown: std::ops::Range<usize>,
     height: f32,
+    offset: f32,
+    step: f32,
 }
 
 impl TreeCache {
@@ -260,166 +259,19 @@ fn section(ui: &mut egui::Ui, p: &Palette, glyph: &str, title: &str) -> egui::Re
     r
 }
 
-/// Ligne d'une connexion, dessinée à la main pour un rendu dense et net.
-/// Texte sur une ligne, coupé par « … » au-delà de `max_width`.
-fn one_line(painter: &egui::Painter, text: &str, font: FontId, color: Color32, max_width: f32) -> std::sync::Arc<egui::Galley> {
-    let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, color);
-    job.wrap =
-        egui::text::TextWrapping { max_width: max_width.max(12.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
-    painter.layout_job(job)
-}
-
-/// Identité d'une ligne, indépendante de sa position : un glisser survit au défilement.
-fn entry_row_id(ui: &egui::Ui, list: &str, id: Uuid) -> egui::Id {
-    ui.scope_id().with((list, id))
-}
-
-fn folder_row_id(ui: &egui::Ui, path: &str) -> egui::Id {
-    ui.scope_id().with(("dossier", path))
-}
-
-fn group_row_id(ui: &egui::Ui, id: Uuid) -> egui::Id {
-    ui.scope_id().with(("groupe", id))
-}
-
-/// Fond d'une ligne survolée, en fondu : plus rapide à disparaître qu'à apparaître.
-fn hover_fill(ui: &egui::Ui, p: &Palette, rect: Rect, id: egui::Id, hovered: bool) {
-    let ctx = ui.ctx();
-    let time = if hovered { ui.style().animation_time } else { crate::perf_ui::exit_time(ctx) };
-    let shown = ctx.animate_bool_with_time(id.with("survol"), hovered, time);
-    if shown > 0.0 {
-        ui.painter().rect_filled(rect, CornerRadius::same(5), p.raised.gamma_multiply(shown));
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn entry_row(
-    ui: &mut egui::Ui,
-    p: &Palette,
-    icons: &IconCache,
-    e: &Entry,
-    health: Option<Health>,
-    selected: bool,
-    indent: f32,
-    list: &str,
-) -> egui::Response {
-    let id = entry_row_id(ui, list, e.id);
-    let (_, rect) = ui.allocate_space(egui::vec2(ui.available_width(), ROW_H));
-    let resp = ui.interact(rect, id, Sense::click_and_drag());
-    if ui.is_rect_visible(rect) {
-        let painter = ui.painter();
-        if selected {
-            painter.rect_filled(rect, CornerRadius::same(5), p.accent_soft);
-            painter.rect_filled(
-                Rect::from_min_size(rect.min + egui::vec2(0.0, 6.0), egui::vec2(3.0, ROW_H - 12.0)),
-                CornerRadius::same(2),
-                p.accent,
-            );
-        } else {
-            hover_fill(ui, p, rect, id, resp.hovered());
-        }
-        let x = rect.left() + 10.0 + indent;
-        icon_ui::paint(
-            painter,
-            icons,
-            e.icon.as_ref(),
-            theme::entry_glyph(e),
-            egui::pos2(x - 1.0, rect.center().y),
-            16.0,
-            HublotApp::entry_tint(p, e),
-        );
-        let name_color = theme::entry_color(p, e);
-        let right = if health.is_some() { 50.0 } else { 34.0 };
-        // Place gardée à droite pour l'étoile et la pastille d'état.
-        let name_galley = one_line(painter, &e.name, FontId::proportional(14.0), name_color, rect.right() - (x + 22.0) - right);
-        let mut end = x + 22.0 + name_galley.size().x;
-        painter.galley(egui::pos2(x + 22.0, rect.center().y - name_galley.size().y / 2.0), name_galley, name_color);
-        if e.favorite {
-            let r = painter.text(
-                egui::pos2(end + 6.0, rect.center().y),
-                Align2::LEFT_CENTER,
-                ic::STAR_FILLED,
-                FontId::new(10.0, egui::FontFamily::Name("icons".into())),
-                p.warn,
-            );
-            end = r.right();
-        }
-        if let Some(c) = theme::status_color(p, e.status) {
-            painter.circle_filled(egui::pos2(end + 9.0, rect.center().y), 3.5, c);
-        }
-        if let Some(h) = health {
-            live_ui::mark(painter, p, egui::pos2(rect.right() - 12.0, rect.center().y), h);
-        }
-    }
-    let status = if e.status == EntryStatus::Normal { String::new() } else { format!("\n{}", e.status.label()) };
-    let live = health.map_or("", live_ui::label);
-    resp.on_hover_text(format!("{} · {}:{}{status}{live}", e.type_label(), e.host, e.port))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn folder_row(
-    ui: &mut egui::Ui,
-    p: &Palette,
-    icons: &IconCache,
-    meta: &FolderMeta,
-    name: &str,
-    count: usize,
-    open: bool,
-    indent: f32,
-    path: &str,
-) -> egui::Response {
-    let (_, rect) = ui.allocate_space(egui::vec2(ui.available_width(), ROW_H));
-    let resp = ui.interact(rect, folder_row_id(ui, path), Sense::click_and_drag());
-    if ui.is_rect_visible(rect) {
-        let painter = ui.painter();
-        hover_fill(ui, p, rect, resp.id, resp.hovered());
-        let x = rect.left() + 6.0 + indent;
-        // Le chevron tourne vers le bas en dépliant.
-        let time = if open { ui.style().animation_time } else { crate::perf_ui::exit_time(ui.ctx()) };
-        let turn = ui.ctx().animate_bool_with_time(resp.id.with("chevron"), open, time);
-        let font = FontId::new(9.0, egui::FontFamily::Name("icons".into()));
-        let glyph = if turn >= 1.0 { ic::CHEVRON_DOWN } else { ic::CHEVRON_RIGHT };
-        let galley = painter.layout_no_wrap(glyph.into(), font, p.muted);
-        let at = egui::pos2(x, rect.center().y - galley.size().y / 2.0);
-        let angle = if turn >= 1.0 { 0.0 } else { turn * std::f32::consts::FRAC_PI_2 };
-        painter.add(egui::epaint::TextShape::new(at, galley, p.muted).with_angle_and_anchor(angle, Align2::CENTER_CENTER));
-        let tint = meta.color.as_deref().and_then(icon_ui::parse_hex);
-        icon_ui::paint(
-            painter,
-            icons,
-            meta.icon.as_ref(),
-            icon_ui::folder_glyph(open),
-            egui::pos2(x + 14.0, rect.center().y),
-            14.0,
-            tint.unwrap_or(p.warn),
-        );
-        // Le nom s'arrête avant le compteur, coupé par « … » s'il est trop long.
-        let color = tint.unwrap_or(p.text);
-        let galley = one_line(painter, name, FontId::new(14.0, theme::semibold()), color, rect.right() - (x + 36.0) - 34.0);
-        painter.galley(egui::pos2(x + 36.0, rect.center().y - galley.size().y / 2.0), galley, color);
-        painter.text(
-            egui::pos2(rect.right() - 10.0, rect.center().y),
-            Align2::RIGHT_CENTER,
-            count.to_string(),
-            FontId::proportional(11.5),
-            p.muted,
-        );
-    }
-    resp
-}
-
 /// Ligne d'un groupe de lancement.
-fn group_row(ui: &mut egui::Ui, p: &Palette, db: &Database, g: &LaunchGroup, indent: f32, ordered: bool, act: &mut Option<Act>) {
-    let (_, rect) = ui.allocate_space(egui::vec2(ui.available_width(), ROW_H));
-    let resp = ui.interact(rect, group_row_id(ui, g.id), Sense::click_and_drag());
-    let painter = ui.painter();
-    hover_fill(ui, p, rect, resp.id, resp.hovered());
-    let (x, y) = (rect.left() + 10.0 + indent, rect.center().y);
-    painter.text(egui::pos2(x, y), Align2::LEFT_CENTER, ic::PLAY, FontId::new(13.0, egui::FontFamily::Name("icons".into())), p.accent);
-    let galley = one_line(painter, &g.name, FontId::new(14.0, theme::semibold()), p.text, rect.right() - (x + 22.0) - 34.0);
-    painter.galley(egui::pos2(x + 22.0, y - galley.size().y / 2.0), galley, p.text);
-    let count = g.entries.len().to_string();
-    painter.text(egui::pos2(rect.right() - 10.0, y), Align2::RIGHT_CENTER, count, FontId::proportional(11.5), p.muted);
+#[allow(clippy::too_many_arguments)]
+fn group_row(
+    ui: &mut egui::Ui,
+    p: &Palette,
+    rows: &Rows,
+    db: &Database,
+    g: &LaunchGroup,
+    depth: usize,
+    ordered: bool,
+    act: &mut Option<Act>,
+) {
+    let resp = side_rows::group_row(ui, p, rows, g, depth);
     if resp.drag_started() || resp.dragged() {
         let source = Item::Group(g.id);
         resp.dnd_set_drag_payload(Dragged { items: vec![source.clone()], source });
@@ -521,6 +373,7 @@ fn scroll_id() -> egui::Id {
 fn drag_over(
     ui: &mut egui::Ui,
     p: &Palette,
+    m: &Rows,
     db: &Database,
     rows: &[Row],
     dragged: &Dragged,
@@ -555,18 +408,18 @@ fn drag_over(
     if !area.contains(pos) {
         return;
     }
-    let step = ROW_H + ROW_GAP;
+    let step = m.step();
     let at = ((pos.y - top) / step).max(0.0);
     let found = match rows.get(at as usize) {
         Some(row) => {
             let y = top + at.floor() * step;
-            let rect = Rect::from_min_max(egui::pos2(area.left(), y), egui::pos2(area.right(), y + ROW_H));
+            let rect = Rect::from_min_max(egui::pos2(area.left(), y), egui::pos2(area.right(), y + m.h));
             (landing(db, row, at.fract(), &dragged.items), rect)
         }
         // Sous la dernière ligne : à la fin de la racine.
         None => {
             let y = top + rows.len() as f32 * step - step;
-            let rect = Rect::from_min_max(egui::pos2(area.left(), y), egui::pos2(area.right(), y + ROW_H));
+            let rect = Rect::from_min_max(egui::pos2(area.left(), y), egui::pos2(area.right(), y + m.h));
             let last = db.tree().children("").last().cloned();
             let spot = last.map_or(Spot::First, Spot::After);
             (Landing::Between { folder: String::new(), spot, above: false, depth: 0 }, rect)
@@ -589,10 +442,10 @@ fn drag_over(
             Act::Place(dragged.items.clone(), path, Spot::Auto)
         }
         Landing::Between { folder, spot, above, depth } => {
-            let y = if above { rect.top() - ROW_GAP / 2.0 } else { rect.bottom() + ROW_GAP / 2.0 };
+            let y = if above { rect.top() - m.gap / 2.0 } else { rect.bottom() + m.gap / 2.0 };
             // En haut et en bas de la liste, le trait reste visible.
             let y = y.clamp(area.top() + 1.0, area.bottom() - 1.0);
-            let x = rect.left() + 6.0 + depth as f32 * 14.0;
+            let x = rect.left() + 6.0 + depth as f32 * m.indent;
             painter.hline(x..=rect.right(), y, Stroke::new(2.0, p.accent));
             painter.circle(egui::pos2(x, y), 3.0, p.sidebar, Stroke::new(2.0, p.accent));
             Act::Place(dragged.items.clone(), folder, spot)
@@ -617,8 +470,8 @@ fn new_entry_menu(ui: &mut egui::Ui, label: &str, folder: &str, act: &mut Option
 }
 
 /// Ligne du volet Outils ; `true` au clic.
-fn tool_row(ui: &mut egui::Ui, p: &Palette, glyph: &str, name: &str, tip: &str, selected: bool) -> bool {
-    let (_, rect) = ui.allocate_space(egui::vec2(ui.available_width(), ROW_H));
+fn tool_row(ui: &mut egui::Ui, p: &Palette, rows: &Rows, glyph: &str, name: &str, tip: &str, selected: bool) -> bool {
+    let (_, rect) = ui.allocate_space(egui::vec2(ui.available_width(), rows.tool_h()));
     let resp = ui.interact(rect, ui.scope_id().with(("outil", name)), Sense::click());
     if selected {
         ui.painter().rect_filled(rect, CornerRadius::same(5), p.accent_soft);
@@ -630,7 +483,8 @@ fn tool_row(ui: &mut egui::Ui, p: &Palette, glyph: &str, name: &str, tip: &str, 
     painter.text(egui::pos2(x, y), Align2::LEFT_CENTER, glyph, FontId::new(14.0, egui::FontFamily::Name("icons".into())), p.accent);
     let galley = one_line(painter, name, FontId::proportional(14.0), p.text, rect.right() - (x + 22.0) - 8.0);
     painter.galley(egui::pos2(x + 22.0, y - galley.size().y / 2.0), galley, p.text);
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+    focus_ring(ui, p, rect, &resp);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, name));
     resp.on_hover_text(tip).clicked()
 }
 
@@ -704,6 +558,8 @@ impl HublotApp {
             return self.tools_pane(ui, &p);
         }
         let mut act: Option<Act> = None;
+        let rows = Rows::of(self.db.settings.sidebar);
+        let opened = self.opened();
         let mut tree = std::mem::take(&mut self.tree);
         let health = |id| self.health.of(id).unwrap_or(Health::Unknown);
         if tree.refresh(&self.db, &self.open_folders, &self.filter, &health) && !self.marks.is_empty() {
@@ -741,9 +597,10 @@ impl HublotApp {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = theme::SPACE_S;
                         let small = |ui: &mut egui::Ui, glyph: &str, tip: &str| {
-                            ui.add(egui::Button::new(theme::icon(glyph, 12.0).color(p.muted)).frame(false).min_size(egui::vec2(22.0, 22.0)))
-                                .on_hover_text(tip)
-                                .clicked()
+                            let r = ui.add(
+                                egui::Button::new(theme::icon(glyph, 12.0).color(p.muted)).frame(false).min_size(egui::vec2(24.0, 24.0)),
+                            );
+                            theme::named(r, tip).clicked()
                         };
                         if small(ui, ic::COLLAPSE_ALL, "Tout replier") {
                             tree_toggle = Some(false);
@@ -770,9 +627,9 @@ impl HublotApp {
 
             let folders = &tree.folders;
             let row =
-                |ui: &mut egui::Ui, e: &Entry, indent: f32, list: &str, renaming: &mut Option<(Uuid, String)>, act: &mut Option<Act>| {
+                |ui: &mut egui::Ui, e: &Entry, depth: usize, list: &str, renaming: &mut Option<(Uuid, String)>, act: &mut Option<Act>| {
                     if let Some((_, buf)) = renaming.as_mut().filter(|(id, _)| *id == e.id) {
-                        let r = ui.add_sized([ui.available_width(), ROW_H], egui::TextEdit::singleline(buf));
+                        let r = ui.add_sized([ui.available_width(), rows.h], egui::TextEdit::singleline(buf));
                         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                             *renaming = None;
                         } else if r.lost_focus() {
@@ -785,7 +642,18 @@ impl HublotApp {
                     let in_tree = pane == SidePane::Tree;
                     let marked = in_tree && marks.len() > 1 && marks.contains(&e.id);
                     let lit = if in_tree && marks.len() > 1 { marked } else { selected == Some(e.id) };
-                    let resp = entry_row(ui, &p, &self.icon_cache, e, self.health.of(e.id), lit, indent, list);
+                    let look = Look {
+                        health: if e.protocol == Protocol::OpenVpn { self.openvpn.health(e) } else { self.health.of(e.id) },
+                        note: self.openvpn.note(e),
+                        selected: lit,
+                        opened: opened.of(e.id),
+                        depth,
+                    };
+                    let (resp, launch) = side_rows::entry_row(ui, &p, &rows, &self.icon_cache, e, &look, list);
+                    if launch {
+                        *act = Some(Act::Connect(e.id));
+                        return;
+                    }
                     if resp.drag_started() || resp.dragged() {
                         let source = Item::Entry(e.id);
                         let items = if marked { marks.iter().map(|id| Item::Entry(*id)).collect() } else { vec![source.clone()] };
@@ -827,20 +695,20 @@ impl HublotApp {
 
             if pane == SidePane::Favorites {
                 egui::ScrollArea::vertical().id_salt(pane).auto_shrink([false, false]).show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = ROW_GAP;
+                    ui.spacing_mut().item_spacing.y = rows.gap;
                     let favs: Vec<&Entry> = self.db.entries.iter().filter(|e| e.favorite).collect();
                     if !favs.is_empty() {
                         section(ui, &p, ic::STAR, "Favoris");
                         for e in favs {
                             // Le renommage sur place ne s'affiche que dans l'arbre (une seule ligne éditable).
-                            row(ui, e, 0.0, "favoris", &mut None, &mut act);
+                            row(ui, e, 0, "favoris", &mut None, &mut act);
                         }
                     }
                     let recent: Vec<&Entry> = self.db.recent(5);
                     if !recent.is_empty() {
                         section(ui, &p, ic::RECENT, "Récents");
                         for e in recent {
-                            row(ui, e, 0.0, "recents", &mut None, &mut act);
+                            row(ui, e, 0, "recents", &mut None, &mut act);
                         }
                     }
                     if favs_empty_hint(&self.db) {
@@ -875,23 +743,26 @@ impl HublotApp {
             let mut area = egui::ScrollArea::vertical().id_salt(pane).auto_shrink([false, false]);
             // Fiche demandée hors de l'écran : on l'amène au milieu.
             if let Some(at) = self.tree_scroll.take().and_then(find).filter(|at| !tree.shown.contains(at)) {
-                area = area.vertical_scroll_offset((at as f32 * (ROW_H + ROW_GAP) - tree.height / 2.0).max(0.0));
+                area = area.vertical_scroll_offset((at as f32 * rows.step() - tree.height / 2.0).max(0.0));
+            } else if tree.step > 0.0 && tree.step != rows.step() {
+                // Autre présentation : les mêmes lignes restent à l'écran.
+                area = area.vertical_scroll_offset(tree.offset * rows.step() / tree.step);
             }
             let dragged = egui::DragAndDrop::payload::<Dragged>(ui.ctx());
-            ui.spacing_mut().item_spacing.y = ROW_GAP;
-            let out = area.show_rows(ui, ROW_H, tree.rows.len(), |ui, range| {
+            ui.spacing_mut().item_spacing.y = rows.gap;
+            let out = area.show_rows(ui, rows.h, tree.rows.len(), |ui, range| {
                 // La ligne qu'on fait glisser reste déclarée même sortie de l'écran, sinon egui lâche tout.
                 if let Some(speed) = ui.data_mut(|d| d.remove_temp::<f32>(scroll_id())) {
                     ui.scroll_with_delta(egui::vec2(0.0, speed));
                 }
-                let top = ui.cursor().top() - range.start as f32 * (ROW_H + ROW_GAP);
+                let top = ui.cursor().top() - range.start as f32 * rows.step();
                 if let Some(d) = &dragged {
                     if !tree.rows[range.clone()].iter().any(|r| r.item(&self.db) == d.source) {
                         let away = Rect::from_min_size(egui::pos2(-100.0, -100.0), egui::vec2(1.0, 1.0));
                         let id = match &d.source {
-                            Item::Entry(id) => entry_row_id(ui, "arbre", *id),
-                            Item::Group(id) => group_row_id(ui, *id),
-                            Item::Folder(path) => folder_row_id(ui, path),
+                            Item::Entry(id) => side_rows::entry_id(ui, "arbre", *id),
+                            Item::Group(id) => side_rows::group_id(ui, *id),
+                            Item::Folder(path) => side_rows::folder_id(ui, path),
                         };
                         ui.interact(away, id, Sense::click_and_drag());
                     }
@@ -915,18 +786,18 @@ impl HublotApp {
                     }
                     let (f, depth, count, open) = match r {
                         Row::Entry { index, depth } => {
-                            row(ui, &self.db.entries[*index], *depth as f32 * 14.0, "arbre", &mut self.renaming, &mut act);
+                            row(ui, &self.db.entries[*index], *depth, "arbre", &mut self.renaming, &mut act);
                             continue;
                         }
                         Row::Group { index, depth } => {
-                            group_row(ui, &p, &self.db, &self.db.groups[*index], *depth as f32 * 14.0, ordered, &mut act);
+                            group_row(ui, &p, &rows, &self.db, &self.db.groups[*index], *depth, ordered, &mut act);
                             continue;
                         }
                         Row::Folder { path, depth, count, open } => (path, *depth, *count, *open),
                     };
-                    let name = f.rsplit('/').next().unwrap_or(f);
                     let meta = self.db.folder_meta(f);
-                    let resp = folder_row(ui, &p, &self.icon_cache, &meta, name, count, open, depth as f32 * 14.0, f);
+                    let look = FolderLook { path: f, depth, count, open, opened: opened.in_folder(f) };
+                    let resp = side_rows::folder_row(ui, &p, &rows, &self.icon_cache, &meta, &look);
                     if resp.drag_started() || resp.dragged() {
                         let source = Item::Folder(f.clone());
                         resp.dnd_set_drag_payload(Dragged { items: vec![source.clone()], source });
@@ -977,8 +848,9 @@ impl HublotApp {
             let (range, top) = out.inner;
             tree.shown = range;
             tree.height = out.inner_rect.height();
+            (tree.offset, tree.step) = (out.state.clamped_offset().y, rows.step());
             if let Some(d) = &dragged {
-                drag_over(ui, &p, &self.db, &tree.rows, d, top, out.inner_rect, ordered, &mut act);
+                drag_over(ui, &p, &rows, &self.db, &tree.rows, d, top, out.inner_rect, ordered, &mut act);
             }
         });
         self.tree = tree;
@@ -1077,10 +949,11 @@ impl HublotApp {
 
     /// Volet « Outils » : un clic ouvre l'outil.
     fn tools_pane(&mut self, ui: &mut egui::Ui, p: &Palette) {
+        let rows = Rows::of(self.db.settings.sidebar);
         egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 12)).show(ui, |ui| {
             ui.set_min_size(ui.available_size());
             egui::ScrollArea::vertical().id_salt("volet-outils").auto_shrink([false, false]).show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = ROW_GAP;
+                ui.spacing_mut().item_spacing.y = rows.gap;
                 let (mut multiping, mut scanner, mut tools) = (false, false, false);
                 match self.tabs.get(self.active) {
                     Some(Tab::MultiPing(_)) => multiping = true,
@@ -1089,15 +962,16 @@ impl HublotApp {
                     _ => {}
                 }
                 section(ui, p, ic::NETWORK, "Surveiller et scanner");
-                if tool_row(ui, p, ic::NETWORK, "Multi-ping", "Surveiller plusieurs hôtes en continu", multiping) {
+                if tool_row(ui, p, &rows, ic::NETWORK, "Multi-ping", "Surveiller plusieurs hôtes en continu", multiping) {
                     self.open_multiping();
                 }
-                if tool_row(ui, p, ic::SEARCH, "Scanner réseau et ports", "Trouver les équipements et leurs ports ouverts", scanner) {
+                if tool_row(ui, p, &rows, ic::SEARCH, "Scanner réseau et ports", "Trouver les équipements et leurs ports ouverts", scanner)
+                {
                     self.open_scanner();
                 }
                 section(ui, p, ic::TOOLS, "Outils");
                 for (i, (glyph, name, tip)) in crate::tools_ui::ToolsState::list().enumerate() {
-                    if tool_row(ui, p, glyph, name, tip, tools && self.tools.current() == i) {
+                    if tool_row(ui, p, &rows, glyph, name, tip, tools && self.tools.current() == i) {
                         self.tools.open(i);
                         self.open_tab(Tab::Tools);
                     }

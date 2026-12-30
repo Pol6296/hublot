@@ -29,6 +29,10 @@ pub const MARKER: &str = "hublot-backup.json";
 const PREFIX: &str = "hublot-";
 /// Attente avant de retenter une sauvegarde ratée (disque débranché, partage absent).
 pub const RETRY_AFTER: u64 = 30 * 60;
+/// Tentatives gardées par destination.
+pub const HISTORY: usize = 20;
+/// Au-delà, un essai de restauration est à refaire.
+pub const RESTORE_TEST_DAYS: u64 = 90;
 
 /// Quand sauvegarder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,6 +71,8 @@ pub struct Destination {
     pub last: Option<BackupStatus>,
     /// Heure de la dernière sauvegarde réussie.
     pub last_ok: Option<u64>,
+    /// Dernières tentatives, la plus récente d'abord.
+    pub history: Vec<BackupStatus>,
 }
 
 impl Destination {
@@ -75,6 +81,8 @@ impl Destination {
         if status.ok {
             self.last_ok = Some(status.at);
         }
+        self.history.insert(0, status.clone());
+        self.history.truncate(HISTORY);
         self.last = Some(status);
     }
 
@@ -124,7 +132,7 @@ pub enum Trouble {
 
 impl Default for Destination {
     fn default() -> Self {
-        Self { path: String::new(), schedule: Schedule::default(), keep: 10, enabled: true, last: None, last_ok: None }
+        Self { path: String::new(), schedule: Schedule::default(), keep: 10, enabled: true, last: None, last_ok: None, history: Vec::new() }
     }
 }
 

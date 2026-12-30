@@ -31,7 +31,7 @@ pub struct Step {
     pub advice: Vec<String>,
 }
 
-fn step(name: &'static str, verdict: Verdict, text: impl Into<String>, advice: &[&str]) -> Step {
+pub(crate) fn step(name: &'static str, verdict: Verdict, text: impl Into<String>, advice: &[&str]) -> Step {
     Step { name, verdict, text: text.into(), advice: advice.iter().map(|a| a.to_string()).collect() }
 }
 
@@ -76,12 +76,13 @@ pub fn name_error(e: &std::io::Error) -> bool {
     matches!(e.raw_os_error(), Some(11001..=11004))
 }
 
-/// Déroule les étapes ; `tell` reçoit chacune dès qu'elle est finie. S'arrête à la première impasse.
-pub fn run(s: &Subject, tls: impl Fn(&Entry) -> Tls, mut tell: impl FnMut(Step)) {
+/// Déroule les étapes ; `tell` reçoit chacune dès qu'elle est finie et renvoie `false` pour arrêter.
+/// S'arrête à la première impasse.
+pub fn run(s: &Subject, tls: impl Fn(&Entry) -> Tls, mut tell: impl FnMut(Step) -> bool) {
     let mut failed = false;
     let mut say = |s: Step| {
         failed |= s.verdict == Verdict::Failed;
-        tell(s);
+        failed |= !tell(s);
         !failed
     };
     let e = &s.entry;
@@ -373,6 +374,9 @@ pub fn report(name: &str, steps: &[Step]) -> String {
             Verdict::Unknown => "NON VÉRIFIÉ",
         };
         out.push_str(&format!("[{mark}] {} : {}\r\n", s.name, s.text));
+        for a in &s.advice {
+            out.push_str(&format!("    à essayer : {a}\r\n"));
+        }
     }
     out + &conclusion(steps)
 }

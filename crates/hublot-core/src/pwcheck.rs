@@ -3,8 +3,6 @@
 //! Le mot de passe n'est ni journalisé ni conservé : l'analyse rend un niveau,
 //! des conseils en français et une estimation du temps de cassage.
 
-use std::collections::BTreeSet;
-
 use zxcvbn::feedback::{Suggestion, Warning};
 use zxcvbn::time_estimates::CrackTimeSeconds;
 
@@ -24,6 +22,10 @@ impl Level {
         }
     }
 }
+
+/// Ce que mesure le score, dit à l'utilisateur.
+pub const CRITERIA: &str = "De 0 à 4, d'après le nombre d'essais nécessaires pour deviner ce mot de passe : longueur, mots courants, \
+                            dates, répétitions et suites de touches. Calculé sur ce PC : Hublot ne sait pas s'il a déjà fuité.";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Analysis {
@@ -45,20 +47,24 @@ pub fn level(score: u8) -> Level {
     }
 }
 
-/// Analyse `pw` ; `context` = mots propres à la fiche (nom, hôte, utilisateur)
-/// qui ne doivent pas servir de mot de passe. `None` pour un mot de passe vide.
+/// Analyse `pw`, pour lui-même : un même mot de passe a partout le même score.
+/// `context` = mots propres à la fiche (nom, hôte, utilisateur), qui ajoutent
+/// seulement un conseil. `None` pour un mot de passe vide.
 pub fn analyze(pw: &str, context: &[&str]) -> Option<Analysis> {
     if pw.is_empty() {
         return None;
     }
-    let inputs: Vec<&str> = context.iter().copied().filter(|s| !s.trim().is_empty()).collect();
-    let est = zxcvbn::zxcvbn(pw, &inputs);
+    let est = zxcvbn::zxcvbn(pw, &[]);
     let score = u8::from(est.score());
     let mut advice: Vec<String> = Vec::new();
     fn push(advice: &mut Vec<String>, s: String) {
         if !advice.contains(&s) {
             advice.push(s);
         }
+    }
+    let lower = pw.to_lowercase();
+    if context.iter().map(|c| c.trim().to_lowercase()).any(|c| c.chars().count() >= 4 && lower.contains(&c)) {
+        push(&mut advice, "Il contient un mot propre à cette fiche (nom, hôte ou utilisateur) : évite-le.".into());
     }
     let chars = pw.chars().count();
     if chars < 14 {
@@ -86,20 +92,10 @@ pub fn analyze(pw: &str, context: &[&str]) -> Option<Analysis> {
         }
     }
     if score >= 3 && advice.is_empty() {
-        push(&mut advice, "Bon mot de passe. Garde-le unique à cette fiche.".into());
+        push(&mut advice, "Bon mot de passe.".into());
     }
     let crack_time = fmt_duration(est.crack_times().offline_slow_hashing_1e4_per_second());
     Some(Analysis { score, level: level(score), advice, crack_time })
-}
-
-/// Noms des autres fiches qui utilisent exactement le même mot de passe.
-/// `others` : (nom de la fiche, mot de passe), lus en mémoire depuis le coffre.
-pub fn reused_by<'a>(pw: &str, others: impl IntoIterator<Item = (&'a str, &'a str)>) -> Vec<&'a str> {
-    if pw.is_empty() {
-        return Vec::new();
-    }
-    let names: BTreeSet<&str> = others.into_iter().filter(|(_, p)| *p == pw).map(|(n, _)| n).collect();
-    names.into_iter().collect()
 }
 
 fn warning_fr(w: Warning) -> &'static str {
@@ -210,19 +206,12 @@ mod tests {
     }
 
     #[test]
-    fn entry_context_lowers_the_score() {
-        let with = analyze("srv-armateur01", &["srv-armateur01"]).unwrap();
-        let without = analyze("srv-armateur01", &[]).unwrap();
-        assert!(with.score <= without.score);
-        assert_eq!(with.level, Level::Faible);
-    }
-
-    #[test]
-    fn reuse_lists_other_entries_sorted_and_unique() {
-        let others = [("SRV-B", "Secr3t!"), ("SRV-A", "Secr3t!"), ("SRV-C", "autre"), ("SRV-A", "Secr3t!")];
-        assert_eq!(reused_by("Secr3t!", others), vec!["SRV-A", "SRV-B"]);
-        assert!(reused_by("", others).is_empty());
-        assert!(reused_by("inconnu", others).is_empty());
+    fn le_score_ne_depend_que_du_mot_de_passe() {
+        let here = analyze("srv-armateur01", &["SRV-ARMATEUR01"]).unwrap();
+        let there = analyze("srv-armateur01", &["autre-fiche", ""]).unwrap();
+        assert_eq!((here.score, here.level, &here.crack_time), (there.score, there.level, &there.crack_time));
+        let hint = |a: &Analysis| a.advice.iter().any(|t| t.contains("propre à cette fiche"));
+        assert!(hint(&here) && !hint(&there));
     }
 
     #[test]

@@ -23,9 +23,10 @@ pub struct Editor {
     base: Entry,
     /// Date d'expiration en cours de saisie (`AAAA-MM-JJ`, vide = aucune).
     expires: String,
-    /// Dernière analyse du mot de passe : (mot de passe analysé, résultat,
-    /// fiches qui le réutilisent). Recalculée seulement quand il change.
-    pw_check: Option<(Zeroizing<String>, Option<pwcheck::Analysis>, Vec<String>)>,
+    /// Dernier mot de passe analysé et son résultat ; refait seulement quand il change.
+    pw_check: Option<(Zeroizing<String>, Option<pwcheck::Analysis>)>,
+    /// Fichier .ovpn refusé, et pourquoi.
+    vpn_error: Option<String>,
     /// L'utilisateur a accepté de perdre la signature du `.rdp` d'origine.
     pub signature_ok: bool,
     /// Recherche dans le choix de l'élément Bitwarden.
@@ -45,6 +46,7 @@ impl Editor {
             is_new,
             focus_done: false,
             pw_check: None,
+            vpn_error: None,
             signature_ok: false,
             bw_query: String::new(),
         }
@@ -109,7 +111,7 @@ impl HublotApp {
             self.vault.as_ref().and_then(|v| v.get(ed.entry.id)).map(|s| Zeroizing::new(s.to_string()))
         };
         let stale = match (&ed.pw_check, &current) {
-            (Some((old, _, _)), Some(cur)) => old.as_str() != cur.as_str(),
+            (Some((old, _)), Some(cur)) => old.as_str() != cur.as_str(),
             (None, Some(_)) => true,
             (Some(_), None) => true,
             (None, None) => false,
@@ -118,17 +120,7 @@ impl HublotApp {
             ed.pw_check = current.map(|pw| {
                 let e = &ed.entry;
                 let analysis = pwcheck::analyze(&pw, &[&e.name, &e.host, &e.username]);
-                let reused: Vec<String> = match self.vault.as_ref() {
-                    Some(v) => pwcheck::reused_by(
-                        &pw,
-                        self.db.entries.iter().filter(|x| x.id != e.id).filter_map(|x| v.get(x.id).map(|p| (x.name.as_str(), p))),
-                    )
-                    .into_iter()
-                    .map(str::to_string)
-                    .collect(),
-                    None => Vec::new(),
-                };
-                (pw, analysis, reused)
+                (pw, analysis)
             });
         }
         ui.label(RichText::new(if ed.is_new { "Nouvelle connexion" } else { "Modifier la connexion" }).heading());
@@ -225,7 +217,17 @@ impl HublotApp {
                 ui.end_row();
             }
 
-            ui.label(if e.protocol == Protocol::Web { "URL" } else { "Hôte" });
+            let vpn = e.protocol == Protocol::OpenVpn;
+            ui.label(if e.protocol == Protocol::Web {
+                "URL"
+            } else if vpn {
+                "Profil"
+            } else {
+                "Hôte"
+            });
+            if vpn {
+                crate::openvpn_ui::profile_field(ui, &p, &mut self.openvpn, &mut e.host, &mut ed.vpn_error);
+            } else {
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut e.host).font(egui::TextStyle::Monospace).desired_width(260.0).hint_text(
                     match (e.protocol, e.web_kind) {
@@ -244,6 +246,7 @@ impl HublotApp {
                     ui.add(egui::DragValue::new(&mut e.port).range(1..=65535));
                 }
             });
+            }
             ui.end_row();
 
             if e.can_jump() && (e.via.is_some() || !jumps.is_empty()) {
@@ -287,6 +290,10 @@ impl HublotApp {
             });
             ui.end_row();
 
+            // OpenVPN GUI demande lui-même l'identifiant.
+            if vpn {
+                return;
+            }
             ui.label("Utilisateur");
             let from_folder = given.account_folder.as_ref().map(|f| format!("{} (dossier {f})", given.entry.full_username()));
             let user_hint = match (e.protocol, e.web_kind) {
@@ -363,10 +370,10 @@ impl HublotApp {
                 // Libellé en haut de la ligne, au niveau de la jauge, pas au milieu des conseils.
                 ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.add_space(2.0);
-                    ui.label("Robustesse");
+                    ui.label("Score");
                 });
                 match &ed.pw_check {
-                    Some((_, Some(a), reused)) => strength_ui(ui, &p, a, reused),
+                    Some((_, Some(a))) => strength_ui(ui, &p, a),
                     _ if !ed.password_touched && !ed.is_new && self.vault.is_none() => {
                         ui.label(RichText::new("Ouvre le coffre pour analyser le mot de passe enregistré.").small().color(p.muted));
                     }
@@ -585,8 +592,8 @@ impl HublotApp {
     }
 }
 
-/// Jauge (faible / moyen / fort), temps de cassage, conseils et réutilisation.
-fn strength_ui(ui: &mut egui::Ui, p: &theme::Palette, a: &pwcheck::Analysis, reused: &[String]) {
+/// Score du mot de passe (faible / moyen / fort), temps de cassage et conseils.
+fn strength_ui(ui: &mut egui::Ui, p: &theme::Palette, a: &pwcheck::Analysis) {
     let color = match a.level {
         pwcheck::Level::Faible => p.danger,
         pwcheck::Level::Moyen => p.warn,
@@ -599,16 +606,10 @@ fn strength_ui(ui: &mut egui::Ui, p: &theme::Palette, a: &pwcheck::Analysis, reu
             painter.rect_filled(rect, egui::CornerRadius::same(4), p.raised);
             let filled = rect.width() * f32::from(a.score + 1) / 5.0;
             painter.rect_filled(egui::Rect::from_min_size(rect.min, egui::vec2(filled, rect.height())), egui::CornerRadius::same(4), color);
-            ui.label(RichText::new(a.level.label()).strong().color(color));
+            ui.label(RichText::new(format!("{} · {}/4", a.level.label(), a.score)).strong().color(color)).on_hover_text(pwcheck::CRITERIA);
             ui.label(RichText::new(format!("cassé en {}", a.crack_time)).small().color(p.muted))
                 .on_hover_text("Estimation hors ligne : attaque sur une base volée, hachage lent");
         });
-        if !reused.is_empty() {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(theme::icon(ic::WARNING, 11.0).color(p.danger));
-                ui.label(RichText::new(format!("Déjà utilisé par : {}", reused.join(", "))).small().color(p.danger));
-            });
-        }
         for advice in a.advice.iter().take(4) {
             ui.label(RichText::new(format!("• {advice}")).small().color(p.muted));
         }

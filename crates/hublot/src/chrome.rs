@@ -170,6 +170,7 @@ impl HublotApp {
                                             Protocol::Vnc => "Écran partagé",
                                             Protocol::Web => "Interface web",
                                             Protocol::PowerShell => "Session à distance",
+                                            Protocol::OpenVpn => "VPN d'un client",
                                         }
                                     ))
                                     .clicked()
