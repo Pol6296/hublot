@@ -43,7 +43,7 @@ impl Lang {
         Self::ALL.into_iter().find(|l| l.code() == short)
     }
 
-    fn table(self) -> &'static Table {
+    pub fn table(self) -> &'static Table {
         static TABLES: [OnceLock<Table>; 8] = [const { OnceLock::new() }; 8];
         let json = match self {
             Lang::Fr => return EMPTY.get_or_init(Table::new),
@@ -77,7 +77,7 @@ impl Lang {
     }
 }
 
-type Table = HashMap<&'static str, &'static str>;
+pub type Table = HashMap<&'static str, &'static str>;
 static EMPTY: OnceLock<Table> = OnceLock::new();
 static CURRENT: AtomicU8 = AtomicU8::new(0);
 
