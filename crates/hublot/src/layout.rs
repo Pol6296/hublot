@@ -151,8 +151,10 @@ impl HublotApp {
 
     /// Restaure la disposition enregistrée (au démarrage, hors démo).
     pub fn load_layout(&mut self) {
-        let Ok(text) = std::fs::read_to_string(path_for(&self.db_path)) else { return };
-        let Some(file) = from_json(&text) else {
+        let path = path_for(&self.db_path);
+        let Ok(raw) = std::fs::read(&path) else { return };
+        let text = hublot_core::sealed::decode(&path, raw).ok().and_then(|t| String::from_utf8(t.to_vec()).ok());
+        let Some(file) = text.and_then(|t| from_json(&t)) else {
             self.toasts.warn("Disposition illisible : disposition par défaut");
             return;
         };
@@ -212,7 +214,8 @@ impl HublotApp {
 
     /// Écrit la disposition si elle a changé.
     pub fn write_layout(&mut self) {
-        if self.demo {
+        // Carnet chiffré pas encore ouvert : la disposition enregistrée n'a pas été lue.
+        if self.demo || self.locked_notebook.is_some() {
             return;
         }
         let json = to_json(&self.saved_layout());
@@ -221,7 +224,9 @@ impl HublotApp {
         }
         let path = path_for(&self.db_path);
         let tmp = path.with_extension("json.tmp");
-        if std::fs::write(&tmp, &json).and_then(|_| std::fs::rename(&tmp, &path)).is_ok() {
+        let written = hublot_core::sealed::encode(&path, json.as_bytes())
+            .is_ok_and(|b| std::fs::write(&tmp, b).and_then(|_| std::fs::rename(&tmp, &path)).is_ok());
+        if written {
             self.layout_saved = json;
         } else {
             let _ = std::fs::remove_file(&tmp);

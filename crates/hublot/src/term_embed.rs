@@ -196,7 +196,7 @@ impl Terminal {
         let rows = ((rect.height() - 2.0 * pad) / ch).floor().max(1.0) as usize;
         self.resize(GridSize { cols, rows });
 
-        if resp.clicked() || resp.drag_started() {
+        if resp.clicked() || resp.drag_started() || crate::session::keyboard_offered(ui.ctx()) {
             resp.request_focus();
         }
         // Sélection à la souris ; Ctrl+C la copie.

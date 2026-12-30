@@ -195,8 +195,22 @@ impl VeeamHost {
         matches!(self.state, State::Failed(_))
     }
 
+    /// Dernier refus ou échec affiché.
+    pub fn failure(&self) -> Option<String> {
+        self.state.failure()
+    }
+
     pub fn modal(&self) -> bool {
         self.confirm.is_some()
+    }
+
+    /// Liste vide : une lecture ratée ne dit rien du serveur.
+    fn none(&self, text: &'static str) -> &'static str {
+        if self.stale.is_some() {
+            "Liste indisponible."
+        } else {
+            text
+        }
     }
 
     /// Onglet caché : les travaux ne sont plus relus.
@@ -209,15 +223,26 @@ impl VeeamHost {
             match ev {
                 Event::Ready => self.state = State::Ready,
                 Event::Failed(e) | Event::Overview(Err(e @ Error::Login(_))) => {
+                    out.push(HyperAction::Reading(Err(e.to_string())));
                     self.state = match e {
                         Error::Certificate(sha) => State::Certificate(sha, false),
                         Error::CertificateChanged(sha) => State::Certificate(sha, true),
-                        Error::Login(_) => State::Login(e.to_string()),
+                        Error::Login(_) => {
+                            // Un champ encore plein ferait taper le nouveau à la suite.
+                            self.password = Default::default();
+                            State::Login(e.to_string())
+                        }
                         e => State::Failed(e.to_string()),
                     }
                 }
-                Event::Overview(Ok(o)) => (self.data, self.loaded, self.stale) = (o, true, None),
-                Event::Overview(Err(e)) => (self.loaded, self.stale) = (true, Some(e.to_string())),
+                Event::Overview(Ok(o)) => {
+                    out.push(HyperAction::Reading(Ok((&o).into())));
+                    (self.data, self.loaded, self.stale) = (o, true, None);
+                }
+                Event::Overview(Err(e)) => {
+                    out.push(HyperAction::Reading(Err(e.to_string())));
+                    (self.loaded, self.stale) = (true, Some(e.to_string()));
+                }
                 Event::Done(job, op, r) => {
                     self.busy = None;
                     out.push(match r {
@@ -277,7 +302,7 @@ impl VeeamHost {
                 (count(Outcome::Success), "réussi(s)", p.ok),
                 (running, "en cours", p.accent),
             ] {
-                ui.label(RichText::new(format!("{n} {what}")).color(if n > 0 { color } else { p.muted }));
+                ui.label(RichText::new(hublot_core::accord!("{n} {what}")).color(if n > 0 { color } else { p.muted }));
                 ui.add_space(theme::SPACE_S);
             }
         });
@@ -332,7 +357,7 @@ impl VeeamHost {
         let w = if narrow { [0.3, 0.0, 0.2, 0.24, 0.26, 0.0, 0.0] } else { [0.24, 0.16, 0.13, 0.14, 0.12, 0.12, 0.09] };
         head(ui, p, &["Travail", "Type", "État", "Dernier résultat", "Dernier passage", "Prochain", "Objets"], &w);
         if rows.is_empty() {
-            return empty(ui, p, self.data.jobs.is_empty(), "Aucun travail visible avec ce compte.");
+            return empty(ui, p, self.data.jobs.is_empty(), self.none("Aucun travail visible avec ce compte."));
         }
         egui::ScrollArea::vertical().id_salt("veeam-jobs").auto_shrink(false).show_rows(ui, ROW_H, rows.len(), |ui, range| {
             for j in &rows[range] {
@@ -378,7 +403,7 @@ impl VeeamHost {
         let w = if narrow { [0.3, 0.0, 0.24, 0.22, 0.0, 0.24] } else { [0.24, 0.16, 0.14, 0.12, 0.12, 0.22] };
         head(ui, p, &["Travail", "Type", "Résultat", "Début", "Fin", "Message"], &w);
         if rows.is_empty() {
-            return empty(ui, p, self.data.sessions.is_empty(), "Aucun passage récent visible avec ce compte.");
+            return empty(ui, p, self.data.sessions.is_empty(), self.none("Aucun passage récent visible avec ce compte."));
         }
         egui::ScrollArea::vertical().id_salt("veeam-history").auto_shrink(false).show_rows(ui, ROW_H, rows.len(), |ui, range| {
             for s in &rows[range] {
@@ -405,7 +430,7 @@ impl VeeamHost {
         let w = [0.24, 0.18, 0.26, 0.2, 0.12];
         head(ui, p, &["Dépôt", "Serveur", "Chemin", "Occupation", "État"], &w);
         if rows.is_empty() {
-            return empty(ui, p, self.data.repositories.is_empty(), "Aucun dépôt visible avec ce compte.");
+            return empty(ui, p, self.data.repositories.is_empty(), self.none("Aucun dépôt visible avec ce compte."));
         }
         egui::ScrollArea::vertical().id_salt("veeam-repos").auto_shrink(false).show_rows(ui, ROW_H, rows.len(), |ui, range| {
             for r in &rows[range] {

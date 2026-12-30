@@ -21,6 +21,7 @@ pub fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
         Tab::Scanner(_) => (ic::SEARCH, "Scanner réseau".into()),
         Tab::Journal(_) => (ic::RECENT, "Journal des connexions".into()),
         Tab::Log(_) => (ic::WARNING, "Journal technique".into()),
+        Tab::Dashboard => (ic::BOARD, "Tableau de bord".into()),
         Tab::Wiki => (ic::HELP, "Wiki".into()),
         Tab::Report(_) => (ic::KEY, "Bilan des mots de passe".into()),
         Tab::Session(sess) => (sess.glyph(), app.db.get(sess.entry_id).map(|e| e.title().to_string()).unwrap_or_else(|| "Session".into())),
@@ -42,6 +43,9 @@ pub fn keycap(ui: &mut egui::Ui, p: &Palette, key: &str) {
 impl HublotApp {
     /// Contenu d'un onglet de document (hors sessions intégrées).
     pub fn doc_ui(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize) {
+        if matches!(self.tabs[i], Tab::Wiki | Tab::Log(_) | Tab::Tools | Tab::Scanner(_)) {
+            ui.style_mut().interaction.selectable_labels = true;
+        }
         match &self.tabs[i] {
             Tab::Entry(id) => {
                 let id = *id;
@@ -59,6 +63,7 @@ impl HublotApp {
             Tab::Journal(_) => self.journal_ui(ui, p, i),
             Tab::Log(_) => self.log_ui(ui, p, i),
             Tab::Report(_) => self.report_ui(ui, p, i),
+            Tab::Dashboard => self.dashboard_ui(ui, p),
             Tab::Wiki => self.wiki_ui(ui, p),
             Tab::Session(_) => {}
         }
@@ -88,7 +93,7 @@ impl HublotApp {
             } else {
                 ui.label(RichText::new("Où veux-tu aller ?").size(24.0).family(theme::semibold()));
                 ui.add_space(theme::SPACE_M);
-                ui.label(RichText::new(format!("{} connexions dans ton carnet.", self.db.entries.len())).color(p.muted));
+                ui.label(RichText::new(hublot_core::accord!("{} connexion(s) dans ton carnet.", self.db.entries.len())).color(p.muted));
                 ui.add_space(theme::SPACE_L);
                 ui.horizontal(|ui| {
                     let w = 330.0;
@@ -205,6 +210,12 @@ impl HublotApp {
             if theme::icon_button(ui, ic::KEY, "Copier le mot de passe").clicked() {
                 self.copy_password(id);
             }
+            if theme::icon_button(ui, ic::HELP, "Diagnostiquer")
+                .on_hover_text("Nom, réseau, port, certificat ou clé, identifiants : trouver ce qui bloque")
+                .clicked()
+            {
+                self.diagnose(id);
+            }
         });
         ui.add_space(theme::SPACE_L + 4.0);
 
@@ -219,6 +230,7 @@ impl HublotApp {
                 egui::Grid::new("card-details").num_columns(2).spacing([24.0, 8.0]).show(ui, |ui| {
                     let line = |ui: &mut egui::Ui, k: &str, v: String, mono: bool| {
                         ui.label(RichText::new(k).color(p.muted));
+                        let filled = !v.is_empty();
                         let t = if v.is_empty() {
                             RichText::new("—").color(p.muted)
                         } else if mono {
@@ -226,7 +238,7 @@ impl HublotApp {
                         } else {
                             RichText::new(v)
                         };
-                        ui.add(egui::Label::new(t).wrap());
+                        ui.add(egui::Label::new(t).wrap().selectable(filled));
                         ui.end_row();
                     };
                     line(ui, "Utilisateur", e.full_username(), true);
@@ -317,7 +329,7 @@ impl HublotApp {
                 .inner_margin(egui::Margin::same(16))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width().min(720.0));
-                    ui.label(&e.notes);
+                    ui.add(egui::Label::new(&e.notes).selectable(true));
                 });
         }
 

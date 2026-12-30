@@ -160,6 +160,10 @@ impl Hypervisor for Proxmox {
             self.keep(&v);
         }
         let all = self.call("GET", "/cluster/resources", &[])?;
+        // Sans liste, ne pas annoncer « aucune machine ».
+        if !all.is_array() {
+            return Err(Error::Other("Réponse inattendue de Proxmox : la liste des machines manque".into()));
+        }
         let mut inv = Inventory { product: format!("Proxmox VE {}", self.version), ..Default::default() };
         for r in all.as_array().into_iter().flatten() {
             let text = |k: &str| r[k].as_str().unwrap_or_default().to_string();
@@ -544,5 +548,42 @@ mod tests {
     fn reponse_qui_n_est_pas_proxmox() {
         let (mut c, _) = client("root", |_| ok("<html>routeur</html>"));
         assert!(c.login(None).unwrap_err().to_string().contains("Proxmox"));
+    }
+
+    /// Coupure, délai, page d'erreur ou réponse coupée : une erreur claire, jamais une liste vide.
+    #[test]
+    fn pannes_pendant_l_inventaire() {
+        type Reply = fn() -> Result<Response>;
+        let cases: [(Reply, &str); 7] = [
+            (|| Err(Error::Timeout), "ne répond pas"),
+            (|| Err(Error::Unreachable("connexion interrompue".into())), "injoignable"),
+            (|| fail(500, "Internal Server Error", ""), "Internal Server Error"),
+            (|| fail(502, "", "<html>Bad Gateway</html>"), "erreur 502"),
+            (|| ok(r#"{"data":[{"type":"qemu","vmid":1"#), "bien un serveur Proxmox"),
+            (|| ok(r#"{"data":null}"#), "la liste des machines manque"),
+            (|| ok(""), "bien un serveur Proxmox"),
+        ];
+        for (reply, want) in cases {
+            let (mut c, _) = client("root", move |r: &Request| if r.path.ends_with("/resources") { reply() } else { server(r) });
+            c.login(None).unwrap();
+            let e = c.inventory().unwrap_err().to_string();
+            assert!(e.contains(want) && !e.contains("s3cret"), "{want} : {e}");
+        }
+        // Champs absents ou d'un autre type : la machine reste, son état est inconnu.
+        let (mut c, _) = client("root", |r: &Request| match r.path.ends_with("/resources") {
+            true => ok(r#"{"data":[{"type":"qemu","vmid":"douze","status":7,"maxmem":"x"},{},null]}"#),
+            false => server(r),
+        });
+        c.login(None).unwrap();
+        let inv = c.inventory().unwrap();
+        assert_eq!((inv.vms.len(), inv.vms[0].power, inv.vms[0].mem), (1, Power::Unknown, None));
+    }
+
+    /// Un mot de passe refusé n'est envoyé qu'une fois.
+    #[test]
+    fn refus_envoye_une_seule_fois() {
+        let (mut c, fake) = client("root", |_| fail(401, "authentication failure", ""));
+        assert!(matches!(c.login(None), Err(Error::Login(_))));
+        assert_eq!(fake.calls().len(), 1);
     }
 }

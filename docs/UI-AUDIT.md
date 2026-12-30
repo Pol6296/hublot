@@ -112,6 +112,18 @@ Il parcourt 74 écrans (pages, boîtes de dialogue, menus ouverts, sous-onglets,
 | 29 | Un outil ouvert depuis une page (carte « Multi-ping » ou « Scanner réseau ») s'ouvrait derrière elle. | Il passe devant. Test `volet_outils_ajoute_une_seule_fois`. |
 | 30 | Veeam dans un volet étroit : dates et résultats coupés. | Quatre colonnes au lieu de sept. |
 
+## Parcours joués dans l'application (0.15.0)
+
+| # | Problème | Correction |
+|---|---|---|
+| 31 | Curseur : croix fléchée au survol des onglets et des lignes, curseur « texte » sur chaque libellé, dernier curseur de Hublot remis sans cesse sur les bureaux RDP et les pages web. | Curseurs réservés au déplacement et aux textes à copier ; la session garde le sien. Tests `pas_de_croix_au_survol` et `curseur_laisse_au_bureau_distant`. |
+| 32 | Palette : après une recherche sans résultat, la liste restait haute d'une ligne. Même défaut possible dans six autres fenêtres. | Hauteur rendue. Test `filtres_dans_l_arbre_et_la_palette`. |
+| 33 | Un onglet d'édition se fermait sans prévenir en perdant la saisie. | Question avant de fermer. Test `editeur_modifie_ferme_apres_confirmation`. |
+| 34 | Terminal : touches perdues après une connexion ou un changement d'onglet, jusqu'à un clic. | Clavier rendu au terminal. Test `clavier_rendu_au_terminal_sans_clic`. |
+| 35 | Entrée ne validait pas les mots de passe SSH, VNC, tunnel et Bitwarden, ni la création du coffre. | Corrigé. Test `entree_valide_le_mot_de_passe` (SSH). |
+| 36 | « ✓ Renommée » affiché alors que l'enregistrement avait échoué. | Seul l'échec s'affiche. Test `pas_de_reussite_annoncee_apres_un_echec`. |
+| 37 | « 1 résultat(s) », « 1 connexions ». | Accord au nombre, partout. Test `singulier_et_pluriel`. |
+
 ## Non vérifié ici
 
 Le test ne voit pas l'intérieur d'une vraie session (bureau RDP, page web, console), ni le scintillement pendant un redimensionnement.

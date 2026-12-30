@@ -244,7 +244,10 @@ impl HublotApp {
             ui.set_width(360.0);
             ui.label(RichText::new("Enregistrer ce scan").heading());
             ui.add_space(theme::SPACE_S);
-            ui.label(RichText::new(format!("{} équipement(s), à comparer plus tard avec un autre scan.", st.devices.len())).color(p.muted));
+            ui.label(
+                RichText::new(hublot_core::accord!("{} équipement(s), à comparer plus tard avec un autre scan.", st.devices.len()))
+                    .color(p.muted),
+            );
             ui.add_space(theme::SPACE_ML);
             ui.label("Client");
             egui::ComboBox::from_id_salt("scan-client").selected_text(client_label(&d.client)).width(360.0).truncate().show_ui(ui, |ui| {
@@ -348,7 +351,7 @@ impl HublotApp {
                 let shown = s.get(id).map_or("Choisis un scan".into(), |x| s.label(x));
                 egui::ComboBox::from_id_salt(label).selected_text(shown).width(width).truncate().show_ui(ui, |ui| {
                     for x in s.listed() {
-                        let tip = format!("{} équipement(s)\n{}\nPorts : {}", x.devices.len(), x.ranges, x.ports);
+                        let tip = hublot_core::accord!("{} équipement(s)\n{}\nPorts : {}", x.devices.len(), x.ranges, x.ports);
                         ui.selectable_value(&mut id, Some(x.id), s.label(x)).on_hover_text(tip);
                     }
                 });
@@ -397,7 +400,7 @@ impl HublotApp {
                                 None => {}
                             }
                         }
-                        let text = format!("{on} apparu(s) · {off} disparu(s) · {} modifié(s)", changes.len() - on - off);
+                        let text = hublot_core::accord!("{on} apparu(s) · {off} disparu(s) · {} modifié(s)", changes.len() - on - off);
                         ui.label(RichText::new(text).color(p.muted));
                     });
                     ui.add_space(theme::SPACE_M);

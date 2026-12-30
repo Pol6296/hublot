@@ -5,6 +5,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
 
 use hublot_core::model::{type_label, ENTRY_TYPES};
+use hublot_core::query::{self, Query};
 use hublot_core::store::normalize_folder;
 use hublot_core::{fuzzy, Database, Entry, EntryStatus, FolderMeta, LaunchGroup, Protocol, WebKind};
 use uuid::Uuid;
@@ -26,6 +27,7 @@ enum Act {
     Favorite(Uuid),
     CopyHost(Uuid),
     CopyPassword(Uuid),
+    Diagnose(Uuid),
     Move(Uuid, String),
     Delete(Uuid),
     NewIn(Protocol, WebKind, String),
@@ -78,11 +80,18 @@ pub struct TreeCache {
 }
 
 impl TreeCache {
-    fn refresh(&mut self, db: &Database, open: &BTreeSet<String>, filter: &str) {
+    fn refresh(&mut self, db: &Database, open: &BTreeSet<String>, filter: &str, health: &dyn Fn(Uuid) -> Health) {
+        let query = Query::parse(filter);
         let mut h = std::hash::DefaultHasher::new();
         (db.entries.len(), open, filter).hash(&mut h);
         for e in &db.entries {
             (e.id, &e.name, &e.folder, e.priority, &e.host, &e.username, &e.tags).hash(&mut h);
+            if query.has_filters() {
+                (e.type_label(), &e.domain, e.favorite, e.status.label()).hash(&mut h);
+            }
+            if query.uses_state() {
+                (health(e.id) as u8).hash(&mut h);
+            }
         }
         for g in &db.groups {
             (g.id, &g.name, &g.folder).hash(&mut h);
@@ -96,17 +105,17 @@ impl TreeCache {
         }
         self.key = Some(key);
         self.folders = db.folder_tree();
-        self.rows = if filter.trim().is_empty() { tree_rows(db, &self.folders, open) } else { filter_rows(db, filter) };
+        self.rows = if filter.trim().is_empty() { tree_rows(db, &self.folders, open) } else { filter_rows(db, &query, health) };
     }
 }
 
-fn filter_rows(db: &Database, filter: &str) -> Vec<Row> {
-    let index: HashMap<Uuid, usize> = db.entries.iter().enumerate().map(|(i, e)| (e.id, i)).collect();
-    let groups = db.groups.iter().enumerate().filter(|(_, g)| fuzzy::score(filter, &format!("{} {}", g.name, g.folder)).is_some());
-    let entries = fuzzy::rank(filter, &db.entries, |e| e.search_key()).into_iter();
+fn filter_rows(db: &Database, query: &Query, health: &dyn Fn(Uuid) -> Health) -> Vec<Row> {
+    // Un filtre porte sur une fiche : les groupes n'y répondent pas.
+    let named = |g: &LaunchGroup| !query.has_filters() && fuzzy::score(&query.text, &format!("{} {}", g.name, g.folder)).is_some();
+    let groups = db.groups.iter().enumerate().filter(|(_, g)| named(g));
     groups
         .map(|(index, _)| Row::Group { index, depth: 0 })
-        .chain(entries.map(|(e, _)| Row::Entry { index: index[&e.id], depth: 0 }))
+        .chain(query.rank(&db.entries, health).into_iter().map(|index| Row::Entry { index, depth: 0 }))
         .collect()
 }
 
@@ -447,6 +456,7 @@ fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], groups: &[Launch
         item(ui, ic::EXPORT, "Exporter en .rdp…", "", Act::ExportRdp(e.id));
     }
     item(ui, ic::KEY, "Copier le mot de passe", "", Act::CopyPassword(e.id));
+    item(ui, ic::HELP, "Diagnostiquer", "", Act::Diagnose(e.id));
     ui.menu_button("Ajouter à un groupe", |ui| {
         for g in groups {
             if ui.add_enabled(!g.entries.contains(&e.id), egui::Button::new(&g.name)).on_hover_text(&g.folder).clicked() {
@@ -491,7 +501,8 @@ impl HublotApp {
         }
         let mut act: Option<Act> = None;
         let mut tree = std::mem::take(&mut self.tree);
-        tree.refresh(&self.db, &self.open_folders, &self.filter);
+        let health = |id| self.health.of(id).unwrap_or(Health::Unknown);
+        tree.refresh(&self.db, &self.open_folders, &self.filter, &health);
         let selected = self.selected;
         let mut tree_toggle: Option<bool> = None;
         let mut folder_click: Option<String> = None;
@@ -527,7 +538,8 @@ impl HublotApp {
                         }
                         ui.add_space(theme::SPACE_S);
                         r = Some(
-                            ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Filtrer").desired_width(ui.available_width())),
+                            ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Filtrer").desired_width(ui.available_width()))
+                                .on_hover_text(query::HELP),
                         );
                     });
                     let Some(r) = r else { return };
@@ -566,7 +578,11 @@ impl HublotApp {
                     } else if resp.middle_clicked() {
                         *act = Some(Act::OpenNewTab(e.id));
                     }
-                    resp.context_menu(|ui| entry_menu(ui, e, folders, &self.db.groups, act));
+                    resp.context_menu(|ui| {
+                        // Petite fenêtre ou grande échelle : le menu défile au lieu de sortir de l'écran.
+                        let height = ui.ctx().content_rect().height() - 24.0;
+                        egui::ScrollArea::vertical().max_height(height).show(ui, |ui| entry_menu(ui, e, folders, &self.db.groups, act));
+                    });
                 };
 
             if self.db.entries.is_empty() && (pane == SidePane::Favorites || folders.is_empty() && self.db.groups.is_empty()) {
@@ -614,10 +630,13 @@ impl HublotApp {
                     act = Some(Act::Move(*id, String::new()));
                 }
             } else {
-                section(ui, &p, ic::SEARCH, &format!("{} résultat(s)", tree.rows.len()));
+                section(ui, &p, ic::SEARCH, &hublot_core::accord!("{} résultat(s)", tree.rows.len()));
                 if tree.rows.is_empty() {
                     ui.add_space(theme::SPACE_L);
-                    ui.vertical_centered(|ui| ui.label(RichText::new("Aucune connexion ne correspond.").color(p.muted)));
+                    ui.vertical_centered(|ui| {
+                        ui.label(RichText::new("Aucune connexion ne correspond.").color(p.muted));
+                        ui.label(RichText::new(query::HELP).small().color(p.muted));
+                    });
                 }
             }
 
@@ -746,6 +765,7 @@ impl HublotApp {
                 }
             }
             Some(Act::CopyPassword(id)) => self.copy_password(id),
+            Some(Act::Diagnose(id)) => self.diagnose(id),
             Some(Act::Move(id, folder)) => self.move_entry(id, &folder),
             Some(Act::Delete(id)) => self.confirm_delete = Some(id),
             Some(Act::NewIn(proto, kind, folder)) => self.new_entry(proto, kind, Some(folder)),
@@ -822,9 +842,12 @@ impl HublotApp {
         self.account_modal(ctx);
         self.group_modal(ctx);
         self.signature_modal(ctx);
+        self.unsaved_modal(ctx);
         self.broadcast_modal(ctx);
         self.regroup_modal(ctx);
         self.restore_modal(ctx);
+        self.protection_modal(ctx);
+        self.diagnosis_modal(ctx);
     }
 
     fn folder_rename_modal(&mut self, ctx: &egui::Context) {

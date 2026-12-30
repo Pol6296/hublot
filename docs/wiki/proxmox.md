@@ -69,4 +69,4 @@ Tu peux en créer, y revenir ou les supprimer. Le nom commence par une lettre et
 
 Avec un compte limité à la lecture, Hublot affiche la liste et le serveur refuse le reste.
 
-> Cette partie a été essayée sur des serveurs simulés. Fais ton premier essai sur une machine sans risque.
+> Cette partie a été essayée sur des serveurs simulés. Fais ton premier essai sur une machine sans risque. Voir [ce qui a été essayé](fiabilite.md).

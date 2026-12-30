@@ -34,6 +34,13 @@ impl VncHost {
         matches!(self.client.status(), Status::Closed | Status::Failed(_))
     }
 
+    pub fn failure(&self) -> Option<String> {
+        match self.client.status() {
+            Status::Failed(why) => Some(why),
+            _ => None,
+        }
+    }
+
     pub fn connecting(&self) -> bool {
         self.client.status() == Status::Connecting
     }
@@ -115,7 +122,7 @@ impl VncHost {
         let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
         ui.painter().image(tex.id(), view, uv, egui::Color32::WHITE);
 
-        if resp.is_pointer_button_down_on() {
+        if resp.is_pointer_button_down_on() || crate::session::keyboard_offered(ui.ctx()) {
             resp.request_focus();
         }
         if let Some(pos) = resp.interact_pointer_pos().or(resp.hover_pos()) {

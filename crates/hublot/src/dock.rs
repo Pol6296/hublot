@@ -283,8 +283,13 @@ impl HublotApp {
     pub fn center(&mut self, ui: &mut egui::Ui) {
         self.sync_dock();
         let before = self.tab_key(self.active);
+        if !self.tabs.get(self.active).is_some_and(Tab::is_session) {
+            crate::session::forget_keyboard(ui.ctx());
+        }
         let p = theme::palette(ui.ctx());
         let mut dock = std::mem::replace(&mut self.dock, DockState::new(Vec::new()));
+        dock.translations.tab_context_menu.close_button = "Fermer".into();
+        dock.translations.accessibility.close_button = "Fermer l'onglet".into();
         let mut style = egui_dock::Style::from_egui(ui.style());
         style.tab_bar.bg_fill = p.sidebar;
         style.tab.active.bg_fill = p.bg;
@@ -339,7 +344,10 @@ impl HublotApp {
         for pane in closed {
             if let Pane::Doc(k) = pane {
                 if let Some(i) = self.tab_index(k) {
-                    self.take_tab(i);
+                    match &self.tabs[i] {
+                        Tab::Editor(ed) if ed.unsaved() => self.unsaved_prompt = Some(ed.entry.id),
+                        _ => self.close_tab(i),
+                    }
                 }
             }
         }
@@ -354,6 +362,7 @@ impl HublotApp {
                     if let Some(id) = self.tabs.get(i).and_then(Tab::entry_id) {
                         self.selected = Some(id);
                     }
+                    crate::session::want_keyboard(ui.ctx());
                 }
                 self.active = i;
                 self.dock_synced = Some(k);

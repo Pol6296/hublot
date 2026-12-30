@@ -5,7 +5,7 @@
 - **En haut** : la recherche (Ctrl+K), **+ Nouvelle**, les outils réseau, le thème, le cadenas du coffre et le menu.
 - **À gauche** : les favoris et les connexions récentes, puis l'arbre des connexions. L'onglet **Outils**, à côté, ouvre les [outils réseau](outils.md).
 - **Au centre** : les onglets, où s'ouvrent les fiches, les sessions et les outils.
-- **En bas** : la version, le nombre de connexions, l'état du coffre, puis le processeur, la mémoire, le disque système et le débit réseau du PC.
+- **En bas** : un avertissement si une [sauvegarde](sauvegardes.md) pose problème, la version, le nombre de connexions, l'état du coffre, puis le processeur, la mémoire, le disque système et le débit réseau du PC.
 
 ## Chercher et lancer : la palette
 
@@ -14,6 +14,16 @@ Ctrl+K ouvre la palette. Tape quelques lettres dans l'ordre, sans te soucier des
 ![La palette Ctrl+K](img/palette.png)
 
 - **Entrée** connecte, **Ctrl+Entrée** ouvre la fiche.
+- **Filtres**, dans la palette et dans l'arbre :
+
+| Filtre | Trouve |
+|---|---|
+| `client:acme` | Les fiches d'un dossier |
+| `type:ssh` | Un type : rdp, ssh, web, vnc, proxmox, vcenter, veeam… |
+| `nom:srv` `hote:10.0` `compte:admin` `tag:prod` | Un champ précis |
+| `etat:injoignable` | joignable, injoignable, inconnu, favori, maintenance, hors service, verrouillé |
+
+`client:acme type:ssh pare` combine deux filtres et une recherche. Le même filtre écrit deux fois vaut « ou ». Entre guillemets si la valeur contient un espace : `client:"acme lyon"`.
 - Les actions y sont aussi : tape « scanner », « sauvegarde », « thème » ou « wiki ».
 
 ## L'arbre
@@ -21,7 +31,7 @@ Ctrl+K ouvre la palette. Tape quelques lettres dans l'ordre, sans te soucier des
 - **Un clic** montre la fiche, **un double-clic** se connecte. **Ctrl+clic** ou un clic molette ouvre un onglet de plus.
 - **Glisse une fiche** sur un dossier pour la déplacer.
 - Le champ **Filtrer** ne garde que les fiches correspondantes. Les deux flèches déplient ou replient tout.
-- **Clic droit sur une fiche** : se connecter, ouvrir en externe, modifier, renommer, dupliquer, favoris, copier l'hôte ou le mot de passe, exporter en .rdp, ajouter à un groupe, déplacer, supprimer.
+- **Clic droit sur une fiche** : se connecter, ouvrir en externe, modifier, renommer, dupliquer, favoris, copier l'hôte ou le mot de passe, [diagnostiquer](diagnostic.md), exporter en .rdp, ajouter à un groupe, déplacer, supprimer.
 - **Clic droit sur un dossier** : nouvelle connexion, nouveau sous-dossier, nouveau groupe de lancement, réglages du dossier, renommer, icône et couleur. Un dossier vide peut être supprimé.
 - **Clic droit dans le vide** : nouvelle connexion ou nouveau dossier, même quand le carnet est vide.
 

@@ -51,7 +51,9 @@ pub fn path_for(db_path: &Path) -> PathBuf {
 /// Scans enregistrés ; vide si le fichier n'existe pas encore, erreur s'il est abîmé.
 pub fn load(path: &Path) -> Result<Vec<SavedScan>> {
     match std::fs::read(path) {
-        Ok(raw) => serde_json::from_slice(&raw).with_context(|| format!("JSON invalide dans {}", path.display())),
+        Ok(raw) => {
+            serde_json::from_slice(&crate::sealed::decode(path, raw)?).with_context(|| format!("JSON invalide dans {}", path.display()))
+        }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(e) => Err(e).with_context(|| format!("lecture de {}", path.display())),
     }
@@ -63,7 +65,7 @@ pub fn save(path: &Path, scans: &[SavedScan]) -> Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    crate::store::write_durable(&path.with_extension("json.tmp"), path, &serde_json::to_vec(scans)?)
+    crate::store::write_durable(&path.with_extension("json.tmp"), path, &crate::sealed::encode(path, &serde_json::to_vec(scans)?)?)
 }
 
 /// Rattache les scans d'un dossier renommé, sous-dossiers compris. N'écrit que si l'un d'eux change.

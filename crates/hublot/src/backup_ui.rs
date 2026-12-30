@@ -1,11 +1,11 @@
 //! Sauvegardes planifiées : contrôle périodique, lancement en arrière-plan,
 //! section « Sauvegardes » des réglages.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use eframe::egui::{self, RichText};
-use hublot_core::backup::{self, BackupStatus, Destination, Schedule, Snapshot};
+use hublot_core::backup::{self, BackupStatus, Destination, Inspection, Schedule, Snapshot, Trouble};
 
 use crate::app::HublotApp;
 use crate::theme::{self, ic, Palette};
@@ -13,9 +13,22 @@ use crate::theme::{self, ic, Palette};
 /// Intervalle entre deux contrôles des planifications.
 const CHECK_EVERY: Duration = Duration::from_secs(30);
 
+/// La dernière sauvegarde de chaque destination est relue à cet intervalle.
+const RECHECK_EVERY: Duration = Duration::from_secs(12 * 3600);
+
+/// Résultat d'une relecture ; erreur : dossier inaccessible ou vide.
+type Checked = Result<Inspection, String>;
+
+enum Event {
+    Done(String, BackupStatus),
+    Checked(String, Checked),
+}
+
 pub struct BackupState {
-    tx: Sender<(String, BackupStatus)>,
-    rx: Receiver<(String, BackupStatus)>,
+    tx: Sender<Event>,
+    rx: Receiver<Event>,
+    /// Relecture de la dernière sauvegarde, par destination ; `None` : en cours.
+    checks: BTreeMap<String, Option<(Instant, Checked)>>,
     /// Destinations (chemin) en cours de sauvegarde.
     running: BTreeSet<String>,
     /// `None` = jamais contrôlé : le premier contrôle (démarrage) rattrape les sauvegardes manquées.
@@ -25,7 +38,7 @@ pub struct BackupState {
 impl Default for BackupState {
     fn default() -> Self {
         let (tx, rx) = channel();
-        Self { tx, rx, running: BTreeSet::new(), last_check: None }
+        Self { tx, rx, checks: BTreeMap::new(), running: BTreeSet::new(), last_check: None }
     }
 }
 
@@ -43,15 +56,33 @@ pub fn fmt_local(unix: u64) -> String {
 impl HublotApp {
     /// Appelé à chaque image : rattrapage au démarrage, puis contrôle toutes les 30 s.
     pub fn poll_backups(&mut self, ctx: &egui::Context) {
-        while let Ok((path, status)) = self.backups.rx.try_recv() {
+        while let Ok(ev) = self.backups.rx.try_recv() {
+            let (path, status) = match ev {
+                Event::Done(path, status) => (path, status),
+                Event::Checked(path, r) => {
+                    match &r {
+                        Ok(Inspection { problem: Some(why), .. }) => {
+                            self.toasts.error(format!("La dernière sauvegarde dans {path} est inutilisable : {why}"))
+                        }
+                        Err(why) => hublot_core::applog::warn(&format!("Contrôle de la sauvegarde dans {path} : {why}")),
+                        Ok(_) => hublot_core::applog::info(&format!("Dernière sauvegarde dans {path} relue, sans défaut")),
+                    }
+                    self.backups.checks.insert(path, Some((Instant::now(), r)));
+                    continue;
+                }
+            };
             self.backups.running.remove(&path);
+            let known = self.db.settings.backups.iter().find(|d| d.path == path).and_then(|d| d.last.as_ref());
+            // Un disque débranché est réessayé souvent : on ne le répète pas à chaque fois.
+            let repeated = known.is_some_and(|l| !l.ok && l.message == status.message);
             if status.ok {
                 hublot_core::applog::info(&format!("Sauvegarde vers {path} réussie"));
-            } else {
+                self.check_backup(&path);
+            } else if !repeated {
                 self.toasts.error(format!("Sauvegarde vers {path} échouée : {}", status.message));
             }
             if let Some(d) = self.db.settings.backups.iter_mut().find(|d| d.path == path) {
-                d.last = Some(status);
+                d.record(status);
                 self.save();
             }
         }
@@ -65,17 +96,62 @@ impl HublotApp {
         ctx.request_repaint_after(CHECK_EVERY);
         let now = now_unix();
         let offset = backup::local_offset(now);
-        let due: Vec<String> = self
-            .db
-            .settings
-            .backups
-            .iter()
-            .filter(|d| d.enabled && !d.path.trim().is_empty())
-            .filter(|d| backup::due(now, offset, d.last.as_ref().map(|s| s.at), d.schedule))
-            .map(|d| d.path.clone())
-            .collect();
-        for path in due {
-            self.start_backup(&path);
+        let due: Vec<String> = self.db.settings.backups.iter().filter(|d| d.is_due(now, offset)).map(|d| d.path.clone()).collect();
+        for path in &due {
+            self.start_backup(path);
+        }
+        // Au démarrage, puis deux fois par jour. Une sauvegarde qui part sera relue à sa fin.
+        let stale = |d: &&Destination| match self.backups.checks.get(&d.path) {
+            None => true,
+            Some(c) => c.as_ref().is_some_and(|(t, _)| t.elapsed() > RECHECK_EVERY),
+        };
+        let known = self.db.settings.backups.iter().filter(|d| d.enabled && d.last_ok.is_some() && !due.contains(&d.path));
+        let paths: Vec<String> = known.filter(stale).map(|d| d.path.clone()).collect();
+        for path in paths {
+            self.check_backup(&path);
+        }
+    }
+
+    /// Relit en arrière-plan la dernière sauvegarde de cette destination.
+    fn check_backup(&mut self, path: &str) {
+        self.backups.checks.insert(path.to_string(), None);
+        let (tx, ctx, path) = (self.backups.tx.clone(), self.ctx.clone(), path.to_string());
+        std::thread::spawn(move || {
+            let r = backup::check_latest(std::path::Path::new(path.trim())).map_err(|e| format!("{e:#}"));
+            let _ = tx.send(Event::Checked(path, r));
+            ctx.request_repaint();
+        });
+    }
+
+    /// Avertissement de la barre d'état ; `None` : tout va bien.
+    pub fn backup_alert(&self, p: &Palette) -> Option<(String, egui::Color32)> {
+        if self.demo || self.read_only {
+            return None;
+        }
+        let active: Vec<&Destination> = self.db.settings.backups.iter().filter(|d| d.enabled && !d.path.trim().is_empty()).collect();
+        if active.is_empty() {
+            return (!self.db.entries.is_empty()).then(|| ("Aucune sauvegarde planifiée".into(), p.muted));
+        }
+        let now = now_unix();
+        active.iter().find_map(|d| self.destination_alert(d, now)).map(|t| (t, p.danger))
+    }
+
+    fn destination_alert(&self, d: &Destination, now: u64) -> Option<String> {
+        if self.backups_running(&d.path) {
+            return None;
+        }
+        let days = |at: u64| hublot_core::overview::age(now, at);
+        match d.trouble(now) {
+            Some(Trouble::Never) => return Some("Sauvegarde jamais faite".into()),
+            Some(Trouble::Old(at)) => return Some(format!("Dernière sauvegarde {}", days(at))),
+            Some(Trouble::Failed { since: Some(at), .. }) => return Some(format!("Sauvegarde en échec, dernière réussie {}", days(at))),
+            Some(Trouble::Failed { since: None, .. }) => return Some("Sauvegarde en échec".into()),
+            None => {}
+        }
+        match self.backups.checks.get(&d.path) {
+            Some(Some((_, Ok(i)))) if i.problem.is_some() => Some("Dernière sauvegarde abîmée".into()),
+            Some(Some((_, Err(_)))) => Some("Dernière sauvegarde introuvable".into()),
+            _ => None,
         }
     }
 
@@ -108,9 +184,21 @@ impl HublotApp {
                 Ok(name) => BackupStatus { at, ok: true, message: name },
                 Err(e) => BackupStatus { at, ok: false, message: format!("{e:#}") },
             };
-            let _ = tx.send((dest.path, status));
+            let _ = tx.send(Event::Done(dest.path, status));
             ctx.request_repaint();
         });
+    }
+
+    #[cfg(test)]
+    pub fn backup_checked(&self, i: usize) -> bool {
+        self.db.settings.backups.get(i).is_some_and(|d| matches!(self.backups.checks.get(&d.path), Some(Some(_))))
+    }
+
+    /// Relit toutes les destinations sans attendre.
+    #[cfg(test)]
+    pub fn recheck_backups(&mut self) {
+        let paths: Vec<String> = self.db.settings.backups.iter().map(|d| d.path.clone()).collect();
+        paths.iter().for_each(|p| self.check_backup(p));
     }
 
     pub fn backups_running(&self, path: &str) -> bool {
@@ -122,6 +210,7 @@ impl HublotApp {
         let mut changed = false;
         let mut run_now: Option<String> = None;
         let mut remove: Option<usize> = None;
+        let mut check: Option<String> = None;
         let running: Vec<bool> = self.db.settings.backups.iter().map(|d| self.backups_running(&d.path)).collect();
         for (i, d) in self.db.settings.backups.iter_mut().enumerate() {
             egui::Frame::new()
@@ -131,7 +220,8 @@ impl HublotApp {
                 .inner_margin(egui::Margin::same(12))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width().min(760.0));
-                    changed |= destination_ui(ui, p, i, d, running[i], &mut run_now, &mut remove);
+                    changed |=
+                        destination_ui(ui, p, i, d, running[i], self.backups.checks.get(&d.path), &mut run_now, &mut remove, &mut check);
                 });
             ui.add_space(theme::SPACE_M);
         }
@@ -142,11 +232,17 @@ impl HublotApp {
             }
         }
         ui.add_space(theme::SPACE_L);
-        crate::settings_ui::block(ui, p, "Revenir en arrière", "Remplace le carnet et le coffre par ceux d'une sauvegarde.", |ui| {
-            if theme::icon_button(ui, ic::RECENT, "Restaurer une sauvegarde…").clicked() {
-                self.open_restore();
-            }
-        });
+        crate::settings_ui::block(
+            ui,
+            p,
+            "Revenir en arrière",
+            "Remplace le carnet et le coffre par ceux d'une sauvegarde, ou vérifie seulement qu'elle peut être restaurée.",
+            |ui| {
+                if theme::icon_button(ui, ic::RECENT, "Restaurer une sauvegarde…").clicked() {
+                    self.open_restore();
+                }
+            },
+        );
         if let Some(i) = remove {
             self.db.settings.backups.remove(i);
             changed = true;
@@ -154,18 +250,28 @@ impl HublotApp {
         if let Some(path) = run_now {
             self.start_backup(&path);
         }
+        if let Some(path) = check {
+            if self.demo {
+                self.toasts.info("Mode démo : contrôle désactivé");
+            } else {
+                self.check_backup(&path);
+            }
+        }
         changed
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn destination_ui(
     ui: &mut egui::Ui,
     p: &Palette,
     i: usize,
     d: &mut Destination,
     running: bool,
+    checked: Option<&Option<(Instant, Checked)>>,
     run_now: &mut Option<String>,
     remove: &mut Option<usize>,
+    check: &mut Option<String>,
 ) -> bool {
     let mut changed = false;
     egui::Grid::new(("backup-dest", i)).num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
@@ -232,6 +338,24 @@ fn destination_ui(
             }
         });
         ui.end_row();
+
+        if let (Some(at), Some(false)) = (d.last_ok, d.last.as_ref().map(|s| s.ok)) {
+            ui.label("Dernière réussie");
+            ui.label(RichText::new(fmt_local(at)).color(p.muted));
+            ui.end_row();
+        }
+        if let Some(c) = checked {
+            ui.label("Contrôle");
+            ui.vertical(|ui| {
+                let (text, color) = match c {
+                    None => ("Relecture en cours…".into(), p.muted),
+                    Some((_, Err(why))) => (why.clone(), p.danger),
+                    Some((_, Ok(i))) => check_text(i, p),
+                };
+                ui.add(egui::Label::new(RichText::new(text).color(color)).wrap());
+            });
+            ui.end_row();
+        }
     });
     ui.add_space(theme::SPACE_M);
     ui.horizontal(|ui| {
@@ -240,9 +364,25 @@ fn destination_ui(
         if ui.add_enabled(!running && !d.path.trim().is_empty(), egui::Button::new("Sauvegarder maintenant")).clicked() {
             *run_now = Some(d.path.clone());
         }
+        let idle = !running && !matches!(checked, Some(None)) && !d.path.trim().is_empty();
+        let tip = "Relit la dernière sauvegarde : fichiers présents, empreintes, carnet et coffre lisibles";
+        if ui.add_enabled(idle, egui::Button::new("Vérifier")).on_hover_text(tip).clicked() {
+            *check = Some(d.path.clone());
+        }
         if ui.button("Retirer").on_hover_text("Retire la destination ; les sauvegardes déjà faites restent sur le disque").clicked() {
             *remove = Some(i);
         }
     });
     changed
+}
+
+/// Résultat d'un contrôle, en une phrase.
+pub fn check_text(i: &Inspection, p: &Palette) -> (String, egui::Color32) {
+    if let Some(why) = &i.problem {
+        return (format!("Inutilisable : {why}"), p.danger);
+    }
+    let entries = i.entries.map_or("carnet présent".into(), |n| hublot_core::accord!("{n} fiche(s)"));
+    let vault = if i.vault { "coffre présent" } else { "sans coffre" };
+    let hashed = if i.hashed { "fichiers identiques à l'original" } else { "sauvegarde d'avant la 0.15, sans empreintes à comparer" };
+    (format!("Celle du {} : {entries}, {vault}, {hashed}", fmt_local(i.at)), p.ok)
 }

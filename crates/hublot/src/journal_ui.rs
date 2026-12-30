@@ -200,7 +200,11 @@ impl HublotApp {
             theme::error_text(ui, format!("{e:#}"));
         }
         let total: u64 = st.shown.iter().filter_map(|i| st.all[*i].seconds()).sum();
-        ui.label(RichText::new(format!("{} connexion(s), {} au total", st.shown.len(), journal::duration(total))).small().color(p.muted));
+        ui.label(
+            RichText::new(hublot_core::accord!("{} connexion(s), {} au total", st.shown.len(), journal::duration(total)))
+                .small()
+                .color(p.muted),
+        );
         ui.add_space(theme::SPACE_S);
         let mut open = None;
         if st.shown.is_empty() {

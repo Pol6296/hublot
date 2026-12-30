@@ -193,6 +193,8 @@ pub struct Settings {
     pub vault_lock_minutes: u32,
     /// Verrouille le coffre quand la session Windows est verrouillée.
     pub lock_with_windows: bool,
+    /// Niveau de dossier d'un client dans le tableau de bord : 1 ou 2 ; 0 : deviné.
+    pub client_level: u8,
 }
 
 /// Terminal de l'ouverture SSH externe.
@@ -236,6 +238,7 @@ impl Default for Settings {
             close_on_disconnect: true,
             vault_lock_minutes: 15,
             lock_with_windows: true,
+            client_level: 0,
         }
     }
 }
@@ -310,8 +313,9 @@ impl Database {
         if !path.exists() {
             return Ok(Self::default());
         }
-        let raw = fs::read_to_string(path).with_context(|| format!("lecture de {}", path.display()))?;
-        let mut value: serde_json::Value = serde_json::from_str(&raw).with_context(|| format!("JSON invalide dans {}", path.display()))?;
+        let raw = crate::sealed::decode(path, fs::read(path).with_context(|| format!("lecture de {}", path.display()))?)?;
+        let mut value: serde_json::Value =
+            serde_json::from_slice(&raw).with_context(|| format!("JSON invalide dans {}", path.display()))?;
         let migrated = crate::migrate::upgrade(path, &mut value)?;
         let db: Database = serde_json::from_value(value).with_context(|| format!("JSON invalide dans {}", path.display()))?;
         if migrated {
@@ -325,7 +329,8 @@ impl Database {
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
         }
-        write_durable(&path.with_extension("json.tmp"), path, serde_json::to_string_pretty(self)?.as_bytes())
+        let bytes = crate::sealed::encode(path, serde_json::to_string_pretty(self)?.as_bytes())?;
+        write_durable(&path.with_extension("json.tmp"), path, &bytes)
     }
 
     pub fn get(&self, id: Uuid) -> Option<&Entry> {

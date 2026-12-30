@@ -73,7 +73,7 @@ impl HublotApp {
                     ui.label("Toutes tes fiches ont déjà un mot de passe dans le coffre.");
                 }
                 RdmDialog::Intro(n) => {
-                    ui.label(format!("{n} fiche(s) n'ont pas de mot de passe dans le coffre."));
+                    ui.label(hublot_core::accord!("{n} fiche(s) (n'a|n'ont) pas de mot de passe dans le coffre."));
                     ui.add_space(theme::SPACE_S);
                     ui.label(
                         RichText::new(
@@ -93,7 +93,7 @@ impl HublotApp {
                 RdmDialog::Done(r) => {
                     ui.horizontal(|ui| {
                         ui.label(theme::icon(ic::CHECK, 16.0).color(p.ok));
-                        ui.label(RichText::new(format!("{} mot(s) de passe ajouté(s) au coffre.", r.filled)).strong());
+                        ui.label(RichText::new(hublot_core::accord!("{} mot(s) de passe ajouté(s) au coffre.", r.filled)).strong());
                     });
                     for (list, what) in [
                         (&r.missing, "sans mot de passe trouvé dans RDM"),
@@ -101,7 +101,7 @@ impl HublotApp {
                     ] {
                         if !list.is_empty() {
                             ui.add_space(theme::SPACE_S);
-                            ui.collapsing(format!("{} fiche(s) {what}", list.len()), |ui| {
+                            ui.collapsing(hublot_core::accord!("{} fiche(s) {what}", list.len()), |ui| {
                                 egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
                                     list.iter().for_each(|n| drop(ui.label(n)));
                                 });

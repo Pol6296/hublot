@@ -257,8 +257,8 @@ impl HublotApp {
             }
             Some(n) => {
                 ui.label(
-                    RichText::new(format!(
-                        "{n} fiche(s) sont sans mot de passe. RDM chiffre ceux de ses exports : Hublot les demande directement à RDM, \
+                    RichText::new(hublot_core::accord!(
+                        "{n} fiche(s) (est|sont) sans mot de passe. RDM chiffre ceux de ses exports : Hublot les demande directement à RDM, \
                          installé sur ce PC, et les range dans le coffre."
                     ))
                     .color(p.muted),
@@ -291,10 +291,10 @@ fn import_step(ui: &mut egui::Ui, p: &Palette, import: Option<&mut ImportState>,
     };
     st.poll();
     if let Some(r) = &st.report {
-        let mut text = format!("{} connexion(s) ajoutée(s)", r.added);
+        let mut text = hublot_core::accord!("{} connexion(s) ajoutée(s)", r.added);
         for (n, what) in [(r.skipped, "déjà présente(s)"), (r.passwords, "mot(s) de passe rangé(s) dans le coffre")] {
             if n > 0 {
-                text.push_str(&format!(", {n} {what}"));
+                text.push_str(&hublot_core::accord!(", {n} {what}"));
             }
         }
         ui.label(RichText::new(text + ".").color(p.muted));
@@ -306,11 +306,14 @@ fn import_step(ui: &mut egui::Ui, p: &Palette, import: Option<&mut ImportState>,
     } else if let Some(res) = &st.result {
         let folders: std::collections::BTreeSet<&str> =
             res.items.iter().map(|i| i.entry.folder.as_str()).filter(|f| !f.is_empty()).collect();
-        ui.label(format!("{} : {} connexion(s) dans {} dossier(s).", st.file_name(), res.items.len(), folders.len()));
+        ui.label(hublot_core::accord!("{} : {} connexion(s) dans {} dossier(s).", st.file_name(), res.items.len(), folders.len()));
         if !res.unsupported.is_empty() {
             ui.label(
-                RichText::new(format!("{} élément(s) sans équivalent dans Hublot seront laissés de côté.", res.unsupported.len()))
-                    .color(p.muted),
+                RichText::new(hublot_core::accord!(
+                    "{} élément(s) sans équivalent dans Hublot (sera laissé|seront laissés) de côté.",
+                    res.unsupported.len()
+                ))
+                .color(p.muted),
             )
             .on_hover_text(res.unsupported.iter().take(20).cloned().collect::<Vec<_>>().join("\n"));
         }

@@ -2,6 +2,7 @@
 //! lancer au clavier. Recherche floue, ↑/↓, Entrée, Ctrl+Entrée, Échap.
 use eframe::egui::{self, Align2, CornerRadius, FontId, Key, RichText, Sense};
 use hublot_core::model::{type_label, ENTRY_TYPES};
+use hublot_core::query::{self, Query};
 use hublot_core::{fuzzy, Protocol, WebKind};
 use uuid::Uuid;
 
@@ -34,6 +35,7 @@ enum Cmd {
     Log,
     Wiki,
     Report,
+    Dashboard,
     Account,
 }
 
@@ -52,7 +54,7 @@ impl HublotApp {
             (Cmd::Group(g.id), format!("Lancer {} ({}){at}", g.name, g.entries.len()), ic::PLAY)
         };
         v.splice(0..0, self.db.groups.iter().map(group));
-        v.push((Cmd::Import, "Importer des connexions (Remote Desktop Manager, CSV, JSON)".into(), ic::IMPORT));
+        v.push((Cmd::Import, "Importer des connexions (Remote Desktop Manager, mRemoteNG, CSV, JSON)".into(), ic::IMPORT));
         v.push((Cmd::Migrate, "Migrer depuis Remote Desktop Manager : connexions et mots de passe".into(), ic::IMPORT));
         v.push((Cmd::Export, "Exporter le carnet (JSON, sans mots de passe)".into(), ic::EXPORT));
         v.push((Cmd::Tools, "Outils réseau : ping, ports, DNS, Wake-on-LAN".into(), ic::NETWORK));
@@ -75,6 +77,7 @@ impl HublotApp {
         v.push((Cmd::Log, "Journal technique : actions, erreurs, plantages".into(), ic::WARNING));
         v.push((Cmd::Wiki, "Wiki : aide et mode d'emploi de chaque fonction".into(), ic::HELP));
         v.push((Cmd::Report, "Bilan des mots de passe : faibles, réutilisés, anciens".into(), ic::KEY));
+        v.push((Cmd::Dashboard, "Tableau de bord : état de chaque client".into(), ic::BOARD));
         v.push((Cmd::Account, "Nouveau compte partagé".into(), ic::ADD));
         v
     }
@@ -99,8 +102,12 @@ impl HublotApp {
         } else {
             // Un groupe dont le nom contient la recherche passe avant les fiches.
             let named = |c: &Cmd| matches!(c, Cmd::Group(id) if self.db.group(*id).is_some_and(|g| fuzzy::contains(&query, &g.name)));
+            let parsed = Query::parse(&query);
+            let health = |id| self.health.of(id).unwrap_or(crate::live_ui::Health::Unknown);
             items.extend(commands.iter().filter(|(c, _, _)| named(c)).map(|(c, _, _)| Item::Cmd(*c)));
-            items.extend(fuzzy::rank(&query, &self.db.entries, |e| e.search_key()).into_iter().take(8).map(|(e, _)| Item::Entry(e.id)));
+            // Avec un filtre, on cherche dans un ensemble : la liste défile.
+            let most = if parsed.has_filters() { 50 } else { 8 };
+            items.extend(parsed.rank(&self.db.entries, health).into_iter().take(most).map(|i| Item::Entry(self.db.entries[i].id)));
             items.extend(
                 fuzzy::rank(&query, &commands, |c| c.1.clone())
                     .into_iter()
@@ -155,11 +162,12 @@ impl HublotApp {
                 if items.is_empty() {
                     ui.add_space(theme::SPACE_ML);
                     ui.vertical_centered(|ui| {
-                        ui.label(RichText::new("Rien ne correspond. Essaie le nom, l'IP ou le dossier.").color(p.muted))
+                        ui.label(RichText::new("Rien ne correspond. Essaie le nom, l'IP ou le dossier.").color(p.muted));
+                        ui.label(RichText::new(query::HELP).small().color(p.muted));
                     });
                     ui.add_space(theme::SPACE_ML);
                 }
-                egui::ScrollArea::vertical().max_height(list_max).auto_shrink([false, true]).show(ui, |ui| {
+                egui::ScrollArea::vertical().max_height(list_max).min_scrolled_height(list_max).auto_shrink([false, true]).show(ui, |ui| {
                     for (i, it) in items.iter().enumerate() {
                         let (glyph, title, sub, color) = match it {
                             Item::Entry(id) => {
@@ -294,6 +302,7 @@ impl HublotApp {
             Cmd::Log => self.open_log(),
             Cmd::Wiki => self.open_wiki(""),
             Cmd::Report => self.open_report(),
+            Cmd::Dashboard => self.open_dashboard(),
             Cmd::Account => self.new_account(),
         }
     }

@@ -35,6 +35,8 @@ pub enum HyperAction {
     Copy(String),
     Ok(String),
     Error(String),
+    /// État lu, ou raison de l'échec : pour le tableau de bord.
+    Reading(Result<hublot_core::overview::Content, String>),
 }
 
 #[derive(Clone, PartialEq)]
@@ -214,7 +216,18 @@ impl Worker {
                     details = inv.vms.iter().filter(|v| !v.template).cloned().collect();
                     details.sort_by_key(|v| v.power == Power::On);
                 }
-                self.send(Event::Inventory(inv));
+                match inv {
+                    // Mot de passe changé depuis : ne pas insister, le compte serait bloqué.
+                    Err(e @ Error::Login(_)) => return self.send(Event::Failed(e)),
+                    Err(Error::Code) => {
+                        if !self.login() {
+                            return;
+                        }
+                        self.send(Event::Ready);
+                        next = Instant::now();
+                    }
+                    inv => self.send(Event::Inventory(inv)),
+                }
             }
         }
     }
@@ -229,6 +242,15 @@ pub enum State {
     /// Identifiants à saisir, avec la raison du refus.
     Login(String),
     Failed(String),
+}
+
+impl State {
+    pub fn failure(&self) -> Option<String> {
+        match self {
+            State::Failed(why) | State::Login(why) if !why.is_empty() => Some(why.clone()),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, PartialEq)]
@@ -351,6 +373,9 @@ pub fn door(
                     ui.add_space(theme::SPACE_M);
                     let r = ui.add(egui::TextEdit::singleline(&mut **code).hint_text("123456").desired_width(140.0));
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    if ui.memory(|m| m.focused().is_none()) {
+                        r.request_focus();
+                    }
                     ui.add_space(theme::SPACE_ML);
                     if (theme::primary_button(ui, ic::CHECK, "Valider").clicked() || enter) && !code.trim().is_empty() {
                         act = Some(Door::Code);
@@ -371,6 +396,9 @@ pub fn door(
                     ui.add_space(theme::SPACE_S);
                     let r = ui.add(egui::TextEdit::singleline(&mut **password).password(true).hint_text("Mot de passe").desired_width(300.0));
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    if !entry.username.is_empty() && ui.memory(|m| m.focused().is_none()) {
+                        r.request_focus();
+                    }
                     ui.add_space(theme::SPACE_S);
                     ui.label(RichText::new("Pour ne plus le saisir, enregistre-le dans la fiche.").small().color(p.muted));
                     ui.add_space(theme::SPACE_ML);
@@ -381,7 +409,7 @@ pub fn door(
                 }
                 State::Failed(why) => {
                     title(ui, "Connexion impossible");
-                    ui.label(why);
+                    ui.label(theme::sentence(why));
                     ui.add_space(theme::SPACE_ML);
                     if theme::primary_button(ui, ic::REFRESH, "Réessayer").clicked() {
  act = Some(Door::Restart);
@@ -490,6 +518,11 @@ impl HyperHost {
         matches!(self.state, State::Failed(_))
     }
 
+    /// Dernier refus ou échec affiché.
+    pub fn failure(&self) -> Option<String> {
+        self.state.failure()
+    }
+
     /// Page web affichée en ce moment.
     pub fn web(&self) -> Option<&WebHost> {
         match &self.view {
@@ -539,20 +572,30 @@ impl HyperHost {
                     self.state = State::Code;
                 }
                 Event::Failed(e) => {
+                    out.push(HyperAction::Reading(Err(e.to_string())));
                     self.state = match e {
                         Error::Certificate(sha) => State::Certificate(sha, false),
                         Error::CertificateChanged(sha) => State::Certificate(sha, true),
-                        Error::Login(_) => State::Login(e.to_string()),
+                        Error::Login(_) => {
+                            // Un champ encore plein ferait taper le nouveau à la suite. Un code
+                            // refusé ne met pas le mot de passe en cause.
+                            if self.code.is_empty() {
+                                self.password = Default::default();
+                            }
+                            State::Login(e.to_string())
+                        }
                         e => State::Failed(e.to_string()),
                     }
                 }
                 Event::Inventory(Ok(inv)) => {
+                    out.push(HyperAction::Reading(Ok((&inv).into())));
                     self.inv = inv;
                     self.loaded = true;
                     self.stale = None;
                     self.apply_details();
                 }
                 Event::Inventory(Err(e)) => {
+                    out.push(HyperAction::Reading(Err(e.to_string())));
                     self.loaded = true;
                     self.stale = Some(e.to_string());
                 }
@@ -734,7 +777,7 @@ impl HyperHost {
         let total = self.inv.vms.iter().filter(|v| !v.template).count();
         ui.horizontal(|ui| {
             ui.label(RichText::new(if self.inv.product.is_empty() { &self.entry.name } else { &self.inv.product }).heading());
-            ui.label(RichText::new(format!("{on} allumée(s) sur {total}")).color(p.muted));
+            ui.label(RichText::new(hublot_core::accord!("{on} allumée(s) sur {total}")).color(p.muted));
             if !narrow {
                 ui.with_layout(right, |ui| self.list_tools(ui, db, out));
             }
@@ -792,7 +835,9 @@ impl HyperHost {
         if rows.is_empty() {
             ui.add_space(theme::SPACE_L);
             ui.label(
-                RichText::new(if total == 0 {
+                RichText::new(if self.stale.is_some() && total == 0 {
+                    "Liste indisponible."
+                } else if total == 0 {
                     "Aucune machine visible avec ce compte."
                 } else {
                     "Aucune machine ne correspond au filtre."
@@ -991,7 +1036,7 @@ impl HyperHost {
                     }
                 });
                 ui.add_space(theme::SPACE_M);
-                egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                egui::ScrollArea::vertical().max_height(320.0).min_scrolled_height(320.0).show(ui, |ui| {
                     egui::Grid::new("hyper-create-rows").num_columns(4).spacing([16.0, 6.0]).show(ui, |ui| {
                         for (vm, on, proto, far) in &mut d.rows {
                             ui.checkbox(on, vm.name.as_str());
@@ -1053,7 +1098,7 @@ impl HyperHost {
                     ui.label(RichText::new("Aucun snapshot.").color(p.muted));
                 }
                 Some(Ok(list)) => {
-                    egui::ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
+                    egui::ScrollArea::vertical().max_height(240.0).min_scrolled_height(240.0).show(ui, |ui| {
                         egui::Grid::new("hyper-snap-rows").num_columns(4).spacing([16.0, 6.0]).show(ui, |ui| {
                             for s in list {
                                 ui.horizontal(|ui| {
@@ -1212,11 +1257,16 @@ mod tests {
     struct Stub {
         logins: Arc<Mutex<u32>>,
         polls: u32,
+        refuse: bool,
     }
 
     impl Hypervisor for Stub {
         fn login(&mut self, _: Option<&str>) -> Result<(), Error> {
             *self.logins.lock().unwrap() += 1;
+            // Deuxième connexion refusée : le mot de passe a changé sur le serveur.
+            if self.refuse && *self.logins.lock().unwrap() > 1 {
+                return Err(Error::Login(String::new()));
+            }
             Ok(())
         }
         fn inventory(&mut self) -> Result<Inventory, Error> {
@@ -1268,7 +1318,7 @@ mod tests {
         let logins = Arc::new(Mutex::new(0));
         let (tx, rx) = channel();
         let (etx, erx) = channel();
-        let client = Box::new(Stub { logins: logins.clone(), polls: 0 });
+        let client = Box::new(Stub { logins: logins.clone(), polls: 0, refuse: false });
         let w = Worker { client, rx, tx: etx, ctx: Default::default(), visible: Arc::new(AtomicBool::new(true)) };
         let t = std::thread::spawn(move || w.run());
         let next = || erx.recv_timeout(Duration::from_secs(10)).unwrap();
@@ -1282,6 +1332,19 @@ mod tests {
         drop(tx);
         t.join().unwrap();
         assert_eq!(*logins.lock().unwrap(), 100, "session fermée avec l'onglet");
+    }
+
+    /// Mot de passe changé pendant que l'onglet est ouvert : un seul refus, pas un toutes les 15 s.
+    #[test]
+    fn mot_de_passe_refuse_en_cours_de_route() {
+        let logins = Arc::new(Mutex::new(0));
+        let (_tx, rx) = channel();
+        let (etx, erx) = channel();
+        let client = Box::new(Stub { logins: logins.clone(), polls: 0, refuse: true });
+        Worker { client, rx, tx: etx, ctx: Default::default(), visible: Arc::new(AtomicBool::new(true)) }.run();
+        assert!(matches!(erx.recv().unwrap(), Event::Ready));
+        assert!(matches!(erx.recv().unwrap(), Event::Failed(Error::Login(_))), "l'onglet redemande les identifiants");
+        assert_eq!(*logins.lock().unwrap(), 2);
     }
 
     /// Dessine l'onglet seul et rend les textes affichés avec leur position.

@@ -35,6 +35,7 @@ const SECTIONS: [(&str, &[Page]); 6] = [
             page!("raccourcis", "Raccourcis", ic::STAR),
             page!("fiches", "Fiches", ic::EDIT),
             page!("clients", "Clients et dossiers", ic::FOLDER),
+            page!("tableau", "Tableau de bord", ic::BOARD),
         ],
     ),
     (
@@ -56,7 +57,7 @@ const SECTIONS: [(&str, &[Page]); 6] = [
         &[
             page!("coffre", "Coffre et bilan", ic::LOCK),
             page!("bitwarden", "Bitwarden", ic::KEY),
-            page!("import", "Venir de RDM", ic::IMPORT),
+            page!("import", "Venir de RDM ou mRemoteNG", ic::IMPORT),
         ],
     ),
     (
@@ -74,7 +75,9 @@ const SECTIONS: [(&str, &[Page]); 6] = [
             page!("reglages", "Réglages", ic::SETTINGS),
             page!("sauvegardes", "Sauvegardes", ic::DISK),
             page!("securite", "Fichiers et sécurité", ic::LOCK),
+            page!("diagnostic", "Diagnostic", ic::SEARCH),
             page!("depannage", "Dépannage", ic::WARNING),
+            page!("fiabilite", "Ce qui a été essayé", ic::CHECK),
         ],
     ),
 ];
@@ -114,6 +117,9 @@ images!(
     "themes",
     "veeam",
     "volet-outils",
+    "tableau",
+    "diagnostic",
+    "chiffrer",
 );
 
 /// Largeur de lecture du texte ; les images peuvent aller au-delà.

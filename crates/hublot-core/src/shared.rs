@@ -143,7 +143,7 @@ impl Database {
 
     /// Le mot de passe `id` du coffre appartient-il à une fiche ou à un compte ?
     pub fn owns_secret(&self, id: Uuid) -> bool {
-        self.get(id).is_some() || self.credential(id).is_some()
+        self.get(id).is_some() || self.credential(id).is_some() || id == crate::sealed::KEY_ID
     }
 
     /// Réglages des dossiers de `folder`, du plus proche à la racine.

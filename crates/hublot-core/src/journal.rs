@@ -67,8 +67,15 @@ pub fn path_for(db_path: &Path) -> PathBuf {
     db_path.with_file_name(FILE)
 }
 
+/// Écriture en cours : une conversion du journal ne doit pas perdre une ligne.
+pub(crate) fn lock() -> std::sync::MutexGuard<'static, ()> {
+    static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    WRITING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 fn append(path: &Path, line: &Line) -> Result<()> {
-    let mut text = serde_json::to_string(line)?;
+    let _writing = lock();
+    let mut text = crate::sealed::encode_line(path, &serde_json::to_string(line)?)?;
     text.push('\n');
     let mut f =
         std::fs::OpenOptions::new().create(true).append(true).open(path).with_context(|| format!("écriture de {}", path.display()))?;
@@ -108,7 +115,7 @@ pub fn parse(text: &str) -> Vec<Record> {
 /// Lit le journal ; vide s'il n'existe pas encore.
 pub fn load(path: &Path) -> Result<Vec<Record>> {
     match std::fs::read(path) {
-        Ok(raw) => Ok(parse(&String::from_utf8_lossy(&raw))),
+        Ok(raw) => Ok(parse(&crate::sealed::decode_lines(path, &String::from_utf8_lossy(&raw)))),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(e) => Err(e).with_context(|| format!("lecture de {}", path.display())),
     }

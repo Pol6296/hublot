@@ -1,10 +1,12 @@
 //! Cœur de Hublot : modèle de données, stockage, coffre chiffré,
 //! lancement des connexions et outils réseau. Aucune dépendance à l'UI.
 
+pub mod accord;
 pub mod applog;
 pub mod backup;
 pub mod bench;
 pub mod bitwarden;
+pub mod diag;
 pub mod external;
 pub mod fuzzy;
 pub mod hyper;
@@ -18,14 +20,17 @@ pub mod migrate;
 pub mod model;
 pub mod multiping;
 pub mod netscan;
+pub mod overview;
 pub mod pwcheck;
 pub mod pwreport;
+pub mod query;
 pub mod rdm;
 pub mod rdp_options;
 pub mod rdpfile;
 pub mod regroup;
 pub mod restore;
 pub mod scandiff;
+pub mod sealed;
 pub mod session_end;
 pub mod shared;
 pub mod ssh;

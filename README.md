@@ -49,7 +49,9 @@ RDP, SSH, VNC, PowerShell à distance et pages web s'ouvrent **dans Hublot**, un
 onglet par entrée, côte à côte si tu veux. Un clic montre la fiche, un
 double-clic la remplace par la session. « Ouvrir en externe » reste possible.
 
-- **Palette Ctrl+K** : `srvad` trouve `SRV-AD01`.
+- **Palette Ctrl+K** : `srvad` trouve `SRV-AD01`, `client:acme type:ssh` filtre.
+- **Diagnostic** : nom, réseau, port, certificat ou clé SSH, identifiants. Hublot dit
+  où ça bloque et quoi vérifier, sans jamais envoyer de mot de passe.
 - **RDP complet** : affichage, ressources locales, RemoteApp, NLA, passerelle RD
   Gateway, fichiers `.rdp` signés conservés à l'octet près.
 - **SFTP** à côté du terminal SSH : parcourir, envoyer, télécharger.
@@ -101,7 +103,23 @@ confirmation.
 </p>
 
 Veeam et les NAS ont été essayés sur des serveurs simulés, pas encore sur de vrais
-équipements.
+équipements. Le wiki détaille [ce qui a été essayé, et sur quoi](docs/wiki/fiabilite.md).
+
+### Voir l'état de chaque client
+
+Le **tableau de bord** réunit ce que Hublot sait déjà : serveurs injoignables,
+sauvegardes en échec, machines éteintes, dernières visites. Chaque information a son
+âge, et une donnée absente n'est pas montrée comme une erreur.
+
+<p align="center">
+  <img src="docs/wiki/img/tableau.png" alt="Le tableau de bord : une carte par client fictif, avec l'âge de chaque relevé" width="100%">
+</p>
+
+### Ne rien perdre
+
+Les sauvegardes planifiées sont relues et comparées à l'original. La barre du bas
+avertit si la dernière manque, échoue, date trop ou est abîmée. **Vérifier** essaie une
+restauration sans rien remplacer. Restaurer garde d'abord une copie de l'état actuel.
 
 ### Ajouter une fiche
 
@@ -289,6 +307,12 @@ flowchart LR
 
 </details>
 
+## Venir de mRemoteNG
+
+Importe directement `confCons.xml` (dans `%APPDATA%\mRemoteNG`). Dossiers, adresses,
+comptes et passerelles sont repris. Les mots de passe, chiffrés par mRemoteNG, ne le sont
+pas : l'aperçu dit combien, et liste les réglages laissés de côté.
+
 ## Hublot et RDM : performances
 
 Mesures du 25 décembre 2026 sur le même PC : Core i7-11800H, 32 Go de mémoire,
@@ -325,7 +349,9 @@ flowchart LR
   ou dans le fichier `.rdp` : pour RDP, ils vont
   directement au contrôle Bureau à distance ; pour `mstsc`, au Gestionnaire
   d'identification de Windows, nettoyé ensuite.
-- `data.json`, `journal.jsonl`, `hublot.log` et `scans.json` ne sont **pas chiffrés** : ils
+- **Carnet chiffré, au choix** : `data.json`, `journal.jsonl`, `scans.json`, `releves.json` et
+  `layout.json`, avec une clé rangée dans le coffre. Mot de passe maître perdu, carnet perdu.
+- Sans ce réglage, ces fichiers ne sont **pas chiffrés**. `hublot.log` ne l'est jamais. Ils
   contiennent les noms de serveurs, les adresses, les comptes et tes commandes SSH. N'écris pas de mot de passe dans
   une commande.
 - SSH : l'empreinte d'un serveur inconnu est affichée avant tout envoi de mot de
@@ -347,7 +373,7 @@ flowchart TB
     subgraph core [hublot-core : la logique, sans interface, testée]
         MOD[Modèle et carnet<br/>data.json]
         VAULT[Coffre chiffré<br/>vault.bin]
-        IMP[Import RDM<br/>XML · CSV · JSON]
+        IMP[Import RDM, mRemoteNG<br/>XML · CSV · JSON]
         FUZ[Recherche floue]
         LAU[Clients SSH, SFTP, VNC<br/>lanceurs externes]
         NET[Outils réseau]
@@ -412,7 +438,8 @@ tools/icongen/   rendu des icônes
 
 ## Feuille de route
 
-- Import mRemoteNG et KeePass
+- Import KeePass : un `.kdbx` demande un déchiffrement que Hublot n'a pas encore, et
+  l'export XML de KeePass écrit les mots de passe en clair
 
 ## Licence
 

@@ -75,14 +75,14 @@ impl HublotApp {
             ui.set_width(480.0);
             let n = b.chosen.len();
             if b.confirm {
-                ui.label(RichText::new(format!("Exécuter sur {n} serveur(s) ?")).heading());
+                ui.label(RichText::new(hublot_core::accord!("Exécuter sur {n} serveur(s) ?")).heading());
                 ui.add_space(theme::SPACE_M);
                 egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.add(egui::Label::new(RichText::new(b.command.trim()).monospace()).wrap());
                 });
                 ui.add_space(theme::SPACE_M);
-                egui::ScrollArea::vertical().max_height(list_h).show(ui, |ui| {
+                egui::ScrollArea::vertical().max_height(list_h).min_scrolled_height(list_h).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     for t in targets.iter().filter(|t| b.chosen.contains(&t.id)) {
                         ui.horizontal(|ui| target_row(ui, &p, &t.who, |ui| _ = ui.add(egui::Label::new(&t.name).truncate())));
@@ -124,7 +124,7 @@ impl HublotApp {
                     b.chosen = if b.chosen == ready { BTreeSet::new() } else { ready };
                 }
             });
-            egui::ScrollArea::vertical().max_height(list_h).show(ui, |ui| {
+            egui::ScrollArea::vertical().max_height(list_h).min_scrolled_height(list_h).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 for t in &targets {
                     ui.horizontal(|ui| {
@@ -170,6 +170,6 @@ impl HublotApp {
                 }
             }
         }
-        self.toasts.ok(format!("Commande envoyée à {sent} serveur(s)"));
+        self.toasts.ok(hublot_core::accord!("Commande envoyée à {sent} serveur(s)"));
     }
 }

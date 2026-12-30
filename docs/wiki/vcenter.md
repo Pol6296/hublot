@@ -28,4 +28,4 @@ Une fiche vCenter fonctionne comme une fiche [Proxmox](proxmox.md) : liste des m
 | Démarrer et arrêter | Machine virtuelle › Interaction › Mettre sous tension, hors tension, réinitialiser |
 | Snapshots | Machine virtuelle › Gestion des snapshots |
 
-> Cette partie a été essayée sur des serveurs simulés. Fais ton premier essai sur une machine sans risque.
+> Cette partie a été essayée sur des serveurs simulés. Fais ton premier essai sur une machine sans risque. Voir [ce qui a été essayé](fiabilite.md).

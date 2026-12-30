@@ -210,8 +210,9 @@ impl Vault {
         Ok(orphans.len())
     }
 
+    /// Nombre de mots de passe : la clé du carnet chiffré n'en est pas un.
     pub fn len(&self) -> usize {
-        self.secrets.len()
+        passwords(&self.secrets)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -228,6 +229,10 @@ impl Vault {
         self.salt = salt;
         self.save()
     }
+}
+
+fn passwords(secrets: &BTreeMap<Uuid, String>) -> usize {
+    secrets.keys().filter(|id| **id != crate::sealed::KEY_ID).count()
 }
 
 /// Déchiffre en mémoire une copie du coffre pour s'assurer qu'elle est lisible.
@@ -250,7 +255,7 @@ impl VaultChecker {
                 .map_err(|_| anyhow::anyhow!("copie du coffre indéchiffrable"))?,
         );
         let mut secrets: BTreeMap<Uuid, String> = serde_json::from_slice(&plain).context("copie du coffre illisible")?;
-        let n = secrets.len();
+        let n = passwords(&secrets);
         secrets.values_mut().for_each(Zeroize::zeroize);
         Ok(n)
     }
@@ -281,9 +286,12 @@ mod tests {
         let id = Uuid::new_v4();
         v.set(id, "s3cret").unwrap();
         drop(v);
-        let v = Vault::open(&path, "maître-123").unwrap();
+        let mut v = Vault::open(&path, "maître-123").unwrap();
         assert_eq!(v.get(id), Some("s3cret"));
         assert_eq!(v.len(), 1);
+        v.set(crate::sealed::KEY_ID, "clé").unwrap();
+        assert_eq!(v.len(), 1, "la clé du carnet n'est pas un mot de passe");
+        v.remove(crate::sealed::KEY_ID).unwrap();
     }
 
     #[test]

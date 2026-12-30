@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 /// Version de schéma produite par ce programme.
-pub const LATEST: u32 = 14;
+pub const LATEST: u32 = 15;
 
 /// Version d'un JSON brut (`1` si absente).
 pub fn version_of(v: &Value) -> u32 {
@@ -61,12 +61,25 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
             11 => migrate_11_to_12(value),
             12 => migrate_12_to_13(value),
             13 => migrate_13_to_14(value),
+            14 => migrate_14_to_15(value),
             _ => bail!("aucune migration depuis le schéma {v}"),
         }
         v += 1;
         value["version"] = json!(v);
     }
     Ok(())
+}
+
+/// v15 : dernière sauvegarde réussie de chaque destination, regroupement du tableau de bord.
+fn migrate_14_to_15(value: &mut Value) {
+    if let Some(s) = value.as_object_mut().and_then(|o| o.entry("settings").or_insert_with(|| json!({})).as_object_mut()) {
+        s.entry("client_level").or_insert(json!(0));
+        for d in s.get_mut("backups").and_then(Value::as_array_mut).into_iter().flatten().filter_map(Value::as_object_mut) {
+            // Seule la dernière tentative était notée : elle ne compte que si elle a réussi.
+            let ok = d.get("last").filter(|l| l["ok"] == json!(true)).map_or(Value::Null, |l| l["at"].clone());
+            d.entry("last_ok").or_insert(ok);
+        }
+    }
 }
 
 /// v14 : thème clair et thème sombre retenus, dossiers créés vides, fiches Veeam et NAS.
@@ -395,6 +408,23 @@ mod tests {
         let s = &db.settings;
         assert_eq!((s.theme, s.light_theme, s.dark_theme), (crate::ThemeChoice::Oled, crate::ThemeChoice::Light, crate::ThemeChoice::Dark));
         assert!(!db.folders["A"].kept && db.folder_tree().is_empty(), "une ancienne apparence ne fait pas revenir un dossier");
+    }
+
+    #[test]
+    fn v14_vers_v15() {
+        let mut v = json!({"version": 14, "entries": [], "settings": {"backups": [
+            {"path": "D:\\a", "last": {"at": 7, "ok": true, "message": ""}},
+            {"path": "D:\\b", "last": {"at": 9, "ok": false, "message": "absent"}},
+            {"path": "D:\\c", "last": null}]}});
+        migrate_value(&mut v).unwrap();
+        assert_eq!(v["version"], LATEST);
+        let db: crate::Database = serde_json::from_value(v).unwrap();
+        assert_eq!(
+            db.settings.backups.iter().map(|d| d.last_ok).collect::<Vec<_>>(),
+            [Some(7), None, None],
+            "un échec n'est pas une réussite"
+        );
+        assert_eq!(db.settings.client_level, 0);
     }
 
     #[test]

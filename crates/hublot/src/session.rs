@@ -105,6 +105,17 @@ impl Session {
         }
     }
 
+    /// Dernier échec affiché dans l'onglet ; `None` si la session vit.
+    pub fn failure(&self) -> Option<String> {
+        match (&self.kind, self.end()) {
+            (_, Some(End::Network(m) | End::Other(m))) => Some(m),
+            (SessionKind::Hyper(h), _) => h.failure(),
+            (SessionKind::Veeam(h), _) => h.failure(),
+            (SessionKind::Vnc(v), _) => v.failure(),
+            _ => None,
+        }
+    }
+
     /// Suit la vie de la session et la relance après une coupure.
     /// `true` : l'utilisateur s'est déconnecté, l'onglet peut se fermer.
     fn step(&mut self, ctx: &egui::Context, now: Instant) -> bool {
@@ -281,6 +292,34 @@ pub fn keyboard_taken(ctx: &egui::Context) -> bool {
     session.is_some() && ctx.memory(|m| m.focused()) == session
 }
 
+/// Le clavier doit revenir à la session de l'onglet actif, sans clic dedans : elle vient de
+/// s'ouvrir, ou son onglet vient d'être choisi. Un simple clic dans l'arbre ne le demande pas :
+/// F2 et Suppr y portent sur la fiche.
+pub fn want_keyboard(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.insert_temp(wanted(), ()));
+}
+
+pub fn forget_keyboard(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.remove_temp::<()>(wanted()));
+}
+
+fn wanted() -> egui::Id {
+    egui::Id::unique("session-keyboard-wanted")
+}
+
+fn offered() -> egui::Id {
+    egui::Id::unique("session-keyboard-offered")
+}
+
+/// La session dessinée doit-elle prendre le clavier maintenant ?
+pub fn keyboard_offered(ctx: &egui::Context) -> bool {
+    let yes = ctx.data_mut(|d| d.remove_temp::<()>(offered())).is_some();
+    if yes {
+        forget_keyboard(ctx);
+    }
+    yes
+}
+
 impl HublotApp {
     /// Reconnecte après une coupure et ferme l'onglet d'une session que l'utilisateur a quittée.
     pub fn poll_sessions(&mut self, ctx: &egui::Context) {
@@ -318,12 +357,41 @@ impl HublotApp {
             self.web_context = Some(wry::WebContext::new(Some(dir)));
         }
         let can_fill = self.web_can_fill(i);
+        let failed = match self.tabs.get(i) {
+            Some(Tab::Session(s)) => s.failure().is_some().then_some(s.entry_id),
+            _ => None,
+        };
+        if let Some(id) = failed {
+            let p = crate::theme::palette(ui.ctx());
+            egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(12, 6)).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(egui::RichText::new("Un problème de connexion ?").color(p.muted));
+                    if crate::theme::icon_button(ui, ic::HELP, "Chercher la cause").clicked() {
+                        self.diagnose(id);
+                    }
+                });
+            });
+        }
+        let active = i == self.active;
         let Some(Tab::Session(s)) = self.tabs.get_mut(i) else { return };
         if s.retrying() {
+            if active {
+                want_keyboard(ui.ctx());
+            }
             return s.retry_ui(ui);
         }
         if let Some(t) = s.tunnel.as_mut().filter(|t| !t.ready() || t.restart) {
             return t.ui(ui);
+        }
+        if active {
+            let keys = matches!(s.kind, SessionKind::Ssh(_) | SessionKind::Vnc(_) | SessionKind::Shell(_));
+            let free = !blocked && ui.memory(|m| m.focused().is_none());
+            if !keys {
+                forget_keyboard(ui.ctx());
+            } else if free && ui.data(|d| d.get_temp::<()>(wanted())).is_some() {
+                ui.data_mut(|d| d.insert_temp(offered(), ()));
+            }
         }
         let mut asked = None;
         let mut hyper = Vec::new();
@@ -360,6 +428,8 @@ impl HublotApp {
                 Vec::new()
             }
         };
+        // Pas encore d'écran à l'intérieur : la demande attend.
+        ui.data_mut(|d| d.remove_temp::<()>(offered()));
         let actions: Vec<WebAction> = actions.into_iter().chain(hyper.into_iter().filter_map(|a| self.hyper_action(i, a))).collect();
         match asked {
             Some(SshAction::Commands) => {
@@ -431,6 +501,11 @@ impl HublotApp {
             }
             A::Ok(m) => self.toasts.ok(m),
             A::Error(m) => self.toasts.error(m),
+            A::Reading(r) => {
+                if let Some(id) = self.tabs.get(i).and_then(Tab::entry_id) {
+                    self.record_reading(id, r);
+                }
+            }
         }
         None
     }

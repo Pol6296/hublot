@@ -164,6 +164,33 @@ fn duplicate_detected() {
     assert_ne!(db.entries[0].id, db.entries[1].id);
 }
 
+/// L'aperçu annonce exactement ce que l'import ignorera, et rien de distinct n'est perdu.
+#[test]
+fn repeated_in_the_file_but_never_lost() {
+    let at = |name: &str, folder: &str, host: &str| {
+        let mut i = item(name, Protocol::Rdp, host, "admin");
+        i.entry.folder = folder.into();
+        i
+    };
+    let mut items = vec![
+        at("srv", "Acme", "192.168.1.10"),
+        at("srv encore", "Acme", "192.168.1.10"),
+        at("srv", "Beta", "192.168.1.10"),
+        at("sans adresse 1", "Acme", ""),
+        at("sans adresse 2", "Acme", ""),
+    ];
+    for vm in ["vm-a", "vm-b"] {
+        let mut i = at(vm, "Acme", "hyperviseur");
+        i.entry.rdp.vm_id = vm.into();
+        items.push(i);
+    }
+    let dups = duplicates(&Database::default(), &items);
+    assert_eq!(dups, [false, true, false, false, false, false, false]);
+    let mut db = Database::default();
+    let report = apply(&mut db, None, items, DupPolicy::Skip).unwrap();
+    assert_eq!((report.added, report.skipped), (6, 1));
+}
+
 #[test]
 fn merge_fills_empty_only() {
     let dir = tempfile::tempdir().unwrap();

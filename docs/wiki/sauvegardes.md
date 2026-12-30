@@ -11,11 +11,19 @@
 - **Sauvegarder maintenant** lance une copie tout de suite.
 - La dernière réussite ou erreur est affichée. Un échec déclenche aussi une notification.
 
-Les planifications sont contrôlées toutes les 30 secondes, tant que Hublot est ouvert. Une sauvegarde manquée est faite au démarrage suivant.
+Les planifications sont contrôlées toutes les 30 secondes, tant que Hublot est ouvert. Une sauvegarde manquée est faite au démarrage suivant. Une sauvegarde en échec est retentée au bout de 30 minutes.
+
+## Savoir si tes sauvegardes sont bonnes
+
+La **barre du bas** avertit quand aucune sauvegarde n'est planifiée, ou que la dernière manque, échoue, date trop ou est abîmée. Un clic ouvre cette page.
+
+Hublot relit la dernière copie de chaque destination après l'avoir faite, au démarrage, puis toutes les 12 heures : fichiers présents, contenu identique à l'original, carnet lisible, coffre reconnu. La ligne **Contrôle** donne le résultat. **Vérifier** relance ce contrôle.
+
+> Les sauvegardes d'avant la 0.15 n'ont pas d'empreintes. Hublot vérifie qu'elles se lisent, sans pouvoir dire si un octet a changé.
 
 ## Contenu
 
-Chaque copie est un dossier `hublot-AAAAMMJJ-HHMMSS` avec le carnet, le coffre toujours chiffré, le journal, les scans enregistrés et les icônes importées. Elle est écrite sous un nom temporaire, vérifiée, puis renommée.
+Chaque copie est un dossier `hublot-AAAAMMJJ-HHMMSS` avec le carnet, le coffre toujours chiffré, le journal des connexions, les scans enregistrés, les icônes importées et l'empreinte SHA-256 de chaque fichier. Si le [carnet est chiffré](securite.md), sa copie l'est aussi. Elle est écrite sous un nom temporaire, vérifiée, puis renommée.
 
 ## Restaurer
 
@@ -24,10 +32,14 @@ Chaque copie est un dossier `hublot-AAAAMMJJ-HHMMSS` avec le carnet, le coffre t
 ![La liste des sauvegardes à restaurer](img/restaurer.png)
 
 1. Ferme tes sessions, puis choisis une date dans la liste. **Choisir un dossier…** sert pour un autre disque, ou si le carnet est illisible.
-2. Lis ce qui va changer, puis **Restaurer**.
-3. Ouvre le coffre avec le mot de passe maître **du jour de la sauvegarde**.
+2. **Vérifier** fait un essai complet, sans rien remplacer. Avec le mot de passe maître de ce jour-là, il ouvre aussi le coffre de la sauvegarde. Sans lui, il le dit.
+3. **Continuer**, lis ce qui va changer, puis **Restaurer**.
+4. Ouvre le coffre avec le mot de passe maître **du jour de la sauvegarde**.
 
 - L'état actuel est d'abord copié dans `avant-restauration/`, à côté de `hublot.exe`. Il apparaît dans la même liste, pour revenir en arrière. Les cinq dernières copies sont gardées.
+- Une sauvegarde abîmée ou incomplète est marquée **inutilisable** et ne peut pas être choisie.
+- Si l'écriture échoue en route, l'état d'avant est remis.
+- Une sauvegarde faite avant de chiffrer le carnet le remet en clair. Hublot te prévient.
 - Le journal des connexions et les destinations de sauvegarde restent ceux d'aujourd'hui.
 - Une sauvegarde faite par une version plus récente de Hublot est refusée.
 

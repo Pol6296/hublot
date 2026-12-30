@@ -268,3 +268,37 @@ signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server 
     db.upsert_group(hublot_core::LaunchGroup { id: uuid::Uuid::new_v4(), name: "Régie du lundi".into(), folder: folder.into(), entries });
     db
 }
+
+/// Relevés fictifs du tableau de bord.
+pub fn readings(db: &Database) -> hublot_core::overview::Readings {
+    use hublot_core::overview::Reading;
+    let now = crate::backup_ui::now_unix();
+    let of = |keep: fn(&Entry) -> bool| db.entries.iter().filter(move |e| keep(e)).map(|e| e.id);
+    let vms = of(Entry::is_hypervisor).enumerate().map(|(i, id)| {
+        let failed = (i == 1).then(|| (now - 1800, "Le serveur ne répond pas".to_string()));
+        (id, Reading { ok: Some((now - 2400 - i as u64 * 200_000, (&machines()).into())), failed })
+    });
+    let jobs = of(Entry::is_veeam).map(|id| (id, Reading { ok: Some((now - 5400, (&backups()).into())), failed: None }));
+    vms.chain(jobs).collect()
+}
+
+/// Diagnostic fictif : une machine en ligne dont le port ne répond pas.
+pub fn diagnosis() -> Vec<hublot_core::diag::Step> {
+    use hublot_core::diag::{Step, Verdict};
+    let step = |name, verdict, text: &str, advice: &[&str]| Step {
+        name,
+        verdict,
+        text: text.into(),
+        advice: advice.iter().map(|a| a.to_string()).collect(),
+    };
+    vec![
+        step("Nom (DNS)", Verdict::Ok, "10.20.0.1 est une adresse : aucun nom à chercher.", &[]),
+        step("Réseau", Verdict::Ok, "Le serveur répond au ping.", &[]),
+        step(
+            "Port",
+            Verdict::Failed,
+            "La machine est en ligne, mais le port 4444 ne répond pas : probablement un pare-feu, ou un service arrêté.",
+            &["Vérifie que le pare-feu autorise ce PC sur ce port.", "Vérifie le numéro de port de la fiche."],
+        ),
+    ]
+}

@@ -120,7 +120,7 @@ impl HublotApp {
                     ui.label(&c.name);
                     ui.label(RichText::new(c.full_username()).monospace().color(p.muted));
                     let n = self.db.credential_uses(c.id, |id| self.own_password(id));
-                    ui.label(RichText::new(format!("{n} fiche(s)")).color(p.muted));
+                    ui.label(RichText::new(hublot_core::accord!("{n} fiche(s)")).color(p.muted));
                     if theme::ghost_icon(ui, ic::EDIT, "Modifier ce compte").clicked() {
                         open = Some(c.id);
                     }
@@ -171,8 +171,8 @@ impl HublotApp {
             });
             ui.add_space(theme::SPACE_L);
             if ed.confirm_delete {
-                let text = format!(
-                    "Supprimer ce compte et son mot de passe ? {uses} fiche(s) l'utilisent et reprendront le leur, ou le demanderont."
+                let text = hublot_core::accord!(
+                    "Supprimer ce compte et son mot de passe ? {uses} fiche(s) (l'utilise et reprendra le sien, ou le demandera|l'utilisent et reprendront le leur, ou le demanderont)."
                 );
                 theme::error_text(ui, text);
                 ui.add_space(theme::SPACE_M);

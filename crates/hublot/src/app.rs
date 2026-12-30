@@ -32,6 +32,7 @@ pub enum Tab {
     Journal(Box<crate::journal_ui::JournalState>),
     Log(Box<crate::log_ui::LogState>),
     Report(Box<crate::report_ui::ReportState>),
+    Dashboard,
     Wiki,
     /// Session affichée dans Hublot (RDP, SSH, VNC, PowerShell, Web).
     Session(Box<crate::session::Session>),
@@ -56,7 +57,7 @@ impl Tab {
         match (self, other) {
             (Tab::Entry(a), Tab::Entry(b)) => a == b,
             (Tab::Editor(a), Tab::Editor(b)) => a.entry.id == b.entry.id,
-            (Tab::Tools, Tab::Tools) | (Tab::Settings, Tab::Settings) | (Tab::Wiki, Tab::Wiki) => true,
+            (Tab::Tools, Tab::Tools) | (Tab::Settings, Tab::Settings) | (Tab::Wiki, Tab::Wiki) | (Tab::Dashboard, Tab::Dashboard) => true,
             (Tab::MultiPing(_), Tab::MultiPing(_)) | (Tab::Scanner(_), Tab::Scanner(_)) => true,
             (Tab::Journal(_), Tab::Journal(_)) | (Tab::Log(_), Tab::Log(_)) | (Tab::Report(_), Tab::Report(_)) => true,
             _ => false,
@@ -103,6 +104,11 @@ pub struct HublotApp {
     pub show_status_bar: bool,
     /// Accueil du premier démarrage ou assistant de migration, à la place de l'interface.
     pub welcome: Option<Welcome>,
+    /// Carnet chiffré en attente du mot de passe maître.
+    pub locked_notebook: Option<crate::notebook_ui::LockedNotebook>,
+    pub protection: crate::notebook_ui::Protection,
+    pub diagnosis: Option<crate::diag_ui::Diagnosis>,
+    pub dashboard: crate::dashboard_ui::Dashboard,
     /// Fenêtre principale, parente des bureaux RDP intégrés.
     pub hwnd: Option<isize>,
     /// Dernière disposition écrite dans `layout.json`.
@@ -129,6 +135,8 @@ pub struct HublotApp {
     pub folder_look: Option<(String, hublot_core::FolderMeta)>,
     /// Fiche dont l'enregistrement ferait perdre la signature du `.rdp`, et clés en cause.
     pub signature_prompt: Option<(Uuid, Vec<String>)>,
+    /// Éditeur à fermer malgré une saisie en cours.
+    pub unsaved_prompt: Option<Uuid>,
     /// Sauvegardes planifiées en cours et dernier contrôle.
     pub backups: crate::backup_ui::BackupState,
     /// Images d'icônes importées, chargées en textures.
@@ -184,7 +192,12 @@ impl HublotApp {
         let mut app = if args.demo {
             Self::open(ctx, demo::database(), PathBuf::new(), None, PathBuf::new())
         } else {
+            let mut locked = None;
             let (db, db_path, error) = match Database::default_path() {
+                Ok(path) if hublot_core::sealed::is_sealed_file(&path) => {
+                    locked = Some(crate::notebook_ui::LockedNotebook::default());
+                    (Database::default(), path, None)
+                }
                 Ok(path) => match Database::load(&path) {
                     Ok(db) => (db, path, None),
                     Err(e) => (Database::default(), path, Some(format!("Base illisible : {e:#}"))),
@@ -193,24 +206,24 @@ impl HublotApp {
             };
             let first_start = error.is_none() && !db_path.exists();
             let vault_path = Vault::default_path().unwrap_or_else(|_| PathBuf::from("vault.bin"));
-            let read_only = error.is_some();
+            let read_only = error.is_some() || locked.is_some();
             let mut app = Self::open(ctx, db, db_path, error, vault_path);
             app.read_only = read_only;
-            app.load_layout();
+            app.locked_notebook = locked;
+            if app.locked_notebook.is_none() {
+                app.load_layout();
+            }
             app.welcome = first_start.then(|| Welcome::new(Page::Intro));
             app
         };
         app.demo = args.demo;
-        if app.db.settings.perf != Default::default() {
-            crate::perf_ui::apply_process(&app.db.settings.perf);
-            app.sysmon.set_slow(app.db.settings.perf.slow_monitor);
-        }
         if !app.demo {
             app.windows_locked = Some(crate::winlock::watch(&app.ctx));
         }
-        app.apply_awake();
+        app.after_db_loaded();
         if app.demo {
             app.bw.vault = demo::bitwarden();
+            app.dashboard.readings = demo::readings(&app.db);
             app.expand_all();
         }
         app.capture = args.screenshot.map(capture::Capture::new);
@@ -262,6 +275,15 @@ impl HublotApp {
                 }
             }
             Some("bilan") => app.open_report(),
+            Some("tableau") => app.open_dashboard(),
+            Some("chiffrer") => app.protection.demo(),
+            Some("verrouille") => app.locked_notebook = Some(Default::default()),
+            Some("diagnostic") => {
+                if let Some(id) = app.db.entries.iter().find(|e| e.name == "pare-feu").map(|e| e.id) {
+                    app.show_entry(id);
+                    app.diagnose(id);
+                }
+            }
             Some("groupe") => {
                 if let Some(g) = app.db.groups.first().map(|g| g.id) {
                     app.edit_group(g);
@@ -272,10 +294,9 @@ impl HublotApp {
             _ => {}
         }
         if let Some(name) = args.connect.filter(|_| !app.demo) {
-            if let Some(id) = app.db.entries.iter().find(|e| e.name == name).map(|e| e.id) {
-                app.connect(id);
-            } else if let Some(id) = app.db.groups.iter().find(|g| g.name == name).map(|g| g.id) {
-                app.launch_group(id);
+            match app.locked_notebook.as_mut() {
+                Some(l) => l.connect = Some(name),
+                None => app.connect_by_name(&name),
             }
         }
         if args.multiping {
@@ -358,6 +379,10 @@ impl HublotApp {
             tab_seen: None,
             show_status_bar: true,
             welcome: None,
+            locked_notebook: None,
+            protection: Default::default(),
+            diagnosis: None,
+            dashboard: Default::default(),
             hwnd: None,
             layout_saved: String::new(),
             layout_check: Instant::now(),
@@ -376,6 +401,7 @@ impl HublotApp {
             launch_queue: Default::default(),
             folder_look: None,
             signature_prompt: None,
+            unsaved_prompt: None,
             backups: Default::default(),
             icon_cache: Default::default(),
             confirm_delete: None,
@@ -410,6 +436,28 @@ impl HublotApp {
         }
     }
 
+    /// Fiche ou groupe demandé en ligne de commande.
+    pub fn connect_by_name(&mut self, name: &str) {
+        if let Some(id) = self.db.entries.iter().find(|e| e.name == name).map(|e| e.id) {
+            self.connect(id);
+        } else if let Some(id) = self.db.groups.iter().find(|g| g.name == name).map(|g| g.id) {
+            self.launch_group(id);
+        }
+    }
+
+    /// Applique les réglages du carnet qui vient d'être lu.
+    pub fn after_db_loaded(&mut self) {
+        let s = &self.db.settings;
+        if s.perf != Default::default() {
+            crate::perf_ui::apply_process(&s.perf);
+            self.sysmon.set_slow(s.perf.slow_monitor);
+        }
+        self.bw = crate::bw_ui::BwState::new(crate::bw_ui::resolve_exe(&s.bitwarden_exe), s.bitwarden_lock_minutes);
+        theme::apply(&self.ctx.clone(), s.theme);
+        self.apply_awake();
+        self.load_readings();
+    }
+
     // ---------- Données ----------
 
     pub fn save(&mut self) {
@@ -417,12 +465,12 @@ impl HublotApp {
             return;
         }
         if self.read_only {
-            self.toasts.error("Carnet illisible au démarrage : modifications non enregistrées pour ne pas l'écraser");
+            self.toasts.not_saved("Carnet illisible au démarrage : modifications non enregistrées pour ne pas l'écraser");
             return;
         }
         match self.db.save(&self.db_path) {
-            Ok(()) => applog::info(&format!("Carnet enregistré : {} fiche(s)", self.db.entries.len())),
-            Err(e) => self.toasts.error(format!("Échec de l'enregistrement : {e:#}")),
+            Ok(()) => applog::info(&hublot_core::accord!("Carnet enregistré : {} fiche(s)", self.db.entries.len())),
+            Err(e) => self.toasts.not_saved(format!("Échec de l'enregistrement : {e:#}")),
         }
     }
 
@@ -540,8 +588,11 @@ impl HublotApp {
             || self.account_editor.is_some()
             || self.regroup.is_some()
             || self.restore.is_some()
+            || self.protection_open()
+            || self.diagnosis.is_some()
             || self.broadcast.is_some()
             || self.signature_prompt.is_some()
+            || self.unsaved_prompt.is_some()
             || self.bw.prompt.is_some()
             || self.rdm.is_some()
             || self.vpn.busy()
@@ -635,7 +686,8 @@ impl HublotApp {
             Some(i) => self.put_tab(i, tab),
             None => self.open_tab(tab),
         }
-        self.toasts.ok(format!("Connexion à {}", entry.name));
+        crate::session::want_keyboard(&self.ctx);
+        self.toasts.info(format!("Connexion à {}…", entry.name));
     }
 
     /// Session coupée fictive, en attente de son prochain essai.
@@ -807,6 +859,7 @@ impl HublotApp {
         if !force_external {
             if let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::Session(s) if s.entry_id == id && !s.ended())) {
                 self.active = i;
+                crate::session::want_keyboard(&self.ctx);
                 return;
             }
         }
@@ -1081,7 +1134,8 @@ impl HublotApp {
         if !self.side_visible(crate::sidebar::SidePane::Tree) {
             self.toggle_side(crate::sidebar::SidePane::Tree);
         }
-        if hublot_core::fuzzy::score(&self.filter, &key).is_none() {
+        let health = self.health.of(id).unwrap_or(crate::live_ui::Health::Unknown);
+        if self.db.get(id).is_some_and(|e| hublot_core::query::Query::parse(&self.filter).score(e, &key, health).is_none()) {
             self.filter.clear();
         }
         self.reveal(&folder);
@@ -1149,6 +1203,7 @@ impl HublotApp {
             None => {}
             Some(Outcome::Closed) => {
                 self.vault_dialog = None;
+                self.protection.after_unlock = false;
                 self.pending_connect = None;
                 self.pending_copy = None;
                 self.pending_rdm = false;
@@ -1162,19 +1217,25 @@ impl HublotApp {
             Some(Outcome::Opened(mut vault)) => {
                 self.vault_dialog = None;
                 self.last_activity = Instant::now();
+                if !self.open_locked(&vault) {
+                    return;
+                }
                 let db = &self.db;
                 // Base illisible ou absente : ne surtout pas purger les mots de passe « orphelins ».
                 let purged = if self.read_only || db.entries.is_empty() { 0 } else { vault.retain(|id| db.owns_secret(id)).unwrap_or(0) };
                 self.vault = Some(vault);
                 match purged {
                     0 => self.toasts.ok("Coffre ouvert"),
-                    n => self.toasts.ok(format!("Coffre ouvert, {n} mot(s) de passe orphelin(s) supprimé(s)")),
+                    n => self.toasts.ok(hublot_core::accord!("Coffre ouvert, {n} mot(s) de passe orphelin(s) supprimé(s)")),
                 }
                 if let Some(id) = self.pending_connect.take() {
                     self.connect(id);
                 }
                 if std::mem::take(&mut self.pending_rdm) {
                     self.ask_rdm();
+                }
+                if std::mem::take(&mut self.protection.after_unlock) {
+                    self.ask_protect();
                 }
                 if std::mem::take(&mut self.pending_regroup) {
                     self.open_regroup();
@@ -1193,6 +1254,21 @@ impl HublotApp {
             return;
         };
         let p = theme::palette(ctx);
+        let quoted = |names: Vec<&str>| names.iter().map(|n| format!("« {n} »")).collect::<Vec<_>>().join(", ");
+        let jumps: Vec<&str> = self.db.entries.iter().filter(|e| e.jump() == Some(id)).map(|e| e.name.as_str()).collect();
+        let groups: Vec<&str> = self.db.groups.iter().filter(|g| g.entries.contains(&id)).map(|g| g.name.as_str()).collect();
+        let mut uses = Vec::new();
+        if !jumps.is_empty() {
+            let verb = if jumps.len() == 1 { "qui ne pourra" } else { "qui ne pourront" };
+            uses.push(format!("Sert de rebond SSH à {}, {verb} plus se connecter.", quoted(jumps)));
+        }
+        if !groups.is_empty() {
+            let of = if groups.len() == 1 { "du groupe" } else { "des groupes" };
+            uses.push(format!("Sera retirée {of} {}.", quoted(groups)));
+        }
+        if self.tabs.iter().any(|t| matches!(t, Tab::Session(s) if s.entry_id == id && !s.ended())) {
+            uses.push("Sa session en cours sera fermée.".into());
+        }
         let mut decision = None;
         let resp = egui::Modal::new(egui::Id::unique("confirm-delete")).show(ctx, |ui| {
             ui.set_width(360.0);
@@ -1201,6 +1277,10 @@ impl HublotApp {
             ui.label(
                 egui::RichText::new("La fiche et son mot de passe enregistré seront effacés. Cette action est définitive.").color(p.muted),
             );
+            for u in &uses {
+                ui.add_space(theme::SPACE_M);
+                ui.label(egui::RichText::new(u).color(p.warn));
+            }
             ui.add_space(theme::SPACE_ML);
             ui.horizontal(|ui| {
                 let del = ui.add(
@@ -1241,6 +1321,7 @@ impl eframe::App for HublotApp {
     fn on_exit(&mut self) {
         self.poll_clipboard(true);
         self.close_journal();
+        self.save_readings(true);
         self.write_layout();
         self.close_vpns();
         if !self.demo {
@@ -1267,6 +1348,7 @@ impl HublotApp {
         self.poll_sessions(ctx);
         self.poll_vpn();
         self.poll_health(ctx);
+        self.save_readings(false);
         self.poll_clipboard(false);
         self.auto_lock(ctx);
         self.auto_lock_bitwarden(ctx);
@@ -1284,8 +1366,13 @@ impl HublotApp {
         self.poll_bench();
         if self.hwnd.is_none() {
             self.hwnd = crate::rdp_embed::main_window();
+            if let Some(h) = self.hwnd {
+                crate::cursor::leave_to_children(h);
+            }
         }
-        if self.welcome.is_some() {
+        if self.locked_notebook.is_some() {
+            self.locked_ui(ui);
+        } else if self.welcome.is_some() {
             self.welcome_ui(ui);
         } else {
             self.shortcuts(&ctx);
@@ -1312,6 +1399,7 @@ impl HublotApp {
         }
         crate::log_ui::log_clicks(&ctx);
         self.toasts.show(&ctx);
+        crate::cursor::calm(&ctx);
         if let Some(c) = self.capture.as_mut() {
             // Un onglet masqué n'est plus suivi : seul celui à l'écran compte.
             let connecting = self.launch_queue.busy()
@@ -1838,6 +1926,73 @@ mod tests {
         }
     }
 
+    /// Un réglage du coffre est écrit sur le disque, pas seulement gardé en mémoire.
+    #[test]
+    fn verrouillage_avec_windows_enregistre() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        app.open_tab(Tab::Settings);
+        app.settings_page = crate::settings_ui::SettingsPage::Passwords;
+        step(&mut app, vec![]);
+        let at = text_at(&step(&mut app, vec![]), "Verrouiller aussi quand je verrouille Windows");
+        let before = app.db.settings.lock_with_windows;
+        click_at(&mut app, at);
+        step(&mut app, vec![]);
+        assert_eq!(app.db.settings.lock_with_windows, !before);
+        assert_eq!(Database::load(&app.db_path).unwrap().settings.lock_with_windows, !before);
+    }
+
+    /// Fermer l'onglet d'un éditeur ne jette pas une saisie sans prévenir.
+    #[test]
+    fn editeur_modifie_ferme_apres_confirmation() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        let id = app.db.entries[0].id;
+        app.edit(id);
+        let editing = |app: &HublotApp| app.tabs.iter().any(|t| matches!(t, Tab::Editor(_)));
+        let cross = |app: &mut HublotApp| {
+            let title = format!("Modifier {}", app.db.get(id).unwrap().name);
+            step(app, vec![]);
+            let out = step(app, vec![]);
+            // Clic du milieu sur l'onglet, comme la croix.
+            let at = out
+                .shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    egui::Shape::Text(t) if t.galley.text().contains(&title) => Some(t.pos + t.galley.size() / 2.0),
+                    _ => None,
+                })
+                .expect("onglet affiché");
+            for pressed in [true, false] {
+                let button = egui::PointerButton::Middle;
+                step(
+                    app,
+                    vec![
+                        egui::Event::PointerMoved(at),
+                        egui::Event::PointerButton { pos: at, button, pressed, modifiers: Default::default() },
+                    ],
+                );
+            }
+            step(app, vec![]);
+        };
+        // Rien de modifié : fermé tout de suite.
+        cross(&mut app);
+        assert!(!editing(&app) && app.unsaved_prompt.is_none());
+        app.edit(id);
+        if let Some(Tab::Editor(ed)) = app.tabs.get_mut(app.active) {
+            ed.entry.host = "10.9.9.9".into();
+        }
+        cross(&mut app);
+        assert!(editing(&app), "la saisie est toujours là");
+        assert_eq!(app.unsaved_prompt, Some(id));
+        let at = text_at(&step(&mut app, vec![]), "Fermer sans enregistrer");
+        click_at(&mut app, at);
+        step(&mut app, vec![]);
+        assert!(!editing(&app));
+        assert_ne!(app.db.get(id).unwrap().host, "10.9.9.9");
+    }
+
     /// Seules les lignes visibles sont dessinées, même avec un gros carnet.
     #[test]
     fn arbre_dessine_seulement_le_visible() {
@@ -1996,6 +2151,42 @@ mod tests {
         text_at(&out, "Portail");
         app.lock();
         text_at(&step(&mut app, vec![]), "Le coffre est verrouillé.");
+    }
+
+    #[test]
+    fn clavier_rendu_au_terminal_sans_clic() {
+        use crate::session::{keyboard_taken, Session, SessionKind};
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        let ids: Vec<Uuid> = app.db.entries.iter().take(2).map(|e| e.id).collect();
+        for id in &ids {
+            let shell = crate::term_embed::Terminal::spawn(&app.ctx, "cmd.exe".into(), vec![]).unwrap();
+            let record = hublot_core::journal::Record::new(app.db.get(*id).unwrap(), false);
+            app.open_tab(Tab::Session(Box::new(Session::new(*id, SessionKind::Shell(Box::new(shell)), record))));
+        }
+        crate::session::want_keyboard(&app.ctx);
+        let settle = |app: &mut HublotApp| (0..4).for_each(|_| drop(step(app, vec![])));
+        settle(&mut app);
+        assert!(keyboard_taken(&app.ctx), "à l'ouverture");
+        let ctrl_tab = [true, false].map(|pressed| egui::Event::Key {
+            key: egui::Key::Tab,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: egui::Modifiers::CTRL,
+        });
+        // Au terminal, Ctrl+Tab lui appartient : on passe par la fiche de l'autre.
+        app.ctx.memory_mut(|m| m.focused().inspect(|id| m.surrender_focus(*id)));
+        let before = app.active;
+        step(&mut app, ctrl_tab.to_vec());
+        settle(&mut app);
+        assert_ne!(app.active, before);
+        assert!(keyboard_taken(&app.ctx), "après un changement d'onglet");
+        // Un clic dans l'arbre montre la session, sans lui donner F2 ni Suppr.
+        let other = *ids.iter().find(|id| app.entry_tab(**id) != Some(app.active)).unwrap();
+        app.preview(other);
+        settle(&mut app);
+        assert!(!keyboard_taken(&app.ctx), "après un clic dans l'arbre");
     }
 
     #[test]
@@ -2158,6 +2349,13 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         modal_click(&mut app, &date);
+        // Essai seul : tout est lu, coffre compris, et rien ne change.
+        modal_click(&mut app, "Vérifier");
+        while !texts(&step(&mut app, vec![])).contains("Carnet lu en entier, 2 fiches ; coffre ouvert") {
+            assert!(start.elapsed() < Duration::from_secs(20));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(Database::load(&app.db_path).unwrap().entries.len(), 1);
         modal_click(&mut app, "Continuer");
         assert_eq!(app.db.entries.len(), 1, "rien avant la confirmation");
         modal_click(&mut app, "Restaurer");
@@ -2170,7 +2368,7 @@ mod tests {
         assert_eq!(Database::load(&app.db_path).unwrap().entries.len(), 2);
         assert!(app.vault.is_none() && app.vault_dialog.is_some(), "mot de passe maître demandé");
         assert!(app.tabs.is_empty());
-        assert_eq!(hublot_core::restore::find(&dir.path().join("avant-restauration"))[0].entries, Some(1));
+        assert_eq!(hublot_core::restore::find(&dir.path().join("avant-restauration"))[0].info.entries, Some(1));
     }
 
     #[test]
@@ -2349,5 +2547,207 @@ mod tests {
         }
         let rest = delay(&step(&mut app, vec![]));
         assert!(rest > Duration::from_millis(100), "redessin continu : {rest:?}");
+    }
+
+    /// Tout ce que l'écran montre comme texte.
+    fn texts(out: &egui::FullOutput) -> String {
+        let text = |s: &egui::epaint::ClippedShape| match &s.shape {
+            egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+            _ => None,
+        };
+        out.shapes.iter().filter_map(text).collect::<Vec<_>>().join("\n")
+    }
+
+    /// Chiffrer, fermer, rouvrir : rien n'est lisible ni écrasé avant le mot de passe maître.
+    #[test]
+    fn carnet_chiffre_du_reglage_au_redemarrage() {
+        use crate::notebook_ui::LockedNotebook;
+        use hublot_core::sealed;
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        app.db.entries[0].folder = "Clients/Acme".into();
+        app.save();
+        app.open_tab(Tab::Settings);
+        app.settings_page = crate::settings_ui::SettingsPage::Passwords;
+        app.write_layout();
+        app.ask_protect();
+        assert!(app.vault_dialog.is_some() && !app.protection_open(), "le coffre d'abord");
+        app.vault_dialog = None;
+        app.vault = Some(vault(dir.path()));
+        app.ask_protect();
+        step(&mut app, vec![]);
+        let out = step(&mut app, vec![]);
+        let at = text_at(&out, "Chiffrer");
+        click_at(&mut app, at);
+        step(&mut app, vec![]);
+        assert!(!app.protection_open(), "fait");
+        for f in ["data.json", "layout.json"] {
+            assert!(sealed::is_sealed_file(&dir.path().join(f)), "{f}");
+        }
+        assert_eq!(sealed::clear_copies(&app.db_path).len(), 1, "la copie de sécurité est signalée");
+        // La disposition continue de s'écrire chiffrée.
+        app.open_folders.insert("Clients".into());
+        app.write_layout();
+        assert!(sealed::is_sealed_file(&dir.path().join("layout.json")));
+        let (db, before) = (app.db.clone(), std::fs::read(dir.path().join("layout.json")).unwrap());
+        drop(app);
+
+        // Redémarrage.
+        sealed::set_key(&dir.path().join("data.json"), None);
+        let mut app = drawn_app(dir.path());
+        (app.demo, app.db, app.read_only) = (false, Database::default(), true);
+        app.locked_notebook = Some(LockedNotebook::default());
+        step(&mut app, vec![]);
+        let out = step(&mut app, vec![]);
+        assert!(texts(&out).contains("Ton carnet est chiffré") && !texts(&out).contains("SRV-HV-01"));
+        app.write_layout();
+        app.save_readings(true);
+        assert_eq!(std::fs::read(dir.path().join("layout.json")).unwrap(), before, "rien n'est écrasé");
+        let other = Vault::create(&dir.path().join("autre.bin"), "maitre-fictif").unwrap();
+        assert!(!app.open_locked(&other) && app.locked_notebook.is_some(), "un autre coffre ne l'ouvre pas");
+        let good = Vault::open(&app.vault_path, "maître-fictif").unwrap();
+        assert!(app.open_locked(&good));
+        assert!(app.db == db && !app.read_only && app.locked_notebook.is_none());
+        assert!(app.open_folders.contains("Clients") && matches!(app.tabs[0], Tab::Settings), "disposition retrouvée");
+        app.save();
+        assert!(sealed::is_sealed_file(&app.db_path));
+        sealed::set_key(&app.db_path, None);
+    }
+
+    #[test]
+    fn alerte_de_sauvegarde_dans_la_barre_d_etat() {
+        use hublot_core::backup::{BackupStatus, Destination};
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        let p = theme::palette(&app.ctx);
+        let alert = |app: &HublotApp| app.backup_alert(&p).map(|a| a.0).unwrap_or_default();
+        assert_eq!(alert(&app), "Aucune sauvegarde planifiée");
+        app.db.settings.backups.push(Destination { path: dir.path().join("dest").display().to_string(), ..Default::default() });
+        assert_eq!(alert(&app), "Sauvegarde jamais faite");
+        let ctx = app.ctx.clone();
+        let wait = |app: &mut HublotApp, done: &dyn Fn(&HublotApp) -> bool| {
+            for _ in 0..200 {
+                app.poll_backups(&ctx);
+                if done(app) {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            panic!("trop long");
+        };
+        wait(&mut app, &|a| a.db.settings.backups[0].last_ok.is_some() && a.backup_checked(0));
+        assert_eq!(alert(&app), "", "faite puis relue");
+        // Abîmée ensuite : la relecture le voit.
+        let dest = dir.path().join("dest");
+        let name = hublot_core::backup::list(&dest).pop().unwrap();
+        std::fs::write(dest.join(name).join("data.json"), "{").unwrap();
+        app.recheck_backups();
+        wait(&mut app, &|a| a.backup_checked(0));
+        assert_eq!(alert(&app), "Dernière sauvegarde abîmée");
+        app.db.settings.backups[0].record(BackupStatus { at: crate::backup_ui::now_unix(), ok: false, message: "absent".into() });
+        assert!(alert(&app).starts_with("Sauvegarde en échec, dernière réussie"));
+    }
+
+    #[test]
+    fn filtres_dans_l_arbre_et_la_palette() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.db.entries[0].folder = "Clients/Acme".into();
+        app.filter = "client:acme type:rdp".into();
+        step(&mut app, vec![]);
+        let shown = texts(&step(&mut app, vec![]));
+        assert!(shown.contains("SRV-HV-01") && shown.contains("1 résultat"), "{shown}");
+        app.filter = "type:ssh".into();
+        step(&mut app, vec![]);
+        let shown = texts(&step(&mut app, vec![]));
+        assert!(shown.contains("Aucune connexion ne correspond") && shown.contains("client:acme"), "l'aide apparaît");
+        app.filter.clear();
+        // Aucun résultat, puis plusieurs : la liste reprend toute sa hauteur.
+        app.palette = Some(crate::palette::PaletteState { query: "zzzz".into(), sel: 0 });
+        for _ in 0..3 {
+            step(&mut app, vec![]);
+        }
+        app.palette.as_mut().unwrap().query.clear();
+        for _ in 0..3 {
+            step(&mut app, vec![]);
+        }
+        let out = step(&mut app, vec![]);
+        let list = out.shapes.iter().find(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text().starts_with("Entrée")));
+        assert!(list.unwrap().clip_rect.height() > 200.0, "la liste reste coincée : {:?}", list.unwrap().clip_rect);
+        app.palette = Some(crate::palette::PaletteState { query: "type:web".into(), sel: 0 });
+        step(&mut app, vec![]);
+        step(&mut app, vec![key(egui::Key::Enter, egui::Modifiers::CTRL)]);
+        assert!(matches!(app.tabs.last(), Some(Tab::Entry(id)) if *id == app.db.entries[1].id), "la seule fiche web");
+    }
+
+    /// Du clic à la conclusion, contre un port local fermé.
+    #[test]
+    fn diagnostic_d_un_port_ferme() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        let id = app.db.entries[0].id;
+        (app.db.entries[0].host, app.db.entries[0].port) = ("127.0.0.1".into(), closed_port());
+        app.diagnose(id);
+        let mut shown = String::new();
+        for _ in 0..300 {
+            shown = texts(&step(&mut app, vec![]));
+            if shown.contains("Ça bloque") {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(shown.contains("Ça bloque à l'étape « Port »") && shown.contains("refuse la connexion"), "{shown}");
+        step(&mut app, vec![key(egui::Key::Escape, egui::Modifiers::NONE)]);
+        assert!(app.diagnosis.is_none(), "Échap ferme");
+    }
+
+    #[test]
+    fn tableau_de_bord_et_suppression_d_une_fiche_utilisee() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        for (e, f) in app.db.entries.iter_mut().zip(["Clients/Acme", "Clients/Beta"]) {
+            e.folder = f.into();
+        }
+        let mut veeam = Entry::new("Veeam Acme", Protocol::Web);
+        (veeam.web_kind, veeam.folder) = (hublot_core::WebKind::Veeam, "Clients/Acme".into());
+        let id = veeam.id;
+        app.db.upsert(veeam);
+        app.open_dashboard();
+        step(&mut app, vec![]);
+        let shown = texts(&step(&mut app, vec![]));
+        assert!(shown.contains("Clients › Acme") && shown.contains("Jamais lu") && shown.contains("Aucune erreur connue"), "{shown}");
+        let failed = vec!["Nuit".to_string()];
+        let c = hublot_core::overview::Content::Backups { jobs: 1, failed, warnings: vec![], unknown: 0, repositories_down: vec![] };
+        app.record_reading(id, Ok(c));
+        app.record_reading(id, Err("délai dépassé".into()));
+        let shown = texts(&step(&mut app, vec![]));
+        assert!(
+            shown.contains("1 sauvegarde en échec : Nuit") && shown.contains("délai dépassé") && shown.contains("1 client avec une erreur"),
+            "{shown}"
+        );
+        app.save_readings(true);
+        app.dashboard.readings.clear();
+        app.load_readings();
+        assert_eq!(app.dashboard.readings.len(), 1, "gardé au redémarrage");
+
+        let (a, b) = (app.db.entries[0].id, app.db.entries[1].id);
+        app.db.entries[0].protocol = Protocol::Ssh;
+        (app.db.entries[1].protocol, app.db.entries[1].via) = (Protocol::Ssh, Some(a));
+        app.db.upsert_group(hublot_core::LaunchGroup {
+            id: Uuid::new_v4(),
+            name: "Régie".into(),
+            folder: String::new(),
+            entries: vec![a, b],
+        });
+        app.confirm_delete = Some(a);
+        step(&mut app, vec![]);
+        let shown = texts(&step(&mut app, vec![]));
+        assert!(shown.contains("rebond SSH à « Portail »") && shown.contains("« Régie »"), "{shown}");
+        step(&mut app, vec![key(egui::Key::Escape, egui::Modifiers::NONE)]);
+        assert!(app.confirm_delete.is_none() && app.db.get(a).is_some(), "Échap annule");
     }
 }

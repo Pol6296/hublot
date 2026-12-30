@@ -147,7 +147,7 @@ impl HublotApp {
             theme::error_text(ui, e);
         }
         let problems = st.all.iter().filter(|l| Show::Problems.accepts(l.level)).count();
-        let count = format!("{} ligne(s) affichée(s), {problems} problème(s) en tout", st.shown.len());
+        let count = hublot_core::accord!("{} ligne(s) affichée(s), {problems} problème(s) en tout", st.shown.len());
         ui.label(RichText::new(count).small().color(p.muted));
         ui.add_space(theme::SPACE_S);
         let mut copy = None;

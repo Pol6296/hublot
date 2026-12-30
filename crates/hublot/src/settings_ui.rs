@@ -216,7 +216,7 @@ impl HublotApp {
         });
         s.command_templates.retain(|_, t| !t.trim().is_empty());
         let hint = "Un bouton par commande au-dessus du terminal SSH : un clic l'exécute aussitôt. \
-                    N'y mets pas de mot de passe, le carnet n'est pas chiffré.";
+                    N'y mets pas de mot de passe : ces commandes ne vont pas dans le coffre.";
         block(ui, p, "Commandes SSH", hint, |ui| {
             let mut remove = None;
             for (i, c) in s.ssh_commands.iter_mut().enumerate() {
@@ -272,13 +272,15 @@ impl HublotApp {
         });
         let hint = "Identifiants fournis par la CLI officielle bw : remplissage des pages web et identifiants des fiches liées. \
                     Rien n'est écrit sur le disque ; un compte doit être connecté une fois avec « bw login ».";
-        block(ui, p, "Bitwarden", hint, |ui| changed = self.bitwarden_settings_ui(ui, p));
+        block(ui, p, "Bitwarden", hint, |ui| changed |= self.bitwarden_settings_ui(ui, p));
         let hint = "Un export RDM ne contient que des mots de passe chiffrés. Hublot peut les relire dans RDM, installé sur ce PC.";
         block(ui, p, "Remote Desktop Manager", hint, |ui| {
             if theme::icon_button(ui, ic::KEY, "Récupérer depuis Remote Desktop Manager").clicked() {
                 self.ask_rdm();
             }
         });
+        let hint = "Facultatif : personne ne lit la liste de tes serveurs dans data.json sans ton mot de passe maître.";
+        block(ui, p, "Protection du carnet", hint, |ui| self.protection_ui(ui, p));
         changed
     }
 

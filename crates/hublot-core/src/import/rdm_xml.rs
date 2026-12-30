@@ -12,12 +12,12 @@ use crate::rdp_options::{AudioMode, ColorDepth, DesktopSize, GatewayUsage, Keybo
 pub fn parse_rdm_xml(text: &str) -> Result<ImportResult> {
     let doc = match Document::parse(text.trim_start_matches('\u{feff}')) {
         Ok(d) => d,
-        Err(e) => bail!("XML invalide : ce fichier n'est pas un export Remote Desktop Manager lisible ({e})"),
+        Err(e) => bail!("XML invalide : ce fichier est vide, incomplet ou abîmé (vers la ligne {})", e.pos().row),
     };
     let connections: Vec<Node> =
         doc.descendants().filter(|n| n.is_element() && n.tag_name().name().eq_ignore_ascii_case("Connection")).collect();
     if connections.is_empty() {
-        bail!("aucune connexion trouvée : ce fichier XML n'est pas un export Remote Desktop Manager");
+        bail!("aucune connexion trouvée : ce fichier XML n'est pas un export Remote Desktop Manager ni mRemoteNG");
     }
     let mut out = ImportResult::default();
     for c in connections {

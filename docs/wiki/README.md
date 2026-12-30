@@ -9,6 +9,7 @@ Le même contenu s'ouvre dans Hublot avec F1, sans connexion.
 - [Raccourcis](raccourcis.md)
 - [Fiches](fiches.md)
 - [Clients et dossiers](clients.md)
+- [Tableau de bord](tableau.md)
 
 ## Connexions
 
@@ -28,7 +29,7 @@ Le même contenu s'ouvre dans Hublot avec F1, sans connexion.
 
 - [Coffre et bilan](coffre.md)
 - [Bitwarden](bitwarden.md)
-- [Venir de RDM](import.md)
+- [Venir de RDM ou mRemoteNG](import.md)
 
 ## Réseau et suivi
 
@@ -42,4 +43,6 @@ Le même contenu s'ouvre dans Hublot avec F1, sans connexion.
 - [Réglages](reglages.md)
 - [Sauvegardes](sauvegardes.md)
 - [Fichiers et sécurité](securite.md)
+- [Diagnostic](diagnostic.md)
 - [Dépannage](depannage.md)
+- [Ce qui a été essayé](fiabilite.md)

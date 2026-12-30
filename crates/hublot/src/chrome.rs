@@ -77,6 +77,10 @@ impl HublotApp {
                                 self.export_json();
                             }
                             ui.separator();
+                            if ui.button("Tableau de bord").clicked() {
+                                ui.close();
+                                self.open_dashboard();
+                            }
                             if ui.button("Multi-ping").clicked() {
                                 ui.close();
                                 self.open_multiping();
@@ -245,10 +249,10 @@ impl HublotApp {
                             ui.spacing_mut().item_spacing.x = theme::SPACE_M;
                             ui.label(small(format!("v{}", env!("CARGO_PKG_VERSION")))).on_hover_text("Version de Hublot");
                             sep(ui, &p);
-                            ui.label(small(format!("{} connexions", self.db.entries.len())));
+                            ui.label(small(hublot_core::accord!("{} connexion(s)", self.db.entries.len())));
                             sep(ui, &p);
                             let (glyph, text, color) = match &self.vault {
-                                Some(v) => (ic::UNLOCK, format!("Coffre ouvert · {} mot(s) de passe", v.len()), p.ok),
+                                Some(v) => (ic::UNLOCK, hublot_core::accord!("Coffre ouvert · {} mot(s) de passe", v.len()), p.ok),
                                 None if self.vault_exists() => (ic::LOCK, "Coffre verrouillé".to_string(), p.muted),
                                 None => (ic::LOCK, "Pas de coffre".to_string(), p.muted),
                             };
@@ -256,6 +260,16 @@ impl HublotApp {
                                 | ui.add(egui::Label::new(RichText::new(text).size(12.0).color(color)).sense(Sense::click()));
                             if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && self.vault.is_none() {
                                 self.ask_vault();
+                            }
+                            if let Some((text, color)) = self.backup_alert(&p) {
+                                sep(ui, &p);
+                                let r = ui.add(egui::Label::new(theme::icon(ic::BACKUP, 11.0).color(color)).sense(Sense::click()))
+                                    | ui.add(egui::Label::new(RichText::new(text).size(12.0).color(color)).sense(Sense::click()));
+                                if r.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text("Ouvrir les réglages de sauvegarde").clicked()
+                                {
+                                    self.settings_page = crate::settings_ui::SettingsPage::Backups;
+                                    self.open_tab(Tab::Settings);
+                                }
                             }
                             if self.demo {
                                 sep(ui, &p);
@@ -277,6 +291,7 @@ impl HublotApp {
             || self.group_editor.is_some()
             || self.folder_look.is_some()
             || self.signature_prompt.is_some()
+            || self.unsaved_prompt.is_some()
             || self.bw.prompt.is_some()
             || self.rdm.is_some();
         // Dans un terminal ou un bureau VNC, le clavier est au serveur (Ctrl+L, Ctrl+K,
@@ -317,6 +332,7 @@ impl HublotApp {
         }
         if pressed(Modifiers::CTRL, Key::Tab) && !self.tabs.is_empty() {
             self.active = (self.active + 1) % self.tabs.len();
+            crate::session::want_keyboard(ctx);
         }
         if pressed(Modifiers::CTRL, Key::Comma) {
             self.open_tab(Tab::Settings);
