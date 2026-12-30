@@ -270,6 +270,9 @@ pub struct Entry {
     /// Plus grande d'abord dans son dossier.
     #[serde(default)]
     pub priority: i32,
+    /// Place choisie à la main dans son dossier ; `None` = ordre par nom.
+    #[serde(default)]
+    pub position: Option<u32>,
     /// Titre de l'onglet et de la fenêtre de terminal ; vide = nom.
     #[serde(default)]
     pub tab_title: String,
@@ -381,6 +384,7 @@ impl Entry {
             expire_message: String::new(),
             color: None,
             priority: 0,
+            position: None,
             tab_title: String::new(),
             icon: None,
             open_mode: OpenMode::default(),

@@ -45,7 +45,7 @@ impl HublotApp {
             Some(client) if !client.is_empty() => format!("Régie {client}"),
             _ => "Régie".into(),
         };
-        self.edit_group_with(LaunchGroup { id: Uuid::new_v4(), name, folder: normalize_folder(folder), entries }, true);
+        self.edit_group_with(LaunchGroup { id: Uuid::new_v4(), name, folder: normalize_folder(folder), entries, position: None }, true);
     }
 
     pub fn edit_group(&mut self, id: Uuid) {
@@ -65,16 +65,18 @@ impl HublotApp {
         self.group_editor = Some(GroupEditor { group, is_new, filter: String::new(), choices });
     }
 
-    pub fn add_to_group(&mut self, group: Uuid, entry: Uuid) {
+    pub fn add_to_group(&mut self, group: Uuid, entries: &[Uuid]) {
         let Some(g) = self.db.groups.iter_mut().find(|g| g.id == group) else { return };
-        if g.entries.contains(&entry) {
+        let new: Vec<Uuid> = entries.iter().copied().filter(|e| !g.entries.contains(e)).collect();
+        if new.is_empty() {
             self.toasts.info(format!("Déjà dans « {} »", g.name));
             return;
         }
-        g.entries.push(entry);
+        let n = new.len();
+        g.entries.extend(new);
         let name = g.name.clone();
         self.save();
-        self.toasts.ok(format!("Ajoutée à « {name} »"));
+        self.toasts.ok(if n == 1 { format!("Ajoutée à « {name} »") } else { format!("{n} connexions ajoutées à « {name} »") });
     }
 
     pub fn delete_group(&mut self, id: Uuid) {
@@ -92,6 +94,12 @@ impl HublotApp {
             self.toasts.info(format!("« {} » est vide : ajoute des connexions avec « Modifier »", g.name));
             return;
         }
+        self.launch_all(todo);
+    }
+
+    /// Ouvre plusieurs connexions, l'une après l'autre.
+    pub fn launch_all(&mut self, entries: impl Into<VecDeque<Uuid>>) {
+        let todo = entries.into();
         self.launch_queue = LaunchQueue { first: todo.front().copied(), todo, current: None };
         self.ctx.request_repaint();
     }
@@ -192,7 +200,7 @@ impl HublotApp {
                                         None => ed.group.entries.push(e.id),
                                     }
                                 }
-                                ui.label(theme::icon(theme::entry_glyph(e), 12.0).color(HublotApp::entry_tint(&p, e)));
+                                ui.label(theme::icon(crate::icon_ui::shown_glyph(e), 12.0).color(HublotApp::entry_tint(&p, e)));
                                 ui.scope(|ui| {
                                     ui.set_max_width((ui.available_width() - 48.0).max(0.0));
                                     ui.add(egui::Label::new(RichText::new(&e.folder).small().color(p.muted)).truncate());

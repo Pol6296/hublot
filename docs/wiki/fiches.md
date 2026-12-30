@@ -31,10 +31,18 @@ L'éditeur mesure la **robustesse** du mot de passe (faible, moyen ou fort), est
 - **Étiquettes** : des mots séparés par des virgules, retrouvés par la recherche.
 - **Statut** : Normal, En maintenance, Hors service ou Verrouillé, avec un message. « Verrouillé » empêche la connexion.
 - **Date d'expiration** : `AAAA-MM-JJ`. Une fiche expirée affiche un avertissement avant la connexion.
-- **Priorité** : les plus grandes en premier dans leur dossier.
+- **Priorité** : les plus grandes en premier, dans un dossier que tu n'as pas rangé à la main.
 - **Titre de l'onglet** : remplace le nom sur l'onglet.
 
-## Icône et couleur
+## Logo, icône et couleur
+
+Chaque fiche porte le logo de son type : Windows pour le RDP, SSH, VNC, PowerShell, iLO, iDRAC, Proxmox, VMware, Veeam, Synology ou QNAP.
+
+Une fiche **Web** ordinaire prend celui du constructeur nommé dans son titre : « FortiGate Lyon », « Sophos siège » ou « UniFi ». Une adresse sur le port 4444, celui de la console Sophos, prend le logo Sophos. Sinon, c'est un globe.
+
+Pour en changer : **Modifier**, onglet **Interface**. Les autres logos sont sous les icônes. La première case remet le logo automatique.
+
+![Le choix d'une icône ou d'un logo](img/logos.png)
 
 Choisis une icône du jeu intégré ou importe une image PNG, SVG ou ICO de 2 Mio au plus. Elle est copiée dans `icons/`, à côté de `hublot.exe`. La couleur se prend dans la palette ou au choix. Les dossiers ont les mêmes réglages, par un clic droit.
 

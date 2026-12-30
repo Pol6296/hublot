@@ -10,7 +10,11 @@
 | Ctrl+E | Modifier la fiche sélectionnée |
 | F2 | Renommer |
 | Ctrl+D | Dupliquer |
-| Suppr | Supprimer, après confirmation |
+| Suppr | Supprimer la fiche ou les fiches choisies, après confirmation |
+| Maj+clic | Choisir toutes les fiches jusqu'à celle-ci |
+| Ctrl+Maj+clic | Ajouter ou retirer une fiche du choix |
+| Alt+↑ / Alt+↓ | Monter ou descendre la fiche sélectionnée |
+| Échap | Oublier le choix |
 | Ctrl+F | Filtrer l'arbre |
 | Ctrl+Tab | Onglet suivant |
 | Ctrl+W | Fermer l'onglet, sauf un éditeur en cours |

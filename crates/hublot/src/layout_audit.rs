@@ -7,7 +7,7 @@ use crate::capture::Args;
 use crate::settings_ui::SettingsPage;
 use crate::theme::ic;
 
-const DIALOGS: [&str; 36] = [
+const DIALOGS: [&str; 37] = [
     "tableau",
     "diagnostic",
     "chiffrer",
@@ -36,6 +36,7 @@ const DIALOGS: [&str; 36] = [
     "bilan",
     "groupe",
     "supprimer",
+    "supprimer-dossier",
     "renommer",
     "hyper",
     "hyper-fiches",
@@ -58,6 +59,8 @@ fn clicked_screens() -> Vec<(String, Args, Clicks)> {
         ("menu nouvelle".into(), demo(), vec![("+  Nouvelle", false)]),
         ("menu fiche".into(), demo(), vec![("pare-feu", true)]),
         ("menu dossier".into(), demo(), vec![("Clients", true)]),
+        ("menu dossier plein".into(), demo(), vec![("Infra", true)]),
+        ("icônes et logos".into(), Args { edit: Some("SRV-AD01".into()), ..demo() }, vec![("Interface", false)]),
         ("menu déplacer".into(), demo(), vec![("pare-feu", true), ("Déplacer vers", false)]),
     ];
     for t in ["Ping", "DNS", "Wake-on-LAN", "Sous-réseau", "Mot de passe"] {

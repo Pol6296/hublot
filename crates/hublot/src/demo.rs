@@ -212,7 +212,6 @@ signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server 
     let look = |icon: &str, color: &str| (Some(EntryIcon::Builtin(icon.into())), Some(color.to_string()));
     for e in &mut db.entries {
         let (icon, color) = match e.name.as_str() {
-            "NAS-SAUVEGARDE" => look("storage", "#1FA2B8"),
             "routeur-lab" => look("network", "#8E5CC4"),
             "pare-feu" => look("shield", "#D9534F"),
             _ => continue,
@@ -265,7 +264,13 @@ signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server 
     };
     db.settings.scan_templates =
         vec![scan("Armateur du Nord", "192.168.10.0/24", "22,80,443,3389"), scan("Imprimantes", "192.168.20.0/24", "80,443,9100")];
-    db.upsert_group(hublot_core::LaunchGroup { id: uuid::Uuid::new_v4(), name: "Régie du lundi".into(), folder: folder.into(), entries });
+    db.upsert_group(hublot_core::LaunchGroup {
+        id: uuid::Uuid::new_v4(),
+        name: "Régie du lundi".into(),
+        folder: folder.into(),
+        entries,
+        position: None,
+    });
     db
 }
 

@@ -23,6 +23,9 @@ pub struct FolderMeta {
     /// Créé à la main : affiché même sans fiche.
     #[serde(default)]
     pub kept: bool,
+    /// Place choisie à la main parmi ses voisins.
+    #[serde(default)]
+    pub position: Option<u32>,
 }
 
 /// Normalise un chemin de dossier : `\` → `/`, segments vides et espaces
@@ -253,6 +256,9 @@ pub struct LaunchGroup {
     /// Fiches, dans l'ordre d'ouverture.
     #[serde(default)]
     pub entries: Vec<Uuid>,
+    /// Place choisie à la main dans son dossier.
+    #[serde(default)]
+    pub position: Option<u32>,
 }
 
 /// Base de connexions, sérialisée en JSON. Les mots de passe n'y sont jamais
@@ -759,7 +765,8 @@ mod tests {
         let (a, b) = (Entry::new("A", crate::Protocol::Rdp), Entry::new("B", crate::Protocol::Ssh));
         let (ia, ib) = (a.id, b.id);
         db.entries.extend([a, b]);
-        let g = LaunchGroup { id: Uuid::new_v4(), name: "Régie".into(), folder: "Clients/Acme".into(), entries: vec![ia, ib] };
+        let g =
+            LaunchGroup { id: Uuid::new_v4(), name: "Régie".into(), folder: "Clients/Acme".into(), position: None, entries: vec![ia, ib] };
         let id = g.id;
         db.upsert_group(g);
         assert_eq!(db.folder_tree(), ["Clients", "Clients/Acme"], "un dossier sans fiche mais avec un groupe existe");

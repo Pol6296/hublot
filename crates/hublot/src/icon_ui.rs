@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, RichText, Sense, Stroke, TextureHandle};
 use hublot_core::{icons, EntryIcon};
 
+use crate::logos;
 use crate::theme::{self, ic, Palette};
 
 /// Jeu intégré : (clé enregistrée, glyphe, libellé).
@@ -44,7 +45,15 @@ pub const COLORS: [&str; 12] =
     ["#D9534F", "#E8743B", "#E0A526", "#7CB342", "#2E8B78", "#1FA2B8", "#3B82C4", "#5C6BC0", "#8E5CC4", "#C2569B", "#8D6E63", "#78909C"];
 
 pub fn builtin_glyph(key: &str) -> Option<&'static str> {
-    BUILTIN.iter().find(|(k, _, _)| *k == key).map(|(_, g, _)| *g)
+    BUILTIN.iter().find(|(k, _, _)| *k == key).map(|(_, g, _)| *g).or_else(|| logos::by_key(key).map(|l| l.glyph))
+}
+
+/// Glyphe d'une fiche là où une image importée ne s'affiche pas : onglets, groupes.
+pub fn shown_glyph(e: &hublot_core::Entry) -> &'static str {
+    match &e.icon {
+        Some(EntryIcon::Builtin(key)) => builtin_glyph(key).unwrap_or_else(|| theme::entry_glyph(e)),
+        _ => theme::entry_glyph(e),
+    }
 }
 
 pub fn parse_hex(s: &str) -> Option<Color32> {
@@ -151,9 +160,9 @@ pub fn picker(
     fallback: &str,
 ) -> PickerAction {
     let mut action = PickerAction::None;
-    let tint = color.as_deref().and_then(parse_hex).unwrap_or(p.text);
-    ui.label(RichText::new("Icône").strong());
-    ui.add_space(theme::SPACE_S);
+    let chosen = color.as_deref().and_then(parse_hex);
+    // Sans couleur choisie, un logo garde celle de sa marque.
+    let tint = |glyph: Option<&str>| chosen.or_else(|| logos::by_glyph(glyph?).map(|l| l.tint(p))).unwrap_or(p.text);
     let cell = 30.0;
     let per_row = ((ui.available_width() / (cell + 4.0)).floor() as usize).max(6);
     let mut cells: Vec<(Option<EntryIcon>, String)> = vec![(None, "Icône du type".into())];
@@ -161,7 +170,18 @@ pub fn picker(
     if let Some(EntryIcon::Custom(n)) = icon.as_ref() {
         cells.push((Some(EntryIcon::Custom(n.clone())), "Image importée".into()));
     }
-    for row in cells.chunks(per_row) {
+    let brands: Vec<_> = logos::ALL.iter().map(|l| (Some(EntryIcon::Builtin(l.key.into())), l.label.to_string())).collect();
+    for (title, row) in std::iter::empty()
+        .chain(cells.chunks(per_row).enumerate().map(|(i, r)| ((i == 0).then_some("Icône"), r)))
+        .chain(brands.chunks(per_row).enumerate().map(|(i, r)| ((i == 0).then_some("Logo"), r)))
+    {
+        if let Some(title) = title {
+            if title == "Logo" {
+                ui.add_space(theme::SPACE_M);
+            }
+            ui.label(RichText::new(title).strong());
+            ui.add_space(theme::SPACE_S);
+        }
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             for (choice, label) in row {
@@ -173,7 +193,11 @@ pub fn picker(
                 } else if resp.hovered() {
                     painter.rect_filled(rect, CornerRadius::same(6), p.raised);
                 }
-                paint(painter, cache, choice.as_ref(), fallback, Pos2::new(rect.left() + 7.0, rect.center().y), 16.0, tint);
+                let glyph = match choice {
+                    Some(EntryIcon::Builtin(key)) => builtin_glyph(key),
+                    _ => Some(fallback),
+                };
+                paint(painter, cache, choice.as_ref(), fallback, Pos2::new(rect.left() + 7.0, rect.center().y), 16.0, tint(glyph));
                 if resp.on_hover_text(label.as_str()).clicked() {
                     *icon = choice.clone();
                 }
@@ -268,9 +292,10 @@ impl crate::app::HublotApp {
         }
     }
 
-    /// Couleur de l'icône d'une fiche : sa couleur perso, sinon celle du protocole.
+    /// Couleur de l'icône d'une fiche : sa couleur perso, sinon celle du logo, sinon celle du protocole.
     pub fn entry_tint(p: &Palette, e: &hublot_core::Entry) -> Color32 {
-        e.color.as_deref().and_then(parse_hex).unwrap_or_else(|| theme::protocol_color(p, e.protocol))
+        let brand = || logos::by_glyph(shown_glyph(e)).map(|l| l.tint(p));
+        e.color.as_deref().and_then(parse_hex).or_else(brand).unwrap_or_else(|| theme::protocol_color(p, e.protocol))
     }
 
     /// Fenêtre « Icône et couleur » d'un dossier.
@@ -283,9 +308,13 @@ impl crate::app::HublotApp {
             ui.set_width(380.0);
             ui.label(RichText::new(format!("Icône et couleur de « {} »", folder.rsplit('/').next().unwrap_or(&folder))).heading());
             ui.add_space(theme::SPACE_M);
-            if let PickerAction::Import = picker(ui, &p, &self.icon_cache, &mut meta.icon, &mut meta.color, ic::FOLDER) {
-                import = true;
-            }
+            // Petite fenêtre : le choix défile, les boutons restent visibles.
+            let height = (ctx.content_rect().height() - 150.0).max(120.0);
+            egui::ScrollArea::vertical().max_height(height).min_scrolled_height(height).show(ui, |ui| {
+                if let PickerAction::Import = picker(ui, &p, &self.icon_cache, &mut meta.icon, &mut meta.color, ic::FOLDER) {
+                    import = true;
+                }
+            });
             ui.add_space(theme::SPACE_L);
             ui.horizontal(|ui| {
                 if theme::primary_button(ui, ic::CHECK, "Enregistrer").clicked() {
