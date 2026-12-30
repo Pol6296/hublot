@@ -12,6 +12,7 @@ Cette page sépare ce qui a tourné sur du vrai matériel de ce qui n'a été es
 | iLO et iDRAC | Pages de connexion imitées | **Jamais essayé** |
 | SSH, SFTP, rebond et tunnels | Serveur SSH de test, sur ce PC | Aucun équipement réel |
 | VNC | Serveur de test, sur ce PC | Aucun équipement réel |
+| RDP dans un onglet | Port fermé, clavier et curseur, sans bureau distant | Aucun serveur RDP dans les essais |
 | Import RDM, mRemoteNG | Fichiers fictifs | Aucun fichier mRemoteNG réel |
 | Sauvegarde, restauration, carnet chiffré | Fichiers fictifs, dans l'application | Dossiers de ce PC seulement |
 
