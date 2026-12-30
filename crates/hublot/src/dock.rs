@@ -289,6 +289,7 @@ impl HublotApp {
         let p = theme::palette(ui.ctx());
         let mut dock = std::mem::replace(&mut self.dock, DockState::new(Vec::new()));
         dock.translations.tab_context_menu.close_button = "Fermer".into();
+        dock.translations.accessibility.close_button = "Fermer l'onglet".into();
         let mut style = egui_dock::Style::from_egui(ui.style());
         style.tab_bar.bg_fill = p.sidebar;
         style.tab.active.bg_fill = p.bg;
