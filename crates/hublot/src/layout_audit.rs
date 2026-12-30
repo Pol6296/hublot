@@ -1,6 +1,7 @@
 //! Passe en revue chaque écran, sans fenêtre : éléments cliquables qui se chevauchent,
 //! textes superposés ou coupés, fenêtres qui sortent de l'écran.
 use eframe::egui::{self, Rect, Shape};
+use hublot_core::lang::{self, Lang};
 use hublot_core::SidebarStyle;
 
 use crate::app::HublotApp;
@@ -79,7 +80,8 @@ fn clicked_screens() -> Vec<(String, Args, Clicks)> {
     v
 }
 
-fn click(app: &mut HublotApp, size: egui::Vec2, text: &str, right: bool) {
+fn click(app: &mut HublotApp, size: egui::Vec2, text: &'static str, right: bool) {
+    let text = lang::tr(text);
     let mut found = vec![];
     for s in &frame(app, size, vec![]).shapes {
         texts(&s.shape, &mut found);
@@ -275,6 +277,83 @@ fn aucun_chevauchement() {
     let sizes = [(760.0, 440.0), (760.0, 2400.0), (1180.0, 740.0), (1180.0, 2400.0), (1900.0, 1000.0)].map(|(w, h)| egui::vec2(w, h));
     let report: Vec<String> = std::thread::scope(|s| {
         let runs: Vec<_> = sizes.iter().flat_map(|&size| [false, true].map(|long| s.spawn(move || audit(size, long)))).collect();
+        runs.into_iter().flat_map(|r| r.join().unwrap()).collect()
+    });
+    assert!(report.is_empty(), "{} défauts\n{}", report.len(), report.join("\n"));
+}
+
+/// Les langues traduites, ou celle de `HUBLOT_TEST_LANG` seulement, pour aller vite pendant une traduction.
+fn others() -> impl Iterator<Item = Lang> {
+    let only = std::env::var("HUBLOT_TEST_LANG").ok().and_then(|c| Lang::from_code(&c));
+    Lang::ALL.into_iter().filter(move |l| *l != Lang::Fr && only.is_none_or(|o| o == *l))
+}
+
+/// Textes affichés en français alors qu'une autre langue est choisie. Les noms du carnet de démonstration ne comptent pas.
+fn french_left(l: Lang) -> Vec<String> {
+    const COMMON: [&str; 24] = [
+        "le", "la", "les", "des", "du", "une", "est", "sont", "pour", "avec", "sans", "dans", "sur", "ton", "tes", "ce", "cette", "aucun",
+        "aucune", "fiche", "fiches", "coffre", "dossier", "presse",
+    ];
+    let demo: std::collections::HashSet<&str> = include_str!("demo.rs").split(|c: char| !c.is_alphanumeric()).collect();
+    let latin = !matches!(l, Lang::Ru | Lang::Ja | Lang::Zh);
+    // Mots français qui existent aussi dans la langue choisie.
+    let also: &[&str] = match l {
+        Lang::Es => &["la", "les", "una", "tes", "sobre", "sur", "sin"],
+        Lang::Pt => &["la", "tes", "sur"],
+        Lang::De => &["des", "la"],
+        _ => &["la", "sur"],
+    };
+    let mut found = std::collections::BTreeSet::new();
+    for (name, args, clicks) in screens().into_iter().map(|(n, a)| (n, a, vec![])).chain(clicked_screens()) {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        let mut app = HublotApp::load(&ctx, args);
+        app.sysmon = crate::sysmon::SysMon::fixed();
+        let size = egui::vec2(1180.0, 2400.0);
+        clicks.into_iter().for_each(|(text, right)| click(&mut app, size, text, right));
+        frame(&mut app, size, vec![]);
+        let mut shown = vec![];
+        frame(&mut app, size, vec![]).shapes.iter().for_each(|s| whole_texts(&s.shape, &mut shown));
+        for t in shown {
+            let words = || t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty() && !demo.contains(w));
+            let table = lang::tr(&t) != t;
+            let accent = |w: &str| w.contains(['à', 'è', 'ê', 'ù', 'œ']) && (latin && l != Lang::Pt || !latin);
+            let common = |w: &str| COMMON.contains(&w) && !also.contains(&w);
+            if table || words().any(|w| accent(w) || common(w)) {
+                found.insert(format!("{} {name} : « {t} »", l.code()));
+            }
+        }
+    }
+    found.into_iter().collect()
+}
+
+fn whole_texts(shape: &Shape, out: &mut Vec<String>) {
+    match shape {
+        Shape::Text(t) => out.push(t.galley.text().to_string()),
+        Shape::Vec(v) => v.iter().for_each(|s| whole_texts(s, out)),
+        _ => {}
+    }
+}
+
+#[test]
+fn rien_ne_reste_en_francais() {
+    let left: Vec<String> = std::thread::scope(|s| {
+        let runs: Vec<_> = others().map(|l| s.spawn(move || lang::with(l, || french_left(l)))).collect();
+        runs.into_iter().flat_map(|r| r.join().unwrap()).collect()
+    });
+    assert!(left.is_empty(), "{} textes\n{}", left.len(), left.join("\n"));
+}
+
+/// Les textes plus longs de l'allemand ou du russe, et les signes du japonais, tiennent aussi.
+#[test]
+fn aucun_chevauchement_traduit() {
+    let sizes = [egui::vec2(760.0, 440.0), egui::vec2(1180.0, 2400.0)];
+    let report: Vec<String> = std::thread::scope(|s| {
+        let langs = others();
+        let run = |l: Lang, size| {
+            move || lang::with(l, || audit(size, false)).into_iter().map(|f| format!("{} {f}", l.code())).collect::<Vec<_>>()
+        };
+        let runs: Vec<_> = langs.flat_map(|l| sizes.map(|size| s.spawn(run(l, size)))).collect();
         runs.into_iter().flat_map(|r| r.join().unwrap()).collect()
     });
     assert!(report.is_empty(), "{} défauts\n{}", report.len(), report.join("\n"));

@@ -193,7 +193,7 @@ fn stage_row(ui: &mut egui::Ui, p: &Palette, s: &bench::Stage, max: f32) {
     ui.horizontal(|ui| {
         ui.allocate_ui_with_layout(egui::vec2(200.0, 22.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.set_min_width(200.0);
-            ui.label(&s.label);
+            ui.label(hublot_core::lang::tr(&s.label));
         });
         let bar_w = (ui.available_width() - 150.0).clamp(80.0, 300.0);
         let (rect, _) = ui.allocate_exact_size(egui::vec2(bar_w, 22.0), Sense::hover());

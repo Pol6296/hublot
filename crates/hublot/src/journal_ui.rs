@@ -240,7 +240,7 @@ impl HublotApp {
                         let (time, color) = match r.seconds() {
                             Some(s) => (journal::duration(s), p.text),
                             None if live => (tr!("en cours").into(), p.ok),
-                            None => ("inconnue".into(), p.muted),
+                            None => (tr!("inconnue").into(), p.muted),
                         };
                         let start = hublot_core::multiping::fmt_local_date(r.start);
                         let cells = [

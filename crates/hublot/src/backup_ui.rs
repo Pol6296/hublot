@@ -259,7 +259,7 @@ impl HublotApp {
                 for (what, state, color) in [
                     (tr!("Coffre des mots de passe"), tr!("toujours chiffré par ton mot de passe maître"), p.ok),
                     (tr!("Carnet, journal des connexions et scans"), state, color),
-                    (tr!("Images d'icônes importées"), "lisibles", p.muted),
+                    (tr!("Images d'icônes importées"), tr!("lisibles"), p.muted),
                 ] {
                     ui.label(what);
                     ui.label(RichText::new(state).color(color));

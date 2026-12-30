@@ -292,7 +292,7 @@ pub fn inspect(dir: &Path) -> Inspection {
             Some(n) => out.entries = Some(n),
             None => {
                 out.entries = None;
-                problem("carnet illisible".into());
+                problem(tr!("carnet illisible").into());
             }
         },
     }

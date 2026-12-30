@@ -30,7 +30,7 @@ impl Vpn {
                     let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
                     (!stem.is_empty()).then(|| stem.to_string())
                 })
-                .unwrap_or_else(|| "commande".into()),
+                .unwrap_or_else(|| tr!("commande").into()),
         }
     }
 

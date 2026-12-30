@@ -327,10 +327,10 @@ impl HublotApp {
                             opts.push(tr!("session admin"));
                         }
                         if e.rdp.redirect_clipboard {
-                            opts.push("presse-papiers");
+                            opts.push(tr!("presse-papiers"));
                         }
                         if e.rdp.redirect_drives {
-                            opts.push("lecteurs");
+                            opts.push(tr!("lecteurs"));
                         }
                         if e.rdp.rdp_type == hublot_core::rdp_options::RdpType::HyperV {
                             opts.push(tr!("console Hyper-V"));

@@ -170,14 +170,15 @@ impl HublotApp {
     pub fn vpn_accepted(&mut self, vpn: Option<&Vpn>) -> bool {
         let Some(vpn @ Vpn::Command { connect, disconnect }) = vpn else { return true };
         // La déconnexion est facultative, mais jamais mal écrite : le VPN ne serait pas coupé.
-        for (what, cmd) in [("connexion", connect), (tr!("déconnexion"), disconnect)] {
-            if what == "déconnexion" && cmd.trim().is_empty() {
-                continue;
-            }
-            if let Err(e) = hublot_core::vpn::split_command(cmd) {
-                self.toasts.error(tr!("VPN, {what} : {e}", what = what, e = format_args!("{e:#}")));
-                return false;
-            }
+        let off = if disconnect.trim().is_empty() { Ok(vec![]) } else { hublot_core::vpn::split_command(disconnect) };
+        let wrong = match (hublot_core::vpn::split_command(connect), off) {
+            (Err(e), _) => Some(tr!("VPN, connexion : {e}", e = format_args!("{e:#}"))),
+            (_, Err(e)) => Some(tr!("VPN, déconnexion : {e}", e = format_args!("{e:#}"))),
+            _ => None,
+        };
+        if let Some(why) = wrong {
+            self.toasts.error(why);
+            return false;
         }
         if self.vault.is_none() && self.vault_exists() {
             self.toasts.info(tr!("Ouvre le coffre, puis enregistre : Hublot vérifie que la commande ne contient aucun mot de passe"));

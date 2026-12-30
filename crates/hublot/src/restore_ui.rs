@@ -169,7 +169,7 @@ impl HublotApp {
                                     r.chosen = Some(f.dir.clone());
                                 }
                                 if let Some(why) = &f.info.problem {
-                                    ui.label(RichText::new("inutilisable").color(p.danger)).on_hover_text(why);
+                                    ui.label(RichText::new(tr!("inutilisable")).color(p.danger)).on_hover_text(why);
                                     ui.label(RichText::new(shorten(why)).color(p.danger)).on_hover_text(why);
                                 } else {
                                     ui.label(f.info.entries.map_or_else(|| tr!("chiffrée").into(), |n| trn!("{n} fiche(s)", n = n)));

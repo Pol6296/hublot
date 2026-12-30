@@ -186,7 +186,7 @@ impl HublotApp {
             ui.add_space(theme::SPACE_L);
             ui.label(tr!("Un client ="));
             let label = |l: u8| match l {
-                0 => "automatique",
+                0 => tr!("automatique"),
                 1 => tr!("dossier principal"),
                 _ => tr!("sous-dossier"),
             };

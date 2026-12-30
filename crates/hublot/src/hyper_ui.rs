@@ -931,7 +931,7 @@ impl HyperHost {
         }
         for id in &m.far {
             if let Some(e) = db.get(*id) {
-                let r = ui.button(tr!("Ouvrir {} ({})", e.name, if e.folder.is_empty() { "racine" } else { &e.folder }));
+                let r = ui.button(tr!("Ouvrir {} ({})", e.name, if e.folder.is_empty() { tr!("racine") } else { &e.folder }));
                 if r.on_hover_text(tr!("Rangée ailleurs : vérifie que c'est bien le même client")).clicked() {
                     ui.close();
                     out.push(HyperAction::Open(*id));

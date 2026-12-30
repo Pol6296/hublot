@@ -795,7 +795,7 @@ impl HublotApp {
                     }
                     let folder = selected
                         .as_ref()
-                        .map(|e| if e.folder.is_empty() { "racine".to_string() } else { e.folder.replace('/', " › ") })
+                        .map(|e| if e.folder.is_empty() { tr!("racine").to_string() } else { e.folder.replace('/', " › ") })
                         .unwrap_or_default();
                     if ui
                         .add_enabled(

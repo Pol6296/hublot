@@ -70,7 +70,7 @@ impl HublotApp {
                             ui.horizontal(|ui| {
                                 ui.add_space(theme::SPACE_XL);
                                 ui.label(RichText::new(g.full_username()).monospace());
-                                ui.label("vers");
+                                ui.label(tr!("vers"));
                                 if g.existing.is_some() {
                                     ui.label(tr!("le compte existant « {} »", g.name));
                                 } else {

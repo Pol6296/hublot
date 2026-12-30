@@ -455,10 +455,11 @@ impl BenchReport {
             self.machine,
             self.total
         );
-        let width = self.stages.iter().map(|s| s.label.chars().count()).max().unwrap_or(0);
+        let width = self.stages.iter().map(|s| crate::lang::tr(&s.label).chars().count()).max().unwrap_or(0);
         for s in &self.stages {
-            let pad = width - s.label.chars().count();
-            out.push_str(&format!("{}{}  {:>10}  {:>6}\n", s.label, " ".repeat(pad), fmt_duration(s.elapsed), s.score));
+            let label = crate::lang::tr(&s.label);
+            let pad = width - label.chars().count();
+            out.push_str(&format!("{}{}  {:>10}  {:>6}\n", label, " ".repeat(pad), fmt_duration(s.elapsed), s.score));
         }
         out
     }

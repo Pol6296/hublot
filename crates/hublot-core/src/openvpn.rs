@@ -307,9 +307,9 @@ pub fn answer(order: Order, code: Option<i32>) -> Result<(), String> {
 /// Étapes du diagnostic d'une fiche OpenVPN ; `tell` renvoie `false` pour arrêter.
 pub fn diagnose(setup: &Setup, chosen: &str, profile: &str, asked: Option<(Order, SystemTime)>, tell: &mut dyn FnMut(Step) -> bool) {
     let client = match setup.client(chosen) {
-        Ok(exe) => step(tr!("Client"), Verdict::Ok, tr!("OpenVPN GUI : {}", exe.display()), &[]),
+        Ok(exe) => step(tr!("Client OpenVPN"), Verdict::Ok, tr!("OpenVPN GUI : {}", exe.display()), &[]),
         Err(why) => {
-            tell(step(tr!("Client"), Verdict::Failed, why, &[]));
+            tell(step(tr!("Client OpenVPN"), Verdict::Failed, why, &[]));
             return;
         }
     };

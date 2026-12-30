@@ -190,7 +190,7 @@ fn change_list(ui: &mut egui::Ui, p: &Palette, changes: &[Change]) {
                 r.on_hover_ui(|ui| {
                     ui.label(RichText::new(format!("{name} ({ip})")).strong());
                     ui.label(&detail);
-                    let mac = c.mac.as_ref().map(hublot_core::icmp::fmt_mac).unwrap_or("inconnue".into());
+                    let mac = c.mac.as_ref().map(hublot_core::icmp::fmt_mac).unwrap_or(tr!("inconnue").into());
                     ui.label(RichText::new(tr!("MAC : {mac}", mac = mac)).color(p.muted));
                 });
             };
