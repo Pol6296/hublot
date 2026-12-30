@@ -7,7 +7,7 @@ use crate::capture::Args;
 use crate::settings_ui::SettingsPage;
 use crate::theme::ic;
 
-const DIALOGS: [&str; 36] = [
+const DIALOGS: [&str; 37] = [
     "tableau",
     "diagnostic",
     "chiffrer",
@@ -36,6 +36,7 @@ const DIALOGS: [&str; 36] = [
     "bilan",
     "groupe",
     "supprimer",
+    "supprimer-dossier",
     "renommer",
     "hyper",
     "hyper-fiches",

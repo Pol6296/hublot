@@ -30,6 +30,7 @@ mod layout;
 mod layout_audit;
 mod live_ui;
 mod log_ui;
+mod logos;
 mod netui;
 mod notebook_ui;
 mod palette;

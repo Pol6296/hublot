@@ -36,6 +36,7 @@ pub mod shared;
 pub mod ssh;
 pub mod store;
 pub mod tools;
+pub mod tree;
 pub mod tunnel;
 pub mod vault;
 pub mod veeam;
@@ -48,4 +49,5 @@ pub use shared::{Credential, FolderDefaults};
 pub use store::{
     Database, FolderMeta, LaunchGroup, PerfSettings, PingTemplate, SavedCommand, ScanTemplate, Settings, SshTerminal, ThemeChoice,
 };
+pub use tree::{Item, Spot};
 pub use vault::Vault;

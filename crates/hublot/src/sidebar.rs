@@ -1,16 +1,16 @@
 //! Barre latérale : filtre, favoris, récents et arbre des dossiers, avec
-//! glisser-déposer d'une fiche vers un dossier et renommage sur place (F2).
+//! rangement par glisser-déposer, choix de plusieurs fiches et renommage sur place (F2).
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke};
 use std::collections::{BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
 
 use hublot_core::model::{type_label, ENTRY_TYPES};
 use hublot_core::query::{self, Query};
-use hublot_core::store::normalize_folder;
-use hublot_core::{fuzzy, Database, Entry, EntryStatus, FolderMeta, LaunchGroup, Protocol, WebKind};
+use hublot_core::tree::Tree;
+use hublot_core::{fuzzy, Database, Entry, EntryStatus, FolderMeta, Item, LaunchGroup, Protocol, Spot, WebKind};
 use uuid::Uuid;
 
-use crate::app::{HublotApp, Tab};
+use crate::app::{HublotApp, Removal, Tab};
 use crate::icon_ui::{self, IconCache};
 use crate::live_ui::{self, Health};
 use crate::theme::{self, ic, Palette};
@@ -28,8 +28,16 @@ enum Act {
     CopyHost(Uuid),
     CopyPassword(Uuid),
     Diagnose(Uuid),
-    Move(Uuid, String),
-    Delete(Uuid),
+    Move(Vec<Uuid>, String),
+    Delete(Vec<Uuid>),
+    /// Maj+clic : tout ce qui sépare de la dernière fiche cliquée ; Ctrl+Maj+clic : une de plus ou de moins.
+    MarkTo(Uuid),
+    MarkOne(Uuid),
+    Unmark,
+    ConnectAll(Vec<Uuid>),
+    Place(Vec<Item>, String, Spot),
+    Shift(Item, bool),
+    SortByName(String),
     NewIn(Protocol, WebKind, String),
     /// Nouveau dossier, rangé dans celui-ci (vide : à la racine).
     NewFolder(String),
@@ -38,10 +46,17 @@ enum Act {
     FolderLook(String),
     FolderSettings(String),
     NewGroup(String, Vec<Uuid>),
-    AddToGroup(Uuid, Uuid),
+    AddToGroup(Uuid, Vec<Uuid>),
     EditGroup(Uuid),
     LaunchGroup(Uuid),
     DeleteGroup(Uuid),
+}
+
+/// Ce qu'on fait glisser dans l'arbre.
+struct Dragged {
+    /// Ligne prise par la souris.
+    source: Item,
+    items: Vec<Item>,
 }
 
 const ROW_H: f32 = 28.0;
@@ -68,6 +83,61 @@ enum Row {
     },
 }
 
+impl Row {
+    fn item(&self, db: &Database) -> Item {
+        match self {
+            Row::Folder { path, .. } => Item::Folder(path.clone()),
+            Row::Entry { index, .. } => Item::Entry(db.entries[*index].id),
+            Row::Group { index, .. } => Item::Group(db.groups[*index].id),
+        }
+    }
+
+    fn depth(&self) -> usize {
+        match self {
+            Row::Folder { depth, .. } | Row::Entry { depth, .. } | Row::Group { depth, .. } => *depth,
+        }
+    }
+}
+
+/// Dépôt au-dessus d'une ligne : ce qui se passera, et le repère à dessiner.
+#[derive(Debug, PartialEq)]
+enum Landing {
+    /// Entre deux lignes ; le trait est au-dessus ou au-dessous, au niveau `depth`.
+    Between {
+        folder: String,
+        spot: Spot,
+        above: bool,
+        depth: usize,
+    },
+    IntoFolder(String),
+    IntoGroup(Uuid),
+}
+
+/// Où tombe ce qu'on lâche sur `row`, `at` allant de 0 (haut) à 1 (bas).
+fn landing(db: &Database, row: &Row, at: f32, dragged: &[Item]) -> Landing {
+    let (item, depth) = (row.item(db), row.depth());
+    let folder = db.parent_folder(&item).unwrap_or_default();
+    // Une fiche se met dans un groupe, un dossier s'ouvre à tout : le milieu de la ligne sert à ça.
+    let holds = match row {
+        Row::Folder { .. } => true,
+        Row::Group { .. } => dragged.iter().all(|i| matches!(i, Item::Entry(_))),
+        Row::Entry { .. } => false,
+    };
+    let edge = if holds { 0.25 } else { 0.5 };
+    if at < edge {
+        return Landing::Between { folder, spot: Spot::Before(item), above: true, depth };
+    }
+    match row {
+        // Sous un dossier déplié : tout en haut de son contenu.
+        Row::Folder { path, open: true, .. } if at >= 1.0 - edge => {
+            Landing::Between { folder: path.clone(), spot: Spot::First, above: false, depth: depth + 1 }
+        }
+        Row::Folder { path, .. } if at < 1.0 - edge => Landing::IntoFolder(path.clone()),
+        Row::Group { index, .. } if holds && at < 1.0 - edge => Landing::IntoGroup(db.groups[*index].id),
+        _ => Landing::Between { folder, spot: Spot::After(item), above: false, depth },
+    }
+}
+
 /// Lignes de l'arbre, gardées tant que rien de ce qu'elles montrent ne change.
 #[derive(Default)]
 pub struct TreeCache {
@@ -80,12 +150,13 @@ pub struct TreeCache {
 }
 
 impl TreeCache {
-    fn refresh(&mut self, db: &Database, open: &BTreeSet<String>, filter: &str, health: &dyn Fn(Uuid) -> Health) {
+    /// `true` si les lignes ont changé.
+    fn refresh(&mut self, db: &Database, open: &BTreeSet<String>, filter: &str, health: &dyn Fn(Uuid) -> Health) -> bool {
         let query = Query::parse(filter);
         let mut h = std::hash::DefaultHasher::new();
         (db.entries.len(), open, filter).hash(&mut h);
         for e in &db.entries {
-            (e.id, &e.name, &e.folder, e.priority, &e.host, &e.username, &e.tags).hash(&mut h);
+            (e.id, &e.name, &e.folder, e.priority, e.position, &e.host, &e.username, &e.tags).hash(&mut h);
             if query.has_filters() {
                 (e.type_label(), &e.domain, e.favorite, e.status.label()).hash(&mut h);
             }
@@ -94,18 +165,33 @@ impl TreeCache {
             }
         }
         for g in &db.groups {
-            (g.id, &g.name, &g.folder).hash(&mut h);
+            (g.id, &g.name, &g.folder, g.position).hash(&mut h);
         }
-        for (path, _) in db.folders.iter().filter(|(_, m)| m.kept) {
-            path.hash(&mut h);
+        for (path, m) in db.folders.iter().filter(|(_, m)| m.kept || m.position.is_some()) {
+            (path, m.kept, m.position).hash(&mut h);
         }
         let key = h.finish();
         if self.key == Some(key) {
-            return;
+            return false;
         }
         self.key = Some(key);
         self.folders = db.folder_tree();
-        self.rows = if filter.trim().is_empty() { tree_rows(db, &self.folders, open) } else { filter_rows(db, &query, health) };
+        self.rows = if filter.trim().is_empty() { tree_rows(db, open) } else { filter_rows(db, &query, health) };
+        true
+    }
+
+    /// Fiches affichées de `a` à `b`, dans l'ordre de l'arbre.
+    fn between(&self, db: &Database, a: Uuid, b: Uuid) -> Vec<Uuid> {
+        let ids: Vec<Uuid> = self.entries(db).collect();
+        let at = |id| ids.iter().position(|x| *x == id);
+        match (at(a), at(b)) {
+            (Some(a), Some(b)) => ids[a.min(b)..=a.max(b)].to_vec(),
+            _ => vec![b],
+        }
+    }
+
+    fn entries<'a>(&'a self, db: &'a Database) -> impl Iterator<Item = Uuid> + 'a {
+        self.rows.iter().filter_map(|r| if let Row::Entry { index, .. } = r { db.entries.get(*index).map(|e| e.id) } else { None })
     }
 }
 
@@ -119,44 +205,27 @@ fn filter_rows(db: &Database, query: &Query, health: &dyn Fn(Uuid) -> Health) ->
         .collect()
 }
 
-/// Dossiers dans l'ordre de l'arbre, chacun suivi de ses fiches ; un dossier
-/// fermé masque ses descendants. Les groupes de lancement précèdent les fiches,
-/// et les fiches sans dossier viennent à la fin.
-fn tree_rows(db: &Database, folders: &[String], open: &BTreeSet<String>) -> Vec<Row> {
-    let mut order: Vec<usize> = (0..db.entries.len()).collect();
-    order.sort_by_cached_key(|&i| (std::cmp::Reverse(db.entries[i].priority), db.entries[i].name.to_lowercase()));
-    let mut content: HashMap<String, Vec<usize>> = HashMap::new();
-    let mut count: HashMap<String, usize> = HashMap::new();
-    for i in order {
-        let folder = normalize_folder(&db.entries[i].folder);
-        for (end, _) in folder.match_indices('/').chain((!folder.is_empty()).then_some((folder.len(), ""))) {
-            *count.entry(folder[..end].to_string()).or_default() += 1;
+/// Contenu de chaque dossier dans l'ordre de l'arbre ; un dossier fermé masque le sien.
+fn tree_rows(db: &Database, open: &BTreeSet<String>) -> Vec<Row> {
+    fn walk(tree: &Tree, at: &HashMap<Uuid, usize>, open: &BTreeSet<String>, folder: &str, depth: usize, rows: &mut Vec<Row>) {
+        for item in tree.children(folder) {
+            match item {
+                Item::Folder(path) => {
+                    let is_open = open.contains(path);
+                    rows.push(Row::Folder { path: path.clone(), depth, count: tree.count(path), open: is_open });
+                    if is_open {
+                        walk(tree, at, open, path, depth + 1, rows);
+                    }
+                }
+                Item::Group(id) => rows.push(Row::Group { index: at[id], depth }),
+                Item::Entry(id) => rows.push(Row::Entry { index: at[id], depth }),
+            }
         }
-        content.entry(folder).or_default().push(i);
     }
-    let mut groups: Vec<usize> = (0..db.groups.len()).collect();
-    groups.sort_by_cached_key(|&i| db.groups[i].name.to_lowercase());
-    let groups_in = |folder: &str, depth: usize| {
-        let here: Vec<Row> = groups.iter().filter(|&&i| db.groups[i].folder == folder).map(|&index| Row::Group { index, depth }).collect();
-        here
-    };
+    let ids = db.entries.iter().map(|e| e.id).enumerate().chain(db.groups.iter().map(|g| g.id).enumerate());
+    let at = ids.map(|(i, id)| (id, i)).collect();
     let mut rows = Vec::new();
-    let mut hidden: Option<String> = None;
-    for f in folders {
-        if hidden.as_ref().is_some_and(|h| f.starts_with(h)) {
-            continue;
-        }
-        let depth = f.matches('/').count();
-        let is_open = open.contains(f);
-        rows.push(Row::Folder { path: f.clone(), depth, count: count.get(f).copied().unwrap_or(0), open: is_open });
-        hidden = (!is_open).then(|| format!("{f}/"));
-        if is_open {
-            rows.extend(groups_in(f, depth + 1));
-            rows.extend(content.get(f).into_iter().flatten().map(|&index| Row::Entry { index, depth: depth + 1 }));
-        }
-    }
-    rows.extend(groups_in("", 0));
-    rows.extend(content.get("").into_iter().flatten().map(|&index| Row::Entry { index, depth: 0 }));
+    walk(&db.tree(), &at, open, "", 0, &mut rows);
     rows
 }
 
@@ -205,6 +274,14 @@ fn entry_row_id(ui: &egui::Ui, list: &str, id: Uuid) -> egui::Id {
     ui.scope_id().with((list, id))
 }
 
+fn folder_row_id(ui: &egui::Ui, path: &str) -> egui::Id {
+    ui.scope_id().with(("dossier", path))
+}
+
+fn group_row_id(ui: &egui::Ui, id: Uuid) -> egui::Id {
+    ui.scope_id().with(("groupe", id))
+}
+
 /// Fond d'une ligne survolée, en fondu : plus rapide à disparaître qu'à apparaître.
 fn hover_fill(ui: &egui::Ui, p: &Palette, rect: Rect, id: egui::Id, hovered: bool) {
     let ctx = ui.ctx();
@@ -247,8 +324,8 @@ fn entry_row(
             icons,
             e.icon.as_ref(),
             theme::entry_glyph(e),
-            egui::pos2(x, rect.center().y),
-            14.0,
+            egui::pos2(x - 1.0, rect.center().y),
+            16.0,
             HublotApp::entry_tint(p, e),
         );
         let name_color = theme::entry_color(p, e);
@@ -292,15 +369,10 @@ fn folder_row(
     path: &str,
 ) -> egui::Response {
     let (_, rect) = ui.allocate_space(egui::vec2(ui.available_width(), ROW_H));
-    let resp = ui.interact(rect, ui.scope_id().with(("dossier", path)), Sense::click());
-    let drop_hover = resp.dnd_hover_payload::<Uuid>().is_some();
+    let resp = ui.interact(rect, folder_row_id(ui, path), Sense::click_and_drag());
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
-        if drop_hover {
-            painter.rect(rect, CornerRadius::same(5), p.accent_soft, Stroke::new(1.0, p.accent), egui::StrokeKind::Inside);
-        } else {
-            hover_fill(ui, p, rect, resp.id, resp.hovered());
-        }
+        hover_fill(ui, p, rect, resp.id, resp.hovered());
         let x = rect.left() + 6.0 + indent;
         // Le chevron tourne vers le bas en dépliant.
         let time = if open { ui.style().animation_time } else { crate::perf_ui::exit_time(ui.ctx()) };
@@ -336,24 +408,21 @@ fn folder_row(
     resp
 }
 
-/// Ligne d'un groupe de lancement ; une fiche glissée dessus y est ajoutée.
-fn group_row(ui: &mut egui::Ui, p: &Palette, db: &Database, g: &LaunchGroup, indent: f32, act: &mut Option<Act>) {
+/// Ligne d'un groupe de lancement.
+fn group_row(ui: &mut egui::Ui, p: &Palette, db: &Database, g: &LaunchGroup, indent: f32, ordered: bool, act: &mut Option<Act>) {
     let (_, rect) = ui.allocate_space(egui::vec2(ui.available_width(), ROW_H));
-    let resp = ui.interact(rect, ui.scope_id().with(("groupe", g.id)), Sense::click());
+    let resp = ui.interact(rect, group_row_id(ui, g.id), Sense::click_and_drag());
     let painter = ui.painter();
-    if resp.dnd_hover_payload::<Uuid>().is_some() {
-        painter.rect(rect, CornerRadius::same(5), p.accent_soft, Stroke::new(1.0, p.accent), egui::StrokeKind::Inside);
-    } else {
-        hover_fill(ui, p, rect, resp.id, resp.hovered());
-    }
+    hover_fill(ui, p, rect, resp.id, resp.hovered());
     let (x, y) = (rect.left() + 10.0 + indent, rect.center().y);
     painter.text(egui::pos2(x, y), Align2::LEFT_CENTER, ic::PLAY, FontId::new(13.0, egui::FontFamily::Name("icons".into())), p.accent);
     let galley = one_line(painter, &g.name, FontId::new(14.0, theme::semibold()), p.text, rect.right() - (x + 22.0) - 34.0);
     painter.galley(egui::pos2(x + 22.0, y - galley.size().y / 2.0), galley, p.text);
     let count = g.entries.len().to_string();
     painter.text(egui::pos2(rect.right() - 10.0, y), Align2::RIGHT_CENTER, count, FontId::proportional(11.5), p.muted);
-    if let Some(id) = resp.dnd_release_payload::<Uuid>() {
-        *act = Some(Act::AddToGroup(g.id, *id));
+    if resp.drag_started() || resp.dragged() {
+        let source = Item::Group(g.id);
+        resp.dnd_set_drag_payload(Dragged { items: vec![source.clone()], source });
     }
     if resp.double_clicked() {
         *act = Some(Act::LaunchGroup(g.id));
@@ -364,6 +433,9 @@ fn group_row(ui: &mut egui::Ui, p: &Palette, db: &Database, g: &LaunchGroup, ind
                 *act = Some(a);
                 ui.close();
             }
+        }
+        if ordered {
+            shift_menu(ui, &Item::Group(g.id), act);
         }
         ui.separator();
         if ui.button(RichText::new("Supprimer le groupe").color(ui.visuals().error_fg_color)).clicked() {
@@ -377,6 +449,159 @@ fn group_row(ui: &mut egui::Ui, p: &Palette, db: &Database, g: &LaunchGroup, ind
             ui.label(RichText::new(&e.name).small().color(p.muted));
         }
     });
+}
+
+/// « Monter » et « Descendre » parmi les voisins.
+fn shift_menu(ui: &mut egui::Ui, item: &Item, act: &mut Option<Act>) {
+    for (label, hint, up) in [("Monter", "Alt+↑", true), ("Descendre", "Alt+↓", false)] {
+        let hint = if matches!(item, Item::Entry(_)) { hint } else { "" };
+        if ui.add(egui::Button::new(label).shortcut_text(hint)).clicked() {
+            *act = Some(Act::Shift(item.clone(), up));
+            ui.close();
+        }
+    }
+}
+
+/// Dossiers où ranger une ou plusieurs fiches ; `current` est grisé.
+fn move_menu(ui: &mut egui::Ui, ids: &[Uuid], current: Option<&str>, folders: &[String], act: &mut Option<Act>) {
+    ui.menu_button("Déplacer vers", |ui| {
+        egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+            for (label, f) in std::iter::once(("(racine)", "")).chain(folders.iter().map(|f| (f.as_str(), f.as_str()))) {
+                if ui.add_enabled(current != Some(f), egui::Button::new(label)).clicked() {
+                    *act = Some(Act::Move(ids.to_vec(), f.to_string()));
+                    ui.close();
+                }
+            }
+        });
+    });
+}
+
+/// Groupes où ajouter une ou plusieurs fiches ; `folder` accueille un nouveau groupe.
+fn group_menu(ui: &mut egui::Ui, ids: &[Uuid], folder: &str, groups: &[LaunchGroup], act: &mut Option<Act>) {
+    ui.menu_button("Ajouter à un groupe", |ui| {
+        for g in groups {
+            let new = ids.iter().any(|id| !g.entries.contains(id));
+            if ui.add_enabled(new, egui::Button::new(&g.name)).on_hover_text(&g.folder).clicked() {
+                *act = Some(Act::AddToGroup(g.id, ids.to_vec()));
+                ui.close();
+            }
+        }
+        if ui.button("Nouveau groupe…").clicked() {
+            *act = Some(Act::NewGroup(folder.to_string(), ids.to_vec()));
+            ui.close();
+        }
+    });
+}
+
+/// Menu de plusieurs fiches choisies avec Maj.
+fn marks_menu(ui: &mut egui::Ui, ids: &[Uuid], folder: &str, folders: &[String], groups: &[LaunchGroup], act: &mut Option<Act>) {
+    ui.label(RichText::new(format!("{} connexions choisies", ids.len())).strong());
+    ui.separator();
+    if ui.add(egui::Button::new("Tout ouvrir").shortcut_text("Entrée")).clicked() {
+        *act = Some(Act::ConnectAll(ids.to_vec()));
+        ui.close();
+    }
+    group_menu(ui, ids, folder, groups, act);
+    move_menu(ui, ids, None, folders, act);
+    ui.separator();
+    let label = RichText::new(format!("Supprimer les {} connexions…", ids.len())).color(ui.visuals().error_fg_color);
+    if ui.add(egui::Button::new(label).shortcut_text("Suppr")).clicked() {
+        *act = Some(Act::Delete(ids.to_vec()));
+        ui.close();
+    }
+}
+
+/// Vitesse de défilement demandée par un glisser près du bord, pour l'image suivante.
+fn scroll_id() -> egui::Id {
+    egui::Id::unique("arbre-defile")
+}
+
+/// Pendant un glisser : repère du dépôt, étiquette sous la souris, défilement près des bords.
+#[allow(clippy::too_many_arguments)]
+fn drag_over(
+    ui: &mut egui::Ui,
+    p: &Palette,
+    db: &Database,
+    rows: &[Row],
+    dragged: &Dragged,
+    top: f32,
+    area: Rect,
+    ordered: bool,
+    act: &mut Option<Act>,
+) {
+    let Some(pos) = ui.ctx().pointer_interact_pos() else { return };
+    let name = match (&dragged.source, dragged.items.len()) {
+        (_, n) if n > 1 => format!("{n} connexions"),
+        (Item::Entry(id), _) => db.get(*id).map(|e| e.name.clone()).unwrap_or_default(),
+        (Item::Group(id), _) => db.group(*id).map(|g| g.name.clone()).unwrap_or_default(),
+        (Item::Folder(path), _) => path.rsplit('/').next().unwrap_or(path).to_string(),
+    };
+    let tip = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("glisser")));
+    let galley = one_line(&tip, &name, FontId::proportional(13.0), p.text, 220.0);
+    let label = Rect::from_min_size(pos + egui::vec2(14.0, 6.0), galley.size() + egui::vec2(16.0, 8.0));
+    tip.rect(label, CornerRadius::same(5), p.raised, Stroke::new(1.0, p.accent), egui::StrokeKind::Inside);
+    tip.galley(label.min + egui::vec2(8.0, 4.0), galley, p.text);
+
+    let column = area.x_range().contains(pos.x);
+    if column {
+        // Près du haut ou du bas : la liste défile, d'autant plus vite qu'on s'approche du bord.
+        let edge = 24.0;
+        let speed = ((area.top() + edge - pos.y).max(0.0) - (pos.y - area.bottom() + edge).max(0.0)).clamp(-edge, edge) * 0.4;
+        if speed != 0.0 {
+            ui.ctx().data_mut(|d| d.insert_temp(scroll_id(), speed));
+            ui.ctx().request_repaint();
+        }
+    }
+    if !area.contains(pos) {
+        return;
+    }
+    let step = ROW_H + ROW_GAP;
+    let at = ((pos.y - top) / step).max(0.0);
+    let found = match rows.get(at as usize) {
+        Some(row) => {
+            let y = top + at.floor() * step;
+            let rect = Rect::from_min_max(egui::pos2(area.left(), y), egui::pos2(area.right(), y + ROW_H));
+            (landing(db, row, at.fract(), &dragged.items), rect)
+        }
+        // Sous la dernière ligne : à la fin de la racine.
+        None => {
+            let y = top + rows.len() as f32 * step - step;
+            let rect = Rect::from_min_max(egui::pos2(area.left(), y), egui::pos2(area.right(), y + ROW_H));
+            let last = db.tree().children("").last().cloned();
+            let spot = last.map_or(Spot::First, Spot::After);
+            (Landing::Between { folder: String::new(), spot, above: false, depth: 0 }, rect)
+        }
+    };
+    let painter = ui.painter().with_clip_rect(area);
+    let (landing, rect) = found;
+    let into = |painter: &egui::Painter| {
+        painter.rect(rect, CornerRadius::same(5), p.accent.gamma_multiply(0.18), Stroke::new(1.0, p.accent), egui::StrokeKind::Inside);
+    };
+    let done = match landing {
+        Landing::IntoGroup(id) => {
+            into(&painter);
+            let ids = dragged.items.iter().filter_map(|i| if let Item::Entry(id) = i { Some(*id) } else { None }).collect();
+            Act::AddToGroup(id, ids)
+        }
+        _ if !ordered => return,
+        Landing::IntoFolder(path) => {
+            into(&painter);
+            Act::Place(dragged.items.clone(), path, Spot::Auto)
+        }
+        Landing::Between { folder, spot, above, depth } => {
+            let y = if above { rect.top() - ROW_GAP / 2.0 } else { rect.bottom() + ROW_GAP / 2.0 };
+            // En haut et en bas de la liste, le trait reste visible.
+            let y = y.clamp(area.top() + 1.0, area.bottom() - 1.0);
+            let x = rect.left() + 6.0 + depth as f32 * 14.0;
+            painter.hline(x..=rect.right(), y, Stroke::new(2.0, p.accent));
+            painter.circle(egui::pos2(x, y), 3.0, p.sidebar, Stroke::new(2.0, p.accent));
+            Act::Place(dragged.items.clone(), folder, spot)
+        }
+    };
+    if ui.input(|i| i.pointer.any_released()) {
+        egui::DragAndDrop::clear_payload(ui.ctx());
+        *act = Some(done);
+    }
 }
 
 /// Types de fiches à créer dans `folder`.
@@ -409,7 +634,7 @@ fn tool_row(ui: &mut egui::Ui, p: &Palette, glyph: &str, name: &str, tip: &str, 
     resp.on_hover_text(tip).clicked()
 }
 
-fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], groups: &[LaunchGroup], act: &mut Option<Act>) {
+fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], groups: &[LaunchGroup], ordered: bool, act: &mut Option<Act>) {
     let mut item = |ui: &mut egui::Ui, glyph: &str, label: &str, hint: &str, a: Act| {
         let mut job = egui::text::LayoutJob::default();
         job.append(
@@ -457,36 +682,15 @@ fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], groups: &[Launch
     }
     item(ui, ic::KEY, "Copier le mot de passe", "", Act::CopyPassword(e.id));
     item(ui, ic::HELP, "Diagnostiquer", "", Act::Diagnose(e.id));
-    ui.menu_button("Ajouter à un groupe", |ui| {
-        for g in groups {
-            if ui.add_enabled(!g.entries.contains(&e.id), egui::Button::new(&g.name)).on_hover_text(&g.folder).clicked() {
-                *act = Some(Act::AddToGroup(g.id, e.id));
-                ui.close();
-            }
-        }
-        if ui.button("Nouveau groupe…").clicked() {
-            *act = Some(Act::NewGroup(e.folder.clone(), vec![e.id]));
-            ui.close();
-        }
-    });
-    ui.menu_button("Déplacer vers", |ui| {
-        egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-            if ui.add_enabled(!e.folder.is_empty(), egui::Button::new("(racine)")).clicked() {
-                *act = Some(Act::Move(e.id, String::new()));
-                ui.close();
-            }
-            for f in folders {
-                if ui.add_enabled(*f != e.folder, egui::Button::new(f)).clicked() {
-                    *act = Some(Act::Move(e.id, f.clone()));
-                    ui.close();
-                }
-            }
-        });
-    });
+    group_menu(ui, &[e.id], &e.folder, groups, act);
+    move_menu(ui, &[e.id], Some(&e.folder), folders, act);
+    if ordered {
+        shift_menu(ui, &Item::Entry(e.id), act);
+    }
     ui.separator();
     let danger = ui.visuals().error_fg_color;
     if ui.add(egui::Button::new(RichText::new("Supprimer…").color(danger)).shortcut_text("Suppr").frame_when_inactive(false)).clicked() {
-        *act = Some(Act::Delete(e.id));
+        *act = Some(Act::Delete(vec![e.id]));
         ui.close();
     }
 }
@@ -502,8 +706,15 @@ impl HublotApp {
         let mut act: Option<Act> = None;
         let mut tree = std::mem::take(&mut self.tree);
         let health = |id| self.health.of(id).unwrap_or(Health::Unknown);
-        tree.refresh(&self.db, &self.open_folders, &self.filter, &health);
+        if tree.refresh(&self.db, &self.open_folders, &self.filter, &health) && !self.marks.is_empty() {
+            // Une fiche qu'on ne voit plus n'est plus choisie : rien ne se supprime à l'aveugle.
+            let shown: std::collections::HashSet<Uuid> = tree.entries(&self.db).collect();
+            self.marks.retain(|id| shown.contains(id));
+        }
         let selected = self.selected;
+        let marks = &self.marks;
+        // Sous un filtre, les lignes ne sont plus à leur place : on ne range pas.
+        let ordered = pane == SidePane::Tree && self.filter.trim().is_empty();
         let mut tree_toggle: Option<bool> = None;
         let mut folder_click: Option<String> = None;
 
@@ -515,6 +726,10 @@ impl HublotApp {
                 new_entry_menu(ui, "Nouvelle connexion", "", &mut act);
                 if ui.button("Nouveau dossier…").clicked() {
                     act = Some(Act::NewFolder(String::new()));
+                    ui.close();
+                }
+                if self.db.is_arranged("") && ui.button("Ranger par nom").clicked() {
+                    act = Some(Act::SortByName(String::new()));
                     ui.close();
                 }
             });
@@ -567,21 +782,37 @@ impl HublotApp {
                         }
                         return;
                     }
-                    let resp = entry_row(ui, &p, &self.icon_cache, e, self.health.of(e.id), selected == Some(e.id), indent, list);
+                    let in_tree = pane == SidePane::Tree;
+                    let marked = in_tree && marks.len() > 1 && marks.contains(&e.id);
+                    let lit = if in_tree && marks.len() > 1 { marked } else { selected == Some(e.id) };
+                    let resp = entry_row(ui, &p, &self.icon_cache, e, self.health.of(e.id), lit, indent, list);
                     if resp.drag_started() || resp.dragged() {
-                        resp.dnd_set_drag_payload(e.id);
+                        let source = Item::Entry(e.id);
+                        let items = if marked { marks.iter().map(|id| Item::Entry(*id)).collect() } else { vec![source.clone()] };
+                        resp.dnd_set_drag_payload(Dragged { source, items });
                     }
-                    if resp.double_clicked() {
+                    let keys = ui.input(|i| i.modifiers);
+                    if in_tree && resp.clicked() && keys.shift {
+                        *act = Some(if keys.ctrl { Act::MarkOne(e.id) } else { Act::MarkTo(e.id) });
+                    } else if resp.secondary_clicked() && !marked {
+                        *act = Some(Act::Unmark);
+                    } else if resp.double_clicked() {
                         *act = Some(Act::Connect(e.id));
                     } else if resp.clicked() {
-                        *act = Some(if ui.input(|i| i.modifiers.ctrl) { Act::OpenNewTab(e.id) } else { Act::Open(e.id) });
+                        *act = Some(if keys.ctrl { Act::OpenNewTab(e.id) } else { Act::Open(e.id) });
                     } else if resp.middle_clicked() {
                         *act = Some(Act::OpenNewTab(e.id));
                     }
                     resp.context_menu(|ui| {
                         // Petite fenêtre ou grande échelle : le menu défile au lieu de sortir de l'écran.
                         let height = ui.ctx().content_rect().height() - 24.0;
-                        egui::ScrollArea::vertical().max_height(height).show(ui, |ui| entry_menu(ui, e, folders, &self.db.groups, act));
+                        egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
+                            if marked {
+                                marks_menu(ui, marks, &e.folder, folders, &self.db.groups, act);
+                            } else {
+                                entry_menu(ui, e, folders, &self.db.groups, ordered, act);
+                            }
+                        });
                     });
                 };
 
@@ -623,11 +854,11 @@ impl HublotApp {
             if self.filter.trim().is_empty() {
                 // Racine : cible de dépôt pour sortir une fiche de son dossier.
                 let root = section(ui, &p, ic::DESKTOP, "Connexions");
-                if root.dnd_hover_payload::<Uuid>().is_some() {
+                if root.dnd_hover_payload::<Dragged>().is_some() {
                     ui.painter().rect_stroke(root.rect, CornerRadius::same(5), Stroke::new(1.0, p.accent), egui::StrokeKind::Inside);
                 }
-                if let Some(id) = root.dnd_release_payload::<Uuid>() {
-                    act = Some(Act::Move(*id, String::new()));
+                if let Some(d) = root.dnd_release_payload::<Dragged>() {
+                    act = Some(Act::Place(d.items.clone(), String::new(), Spot::Auto));
                 }
             } else {
                 section(ui, &p, ic::SEARCH, &hublot_core::accord!("{} résultat(s)", tree.rows.len()));
@@ -646,13 +877,24 @@ impl HublotApp {
             if let Some(at) = self.tree_scroll.take().and_then(find).filter(|at| !tree.shown.contains(at)) {
                 area = area.vertical_scroll_offset((at as f32 * (ROW_H + ROW_GAP) - tree.height / 2.0).max(0.0));
             }
-            let dragged = egui::DragAndDrop::payload::<Uuid>(ui.ctx()).map(|id| *id);
+            let dragged = egui::DragAndDrop::payload::<Dragged>(ui.ctx());
             ui.spacing_mut().item_spacing.y = ROW_GAP;
             let out = area.show_rows(ui, ROW_H, tree.rows.len(), |ui, range| {
                 // La ligne qu'on fait glisser reste déclarée même sortie de l'écran, sinon egui lâche tout.
-                if let Some(id) = dragged.filter(|id| find(*id).is_some_and(|at| !range.contains(&at))) {
-                    let away = Rect::from_min_size(egui::pos2(-100.0, -100.0), egui::vec2(1.0, 1.0));
-                    ui.interact(away, entry_row_id(ui, "arbre", id), Sense::click_and_drag());
+                if let Some(speed) = ui.data_mut(|d| d.remove_temp::<f32>(scroll_id())) {
+                    ui.scroll_with_delta(egui::vec2(0.0, speed));
+                }
+                let top = ui.cursor().top() - range.start as f32 * (ROW_H + ROW_GAP);
+                if let Some(d) = &dragged {
+                    if !tree.rows[range.clone()].iter().any(|r| r.item(&self.db) == d.source) {
+                        let away = Rect::from_min_size(egui::pos2(-100.0, -100.0), egui::vec2(1.0, 1.0));
+                        let id = match &d.source {
+                            Item::Entry(id) => entry_row_id(ui, "arbre", *id),
+                            Item::Group(id) => group_row_id(ui, *id),
+                            Item::Folder(path) => folder_row_id(ui, path),
+                        };
+                        ui.interact(away, id, Sense::click_and_drag());
+                    }
                 }
                 // Dossier qui vient d'être déplié : ses lignes arrivent en fondu.
                 let time = ui.style().animation_time;
@@ -677,7 +919,7 @@ impl HublotApp {
                             continue;
                         }
                         Row::Group { index, depth } => {
-                            group_row(ui, &p, &self.db, &self.db.groups[*index], *depth as f32 * 14.0, &mut act);
+                            group_row(ui, &p, &self.db, &self.db.groups[*index], *depth as f32 * 14.0, ordered, &mut act);
                             continue;
                         }
                         Row::Folder { path, depth, count, open } => (path, *depth, *count, *open),
@@ -685,8 +927,9 @@ impl HublotApp {
                     let name = f.rsplit('/').next().unwrap_or(f);
                     let meta = self.db.folder_meta(f);
                     let resp = folder_row(ui, &p, &self.icon_cache, &meta, name, count, open, depth as f32 * 14.0, f);
-                    if let Some(id) = resp.dnd_release_payload::<Uuid>() {
-                        act = Some(Act::Move(*id, f.clone()));
+                    if resp.drag_started() || resp.dragged() {
+                        let source = Item::Folder(f.clone());
+                        resp.dnd_set_drag_payload(Dragged { items: vec![source.clone()], source });
                     }
                     if resp.clicked() {
                         folder_click = Some(f.clone());
@@ -714,17 +957,29 @@ impl HublotApp {
                             act = Some(Act::FolderLook(f.clone()));
                             ui.close();
                         }
-                        // Un dossier qui contient encore quelque chose ne se supprime pas d'un clic.
-                        if self.db.folder_is_empty(f) && ui.button("Supprimer le dossier vide").clicked() {
+                        shift_menu(ui, &Item::Folder(f.clone()), &mut act);
+                        if self.db.is_arranged(f) && ui.button("Ranger son contenu par nom").clicked() {
+                            act = Some(Act::SortByName(f.clone()));
+                            ui.close();
+                        }
+                        ui.separator();
+                        let label =
+                            if self.db.folder_is_empty(f) { "Supprimer le dossier vide" } else { "Supprimer le dossier et son contenu…" };
+                        if ui.button(RichText::new(label).color(ui.visuals().error_fg_color)).clicked() {
                             act = Some(Act::DeleteFolder(f.clone()));
                             ui.close();
                         }
                     });
                 }
-                range
+                ui.set_opacity(1.0);
+                (range, top)
             });
-            tree.shown = out.inner;
+            let (range, top) = out.inner;
+            tree.shown = range;
             tree.height = out.inner_rect.height();
+            if let Some(d) = &dragged {
+                drag_over(ui, &p, &self.db, &tree.rows, d, top, out.inner_rect, ordered, &mut act);
+            }
         });
         self.tree = tree;
 
@@ -742,8 +997,33 @@ impl HublotApp {
         }
         match act {
             None => {}
-            Some(Act::Open(id)) => self.preview(id),
+            Some(Act::Open(id)) => {
+                self.marks.clear();
+                self.preview(id);
+            }
             Some(Act::OpenNewTab(id)) => self.show_entry(id),
+            Some(Act::MarkTo(id)) => {
+                let from = self.selected.unwrap_or(id);
+                self.marks = self.tree.between(&self.db, from, id);
+                self.selected = Some(if self.marks.contains(&from) { from } else { id });
+            }
+            Some(Act::MarkOne(id)) => {
+                if self.marks.is_empty() {
+                    self.marks.extend(self.selected);
+                }
+                let had = self.marks.contains(&id);
+                // Gardées dans l'ordre de l'arbre : c'est celui de l'ouverture et du rangement.
+                self.marks = self.tree.entries(&self.db).filter(|x| if *x == id { !had } else { self.marks.contains(x) }).collect();
+                self.selected = if had { self.marks.first().copied() } else { Some(id) };
+            }
+            Some(Act::Unmark) => self.marks.clear(),
+            Some(Act::ConnectAll(ids)) => self.launch_all(ids),
+            Some(Act::Place(items, folder, spot)) => self.place(&items, &folder, spot),
+            Some(Act::Shift(item, up)) => self.shift(&item, up),
+            Some(Act::SortByName(f)) => {
+                self.db.sort_by_name(&f);
+                self.save();
+            }
             Some(Act::Connect(id)) => {
                 self.selected = Some(id);
                 self.connect(id);
@@ -766,8 +1046,11 @@ impl HublotApp {
             }
             Some(Act::CopyPassword(id)) => self.copy_password(id),
             Some(Act::Diagnose(id)) => self.diagnose(id),
-            Some(Act::Move(id, folder)) => self.move_entry(id, &folder),
-            Some(Act::Delete(id)) => self.confirm_delete = Some(id),
+            Some(Act::Move(ids, folder)) => {
+                let items: Vec<Item> = ids.into_iter().map(Item::Entry).collect();
+                self.place(&items, &folder, Spot::Auto);
+            }
+            Some(Act::Delete(ids)) => self.confirm_delete = Some(Removal { entries: ids, folder: None }),
             Some(Act::NewIn(proto, kind, folder)) => self.new_entry(proto, kind, Some(folder)),
             Some(Act::NewFolder(parent)) => {
                 let start = if parent.is_empty() { parent } else { format!("{parent}/") };
@@ -777,11 +1060,13 @@ impl HublotApp {
                 if self.db.remove_empty_folder(&f) {
                     self.save();
                     self.toasts.ok(format!("Dossier « {f} » supprimé"));
+                } else {
+                    self.confirm_delete = Some(Removal { entries: self.db.entries_in(&f), folder: Some(f) });
                 }
             }
             Some(Act::RenameFolder(f)) => self.folder_rename = Some((f.clone(), f)),
             Some(Act::NewGroup(folder, entries)) => self.new_group(&folder, entries),
-            Some(Act::AddToGroup(group, entry)) => self.add_to_group(group, entry),
+            Some(Act::AddToGroup(group, entries)) => self.add_to_group(group, &entries),
             Some(Act::EditGroup(id)) => self.edit_group(id),
             Some(Act::LaunchGroup(id)) => self.launch_group(id),
             Some(Act::DeleteGroup(id)) => self.delete_group(id),

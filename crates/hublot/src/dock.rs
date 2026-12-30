@@ -401,7 +401,7 @@ impl TabViewer for Viewer<'_> {
                 .app
                 .tab_index(k)
                 .and_then(|i| self.app.tabs.get(i)?.entry_id())
-                .and_then(|id| self.app.db.get(id).filter(|e| e.color.is_some()))
+                .and_then(|id| self.app.db.get(id))
                 .map(|e| HublotApp::entry_tint(&self.p, e))
                 .unwrap_or(self.p.muted),
             _ => self.p.muted,

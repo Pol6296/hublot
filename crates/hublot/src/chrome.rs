@@ -3,7 +3,7 @@ use eframe::egui::{self, Align2, CornerRadius, FontId, Key, Modifiers, RichText,
 use hublot_core::model::{type_label, ENTRY_TYPES};
 use hublot_core::{Protocol, WebKind};
 
-use crate::app::{HublotApp, Tab};
+use crate::app::{HublotApp, Removal, Tab};
 use crate::palette::PaletteState;
 use crate::sysmon::{fmt_bytes, fmt_rate};
 use crate::theme::{self, ic, Palette};
@@ -337,7 +337,25 @@ impl HublotApp {
         if pressed(Modifiers::CTRL, Key::Comma) {
             self.open_tab(Tab::Settings);
         }
+        if self.marks.len() > 1 && self.renaming.is_none() {
+            if pressed(Modifiers::NONE, Key::Enter) {
+                self.launch_all(self.marks.clone());
+            }
+            if pressed(Modifiers::NONE, Key::Delete) {
+                self.confirm_delete = Some(Removal { entries: self.marks.clone(), folder: None });
+            }
+            if pressed(Modifiers::NONE, Key::Escape) {
+                self.marks.clear();
+            }
+        }
         let Some(id) = self.selected.filter(|id| self.db.get(*id).is_some()) else { return };
+        if self.filter.trim().is_empty() {
+            for (k, up) in [(Key::ArrowUp, true), (Key::ArrowDown, false)] {
+                if pressed(Modifiers::ALT, k) {
+                    self.shift(&hublot_core::Item::Entry(id), up);
+                }
+            }
+        }
         if pressed(Modifiers::CTRL, Key::E) {
             self.edit(id);
         }
@@ -354,7 +372,7 @@ impl HublotApp {
             self.start_rename(id);
         }
         if pressed(Modifiers::NONE, Key::Delete) {
-            self.confirm_delete = Some(id);
+            self.confirm_delete = Some(Removal { entries: vec![id], folder: None });
         }
     }
 }

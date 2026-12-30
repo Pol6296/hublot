@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 /// Version de schéma produite par ce programme.
-pub const LATEST: u32 = 15;
+pub const LATEST: u32 = 16;
 
 /// Version d'un JSON brut (`1` si absente).
 pub fn version_of(v: &Value) -> u32 {
@@ -62,12 +62,27 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
             12 => migrate_12_to_13(value),
             13 => migrate_13_to_14(value),
             14 => migrate_14_to_15(value),
+            15 => migrate_15_to_16(value),
             _ => bail!("aucune migration depuis le schéma {v}"),
         }
         v += 1;
         value["version"] = json!(v);
     }
     Ok(())
+}
+
+/// v16 : place choisie à la main dans l'arbre.
+fn migrate_15_to_16(value: &mut Value) {
+    for k in ["entries", "groups"] {
+        for x in value.get_mut(k).and_then(Value::as_array_mut).into_iter().flatten().filter_map(Value::as_object_mut) {
+            x.entry("position").or_insert(Value::Null);
+        }
+    }
+    for m in value.get_mut("folders").and_then(Value::as_object_mut).into_iter().flat_map(|f| f.values_mut()) {
+        if let Some(m) = m.as_object_mut() {
+            m.entry("position").or_insert(Value::Null);
+        }
+    }
 }
 
 /// v15 : dernière sauvegarde réussie de chaque destination, regroupement du tableau de bord.
@@ -304,6 +319,16 @@ mod tests {
     }
 
     #[test]
+    fn v15_keeps_the_displayed_order() {
+        let mut v = json!({"version": 15, "entries": [{"id": "6f9619ff-8b86-4d01-b42d-00cf4fc964ff", "name": "srv", "folder": "A",
+            "protocol": "Rdp", "host": "h", "port": 3389}], "folders": {"A": {}}, "groups": []});
+        migrate_value(&mut v).unwrap();
+        assert_eq!((&v["entries"][0]["position"], &v["folders"]["A"]["position"]), (&Value::Null, &Value::Null));
+        let db: Database = serde_json::from_value(v).unwrap();
+        assert!(!db.is_arranged("") && !db.is_arranged("A"), "rien n'est figé : même ordre qu'avant");
+    }
+
+    #[test]
     fn migration_is_idempotent() {
         let mut v: Value = serde_json::from_str(V1).unwrap();
         migrate_value(&mut v).unwrap();
@@ -378,7 +403,10 @@ mod tests {
     fn v10_accepte_les_hyperviseurs() {
         let mut v = json!({"version": 10, "entries": [{"name": "a", "web_kind": "Ilo"}]});
         migrate_value(&mut v).unwrap();
-        assert_eq!(v["entries"][0], json!({"name": "a", "web_kind": "Ilo", "cert_sha256": null, "accept_cert": false, "via": null}));
+        assert_eq!(
+            v["entries"][0],
+            json!({"name": "a", "web_kind": "Ilo", "cert_sha256": null, "accept_cert": false, "position": null, "via": null})
+        );
         assert_eq!(v["version"], LATEST);
     }
 

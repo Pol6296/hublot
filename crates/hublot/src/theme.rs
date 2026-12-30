@@ -463,8 +463,8 @@ pub fn text_elided(painter: &egui::Painter, at: egui::Pos2, align: egui::Align2,
     painter.galley(align.anchor_size(at, galley.size()).min, galley, color);
 }
 
-/// Charge Segoe UI, Consolas et Segoe Fluent Icons depuis Windows (rien n'est
-/// embarqué dans l'exe) ; sans ces polices, egui garde ses polices par défaut.
+/// Charge Segoe UI, Consolas et Segoe Fluent Icons depuis Windows (seuls
+/// les logos sont embarqués dans l'exe) ; sans ces polices, egui garde ses polices par défaut.
 pub fn install_fonts(ctx: &egui::Context) {
     ctx.set_fonts(font_defs(false));
     style_and_visuals(ctx);
@@ -505,6 +505,8 @@ fn font_defs(mono: bool) -> FontDefinitions {
     if has_icons {
         icons.push("icons".to_owned());
     }
+    defs.font_data.insert("logos".into(), Arc::new(FontData::from_static(include_bytes!("../../../assets/logos.ttf"))));
+    icons.push("logos".to_owned());
     icons.extend(fallback.iter().cloned());
     defs.families.insert(FontFamily::Name("icons".into()), icons);
 
@@ -711,20 +713,27 @@ pub fn protocol_icon(proto: hublot_core::Protocol) -> &'static str {
     }
 }
 
-/// Icône d'une fiche sans icône choisie : hyperviseur, carte de gestion ou protocole.
+/// Icône d'une fiche sans icône choisie : logo de son type, sinon protocole.
 pub fn entry_glyph(e: &hublot_core::Entry) -> &'static str {
-    use hublot_core::{Protocol, WebKind};
-    if e.is_hypervisor() {
-        ic::LAYERS
-    } else if e.protocol == Protocol::Web && e.web_kind != WebKind::Site {
-        match e.web_kind {
-            WebKind::Veeam => ic::BACKUP,
-            WebKind::Synology | WebKind::Qnap => ic::DISK,
-            _ => ic::BOARD,
+    crate::logos::of(e).map_or_else(|| protocol_icon(e.protocol), |l| l.glyph)
+}
+
+fn luminance(c: Color32) -> f32 {
+    let lin = |v: u8| {
+        let x = v as f32 / 255.0;
+        if x <= 0.04045 {
+            x / 12.92
+        } else {
+            ((x + 0.055) / 1.055).powf(2.4)
         }
-    } else {
-        protocol_icon(e.protocol)
-    }
+    };
+    0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
+}
+
+/// Contraste WCAG entre deux couleurs, de 1 à 21.
+pub fn contrast(a: Color32, b: Color32) -> f32 {
+    let (x, y) = (luminance(a), luminance(b));
+    (x.max(y) + 0.05) / (x.min(y) + 0.05)
 }
 
 /// Couleur du nom d'une fiche : sa couleur personnalisée, sinon le texte.
@@ -761,23 +770,6 @@ pub fn status_pill(ui: &mut egui::Ui, s: hublot_core::EntryStatus) {
 mod tests {
     use super::*;
 
-    fn luminance(c: Color32) -> f64 {
-        let lin = |v: u8| {
-            let x = v as f64 / 255.0;
-            if x <= 0.04045 {
-                x / 12.92
-            } else {
-                ((x + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
-    }
-
-    fn ratio(a: Color32, b: Color32) -> f64 {
-        let (x, y) = (luminance(a), luminance(b));
-        (x.max(y) + 0.05) / (x.min(y) + 0.05)
-    }
-
     /// WCAG 2.1 AA : 4,5 pour le texte courant, 3 pour les éléments graphiques
     /// (icônes d'état, accents). Le texte principal vise 7 (AAA).
     #[test]
@@ -795,14 +787,14 @@ mod tests {
                         ("warn", p.warn, 3.0),
                         ("danger", p.danger, 3.0),
                     ] {
-                        let r = ratio(fg, bg);
+                        let r = contrast(fg, bg);
                         if r < need {
                             fails.push(format!("{} : {fg_name} sur {bg_name} = {r:.2} < {need}", choice.label()));
                         }
                     }
                 }
                 for (name, fill) in [("bouton", p.button), ("bouton survolé", p.accent_hover)] {
-                    let r = ratio(p.on_accent, fill);
+                    let r = contrast(p.on_accent, fill);
                     if r < 4.5 {
                         fails.push(format!("{} : texte du {name} = {r:.2} < 4.5", choice.label()));
                     }

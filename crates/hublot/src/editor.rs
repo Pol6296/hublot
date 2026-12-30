@@ -469,7 +469,7 @@ impl HublotApp {
                 editor_rdp::grid(ui, "common-ui", |ui| {
                     ui.label("Priorité");
                     ui.add(egui::DragValue::new(&mut e.priority).range(-1000..=1000))
-                        .on_hover_text("Les plus grandes en premier dans leur dossier");
+                        .on_hover_text("Les plus grandes en premier dans leur dossier, tant qu'il n'est pas rangé à la main");
                     ui.end_row();
                     ui.label("Titre de l'onglet");
                     ui.add(egui::TextEdit::singleline(&mut e.tab_title).hint_text(e.name.clone()).desired_width(320.0));
@@ -553,8 +553,11 @@ impl HublotApp {
         if let Some(cur) = self.db.get(id) {
             ed.entry.last_used = cur.last_used;
             // Changé dans l'arbre pendant l'édition, et pas ici : l'arbre a raison.
+            ed.entry.position = cur.position;
             if ed.entry.folder == ed.base.folder {
                 ed.entry.folder = cur.folder.clone();
+            } else {
+                ed.entry.position = None;
             }
             if ed.entry.favorite == ed.base.favorite {
                 ed.entry.favorite = cur.favorite;

@@ -10,7 +10,7 @@ use crate::theme::{self, ic, Palette};
 pub fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
     match t {
         Tab::Entry(id) => (
-            app.db.get(*id).map(theme::entry_glyph).unwrap_or(ic::DESKTOP),
+            app.db.get(*id).map(icon_ui::shown_glyph).unwrap_or(ic::DESKTOP),
             app.db.get(*id).map(|e| e.title().to_string()).unwrap_or_else(|| "(supprimée)".into()),
         ),
         Tab::Editor(ed) => (ic::EDIT, if ed.is_new { "Nouvelle connexion".into() } else { format!("Modifier {}", ed.entry.name) }),
@@ -24,7 +24,10 @@ pub fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
         Tab::Dashboard => (ic::BOARD, "Tableau de bord".into()),
         Tab::Wiki => (ic::HELP, "Wiki".into()),
         Tab::Report(_) => (ic::KEY, "Bilan des mots de passe".into()),
-        Tab::Session(sess) => (sess.glyph(), app.db.get(sess.entry_id).map(|e| e.title().to_string()).unwrap_or_else(|| "Session".into())),
+        Tab::Session(sess) => match app.db.get(sess.entry_id) {
+            Some(e) => (icon_ui::shown_glyph(e), e.title().to_string()),
+            None => (sess.glyph(), "Session".into()),
+        },
     }
 }
 

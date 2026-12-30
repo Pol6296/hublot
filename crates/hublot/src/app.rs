@@ -8,7 +8,7 @@ use eframe::egui;
 use hublot_core::applog;
 use hublot_core::external::safe_target;
 use hublot_core::ssh::Target;
-use hublot_core::{launch, CredentialMode, Database, Entry, EntryStatus, OpenMode, Protocol, Vault};
+use hublot_core::{launch, CredentialMode, Database, Entry, EntryStatus, Item, OpenMode, Protocol, Spot, Vault};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
@@ -69,6 +69,14 @@ impl Tab {
 pub struct Launched {
     pub name: String,
     pub result: Result<(), String>,
+}
+
+/// Ce que la fenêtre « Supprimer » propose d'effacer.
+#[derive(Clone)]
+pub struct Removal {
+    pub entries: Vec<Uuid>,
+    /// Dossier supprimé avec tout son contenu ; `entries` est alors la liste de ses fiches.
+    pub folder: Option<String>,
 }
 
 pub struct HublotApp {
@@ -141,7 +149,9 @@ pub struct HublotApp {
     pub backups: crate::backup_ui::BackupState,
     /// Images d'icônes importées, chargées en textures.
     pub icon_cache: crate::icon_ui::IconCache,
-    pub confirm_delete: Option<Uuid>,
+    pub confirm_delete: Option<Removal>,
+    /// Fiches choisies ensemble dans l'arbre (Maj+clic), dans son ordre.
+    pub marks: Vec<Uuid>,
     pub toasts: Toasts,
     pub tools: ToolsState,
     pub sysmon: SysMon,
@@ -289,7 +299,11 @@ impl HublotApp {
                     app.edit_group(g);
                 }
             }
-            Some("supprimer") => app.confirm_delete = app.db.entries.first().map(|e| e.id),
+            Some("supprimer") => app.confirm_delete = app.db.entries.first().map(|e| Removal { entries: vec![e.id], folder: None }),
+            Some("supprimer-dossier") => {
+                let folder = "Clients";
+                app.confirm_delete = Some(Removal { entries: app.db.entries_in(folder), folder: Some(folder.into()) });
+            }
             Some("renommer") => app.folder_rename = Some(("Clients/Armateur du Nord".into(), "Armateur du Nord".into())),
             _ => {}
         }
@@ -405,6 +419,7 @@ impl HublotApp {
             backups: Default::default(),
             icon_cache: Default::default(),
             confirm_delete: None,
+            marks: Vec::new(),
             toasts,
             tools: ToolsState::default(),
             sysmon: SysMon::start(ctx),
@@ -1070,30 +1085,65 @@ impl HublotApp {
         self.toasts.ok(msg);
     }
 
-    pub fn delete(&mut self, id: Uuid) {
-        if let Some(e) = self.db.remove(id) {
-            // Coffre verrouillé : le mot de passe orphelin sera purgé au prochain déverrouillage.
-            if let Some(v) = self.vault.as_mut() {
-                let _ = v.remove(id);
+    /// Supprime des fiches, ou un dossier et tout son contenu, avec leurs mots de passe.
+    pub fn delete(&mut self, removal: &Removal) {
+        let gone: Vec<Entry> = match &removal.folder {
+            Some(folder) => self.db.remove_folder(folder),
+            None => removal.entries.iter().filter_map(|id| self.db.remove(*id)).collect(),
+        };
+        let is_gone = |id: Uuid| gone.iter().any(|e| e.id == id);
+        // Coffre verrouillé : le mot de passe orphelin sera purgé au prochain déverrouillage.
+        if let Some(v) = self.vault.as_mut() {
+            let _ = v.retain(|id| !is_gone(id));
+        }
+        if self.selected.is_some_and(is_gone) {
+            self.selected = None;
+        }
+        self.marks.clear();
+        while let Some(i) =
+            self.tabs.iter().position(|t| t.entry_id().is_some_and(is_gone) || matches!(t, Tab::Editor(ed) if is_gone(ed.entry.id)))
+        {
+            self.close_tab(i);
+        }
+        self.save();
+        self.toasts.ok(match (&removal.folder, gone.as_slice()) {
+            (Some(f), _) => format!("Dossier « {f} » supprimé, {}", hublot_core::accord!("{} connexion(s)", gone.len())),
+            (None, [e]) => format!("{} supprimée", e.name),
+            (None, _) => hublot_core::accord!("{} connexion(s) supprimée(s)", gone.len()),
+        });
+    }
+
+    /// Range des éléments de l'arbre à l'endroit voulu.
+    pub fn place(&mut self, items: &[Item], folder: &str, spot: Spot) {
+        let moved = items.iter().any(|i| self.db.parent_folder(i).is_some_and(|f| f != folder));
+        match self.db.place(items, folder, spot) {
+            Err(why) => self.toasts.error(why),
+            Ok(None) => {}
+            Ok(Some(renamed)) => {
+                for (from, to) in &renamed {
+                    self.follow_folder(from, to);
+                }
+                self.save();
+                if moved {
+                    let to = if folder.is_empty() { "la racine".to_string() } else { format!("« {folder} »") };
+                    self.toasts.ok(match items {
+                        [Item::Folder(_)] => format!("Dossier déplacé vers {to}"),
+                        [Item::Group(_)] => format!("Groupe déplacé vers {to}"),
+                        [_] => format!("Déplacée vers {to}"),
+                        _ => format!("{} connexions déplacées vers {to}", items.len()),
+                    });
+                }
             }
-            if self.selected == Some(id) {
-                self.selected = None;
-            }
-            while let Some(i) = self.tabs.iter().position(|t| t.entry_id() == Some(id) || matches!(t, Tab::Editor(ed) if ed.entry.id == id))
-            {
-                self.close_tab(i);
-            }
-            self.save();
-            self.toasts.ok(format!("{} supprimée", e.name));
         }
     }
 
-    pub fn move_entry(&mut self, id: Uuid, folder: &str) {
-        let same = self.db.get(id).is_some_and(|e| e.folder == folder);
-        if !same && self.db.move_to_folder(id, folder) {
+    /// Monte ou descend un élément parmi ses voisins.
+    pub fn shift(&mut self, item: &Item, up: bool) {
+        if self.db.shift(item, up) {
             self.save();
-            let shown = if folder.is_empty() { "la racine".to_string() } else { format!("« {folder} »") };
-            self.toasts.ok(format!("Déplacée vers {shown}"));
+            if let Item::Entry(id) = item {
+                self.tree_scroll = Some(*id);
+            }
         }
     }
 
@@ -1106,26 +1156,32 @@ impl HublotApp {
             return;
         }
         let (from, to) = (normalize_folder(from), normalize_folder(to));
+        self.follow_folder(&from, &to);
+        if let Some((parent, _)) = to.rsplit_once('/') {
+            self.reveal(parent);
+        }
+        self.save();
+        self.toasts.ok("Dossier renommé");
+    }
+
+    /// Un dossier a changé de chemin : il reste déplié s'il l'était, et garde ses scans.
+    fn follow_folder(&mut self, from: &str, to: &str) {
+        use hublot_core::store::normalize_folder;
         let below = format!("{from}/");
         self.open_folders = std::mem::take(&mut self.open_folders)
             .into_iter()
             .map(|f| match f.strip_prefix(&below) {
                 Some(rest) => normalize_folder(&format!("{to}/{rest}")),
-                None if f == from => to.clone(),
+                None if f == from => to.to_string(),
                 None => f,
             })
             .filter(|f| !f.is_empty())
             .collect();
-        if let Some((parent, _)) = to.rsplit_once('/') {
-            self.reveal(parent);
-        }
-        self.save();
         if !self.demo {
-            if let Err(e) = hublot_core::scandiff::rename_client(&hublot_core::scandiff::path_for(&self.db_path), &from, &to) {
+            if let Err(e) = hublot_core::scandiff::rename_client(&hublot_core::scandiff::path_for(&self.db_path), from, to) {
                 self.toasts.warn(format!("Scans enregistrés non rattachés au nouveau nom : {e:#}"));
             }
         }
-        self.toasts.ok("Dossier renommé");
     }
 
     /// Renommage sur place (F2) : la ligne doit être visible dans l'arbre.
@@ -1248,45 +1304,108 @@ impl HublotApp {
     }
 
     fn confirm_delete_modal(&mut self, ctx: &egui::Context) {
-        let Some(id) = self.confirm_delete else { return };
-        let Some(name) = self.db.get(id).map(|e| e.name.clone()) else {
+        let Some(removal) = &self.confirm_delete else { return };
+        let ids: std::collections::HashSet<Uuid> = removal.entries.iter().copied().collect();
+        let entries: Vec<&Entry> = self.db.entries.iter().filter(|e| ids.contains(&e.id)).collect();
+        if entries.is_empty() && removal.folder.is_none() {
             self.confirm_delete = None;
             return;
-        };
+        }
         let p = theme::palette(ctx);
-        let quoted = |names: Vec<&str>| names.iter().map(|n| format!("« {n} »")).collect::<Vec<_>>().join(", ");
-        let jumps: Vec<&str> = self.db.entries.iter().filter(|e| e.jump() == Some(id)).map(|e| e.name.as_str()).collect();
-        let groups: Vec<&str> = self.db.groups.iter().filter(|g| g.entries.contains(&id)).map(|g| g.name.as_str()).collect();
+        let one = entries.len() == 1 && removal.folder.is_none();
+        let plural = |n: usize, one: &str, many: &str| if n == 1 { one.to_string() } else { many.to_string() };
+        let quoted = |names: &[&str]| {
+            let shown = names.iter().take(5).map(|n| format!("« {n} »")).collect::<Vec<_>>().join(", ");
+            if names.len() > 5 {
+                format!("{shown} et {} de plus", names.len() - 5)
+            } else {
+                shown
+            }
+        };
+        let within =
+            |f: &str| removal.folder.as_ref().is_some_and(|d| f == d || f.strip_prefix(d.as_str()).is_some_and(|r| r.starts_with('/')));
+        let (inner, outer): (Vec<_>, Vec<_>) = self.db.groups.iter().partition(|g| within(&g.folder));
+        let title = match &removal.folder {
+            Some(f) => format!("Supprimer le dossier « {} » ?", f.rsplit('/').next().unwrap_or(f)),
+            None if one => format!("Supprimer « {} » ?", entries[0].name),
+            None => format!("Supprimer {} connexions ?", entries.len()),
+        };
+        let what = if one {
+            "La fiche et son mot de passe enregistré seront effacés. Cette action est définitive.".to_string()
+        } else {
+            let subs = self.db.folder_tree().iter().filter(|f| within(f)).count().saturating_sub(1);
+            let mut parts = vec![hublot_core::accord!("{} connexion(s)", entries.len())];
+            if subs > 0 {
+                parts.push(hublot_core::accord!("{} sous-dossier(s)", subs));
+            }
+            if !inner.is_empty() {
+                parts.push(plural(inner.len(), "1 groupe de lancement", &format!("{} groupes de lancement", inner.len())));
+            }
+            format!("Seront effacés, avec les mots de passe enregistrés : {}. Cette action est définitive.", parts.join(", "))
+        };
+        let jumps: Vec<&str> = self
+            .db
+            .entries
+            .iter()
+            .filter(|e| !ids.contains(&e.id) && e.jump().is_some_and(|j| ids.contains(&j)))
+            .map(|e| e.name.as_str())
+            .collect();
+        let groups: Vec<&str> = outer.iter().filter(|g| g.entries.iter().any(|e| ids.contains(e))).map(|g| g.name.as_str()).collect();
+        let open = self.tabs.iter().filter(|t| matches!(t, Tab::Session(s) if ids.contains(&s.entry_id) && !s.ended())).count();
         let mut uses = Vec::new();
         if !jumps.is_empty() {
-            let verb = if jumps.len() == 1 { "qui ne pourra" } else { "qui ne pourront" };
-            uses.push(format!("Sert de rebond SSH à {}, {verb} plus se connecter.", quoted(jumps)));
+            let verb = plural(jumps.len(), "qui ne pourra", "qui ne pourront");
+            let who = if one { "Sert" } else { "L'une d'elles sert" };
+            uses.push(format!("{who} de rebond SSH à {}, {verb} plus se connecter.", quoted(&jumps)));
         }
         if !groups.is_empty() {
-            let of = if groups.len() == 1 { "du groupe" } else { "des groupes" };
-            uses.push(format!("Sera retirée {of} {}.", quoted(groups)));
+            let of = plural(groups.len(), "du groupe", "des groupes");
+            let who = if one { "Sera retirée" } else { "Des connexions seront retirées" };
+            uses.push(format!("{who} {of} {}.", quoted(&groups)));
         }
-        if self.tabs.iter().any(|t| matches!(t, Tab::Session(s) if s.entry_id == id && !s.ended())) {
-            uses.push("Sa session en cours sera fermée.".into());
+        match open {
+            0 => {}
+            1 if one => uses.push("Sa session en cours sera fermée.".into()),
+            1 => uses.push("1 session en cours sera fermée.".into()),
+            n => uses.push(format!("{n} sessions en cours seront fermées.")),
         }
         let mut decision = None;
         let resp = egui::Modal::new(egui::Id::unique("confirm-delete")).show(ctx, |ui| {
-            ui.set_width(360.0);
-            ui.label(egui::RichText::new(format!("Supprimer « {name} » ?")).heading());
+            ui.set_width(if one { 360.0 } else { 420.0 });
+            ui.add(egui::Label::new(egui::RichText::new(title).heading()).wrap());
             ui.add_space(theme::SPACE_S);
-            ui.label(
-                egui::RichText::new("La fiche et son mot de passe enregistré seront effacés. Cette action est définitive.").color(p.muted),
-            );
+            ui.label(egui::RichText::new(what).color(p.muted));
+            if !one && !entries.is_empty() {
+                ui.add_space(theme::SPACE_M);
+                let height = (ctx.content_rect().height() - 330.0).clamp(60.0, 180.0);
+                egui::Frame::new().fill(p.field).corner_radius(egui::CornerRadius::same(6)).inner_margin(8).show(ui, |ui| {
+                    egui::ScrollArea::vertical().max_height(height).auto_shrink([false, true]).show_rows(
+                        ui,
+                        18.0,
+                        entries.len(),
+                        |ui, range| {
+                            for e in &entries[range] {
+                                ui.horizontal(|ui| {
+                                    ui.label(theme::icon(crate::icon_ui::shown_glyph(e), 12.0).color(HublotApp::entry_tint(&p, e)));
+                                    ui.add(egui::Label::new(&e.name).truncate());
+                                });
+                            }
+                        },
+                    );
+                });
+            }
             for u in &uses {
                 ui.add_space(theme::SPACE_M);
                 ui.label(egui::RichText::new(u).color(p.warn));
             }
             ui.add_space(theme::SPACE_ML);
             ui.horizontal(|ui| {
-                let del = ui.add(
-                    egui::Button::new(egui::RichText::new("Supprimer").color(p.on_accent)).fill(p.danger).min_size(egui::vec2(0.0, 32.0)),
-                );
-                if del.clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                let label = if one { "Supprimer".to_string() } else { hublot_core::accord!("Supprimer {} connexion(s)", entries.len()) };
+                let label = if entries.is_empty() { "Supprimer le dossier".to_string() } else { label };
+                let del =
+                    ui.add(egui::Button::new(egui::RichText::new(label).color(p.on_accent)).fill(p.danger).min_size(egui::vec2(0.0, 32.0)));
+                // Plusieurs fiches d'un coup : il faut cliquer, une touche Entrée de trop ne suffit pas.
+                if del.clicked() || one && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     decision = Some(true);
                 }
                 if ui.button("Annuler").clicked() {
@@ -1299,8 +1418,9 @@ impl HublotApp {
         }
         match decision {
             Some(true) => {
-                self.confirm_delete = None;
-                self.delete(id);
+                if let Some(removal) = self.confirm_delete.take() {
+                    self.delete(&removal);
+                }
             }
             Some(false) => self.confirm_delete = None,
             None => {}
@@ -1643,6 +1763,166 @@ mod tests {
         assert_eq!(app.db.entries[0].folder, "Clients");
     }
 
+    fn drag(app: &mut HublotApp, from: egui::Pos2, to: egui::Pos2) {
+        step(app, vec![egui::Event::PointerMoved(from)]);
+        step(app, vec![button(from, true)]);
+        step(app, vec![egui::Event::PointerMoved(from.lerp(to, 0.5))]);
+        step(app, vec![egui::Event::PointerMoved(to)]);
+        step(app, vec![button(to, false)]);
+        step(app, vec![]);
+    }
+
+    /// Ligne de l'arbre, à gauche, et non l'onglet ou le titre du même nom.
+    fn row_at(app: &mut HublotApp, name: &str) -> egui::Pos2 {
+        let out = step(app, vec![]);
+        let row = |s: &egui::epaint::ClippedShape| match &s.shape {
+            egui::Shape::Text(t) if t.galley.text() == name => Some(t.visual_bounding_rect().center()),
+            _ => None,
+        };
+        let left = |a: &egui::Pos2, b: &egui::Pos2| a.x.total_cmp(&b.x);
+        out.shapes.iter().filter_map(row).min_by(left).unwrap_or_else(|| panic!("« {name} » n'est pas dans l'arbre"))
+    }
+
+    fn click_with(app: &mut HublotApp, name: &str, modifiers: egui::Modifiers) {
+        let pos = row_at(app, name);
+        step(app, vec![egui::Event::PointerMoved(pos), egui::Event::ModifiersChanged(modifiers)]);
+        for pressed in [true, false] {
+            step(app, vec![egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers }]);
+        }
+        step(app, vec![egui::Event::ModifiersChanged(egui::Modifiers::NONE)]);
+    }
+
+    /// Cinq fiches de « a » à « e », et une dans « Clients ».
+    fn tree_app(dir: &std::path::Path) -> HublotApp {
+        let mut app = drawn_app(dir);
+        app.db = Database::default();
+        for (name, folder) in [("fa", ""), ("fb", ""), ("fc", ""), ("fd", ""), ("fe", ""), ("fx", "Clients")] {
+            let mut e = Entry::new(name, Protocol::Rdp);
+            e.folder = folder.into();
+            app.db.upsert(e);
+        }
+        app.open_folders.clear();
+        app
+    }
+
+    fn named(app: &HublotApp, ids: &[Uuid]) -> String {
+        ids.iter().filter_map(|id| app.db.get(*id)).map(|e| e.name.trim_start_matches('f')).collect()
+    }
+
+    fn root(app: &HublotApp) -> String {
+        let name = |i: &Item| match i {
+            Item::Entry(id) => named(app, &[*id]),
+            Item::Folder(f) => format!("[{f}]"),
+            Item::Group(_) => "G".into(),
+        };
+        app.db.tree().children("").iter().map(name).collect()
+    }
+
+    #[test]
+    fn ranger_a_la_souris_au_dessus_et_au_dessous() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = tree_app(dir.path());
+        assert_eq!(root(&app), "[Clients]abcde");
+        let at = |app: &mut HublotApp, name: &str, dy: f32| row_at(app, name) + egui::vec2(0.0, dy);
+        let (from, to) = (at(&mut app, "fe", 0.0), at(&mut app, "fb", -8.0));
+        drag(&mut app, from, to);
+        assert_eq!(root(&app), "[Clients]aebcd", "au-dessus de b");
+        let (from, to) = (at(&mut app, "fa", 0.0), at(&mut app, "fc", 8.0));
+        drag(&mut app, from, to);
+        assert_eq!(root(&app), "[Clients]ebcad", "au-dessous de c");
+        // Le dossier lui-même, sous une fiche ; puis une fiche au milieu du dossier.
+        let (from, to) = (at(&mut app, "Clients", 0.0), at(&mut app, "fb", 8.0));
+        drag(&mut app, from, to);
+        assert_eq!(root(&app), "eb[Clients]cad");
+        let (from, to) = (at(&mut app, "fd", 0.0), at(&mut app, "Clients", 0.0));
+        drag(&mut app, from, to);
+        assert_eq!((root(&app).as_str(), app.db.entries_in("Clients").len()), ("eb[Clients]ca", 2));
+        // Dans le vide sous la liste : à la fin de la racine.
+        let (from, to) = (at(&mut app, "fe", 0.0), at(&mut app, "fa", 200.0));
+        drag(&mut app, from, to);
+        assert_eq!(root(&app), "b[Clients]cae");
+        // Au clavier.
+        app.selected = app.db.entries.iter().find(|e| e.name == "fe").map(|e| e.id);
+        step(&mut app, vec![key(egui::Key::ArrowUp, egui::Modifiers::ALT)]);
+        assert_eq!(root(&app), "b[Clients]cea");
+        // Sous un filtre, rien ne se range.
+        app.filter = "f".into();
+        let (from, to) = (at(&mut app, "fb", 0.0), at(&mut app, "fa", 8.0));
+        drag(&mut app, from, to);
+        app.filter.clear();
+        assert_eq!(root(&app), "b[Clients]cea");
+    }
+
+    #[test]
+    fn choisir_plusieurs_fiches_avec_maj() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = tree_app(dir.path());
+        let (shift, both) = (egui::Modifiers::SHIFT, egui::Modifiers::CTRL | egui::Modifiers::SHIFT);
+        click_with(&mut app, "fd", egui::Modifiers::NONE);
+        click_with(&mut app, "fb", shift);
+        assert_eq!(named(&app, &app.marks), "bcd");
+        click_with(&mut app, "fe", shift);
+        assert_eq!(named(&app, &app.marks), "de", "toujours depuis la première cliquée");
+        click_with(&mut app, "fa", both);
+        assert_eq!(named(&app, &app.marks), "ade");
+        click_with(&mut app, "fd", both);
+        assert_eq!(named(&app, &app.marks), "ae");
+        assert_eq!(app.tabs.len(), 1, "choisir n'ouvre pas d'onglet");
+        // Glisser l'une d'elles les emporte toutes.
+        let (from, to) = (row_at(&mut app, "fe"), row_at(&mut app, "Clients"));
+        drag(&mut app, from, to);
+        assert_eq!((root(&app).as_str(), app.db.entries_in("Clients").len()), ("[Clients]bcd", 3));
+        assert!(app.marks.is_empty(), "dossier fermé : on ne les voit plus, elles ne sont plus choisies");
+        // Un clic simple oublie le choix, Échap aussi.
+        click_with(&mut app, "fb", egui::Modifiers::NONE);
+        click_with(&mut app, "fd", shift);
+        assert_eq!(app.marks.len(), 3);
+        step(&mut app, vec![key(egui::Key::Escape, egui::Modifiers::NONE)]);
+        assert!(app.marks.is_empty());
+        // Suppr sur plusieurs : Entrée ne valide pas, le bouton si.
+        click_with(&mut app, "fb", egui::Modifiers::NONE);
+        click_with(&mut app, "fc", shift);
+        step(&mut app, vec![key(egui::Key::Delete, egui::Modifiers::NONE)]);
+        step(&mut app, vec![]);
+        assert!(texts(&step(&mut app, vec![])).contains("Supprimer 2 connexions ?"));
+        step(&mut app, vec![key(egui::Key::Enter, egui::Modifiers::NONE)]);
+        assert!(app.confirm_delete.is_some() && app.db.entries.len() == 6);
+        click(&mut app, "Supprimer 2 connexions");
+        assert_eq!((root(&app).as_str(), app.db.entries.len()), ("[Clients]d", 4));
+    }
+
+    #[test]
+    fn supprimer_un_dossier_et_ses_mots_de_passe() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = tree_app(dir.path());
+        app.demo = false;
+        app.vault = Some(vault(dir.path()));
+        let id = |app: &HublotApp, name: &str| app.db.entries.iter().find(|e| e.name == name).unwrap().id;
+        let (a, b, x) = (id(&app, "fa"), id(&app, "fb"), id(&app, "fx"));
+        app.db.move_to_folder(a, "Clients/Nord");
+        for i in [a, b, x] {
+            app.vault.as_mut().unwrap().set(i, "fictif").unwrap();
+        }
+        app.db.get_mut(b).unwrap().protocol = Protocol::Ssh;
+        app.db.get_mut(b).unwrap().via = Some(x);
+        app.edit(a);
+        app.confirm_delete = Some(Removal { entries: app.db.entries_in("Clients"), folder: Some("Clients".into()) });
+        step(&mut app, vec![]);
+        let shown = texts(&step(&mut app, vec![]));
+        assert!(
+            shown.contains("Supprimer le dossier « Clients » ?")
+                && shown.contains("2 connexions, 1 sous-dossier")
+                && shown.contains("« fb »"),
+            "{shown}"
+        );
+        click(&mut app, "Supprimer 2 connexions");
+        let v = app.vault.as_ref().unwrap();
+        assert_eq!((v.get(a), v.get(x), v.get(b)), (None, None, Some("fictif")));
+        assert!(app.db.folder_tree().is_empty() && app.tabs.iter().all(|t| !matches!(t, Tab::Editor(_))));
+        let saved = Database::load(&app.db_path).unwrap();
+        assert_eq!(saved.entries.len(), 4, "écrit sur le disque");
+    }
+
     /// Déplacer ou mettre en favori pendant l'édition ne doit pas être annulé à l'enregistrement.
     #[test]
     fn editeur_garde_les_changements_de_l_arbre() {
@@ -1782,6 +2062,7 @@ mod tests {
             name: "G".into(),
             folder: String::new(),
             entries: app.db.entries.iter().map(|e| e.id).collect(),
+            position: None,
         };
         app.db.upsert_group(g.clone());
         app.demo = false;
@@ -2396,7 +2677,7 @@ mod tests {
         app.preview(rdp);
         assert_eq!(app.active, 0);
         // Supprimer l'entrée ferme aussi sa session.
-        app.delete(rdp);
+        app.delete(&Removal { entries: vec![rdp], folder: None });
         assert_eq!(app.tabs.len(), 1);
     }
 
@@ -2742,8 +3023,9 @@ mod tests {
             name: "Régie".into(),
             folder: String::new(),
             entries: vec![a, b],
+            position: None,
         });
-        app.confirm_delete = Some(a);
+        app.confirm_delete = Some(Removal { entries: vec![a], folder: None });
         step(&mut app, vec![]);
         let shown = texts(&step(&mut app, vec![]));
         assert!(shown.contains("rebond SSH à « Portail »") && shown.contains("« Régie »"), "{shown}");
