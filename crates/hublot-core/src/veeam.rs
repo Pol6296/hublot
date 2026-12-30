@@ -33,10 +33,10 @@ impl Outcome {
 
     pub fn label(self) -> &'static str {
         match self {
-            Outcome::None => "Aucun résultat",
-            Outcome::Success => "Réussi",
-            Outcome::Warning => "Avertissement",
-            Outcome::Failed => "Échec",
+            Outcome::None => tr!("Aucun résultat"),
+            Outcome::Success => tr!("Réussi"),
+            Outcome::Warning => tr!("Avertissement"),
+            Outcome::Failed => tr!("Échec"),
         }
     }
 }
@@ -63,11 +63,11 @@ impl Job {
 
     pub fn status_label(&self) -> &str {
         match self.status.to_ascii_lowercase().as_str() {
-            "running" | "working" => "En cours",
-            "starting" => "Démarrage",
-            "stopping" => "Arrêt en cours",
-            "disabled" => "Désactivé",
-            "inactive" | "enabled" | "stopped" => "En attente",
+            "running" | "working" => tr!("En cours"),
+            "starting" => tr!("Démarrage"),
+            "stopping" => tr!("Arrêt en cours"),
+            "disabled" => tr!("Désactivé"),
+            "inactive" | "enabled" | "stopped" => tr!("En attente"),
             _ => &self.status,
         }
     }
@@ -126,9 +126,9 @@ impl JobOp {
 
     pub fn label(self) -> &'static str {
         match self {
-            JobOp::Start => "Démarrer",
-            JobOp::Retry => "Relancer les échecs",
-            JobOp::Stop => "Arrêter",
+            JobOp::Start => tr!("Démarrer"),
+            JobOp::Retry => tr!("Relancer les échecs"),
+            JobOp::Stop => tr!("Arrêter"),
         }
     }
 
@@ -174,10 +174,10 @@ impl Veeam {
             200..=299 => Ok(v),
             401 => Err(Error::Expired),
             403 => Err(Error::Forbidden(why(&v))),
-            404 => Err(Error::Other("Veeam ne connaît pas cette demande (version trop ancienne ?)".into())),
+            404 => Err(Error::Other(tr!("Veeam ne connaît pas cette demande (version trop ancienne ?)").into())),
             s => Err(Error::Other(match why(&v) {
-                w if w.is_empty() => format!("Veeam a répondu par une erreur {s}"),
-                w => format!("Veeam : {w}"),
+                w if w.is_empty() => tr!("Veeam a répondu par une erreur {s}", s = s),
+                w => tr!("Veeam : {w}", w = w),
             })),
         }
     }
@@ -197,21 +197,21 @@ impl Veeam {
             match status {
                 200..=299 => {
                     let Value::String(token) = v["access_token"].take() else {
-                        return Err(Error::Other("Réponse inattendue : est-ce bien un serveur Veeam ?".into()));
+                        return Err(Error::Other(tr!("Réponse inattendue : est-ce bien un serveur Veeam ?").into()));
                     };
                     self.token = Zeroizing::new(token);
                     self.version = Some(version);
                     return Ok(());
                 }
                 401 => return Err(Error::Login(String::new())),
-                403 => return Err(Error::Login(if text.is_empty() { "ce compte n'a pas de rôle dans Veeam".into() } else { text })),
+                403 => return Err(Error::Login(if text.is_empty() { tr!("ce compte n'a pas de rôle dans Veeam").into() } else { text })),
                 400 if text.to_lowercase().contains("version") => {}
                 400 => return Err(Error::Login(text)),
-                404 => return Err(Error::Other("Aucune API Veeam à cette adresse. Le port habituel est 9419.".into())),
-                s => return Err(Error::Other(format!("Veeam a répondu par une erreur {s}. {text}").trim().to_string())),
+                404 => return Err(Error::Other(tr!("Aucune API Veeam à cette adresse. Le port habituel est 9419.").into())),
+                s => return Err(Error::Other(tr!("Veeam a répondu par une erreur {s}. {text}", s = s, text = text).trim().to_string())),
             }
         }
-        Err(Error::Other("Cette version de Veeam n'est pas prise en charge (Veeam 11 ou plus récent)".into()))
+        Err(Error::Other(tr!("Cette version de Veeam n'est pas prise en charge (Veeam 11 ou plus récent)").into()))
     }
 
     fn list(&self, path: &str) -> Result<Vec<Value>> {
@@ -220,7 +220,7 @@ impl Veeam {
             let mut v = self.call("GET", &format!("{path}?skip={}&limit={PAGE}", page * PAGE), "")?;
             let total = v["pagination"]["total"].as_u64().unwrap_or(0) as usize;
             let Value::Array(data) = v["data"].take() else {
-                return Err(Error::Other("Réponse inattendue du serveur Veeam".into()));
+                return Err(Error::Other(tr!("Réponse inattendue du serveur Veeam").into()));
             };
             let n = data.len();
             out.extend(data);
@@ -239,15 +239,17 @@ impl Veeam {
         let mut part = |name: &str, r: Result<Value>| match r {
             Ok(v) => Ok(Some(v)),
             Err(e @ (Error::Forbidden(_) | Error::Other(_))) => {
-                o.missing.push(format!("{name} : {e}"));
+                o.missing.push(tr!("{name} : {e}", name = name, e = e));
                 Ok(None)
             }
             Err(e) => Err(e),
         };
-        let info = part("Serveur", self.call("GET", "/v1/serverInfo", ""))?;
-        let sessions =
-            part("Historique", self.call("GET", &format!("/v1/sessions?limit={HISTORY}&orderColumn=CreationTime&orderAsc=false"), ""))?;
-        let repos = part("Dépôts", self.list("/v1/backupInfrastructure/repositories/states").map(Value::Array))?;
+        let info = part(tr!("Serveur"), self.call("GET", "/v1/serverInfo", ""))?;
+        let sessions = part(
+            tr!("Historique"),
+            self.call("GET", &format!("/v1/sessions?limit={HISTORY}&orderColumn=CreationTime&orderAsc=false"), ""),
+        )?;
+        let repos = part(tr!("Dépôts"), self.list("/v1/backupInfrastructure/repositories/states").map(Value::Array))?;
         if let Some(i) = info {
             (o.server, o.version) = (text(&i["name"]), text(&i["buildVersion"]));
         }
@@ -291,7 +293,7 @@ fn date(v: &Value) -> String {
     match (s.get(0..4), s.get(5..7), s.get(8..10), s.get(11..16)) {
         // Date vide de .NET : jamais lancé.
         (Some("0001"), ..) => String::new(),
-        (Some(_), Some(m), Some(d), Some(t)) if s.get(10..11) == Some("T") => format!("{d}/{m} {t}"),
+        (Some(_), Some(m), Some(d), Some(t)) if s.get(10..11) == Some("T") => format!("{} {t}", crate::lang::day_month(m, d)),
         _ => String::new(),
     }
 }
@@ -314,12 +316,12 @@ fn job(v: &Value) -> Job {
 /// Types courants en français, les autres comme Veeam les nomme.
 fn kind(t: &str) -> String {
     match t {
-        "Backup" | "BackupJob" | "VSphereBackup" | "HyperVBackup" => "Sauvegarde",
-        "BackupCopy" | "SimpleBackupCopyPolicy" | "LegacyBackupCopy" => "Copie de sauvegarde",
-        "Replica" | "VSphereReplica" => "Réplication",
-        "WindowsAgentBackup" | "WindowsAgentBackupWorkstation" | "WindowsAgentBackupServer" => "Agent Windows",
-        "LinuxAgentBackup" => "Agent Linux",
-        "FileBackupCopy" | "FileBackup" => "Fichiers",
+        "Backup" | "BackupJob" | "VSphereBackup" | "HyperVBackup" => tr!("Sauvegarde"),
+        "BackupCopy" | "SimpleBackupCopyPolicy" | "LegacyBackupCopy" => tr!("Copie de sauvegarde"),
+        "Replica" | "VSphereReplica" => tr!("Réplication"),
+        "WindowsAgentBackup" | "WindowsAgentBackupWorkstation" | "WindowsAgentBackupServer" => tr!("Agent Windows"),
+        "LinuxAgentBackup" => tr!("Agent Linux"),
+        "FileBackupCopy" | "FileBackup" => tr!("Fichiers"),
         other => other,
     }
     .to_string()

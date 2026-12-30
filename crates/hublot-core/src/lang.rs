@@ -110,7 +110,8 @@ pub fn tr<'a>(text: &'a str) -> &'a str {
 }
 
 /// Remplit un modèle : `{}` et `{0}` par rang, `{nom}` par nom, `{{` et `}}` pour une accolade.
-/// `count` accorde aussi les « (s) » et « (un|plusieurs) » au nombre le plus proche avant eux, ou à défaut après.
+/// Les « (un|plusieurs) » s'accordent au nombre le plus proche avant eux, ou à défaut après ;
+/// les « (s) » aussi, si `count` : sinon, ce sont des parenthèses ordinaires.
 pub fn fill(text: &str, args: &[(&str, &dyn Display)], count: bool) -> String {
     let (lang, template) = (current(), tr(text));
     let mut out = String::with_capacity(template.len() + 16);
@@ -133,11 +134,11 @@ pub fn fill(text: &str, args: &[(&str, &dyn Display)], count: bool) -> String {
                 None => out.push_str(&rest[..name.len() + 2]),
             }
             rest = r;
-        } else if let Some((forms, r)) = count.then(|| choices(rest)).flatten() {
+        } else if let Some((forms, r)) = choices(rest).filter(|(forms, _)| count || forms != &["", "s"]) {
             let n = number.or_else(|| first_number(r, args, next)).unwrap_or(0);
             out.push_str(forms.get(rule.form(n)).or(forms.last()).copied().unwrap_or_default());
             rest = r;
-        } else if count && c.is_ascii_digit() {
+        } else if c.is_ascii_digit() {
             let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
             number = as_number(&rest[..digits]).or(number);
             out.push_str(&rest[..digits]);
@@ -159,6 +160,39 @@ fn value(name: &str, args: &[(&str, &dyn Display)], next: &mut usize) -> Option<
         n => n.parse().ok().or_else(|| args.iter().position(|(k, _)| *k == n))?,
     };
     args.get(i).map(|(_, v)| v.to_string())
+}
+
+/// Date dans l'ordre et la ponctuation de la langue. En anglais, l'ordre année-mois-jour n'a qu'une lecture.
+pub fn date(year: i64, month: u32, day: u32) -> String {
+    match current() {
+        Lang::Fr | Lang::Es | Lang::Pt => format!("{day:02}/{month:02}/{year}"),
+        Lang::De | Lang::Ru => format!("{day:02}.{month:02}.{year}"),
+        Lang::En => format!("{year}-{month:02}-{day:02}"),
+        Lang::Ja | Lang::Zh => format!("{year}/{month:02}/{day:02}"),
+    }
+}
+
+/// Jour et mois, sans l'année.
+pub fn day_month(month: &str, day: &str) -> String {
+    match current() {
+        Lang::Fr | Lang::Es | Lang::Pt => format!("{day}/{month}"),
+        Lang::De | Lang::Ru => format!("{day}.{month}."),
+        Lang::En => format!("{month}-{day}"),
+        Lang::Ja | Lang::Zh => format!("{month}/{day}"),
+    }
+}
+
+/// « 12.4 » ou « 12,4 », selon la langue.
+pub fn decimal(text: String) -> String {
+    match current() {
+        Lang::En | Lang::Ja | Lang::Zh => text,
+        _ => text.replace('.', ","),
+    }
+}
+
+/// Pour cent, sans décimale : « 45 % », « 45% ».
+pub fn percent(value: f64) -> String {
+    crate::tr!("{} %", format_args!("{value:.0}"))
 }
 
 /// « 12 », « 1 234 » ou « 1.234 » : le nombre qui commande l'accord.
@@ -209,13 +243,20 @@ macro_rules! msg {
     };
 }
 
+// Le `let` libère les valeurs avant un éventuel `.await` : `dyn Display` ne change pas de fil.
 #[doc(hidden)]
 #[macro_export]
 macro_rules! fill_args {
     ($s:literal, $n:literal, [$($done:tt)*], $k:ident = $v:expr, $($rest:tt)+) => { $crate::fill_args!($s, $n, [$($done)* (stringify!($k), &$v),], $($rest)+) };
-    ($s:literal, $n:literal, [$($done:tt)*], $k:ident = $v:expr $(,)?) => { $crate::lang::fill($s, &[$($done)* (stringify!($k), &$v)], $n) };
+    ($s:literal, $n:literal, [$($done:tt)*], $k:ident = $v:expr $(,)?) => {{
+        let s = $crate::lang::fill($s, &[$($done)* (stringify!($k), &$v)], $n);
+        s
+    }};
     ($s:literal, $n:literal, [$($done:tt)*], $v:expr, $($rest:tt)+) => { $crate::fill_args!($s, $n, [$($done)* ("", &$v),], $($rest)+) };
-    ($s:literal, $n:literal, [$($done:tt)*], $v:expr $(,)?) => { $crate::lang::fill($s, &[$($done)* ("", &$v)], $n) };
+    ($s:literal, $n:literal, [$($done:tt)*], $v:expr $(,)?) => {{
+        let s = $crate::lang::fill($s, &[$($done)* ("", &$v)], $n);
+        s
+    }};
 }
 
 /// Choix de la langue : un petit fichier à côté du carnet, lisible même quand le carnet est chiffré.

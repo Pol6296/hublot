@@ -91,7 +91,7 @@ impl HublotApp {
                 self.shown_secret = Some((id, std::time::Instant::now()));
             }
         } else if !shown && self.vault.as_ref().is_some_and(|v| v.get(id).is_none()) {
-            self.toasts.info("Cette fiche n'a pas de mot de passe à elle dans le coffre");
+            self.toasts.info(tr!("Cette fiche n'a pas de mot de passe à elle dans le coffre"));
         } else {
             self.toggle_secret(id);
         }
@@ -152,12 +152,12 @@ impl HublotApp {
                 (pw, analysis)
             });
         }
-        ui.label(RichText::new(if ed.is_new { "Nouvelle connexion" } else { "Modifier la connexion" }).heading());
+        ui.label(RichText::new(if ed.is_new { tr!("Nouvelle connexion") } else { tr!("Modifier la connexion") }).heading());
         ui.add_space(theme::SPACE_L);
         let card = ui.available_width();
         egui::Grid::new("editor").num_columns(2).spacing([16.0, 8.0]).min_col_width(110.0).show(ui, |ui| {
             let e = &mut ed.entry;
-            ui.label("Nom");
+            ui.label(tr!("Nom"));
             let r = ui.add(egui::TextEdit::singleline(&mut e.name).desired_width(320.0));
             if !ed.focus_done {
                 ed.focus_done = true;
@@ -167,7 +167,7 @@ impl HublotApp {
             }
             ui.end_row();
 
-            ui.label("Type");
+            ui.label(tr!("Type"));
             let before = e.protocol;
             theme::wrapped(ui, |ui| {
                 for (proto, kind) in ENTRY_TYPES {
@@ -184,18 +184,18 @@ impl HublotApp {
             ui.end_row();
 
             if e.protocol == Protocol::Web {
-                ui.label("Navigateur");
+                ui.label(tr!("Navigateur"));
                 theme::wrapped(ui, |ui| {
                     ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, "Hublot").on_hover_text(if e.is_hypervisor() {
-                        "Machines, consoles et interface web dans un onglet"
+                        tr!("Machines, consoles et interface web dans un onglet")
                     } else if e.is_veeam() {
-                        "Travaux, historique et dépôts dans un onglet"
+                        tr!("Travaux, historique et dépôts dans un onglet")
                     } else {
-                        "Dans un onglet, identifiants remplis automatiquement"
+                        tr!("Dans un onglet, identifiants remplis automatiquement")
                     });
                     for b in Browser::ALL {
                         let on = e.open_mode == OpenMode::External && e.browser == b;
-                        if ui.selectable_label(on, b.label()).on_hover_text("Mot de passe copié 30 s, à coller dans la page").clicked() {
+                        if ui.selectable_label(on, b.label()).on_hover_text(tr!("Mot de passe copié 30 s, à coller dans la page")).clicked() {
                             e.open_mode = OpenMode::External;
                             e.browser = b;
                         }
@@ -203,21 +203,21 @@ impl HublotApp {
                 });
                 ui.end_row();
                 if e.open_mode == OpenMode::Integrated && !e.is_native() {
-                    ui.label("Certificat");
+                    ui.label(tr!("Certificat"));
                     theme::wrapped(ui, |ui| {
-                        ui.checkbox(&mut e.accept_cert, "Ouvrir sans l'avertissement « Votre connexion n'est pas privée »").on_hover_text(
-                            "Pour un certificat auto-signé, courant sur les iLO, iDRAC, box et imprimantes.\nSeul le certificat de ce site est accepté, sans vérifier son identité : à réserver à un réseau de confiance.",
+                        ui.checkbox(&mut e.accept_cert, tr!("Ouvrir sans l'avertissement « Votre connexion n'est pas privée »")).on_hover_text(
+                            tr!("Pour un certificat auto-signé, courant sur les iLO, iDRAC, box et imprimantes.\nSeul le certificat de ce site est accepté, sans vérifier son identité : à réserver à un réseau de confiance."),
                         );
                     });
                     ui.end_row();
                 }
             } else {
-                ui.label("Ouverture");
+                ui.label(tr!("Ouverture"));
                 theme::wrapped(ui, |ui| {
                     ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, OpenMode::Integrated.label())
-                        .on_hover_text("Dans un onglet de Hublot, à côté de tes autres sessions");
+                        .on_hover_text(tr!("Dans un onglet de Hublot, à côté de tes autres sessions"));
                     ui.selectable_value(&mut e.open_mode, OpenMode::External, OpenMode::External.label())
-                        .on_hover_text("Dans le client de Windows : mstsc, terminal, navigateur…");
+                        .on_hover_text(tr!("Dans le client de Windows : mstsc, terminal, navigateur…"));
                     if e.protocol == Protocol::Rdp && e.open_mode == OpenMode::Integrated {
                         if let Some(why) = crate::rdp_embed::external_only(e) {
                             ui.label(RichText::new(format!("({why})")).small().color(p.muted));
@@ -228,20 +228,20 @@ impl HublotApp {
             }
 
             if e.rdp_file.is_some() && e.protocol == Protocol::Rdp {
-                ui.label("Fichier .rdp");
+                ui.label(tr!("Fichier .rdp"));
                 let broken = rdpfile::broken_signature(e);
                 let signed = rdpfile::is_signed(e);
                 theme::wrapped(ui, |ui| {
                     if !broken.is_empty() {
                         ui.label(theme::icon(ic::WARNING, 12.0).color(p.danger));
                         ui.label(
-                            RichText::new(format!("Signature perdue à l'enregistrement : {} modifié.", broken.join(", "))).color(p.danger),
+                            RichText::new(tr!("Signature perdue à l'enregistrement : {} modifié.", broken.join(", "))).color(p.danger),
                         );
                     } else if signed {
                         ui.label(theme::icon(ic::LOCK, 12.0).color(p.ok));
-                        ui.label(RichText::new("Importé, signé : le fichier d'origine est utilisé tel quel.").color(p.muted));
+                        ui.label(RichText::new(tr!("Importé, signé : le fichier d'origine est utilisé tel quel.")).color(p.muted));
                     } else {
-                        ui.label(RichText::new("Importé : les clés inconnues et l'ordre du fichier sont gardés.").color(p.muted));
+                        ui.label(RichText::new(tr!("Importé : les clés inconnues et l'ordre du fichier sont gardés.")).color(p.muted));
                     }
                 });
                 ui.end_row();
@@ -251,9 +251,9 @@ impl HublotApp {
             ui.label(if e.protocol == Protocol::Web {
                 "URL"
             } else if vpn {
-                "Profil"
+                tr!("Profil")
             } else {
-                "Hôte"
+                tr!("Hôte")
             });
             if vpn {
                 crate::openvpn_ui::profile_field(ui, &p, &mut self.openvpn, &mut e.host, &mut ed.vpn_error);
@@ -262,17 +262,17 @@ impl HublotApp {
                 ui.add(egui::TextEdit::singleline(&mut e.host).font(egui::TextStyle::Monospace).desired_width(260.0).hint_text(
                     match (e.protocol, e.web_kind) {
                         (Protocol::Web, WebKind::Site) => "https://intranet.domaine.lan",
-                        (Protocol::Web, WebKind::Proxmox) => "10.0.0.5 (port 8006) ou https://pve.domaine.lan:8006",
-                        (Protocol::Web, WebKind::VCenter) => "vcenter.domaine.lan, ou l'adresse d'un ESXi",
-                        (Protocol::Web, WebKind::Veeam) => "10.0.0.5 (port 9419), le serveur Veeam",
-                        (Protocol::Web, WebKind::Synology) => "10.0.0.5 (port 5001) ou http://nas.lan:5000",
-                        (Protocol::Web, WebKind::Qnap) => "10.0.0.5 (port 443) ou http://nas.lan:8080",
-                        (Protocol::Web, _) => "10.0.0.5 ou https://ilo-srv01.domaine.lan",
-                        _ => "srv01.domaine.lan ou 10.0.0.5",
+                        (Protocol::Web, WebKind::Proxmox) => tr!("10.0.0.5 (port 8006) ou https://pve.domaine.lan:8006"),
+                        (Protocol::Web, WebKind::VCenter) => tr!("vcenter.domaine.lan, ou l'adresse d'un ESXi"),
+                        (Protocol::Web, WebKind::Veeam) => tr!("10.0.0.5 (port 9419), le serveur Veeam"),
+                        (Protocol::Web, WebKind::Synology) => tr!("10.0.0.5 (port 5001) ou http://nas.lan:5000"),
+                        (Protocol::Web, WebKind::Qnap) => tr!("10.0.0.5 (port 443) ou http://nas.lan:8080"),
+                        (Protocol::Web, _) => tr!("10.0.0.5 ou https://ilo-srv01.domaine.lan"),
+                        _ => tr!("srv01.domaine.lan ou 10.0.0.5"),
                     },
                 ));
                 if e.protocol != Protocol::Web {
-                    ui.label("Port");
+                    ui.label(tr!("Port"));
                     ui.add(egui::DragValue::new(&mut e.port).range(1..=65535));
                 }
             });
@@ -280,34 +280,34 @@ impl HublotApp {
             ui.end_row();
 
             if e.can_jump() && (e.via.is_some() || !jumps.is_empty()) {
-                ui.label("Passer par");
+                ui.label(tr!("Passer par"));
                 ui.vertical(|ui| {
                     let name = |id| jumps.iter().find(|(j, _)| *j == id).map(|(_, n)| n.clone());
                     let shown = match e.via {
-                        None => "Connexion directe".into(),
-                        Some(id) => name(id).unwrap_or_else(|| "Serveur de rebond introuvable".into()),
+                        None => tr!("Connexion directe").into(),
+                        Some(id) => name(id).unwrap_or_else(|| tr!("Serveur de rebond introuvable").into()),
                     };
                     let list = egui::ComboBox::from_id_salt("via").selected_text(shown).width(320.0).show_ui(ui, |ui| {
-                        ui.selectable_value(&mut e.via, None, "Connexion directe");
+                        ui.selectable_value(&mut e.via, None, tr!("Connexion directe"));
                         for (id, name) in &jumps {
                             ui.selectable_value(&mut e.via, Some(*id), name);
                         }
                     });
                     list.response.on_hover_text(
-                        "Pour un serveur joignable seulement depuis un autre : Hublot se connecte d'abord à cette fiche SSH, puis passe par elle.",
+                        tr!("Pour un serveur joignable seulement depuis un autre : Hublot se connecte d'abord à cette fiche SSH, puis passe par elle."),
                     );
                     if e.via.is_some() && e.uses_gateway() {
-                        let text = "Retire la passerelle Bureau à distance : elle ne va pas avec un rebond SSH.";
+                        let text = tr!("Retire la passerelle Bureau à distance : elle ne va pas avec un rebond SSH.");
                         ui.label(RichText::new(text).small().color(p.danger));
                     }
                 });
                 ui.end_row();
             }
 
-            ui.label("Dossier");
+            ui.label(tr!("Dossier"));
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut e.folder).desired_width(260.0).hint_text("Clients/Exemple"));
-                egui::ComboBox::from_id_salt("folders").selected_text("Choisir").width(90.0).show_ui(ui, |ui| {
+                ui.add(egui::TextEdit::singleline(&mut e.folder).desired_width(260.0).hint_text(tr!("Clients/Exemple")));
+                egui::ComboBox::from_id_salt("folders").selected_text(tr!("Choisir")).width(90.0).show_ui(ui, |ui| {
                     if ui.selectable_label(false, "(racine)").clicked() {
                         e.folder.clear();
                     }
@@ -324,13 +324,13 @@ impl HublotApp {
             if vpn {
                 return;
             }
-            ui.label("Utilisateur");
-            let from_folder = given.account_folder.as_ref().map(|f| format!("{} (dossier {f})", given.entry.full_username()));
+            ui.label(tr!("Utilisateur"));
+            let from_folder = given.account_folder.as_ref().map(|f| tr!("{} (dossier {f})", given.entry.full_username(), f = f));
             let user_hint = match (e.protocol, e.web_kind) {
                 _ if from_folder.is_some() => from_folder.as_deref().unwrap_or_default(),
                 (Protocol::Web, WebKind::Ilo) => "Administrator",
                 (Protocol::Web, WebKind::Idrac) => "root",
-                (Protocol::Web, WebKind::Proxmox) => "root@pam, ou un jeton : hublot@pve!jeton",
+                (Protocol::Web, WebKind::Proxmox) => tr!("root@pam, ou un jeton : hublot@pve!jeton"),
                 (Protocol::Web, WebKind::VCenter) => "administrator@vsphere.local",
                 (Protocol::Web, WebKind::Veeam) => "SERVEUR\\administrateur",
                 (Protocol::Web, WebKind::Synology | WebKind::Qnap) => "admin",
@@ -344,13 +344,13 @@ impl HublotApp {
             ui.end_row();
 
             if !linked {
-                ui.label("Domaine");
+                ui.label(tr!("Domaine"));
                 ui.add(egui::TextEdit::singleline(&mut e.domain).hint_text(&given.entry.domain).desired_width(320.0));
                 ui.end_row();
             }
 
-            ui.label("Identifiants");
-            let account = |id: uuid::Uuid| self.db.credential(id).map(|c| format!("Compte partagé : {}", c.name));
+            ui.label(tr!("Identifiants"));
+            let account = |id: uuid::Uuid| self.db.credential(id).map(|c| tr!("Compte partagé : {}", c.name));
             let shown = e.credential.filter(|_| linked).and_then(account).unwrap_or_else(|| e.credentials.label().into());
             egui::ComboBox::from_id_salt("credentials").selected_text(shown).width(320.0).show_ui(ui, |ui| {
                 for c in CredentialMode::ALL {
@@ -361,30 +361,30 @@ impl HublotApp {
                 }
                 ui.separator();
                 for c in &self.db.credentials {
-                    let label = format!("Compte partagé : {}", c.name);
+                    let label = tr!("Compte partagé : {}", c.name);
                     if ui.selectable_label(linked && e.credential == Some(c.id), label).on_hover_text(c.full_username()).clicked() {
                         e.credentials = CredentialMode::Stored;
                         e.credential = Some(c.id);
                     }
                 }
-                new_account = ui.selectable_label(false, "Nouveau compte partagé…").clicked();
+                new_account = ui.selectable_label(false, tr!("Nouveau compte partagé…")).clicked();
             });
             ui.end_row();
 
             if e.rdp_file.is_none() && !e.folder.is_empty() {
                 ui.label("");
-                ui.checkbox(&mut e.inherit, "Compléter avec les réglages du dossier")
-                    .on_hover_text("Compte, domaine et options RDP du dossier, pour ce que la fiche ne précise pas");
+                ui.checkbox(&mut e.inherit, tr!("Compléter avec les réglages du dossier"))
+                    .on_hover_text(tr!("Compte, domaine et options RDP du dossier, pour ce que la fiche ne précise pas"));
                 ui.end_row();
             }
 
             if !linked {
-                ui.label("Mot de passe");
+                ui.label(tr!("Mot de passe"));
                 // Champ, bouton et cadenas gardent leur place en fenêtre étroite.
                 let wide = card >= 640.0;
                 ui.add_enabled_ui(e.credentials == CredentialMode::Stored, |ui| {
                     ui.horizontal(|ui| {
-                        let hint = if ed.is_new { "" } else { "inchangé" };
+                        let hint = if ed.is_new { "" } else { tr!("inchangé") };
                         if ui
                             .add(egui::TextEdit::singleline(&mut *ed.password).password(!clear).hint_text(hint).desired_width(260.0))
                             .changed()
@@ -393,13 +393,13 @@ impl HublotApp {
                             typing = true;
                         }
                         let (text, tip) = match clear {
-                            true => ("Masquer", "Masquer le mot de passe"),
-                            false => ("Afficher", "Afficher le mot de passe pendant 30 secondes"),
+                            true => (tr!("Masquer"), tr!("Masquer le mot de passe")),
+                            false => (tr!("Afficher"), tr!("Afficher le mot de passe pendant 30 secondes")),
                         };
                         toggle_secret = ui.button(text).on_hover_text(tip).clicked();
-                        ui.label(theme::icon(ic::LOCK, 12.0).color(p.muted)).on_hover_text("Chiffré dans le coffre");
+                        ui.label(theme::icon(ic::LOCK, 12.0).color(p.muted)).on_hover_text(tr!("Chiffré dans le coffre"));
                         if wide {
-                            ui.label(RichText::new("chiffré dans le coffre").small().color(p.muted));
+                            ui.label(RichText::new(tr!("chiffré dans le coffre")).small().color(p.muted));
                         }
                     })
                 });
@@ -410,15 +410,15 @@ impl HublotApp {
                 // Libellé en haut de la ligne, au niveau de la jauge, pas au milieu des conseils.
                 ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.add_space(2.0);
-                    ui.label("Score");
+                    ui.label(tr!("Score"));
                 });
                 match &ed.pw_check {
                     Some((_, Some(a))) => strength_ui(ui, &p, a),
                     _ if !ed.password_touched && !ed.is_new && self.vault.is_none() => {
-                        ui.label(RichText::new("Ouvre le coffre pour analyser le mot de passe enregistré.").small().color(p.muted));
+                        ui.label(RichText::new(tr!("Ouvre le coffre pour analyser le mot de passe enregistré.")).small().color(p.muted));
                     }
                     _ => {
-                        ui.label(RichText::new("Saisis un mot de passe pour l'analyser (hors ligne).").small().color(p.muted));
+                        ui.label(RichText::new(tr!("Saisis un mot de passe pour l'analyser (hors ligne).")).small().color(p.muted));
                     }
                 }
                 ui.end_row();
@@ -430,18 +430,18 @@ impl HublotApp {
             if e.bitwarden_item.is_some() {
                 ui.label("");
                 let what = match e.protocol {
-                    Protocol::Web if e.is_hypervisor() => "fournit l'utilisateur et le mot de passe de l'hyperviseur",
-                    Protocol::Web if e.is_veeam() => "fournit l'utilisateur et le mot de passe du serveur Veeam",
-                    Protocol::Web => "remplit la page quand son adresse correspond à une URI de l'élément",
-                    Protocol::Ssh => "fournit l'utilisateur ; le mot de passe est mis au presse-papiers 30 s",
-                    _ => "fournit l'utilisateur et le mot de passe à la connexion (prioritaire sur le coffre)",
+                    Protocol::Web if e.is_hypervisor() => tr!("fournit l'utilisateur et le mot de passe de l'hyperviseur"),
+                    Protocol::Web if e.is_veeam() => tr!("fournit l'utilisateur et le mot de passe du serveur Veeam"),
+                    Protocol::Web => tr!("remplit la page quand son adresse correspond à une URI de l'élément"),
+                    Protocol::Ssh => tr!("fournit l'utilisateur ; le mot de passe est mis au presse-papiers 30 s"),
+                    _ => tr!("fournit l'utilisateur et le mot de passe à la connexion (prioritaire sur le coffre)"),
                 };
                 ui.label(RichText::new(what).small().color(p.muted));
                 ui.end_row();
             }
 
-            ui.label("Favori");
-            ui.checkbox(&mut e.favorite, "Afficher dans les favoris");
+            ui.label(tr!("Favori"));
+            ui.checkbox(&mut e.favorite, tr!("Afficher dans les favoris"));
             ui.end_row();
         });
 
@@ -467,42 +467,45 @@ impl HublotApp {
         match ed.page {
             Page::Description => {
                 ui.add(
-                    egui::TextEdit::multiline(&mut e.notes).hint_text("Description, notes…").desired_rows(6).desired_width(f32::INFINITY),
+                    egui::TextEdit::multiline(&mut e.notes)
+                        .hint_text(tr!("Description, notes…"))
+                        .desired_rows(6)
+                        .desired_width(f32::INFINITY),
                 );
             }
             Page::Tags => editor_rdp::grid(ui, "common-tags", |ui| {
-                ui.label("Étiquettes");
-                ui.add(egui::TextEdit::singleline(&mut ed.tags).hint_text("prod, client…").desired_width(320.0));
+                ui.label(tr!("Étiquettes"));
+                ui.add(egui::TextEdit::singleline(&mut ed.tags).hint_text(tr!("prod, client…")).desired_width(320.0));
                 ui.end_row();
-                ui.label("Favori");
-                ui.checkbox(&mut e.favorite, "Afficher dans les favoris");
+                ui.label(tr!("Favori"));
+                ui.checkbox(&mut e.favorite, tr!("Afficher dans les favoris"));
                 ui.end_row();
             }),
             Page::Status => {
                 editor_rdp::grid(ui, "common-status", |ui| {
-                    ui.label("Statut");
+                    ui.label(tr!("Statut"));
                     egui::ComboBox::from_id_salt("status").selected_text(e.status.label()).width(320.0).show_ui(ui, |ui| {
                         for st in EntryStatus::ALL {
                             ui.selectable_value(&mut e.status, st, st.label());
                         }
                     });
                     ui.end_row();
-                    ui.label("Message");
+                    ui.label(tr!("Message"));
                     ui.add(egui::TextEdit::singleline(&mut e.status_message).desired_width(320.0));
                     ui.end_row();
                 });
-                ui.label(RichText::new("« Verrouillé » empêche la connexion.").small().color(p.muted));
+                ui.label(RichText::new(tr!("« Verrouillé » empêche la connexion.")).small().color(p.muted));
             }
             Page::Expiry => {
                 editor_rdp::grid(ui, "common-expiry", |ui| {
-                    ui.label("Date d'expiration");
+                    ui.label(tr!("Date d'expiration"));
                     ui.add(egui::TextEdit::singleline(&mut ed.expires).hint_text("AAAA-MM-JJ").desired_width(120.0));
                     ui.end_row();
-                    ui.label("Message");
+                    ui.label(tr!("Message"));
                     ui.add(egui::TextEdit::singleline(&mut e.expire_message).desired_width(320.0));
                     ui.end_row();
                 });
-                ui.label(RichText::new("Une fiche expirée affiche un avertissement avant la connexion.").small().color(p.muted));
+                ui.label(RichText::new(tr!("Une fiche expirée affiche un avertissement avant la connexion.")).small().color(p.muted));
             }
             Page::Interface => {
                 ui.scope(|ui| {
@@ -514,11 +517,11 @@ impl HublotApp {
                 });
                 ui.add_space(theme::SPACE_M);
                 editor_rdp::grid(ui, "common-ui", |ui| {
-                    ui.label("Priorité");
+                    ui.label(tr!("Priorité"));
                     ui.add(egui::DragValue::new(&mut e.priority).range(-1000..=1000))
-                        .on_hover_text("Les plus grandes en premier dans leur dossier, tant qu'il n'est pas rangé à la main");
+                        .on_hover_text(tr!("Les plus grandes en premier dans leur dossier, tant qu'il n'est pas rangé à la main"));
                     ui.end_row();
-                    ui.label("Titre de l'onglet");
+                    ui.label(tr!("Titre de l'onglet"));
                     ui.add(egui::TextEdit::singleline(&mut e.tab_title).hint_text(e.name.clone()).desired_width(320.0));
                     ui.end_row();
                 });
@@ -528,15 +531,15 @@ impl HublotApp {
 
         ui.add_space(theme::SPACE_L);
         ui.horizontal(|ui| {
-            if theme::primary_button(ui, ic::CHECK, "Enregistrer").clicked()
+            if theme::primary_button(ui, ic::CHECK, tr!("Enregistrer")).clicked()
                 || ui.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::S))
             {
                 done = Some(Done::Save);
             }
-            if ui.add(egui::Button::new("Annuler").min_size(egui::vec2(0.0, 32.0))).clicked() {
+            if ui.add(egui::Button::new(tr!("Annuler")).min_size(egui::vec2(0.0, 32.0))).clicked() {
                 done = Some(Done::Cancel);
             }
-            ui.label(RichText::new("Ctrl+S pour enregistrer").small().color(p.muted));
+            ui.label(RichText::new(tr!("Ctrl+S pour enregistrer")).small().color(p.muted));
         });
 
         if toggle_secret || typing {
@@ -565,18 +568,18 @@ impl HublotApp {
     pub(crate) fn save_editor(&mut self, tab_index: usize) {
         let Some(Tab::Editor(ed)) = self.tabs.get(tab_index) else { return };
         if ed.entry.name.trim().is_empty() {
-            self.toasts.error("Donne un nom à la connexion");
+            self.toasts.error(tr!("Donne un nom à la connexion"));
             return;
         }
         // Un mot de passe saisi exige un coffre ouvert : on garde l'onglet.
         let expires = ed.expires.trim().to_string();
         if !expires.is_empty() && !valid_date(&expires) {
-            self.toasts.error("Date d'expiration invalide : format AAAA-MM-JJ");
+            self.toasts.error(tr!("Date d'expiration invalide : format AAAA-MM-JJ"));
             return;
         }
         let linked = ed.entry.credential.is_some();
         if ed.password_touched && !linked && self.vault.is_none() {
-            self.toasts.info("Ouvre ou crée le coffre pour enregistrer le mot de passe");
+            self.toasts.info(tr!("Ouvre ou crée le coffre pour enregistrer le mot de passe"));
             self.ask_vault();
             return;
         }
@@ -594,7 +597,7 @@ impl HublotApp {
         ed.entry.tab_title = ed.entry.tab_title.trim().to_string();
         if ed.signature_ok {
             if let Err(err) = rdpfile::drop_signature(&mut ed.entry) {
-                self.toasts.error(format!("Fichier .rdp : {err:#}"));
+                self.toasts.error(tr!("Fichier .rdp : {err}", err = format_args!("{err:#}")));
             }
         }
         let id = ed.entry.id;
@@ -629,8 +632,8 @@ impl HublotApp {
         self.save();
         self.show_entry(id);
         match vault_err {
-            None => self.toasts.ok(format!("{name} enregistrée")),
-            Some(e) => self.toasts.error(format!("{name} enregistrée, mais le coffre a refusé le mot de passe : {e}")),
+            None => self.toasts.ok(tr!("{name} enregistrée", name = name)),
+            Some(e) => self.toasts.error(tr!("{name} enregistrée, mais le coffre a refusé le mot de passe : {e}", name = name, e = e)),
         }
     }
 }
@@ -649,9 +652,10 @@ fn strength_ui(ui: &mut egui::Ui, p: &theme::Palette, a: &pwcheck::Analysis) {
             painter.rect_filled(rect, egui::CornerRadius::same(4), p.raised);
             let filled = rect.width() * f32::from(a.score + 1) / 5.0;
             painter.rect_filled(egui::Rect::from_min_size(rect.min, egui::vec2(filled, rect.height())), egui::CornerRadius::same(4), color);
-            ui.label(RichText::new(format!("{} · {}/4", a.level.label(), a.score)).strong().color(color)).on_hover_text(pwcheck::CRITERIA);
-            ui.label(RichText::new(format!("cassé en {}", a.crack_time)).small().color(p.muted))
-                .on_hover_text("Estimation hors ligne : attaque sur une base volée, hachage lent");
+            ui.label(RichText::new(format!("{} · {}/4", a.level.label(), a.score)).strong().color(color))
+                .on_hover_text(hublot_core::lang::tr(pwcheck::CRITERIA));
+            ui.label(RichText::new(tr!("cassé en {}", a.crack_time)).small().color(p.muted))
+                .on_hover_text(tr!("Estimation hors ligne : attaque sur une base volée, hachage lent"));
         });
         for advice in a.advice.iter().take(4) {
             ui.label(RichText::new(format!("• {advice}")).small().color(p.muted));
@@ -673,18 +677,18 @@ impl HublotApp {
         let mut done = None;
         let resp = egui::Modal::new(egui::Id::unique("unsaved")).show(ctx, |ui| {
             ui.set_width(400.0);
-            ui.label(RichText::new("Fermer sans enregistrer ?").heading());
+            ui.label(RichText::new(tr!("Fermer sans enregistrer ?")).heading());
             ui.add_space(theme::SPACE_M);
-            ui.label(format!("Tes modifications de « {name} » seront perdues."));
+            ui.label(tr!("Tes modifications de « {name} » seront perdues.", name = name));
             ui.add_space(theme::SPACE_L);
             ui.horizontal(|ui| {
-                if theme::primary_button(ui, ic::CHECK, "Enregistrer").clicked() {
+                if theme::primary_button(ui, ic::CHECK, tr!("Enregistrer")).clicked() {
                     done = Some(Some(true));
                 }
-                if ui.button(RichText::new("Fermer sans enregistrer").color(p.danger)).clicked() {
+                if ui.button(RichText::new(tr!("Fermer sans enregistrer")).color(p.danger)).clicked() {
                     done = Some(Some(false));
                 }
-                if ui.button("Revenir à l'éditeur").clicked() {
+                if ui.button(tr!("Revenir à l'éditeur")).clicked() {
                     done = Some(None);
                 }
             });
@@ -708,23 +712,23 @@ impl HublotApp {
         let mut done = None;
         let resp = egui::Modal::new(egui::Id::unique("rdp-signature")).show(ctx, |ui| {
             ui.set_width(440.0);
-            ui.label(RichText::new("La signature du fichier .rdp sera perdue").heading());
+            ui.label(RichText::new(tr!("La signature du fichier .rdp sera perdue")).heading());
             ui.add_space(theme::SPACE_M);
-            ui.label(format!("Ces champs sont couverts par la signature et ont été modifiés : {}.", keys.join(", ")));
+            ui.label(tr!("Ces champs sont couverts par la signature et ont été modifiés : {}.", keys.join(", ")));
             ui.add_space(theme::SPACE_S);
             ui.label(
-                RichText::new(
-                    "Sans signature, mstsc affiche un avertissement d'éditeur inconnu et un broker RDS peut refuser la connexion.",
-                )
+                RichText::new(tr!(
+                    "Sans signature, mstsc affiche un avertissement d'éditeur inconnu et un broker RDS peut refuser la connexion."
+                ))
                 .small()
                 .color(p.muted),
             );
             ui.add_space(theme::SPACE_L);
             ui.horizontal(|ui| {
-                if ui.add(egui::Button::new(RichText::new("Enregistrer sans signature").color(p.on_accent)).fill(p.danger)).clicked() {
+                if ui.add(egui::Button::new(RichText::new(tr!("Enregistrer sans signature")).color(p.on_accent)).fill(p.danger)).clicked() {
                     done = Some(true);
                 }
-                if ui.button("Revenir à l'éditeur").clicked() {
+                if ui.button(tr!("Revenir à l'éditeur")).clicked() {
                     done = Some(false);
                 }
             });

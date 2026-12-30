@@ -1,5 +1,6 @@
 //! Barre du haut, barre d'état (poste + coffre) et raccourcis clavier.
 use eframe::egui::{self, Align2, CornerRadius, FontId, Key, Modifiers, RichText, Sense, Stroke};
+use hublot_core::lang::percent;
 use hublot_core::model::{type_label, ENTRY_TYPES};
 use hublot_core::{Protocol, WebKind};
 
@@ -45,7 +46,7 @@ impl HublotApp {
                     inner.text(
                         egui::pos2(rect.left() + 34.0, rect.center().y),
                         Align2::LEFT_CENTER,
-                        if w >= 240.0 { "Rechercher ou lancer…" } else { "Rechercher…" },
+                        if w >= 240.0 { tr!("Rechercher ou lancer…") } else { tr!("Rechercher…") },
                         FontId::proportional(13.5),
                         p.muted,
                     );
@@ -64,46 +65,46 @@ impl HublotApp {
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let menu = ui.menu_button(theme::icon(ic::MENU, 14.0), |ui| {
-                            if ui.button("Importer des connexions…").clicked() {
+                            if ui.button(tr!("Importer des connexions…")).clicked() {
                                 ui.close();
                                 self.start_import();
                             }
-                            if ui.button("Migrer depuis RDM…").clicked() {
+                            if ui.button(tr!("Migrer depuis RDM…")).clicked() {
                                 ui.close();
                                 self.open_migration();
                             }
-                            if ui.button("Exporter le carnet (JSON)…").clicked() {
+                            if ui.button(tr!("Exporter le carnet (JSON)…")).clicked() {
                                 ui.close();
                                 self.export_json();
                             }
                             ui.separator();
-                            if ui.button("Tableau de bord").clicked() {
+                            if ui.button(tr!("Tableau de bord")).clicked() {
                                 ui.close();
                                 self.open_dashboard();
                             }
-                            if ui.button("Multi-ping").clicked() {
+                            if ui.button(tr!("Multi-ping")).clicked() {
                                 ui.close();
                                 self.open_multiping();
                             }
-                            if ui.button("Scanner réseau").clicked() {
+                            if ui.button(tr!("Scanner réseau")).clicked() {
                                 ui.close();
                                 self.open_scanner();
                             }
                             ui.separator();
-                            if ui.button("Journal des connexions").clicked() {
+                            if ui.button(tr!("Journal des connexions")).clicked() {
                                 ui.close();
                                 self.open_journal();
                             }
-                            if ui.button("Journal technique").clicked() {
+                            if ui.button(tr!("Journal technique")).clicked() {
                                 ui.close();
                                 self.open_log();
                             }
-                            if ui.button("Bilan des mots de passe").clicked() {
+                            if ui.button(tr!("Bilan des mots de passe")).clicked() {
                                 ui.close();
                                 self.open_report();
                             }
                             ui.separator();
-                            ui.menu_button("Disposition", |ui| {
+                            ui.menu_button(tr!("Disposition"), |ui| {
                                 use crate::sidebar::SidePane;
                                 for (pane, label) in SidePane::ALL {
                                     let mut on = self.side_visible(pane);
@@ -111,32 +112,32 @@ impl HublotApp {
                                         self.toggle_side(pane);
                                     }
                                 }
-                                ui.checkbox(&mut self.show_status_bar, "Barre d'état");
+                                ui.checkbox(&mut self.show_status_bar, tr!("Barre d'état"));
                                 ui.separator();
-                                if ui.button("Réinitialiser la disposition").clicked() {
+                                if ui.button(tr!("Réinitialiser la disposition")).clicked() {
                                     ui.close();
                                     self.reset_layout();
                                 }
                             });
                             ui.separator();
-                            if self.vault.is_some() && ui.button("Changer le mot de passe maître…").clicked() {
+                            if self.vault.is_some() && ui.button(tr!("Changer le mot de passe maître…")).clicked() {
                                 ui.close();
                                 self.vault_dialog = Some(VaultDialog::new(Mode::ChangeMaster));
                             }
-                            if ui.button("Réglages").clicked() {
+                            if ui.button(tr!("Réglages")).clicked() {
                                 ui.close();
                                 self.open_tab(Tab::Settings);
                             }
-                            if ui.add(egui::Button::new("Wiki").shortcut_text("F1")).clicked() {
+                            if ui.add(egui::Button::new(tr!("Wiki")).shortcut_text("F1")).clicked() {
                                 ui.close();
                                 self.open_wiki("");
                             }
                         });
-                        theme::named(menu.response, "Menu");
+                        theme::named(menu.response, tr!("Menu"));
                         let (lock_glyph, lock_tip) = match (&self.vault, self.vault_exists()) {
-                            (Some(_), _) => (ic::UNLOCK, "Coffre ouvert : cliquer pour verrouiller (Ctrl+L)"),
-                            (None, true) => (ic::LOCK, "Coffre verrouillé : cliquer pour l'ouvrir"),
-                            (None, false) => (ic::LOCK, "Créer le coffre chiffré"),
+                            (Some(_), _) => (ic::UNLOCK, tr!("Coffre ouvert : cliquer pour verrouiller (Ctrl+L)")),
+                            (None, true) => (ic::LOCK, tr!("Coffre verrouillé : cliquer pour l'ouvrir")),
+                            (None, false) => (ic::LOCK, tr!("Créer le coffre chiffré")),
                         };
                         if theme::ghost_icon(ui, lock_glyph, lock_tip).clicked() {
                             if self.vault.is_some() {
@@ -146,32 +147,36 @@ impl HublotApp {
                             }
                         }
                         let dark = ui.ctx().theme() == egui::Theme::Dark;
-                        if theme::ghost_icon(ui, if dark { ic::SUN } else { ic::MOON }, if dark { "Thème clair" } else { "Thème sombre" })
-                            .clicked()
+                        if theme::ghost_icon(
+                            ui,
+                            if dark { ic::SUN } else { ic::MOON },
+                            if dark { tr!("Thème clair") } else { tr!("Thème sombre") },
+                        )
+                        .clicked()
                         {
                             let ctx = ui.ctx().clone();
                             self.toggle_theme(&ctx);
                         }
-                        if theme::ghost_icon(ui, ic::NETWORK, "Outils réseau").clicked() {
+                        if theme::ghost_icon(ui, ic::NETWORK, tr!("Outils réseau")).clicked() {
                             self.open_tab(Tab::Tools);
                         }
-                        ui.menu_button(RichText::new("+  Nouvelle").strong(), |ui| {
+                        ui.menu_button(RichText::new(tr!("+  Nouvelle")).strong(), |ui| {
                             for (proto, kind) in ENTRY_TYPES {
                                 if ui
                                     .button(format!(
                                         "{}  {}",
                                         type_label(proto, kind),
                                         match proto {
-                                            Protocol::Web if matches!(kind, WebKind::Proxmox | WebKind::VCenter) => "Hyperviseur",
-                                            Protocol::Web if kind == WebKind::Veeam => "Sauvegardes",
+                                            Protocol::Web if matches!(kind, WebKind::Proxmox | WebKind::VCenter) => tr!("Hyperviseur"),
+                                            Protocol::Web if kind == WebKind::Veeam => tr!("Sauvegardes"),
                                             Protocol::Web if matches!(kind, WebKind::Synology | WebKind::Qnap) => "NAS",
-                                            Protocol::Web if kind != WebKind::Site => "Carte de gestion",
-                                            Protocol::Rdp => "Bureau à distance",
-                                            Protocol::Ssh => "Terminal sécurisé",
-                                            Protocol::Vnc => "Écran partagé",
-                                            Protocol::Web => "Interface web",
-                                            Protocol::PowerShell => "Session à distance",
-                                            Protocol::OpenVpn => "VPN d'un client",
+                                            Protocol::Web if kind != WebKind::Site => tr!("Carte de gestion"),
+                                            Protocol::Rdp => tr!("Bureau à distance"),
+                                            Protocol::Ssh => tr!("Terminal sécurisé"),
+                                            Protocol::Vnc => tr!("Écran partagé"),
+                                            Protocol::Web => tr!("Interface web"),
+                                            Protocol::PowerShell => tr!("Session à distance"),
+                                            Protocol::OpenVpn => tr!("VPN d'un client"),
                                         }
                                     ))
                                     .clicked()
@@ -205,38 +210,38 @@ impl HublotApp {
                             |ui| {
                                 ui.spacing_mut().item_spacing.x = theme::SPACE_M;
                                 let Some(s) = snap else {
-                                    ui.label(small("Mesure du poste…".into()));
+                                    ui.label(small(tr!("Mesure du poste…").into()));
                                     return;
                                 };
                                 // Ordre inversé (droite → gauche) : réseau, disque, RAM, CPU.
                                 if !narrow {
-                                    metric(ui, &p, ic::UP, fmt_rate(s.net_tx_bps), "Envoi réseau", None);
-                                    metric(ui, &p, ic::DOWN, fmt_rate(s.net_rx_bps), "Réception réseau", None);
+                                    metric(ui, &p, ic::UP, fmt_rate(s.net_tx_bps), tr!("Envoi réseau"), None);
+                                    metric(ui, &p, ic::DOWN, fmt_rate(s.net_rx_bps), tr!("Réception réseau"), None);
                                     sep(ui, &p);
                                 }
                                 let disk_ratio = if s.disk_total > 0 { 1.0 - s.disk_free as f32 / s.disk_total as f32 } else { 0.0 };
-                                let disk = if narrow { fmt_bytes(s.disk_free) } else { format!("{} libres", fmt_bytes(s.disk_free)) };
-                                metric(ui, &p, ic::DISK, disk, "Disque système : espace libre", Some(disk_ratio));
+                                let disk = if narrow { fmt_bytes(s.disk_free) } else { tr!("{} libres", fmt_bytes(s.disk_free)) };
+                                metric(ui, &p, ic::DISK, disk, tr!("Disque système : espace libre"), Some(disk_ratio));
                                 sep(ui, &p);
                                 let ram_ratio = if s.ram_total > 0 { s.ram_used as f32 / s.ram_total as f32 } else { 0.0 };
                                 let ram = if narrow {
-                                    format!("{:.0} %", ram_ratio * 100.0)
+                                    percent(f64::from(ram_ratio) * 100.0)
                                 } else {
                                     format!("{} / {}", fmt_bytes(s.ram_used), fmt_bytes(s.ram_total))
                                 };
-                                metric(ui, &p, ic::RAM, ram, "Mémoire vive", Some(ram_ratio));
+                                metric(ui, &p, ic::RAM, ram, tr!("Mémoire vive"), Some(ram_ratio));
                                 sep(ui, &p);
                                 let temp = match (s.temp_c, s.gpu_temp_c) {
                                     (Some(t), _) => format!(" · {t:.0} °C"),
                                     (None, Some(t)) if !narrow => format!(" · GPU {t:.0} °C"),
                                     _ => String::new(),
                                 };
-                                let r = metric(ui, &p, ic::CPU, format!("{:.0} %{temp}", s.cpu), "Processeur", Some(s.cpu / 100.0));
+                                let r = metric(ui, &p, ic::CPU, percent(s.cpu.into()) + &temp, tr!("Processeur"), Some(s.cpu / 100.0));
                                 if s.temp_c.is_none() {
                                     r.on_hover_text(if s.gpu_temp_c.is_some() {
-                                        "Ce PC ne donne pas la température du processeur sans droits administrateur : voici celle de la puce graphique."
+                                        tr!("Ce PC ne donne pas la température du processeur sans droits administrateur : voici celle de la puce graphique.")
                                     } else {
-                                        "Ce PC ne donne pas la température du processeur sans droits administrateur."
+                                        tr!("Ce PC ne donne pas la température du processeur sans droits administrateur.")
                                     });
                                 }
                             },
@@ -249,18 +254,18 @@ impl HublotApp {
                         |ui| {
                             ui.set_clip_rect(left.intersect(ui.clip_rect()));
                             ui.spacing_mut().item_spacing.x = theme::SPACE_M;
-                            ui.label(small(format!("v{}", crate::update_ui::CURRENT))).on_hover_text("Version de Hublot");
+                            ui.label(small(format!("v{}", crate::update_ui::CURRENT))).on_hover_text(tr!("Version de Hublot"));
                             self.update_badge(ui, &p, full.width());
                             // Fenêtre étroite : l'annonce d'une mise à jour prend la place du compte.
                             if !(narrow && self.updates.found.is_some()) {
                                 sep(ui, &p);
-                                ui.label(small(hublot_core::accord!("{} connexion(s)", self.db.entries.len())));
+                                ui.label(small(trn!("{} connexion(s)", self.db.entries.len())));
                             }
                             sep(ui, &p);
                             let (glyph, text, color) = match &self.vault {
-                                Some(v) => (ic::UNLOCK, hublot_core::accord!("Coffre ouvert · {} mot(s) de passe", v.len()), p.ok),
-                                None if self.vault_exists() => (ic::LOCK, "Coffre verrouillé".to_string(), p.muted),
-                                None => (ic::LOCK, "Pas de coffre".to_string(), p.muted),
+                                Some(v) => (ic::UNLOCK, trn!("Coffre ouvert · {} mot(s) de passe", v.len()), p.ok),
+                                None if self.vault_exists() => (ic::LOCK, tr!("Coffre verrouillé").to_string(), p.muted),
+                                None => (ic::LOCK, tr!("Pas de coffre").to_string(), p.muted),
                             };
                             let r = ui.add(egui::Label::new(theme::icon(glyph, 11.0).color(color)).sense(Sense::click()))
                                 | ui.add(egui::Label::new(RichText::new(text).size(12.0).color(color)).sense(Sense::click()));
@@ -271,7 +276,7 @@ impl HublotApp {
                                 sep(ui, &p);
                                 let r = ui.add(egui::Label::new(theme::icon(ic::BACKUP, 11.0).color(color)).sense(Sense::click()))
                                     | ui.add(egui::Label::new(RichText::new(text).size(12.0).color(color)).sense(Sense::click()));
-                                if r.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text("Ouvrir les réglages de sauvegarde").clicked()
+                                if r.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tr!("Ouvrir les réglages de sauvegarde")).clicked()
                                 {
                                     self.settings_page = crate::settings_ui::SettingsPage::Backups;
                                     self.open_tab(Tab::Settings);
@@ -279,7 +284,7 @@ impl HublotApp {
                             }
                             if self.demo {
                                 sep(ui, &p);
-                                ui.label(RichText::new("Mode démo").size(12.0).color(p.warn));
+                                ui.label(RichText::new(tr!("Mode démo")).size(12.0).color(p.warn));
                             }
                         },
                     );

@@ -84,11 +84,9 @@ pub fn path_for(db_path: &Path) -> PathBuf {
 /// Relevés enregistrés ; vide si le fichier n'existe pas encore.
 pub fn load(path: &Path) -> Result<Readings> {
     match std::fs::read(path) {
-        Ok(raw) => {
-            serde_json::from_slice(&crate::sealed::decode(path, raw)?).with_context(|| format!("JSON invalide dans {}", path.display()))
-        }
+        Ok(raw) => serde_json::from_slice(&crate::sealed::decode(path, raw)?).with_context(|| tr!("JSON invalide dans {}", path.display())),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Readings::new()),
-        Err(e) => Err(e).with_context(|| format!("lecture de {}", path.display())),
+        Err(e) => Err(e).with_context(|| tr!("lecture de {}", path.display())),
     }
 }
 
@@ -99,11 +97,11 @@ pub fn save(path: &Path, r: &Readings) -> Result<()> {
 /// `il y a 3 h`, à la minute près.
 pub fn age(now: u64, at: u64) -> String {
     match now.saturating_sub(at) {
-        s if s < 60 => "à l'instant".into(),
-        s if s < 3600 => format!("il y a {} min", s / 60),
-        s if s < 86_400 => format!("il y a {} h", s / 3600),
-        s if s < 2 * 86_400 => "hier".into(),
-        s => format!("il y a {} jours", s / 86_400),
+        s if s < 60 => tr!("à l'instant").into(),
+        s if s < 3600 => tr!("il y a {} min", s / 60),
+        s if s < 86_400 => tr!("il y a {} h", s / 3600),
+        s if s < 2 * 86_400 => tr!("hier").into(),
+        s => tr!("il y a {} jours", s / 86_400),
     }
 }
 

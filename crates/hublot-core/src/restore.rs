@@ -59,11 +59,11 @@ impl Loaded {
     /// Résultat d'un essai de restauration, sans rien remplacer.
     pub fn summary(&self) -> String {
         let vault = match (&self.vault, self.passwords) {
-            (None, _) => "pas de coffre dans cette sauvegarde".into(),
-            (_, Some(n)) => crate::accord!("coffre ouvert, {n} mot(s) de passe lisible(s)"),
-            (_, None) => "coffre présent, mais pas ouvert : saisis son mot de passe maître pour le contrôler aussi".into(),
+            (None, _) => tr!("pas de coffre dans cette sauvegarde").into(),
+            (_, Some(n)) => trn!("coffre ouvert, {n} mot(s) de passe lisible(s)", n = n),
+            (_, None) => tr!("coffre présent, mais pas ouvert : saisis son mot de passe maître pour le contrôler aussi").into(),
         };
-        crate::accord!("Carnet lu en entier, {} fiche(s) ; {vault}.", self.db.entries.len())
+        trn!("Carnet lu en entier, {} fiche(s) ; {vault}.", self.db.entries.len(), vault = vault)
     }
 
     /// Tout a été lu, coffre compris.
@@ -74,7 +74,7 @@ impl Loaded {
 
 /// Lit et contrôle une sauvegarde sans toucher aux données actuelles.
 pub fn load(dir: &Path, access: &Access) -> Result<Loaded> {
-    let raw = fs::read(dir.join("data.json")).context("lecture du carnet sauvegardé")?;
+    let raw = fs::read(dir.join("data.json")).context(tr!("lecture du carnet sauvegardé"))?;
     let opened = match &access.master {
         Some(m) if dir.join("vault.bin").is_file() => Some(Vault::open(&dir.join("vault.bin"), m)?),
         _ => None,
@@ -82,27 +82,27 @@ pub fn load(dir: &Path, access: &Access) -> Result<Loaded> {
     let (raw, key) = if sealed::is_sealed(&raw) {
         let candidates = opened.iter().filter_map(Key::from_vault).chain(access.key.clone());
         let found = candidates.into_iter().find_map(|k| Some((k.open("data.json", &raw).ok()?, k)));
-        let (plain, k) = found.context("carnet chiffré : saisis le mot de passe maître du jour de cette sauvegarde")?;
+        let (plain, k) = found.context(tr!("carnet chiffré : saisis le mot de passe maître du jour de cette sauvegarde"))?;
         (plain, Some(k))
     } else {
         (Zeroizing::new(raw), None)
     };
-    let mut value: Value = serde_json::from_slice(&raw).context("carnet sauvegardé illisible")?;
+    let mut value: Value = serde_json::from_slice(&raw).context(tr!("carnet sauvegardé illisible"))?;
     if crate::migrate::version_of(&value) > crate::migrate::LATEST {
-        bail!("cette sauvegarde vient d'une version plus récente de Hublot");
+        bail!(tr!("cette sauvegarde vient d'une version plus récente de Hublot"));
     }
     crate::migrate::migrate_value(&mut value)?;
-    let db = serde_json::from_value(value).context("carnet sauvegardé illisible")?;
+    let db = serde_json::from_value(value).context(tr!("carnet sauvegardé illisible"))?;
     let optional = |name: &str| {
         let p = dir.join(name);
-        p.is_file().then(|| fs::read(&p).with_context(|| format!("lecture de {name}"))).transpose()
+        p.is_file().then(|| fs::read(&p).with_context(|| tr!("lecture de {name}", name = name))).transpose()
     };
     let vault = optional("vault.bin")?;
     if vault.as_ref().is_some_and(|v| !looks_like_vault(v)) {
-        bail!("le coffre de cette sauvegarde est abîmé");
+        bail!(tr!("le coffre de cette sauvegarde est abîmé"));
     }
     if key.is_some() && vault.is_none() {
-        bail!("ce carnet est chiffré et son coffre manque : la sauvegarde est inutilisable");
+        bail!(tr!("ce carnet est chiffré et son coffre manque : la sauvegarde est inutilisable"));
     }
     let passwords = match (&opened, &access.checker, &vault) {
         (Some(v), ..) => Some(v.len()),
@@ -145,13 +145,13 @@ fn keep_current(db_path: &Path, vault: &Path, now: u64) -> Result<Option<PathBuf
         n += 1;
     }
     let dir = root.join(&name);
-    fs::create_dir_all(&dir).with_context(|| format!("création de {}", dir.display()))?;
+    fs::create_dir_all(&dir).with_context(|| tr!("création de {}", dir.display()))?;
     let mut names = Vec::new();
     for (name, from) in files.iter().filter(|(_, p)| p.is_file()) {
-        let bytes = fs::read(from).with_context(|| format!("lecture de {name}"))?;
+        let bytes = fs::read(from).with_context(|| tr!("lecture de {name}", name = name))?;
         write_durable(&dir.join(format!("{name}.tmp")), &dir.join(name), &bytes)?;
         if fs::read(dir.join(name))? != bytes {
-            bail!("la copie de {name} diffère de l'original");
+            bail!(tr!("la copie de {name} diffère de l'original", name = name));
         }
         names.push(name.to_string());
     }
@@ -168,7 +168,7 @@ fn keep_current(db_path: &Path, vault: &Path, now: u64) -> Result<Option<PathBuf
 /// Remplace le carnet, le coffre et les scans. Le journal et les destinations de
 /// sauvegarde actuels sont gardés. Un échec remet les fichiers d'avant.
 pub fn apply(loaded: Loaded, current: &Database, db_path: &Path, vault: &Path, icons_dir: &Path, now: u64) -> Result<Database> {
-    let safety = keep_current(db_path, vault, now).context("copie de l'état actuel : rien n'a été restauré")?;
+    let safety = keep_current(db_path, vault, now).context(tr!("copie de l'état actuel : rien n'a été restauré"))?;
     let mut db = loaded.db;
     if !current.settings.backups.is_empty() {
         db.settings.backups = current.settings.backups.clone();
@@ -195,10 +195,11 @@ pub fn apply(loaded: Loaded, current: &Database, db_path: &Path, vault: &Path, i
         }
         for (name, to) in [("data.json", db_path), ("vault.bin", vault), (scandiff::FILE, scans.as_path())] {
             if let Some(from) = safety.as_ref().map(|d| d.join(name)).filter(|p| p.is_file()) {
-                fs::copy(from, to).with_context(|| format!("{e:#} ; et {name} n'a pas pu être remis en place"))?;
+                fs::copy(from, to)
+                    .with_context(|| tr!("{e} ; et {name} n'a pas pu être remis en place", e = format_args!("{e:#}"), name = name))?;
             }
         }
-        return Err(e.context("rien n'a été restauré"));
+        return Err(e.context(tr!("rien n'a été restauré")));
     }
     // Une icône manquante n'empêche pas d'utiliser le carnet.
     if !loaded.icons.is_empty() && fs::create_dir_all(icons_dir).is_ok() {

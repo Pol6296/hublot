@@ -349,11 +349,11 @@ pub fn host_key(t: &Target, limit: Duration) -> Result<HostKey> {
         let connect = async { client::connect_stream(config, dial(&t.host, t.port).await?, peek).await.map(|_| ()) };
         match tokio::time::timeout(limit, connect).await {
             Ok(r) => r.err(),
-            Err(_) => Some(anyhow!("pas de réponse SSH")),
+            Err(_) => Some(anyhow!(tr!("pas de réponse SSH"))),
         }
     });
     let found = seen.lock().unwrap().take();
-    found.ok_or_else(|| failed.unwrap_or_else(|| anyhow!("clé du serveur illisible")))
+    found.ok_or_else(|| failed.unwrap_or_else(|| anyhow!(tr!("clé du serveur illisible"))))
 }
 
 pub(crate) struct Checker {
@@ -368,17 +368,18 @@ impl client::Handler for Checker {
 
     async fn check_server_key(&mut self, key: &PublicKeyOrCertificate) -> Result<bool> {
         let PublicKeyOrCertificate::PublicKey { key, .. } = key else {
-            bail!("clé d'hôte sous forme de certificat : non gérée");
+            bail!(tr!("clé d'hôte sous forme de certificat : non gérée"));
         };
         match keys::known_hosts::check_known_hosts_path(&self.host, self.port, key, &self.known_hosts) {
             Ok(true) => return Ok(true),
             Ok(false) => {}
-            Err(keys::Error::KeyChanged { line }) => bail!(
+            Err(keys::Error::KeyChanged { line }) => bail!(tr!(
                 "la clé de {} a changé : connexion refusée. Si le serveur a bien été réinstallé, retire la ligne {line} de {}",
                 self.host,
-                self.known_hosts.display()
-            ),
-            Err(e) => return Err(anyhow!(e).context("lecture de known_hosts")),
+                self.known_hosts.display(),
+                line = line
+            )),
+            Err(e) => return Err(anyhow!(e).context(tr!("lecture de known_hosts"))),
         }
         let other_known = keys::known_hosts::known_host_keys_path(&self.host, self.port, &self.known_hosts).is_ok_and(|v| !v.is_empty());
         let question = Question::HostKey {
@@ -388,9 +389,9 @@ impl client::Handler for Checker {
             other_known,
         };
         if self.shared.ask(question).await.is_none() {
-            bail!("connexion annulée : clé d'hôte non acceptée");
+            bail!(tr!("connexion annulée : clé d'hôte non acceptée"));
         }
-        keys::known_hosts::learn_known_hosts_path(&self.host, self.port, key, &self.known_hosts).context("écriture de known_hosts")?;
+        keys::known_hosts::learn_known_hosts_path(&self.host, self.port, key, &self.known_hosts).context(tr!("écriture de known_hosts"))?;
         Ok(true)
     }
 }
@@ -431,12 +432,12 @@ pub(crate) async fn forward(h: &Handle<Checker>, from: &str, host: &str, port: u
     match tokio::time::timeout(CONNECT_TIMEOUT, opening).await {
         Ok(Ok(c)) => Ok(c),
         Ok(Err(russh::Error::ChannelOpenFailure(russh::ChannelOpenFailure::AdministrativelyProhibited))) => {
-            bail!("{from} interdit les rebonds (AllowTcpForwarding dans sa configuration SSH)")
+            bail!(tr!("{from} interdit les rebonds (AllowTcpForwarding dans sa configuration SSH)", from = from))
         }
         Ok(Err(russh::Error::ChannelOpenFailure(_))) | Err(_) => {
-            Err(Net(format!("{host} ne répond pas sur le port {port} depuis {from}")).into())
+            Err(Net(tr!("{host} ne répond pas sur le port {port} depuis {from}", host = host, port = port, from = from)).into())
         }
-        Ok(Err(_)) => Err(Net(format!("{from} a coupé la connexion")).into()),
+        Ok(Err(_)) => Err(Net(tr!("{from} a coupé la connexion", from = from)).into()),
     }
 }
 
@@ -446,7 +447,7 @@ pub(crate) fn open(mut target: Target, shared: Arc<Shared>) -> std::pin::Pin<Box
         let via = match target.via.take() {
             Some(t) => {
                 let name = t.host.clone();
-                let conn = open(*t, shared.clone()).await.with_context(|| format!("rebond par {name}"))?;
+                let conn = open(*t, shared.clone()).await.with_context(|| tr!("rebond par {name}", name = name))?;
                 Some((name, Box::new(conn)))
             }
             None => None,
@@ -468,7 +469,7 @@ pub(crate) fn open(mut target: Target, shared: Arc<Shared>) -> std::pin::Pin<Box
         };
         let mut handle = connected.map_err(|e| match e.downcast_ref::<russh::Error>() {
             Some(russh::Error::IO(_) | russh::Error::HUP | russh::Error::Disconnect | russh::Error::ConnectionTimeout) => {
-                anyhow!(Net(format!("{} a coupé la connexion", target.host)))
+                anyhow!(Net(tr!("{} a coupé la connexion", target.host)))
             }
             _ => e,
         })?;
@@ -480,11 +481,11 @@ pub(crate) fn open(mut target: Target, shared: Arc<Shared>) -> std::pin::Pin<Box
 async fn dial(host: &str, port: u16) -> Result<tokio::net::TcpStream> {
     let stream = tokio::time::timeout(CONNECT_TIMEOUT, tokio::net::TcpStream::connect((host, port)))
         .await
-        .map_err(|_| Net(format!("{host} ne répond pas sur le port {port}")))?
+        .map_err(|_| Net(tr!("{host} ne répond pas sur le port {port}", host = host, port = port)))?
         .map_err(|e| match e.kind() {
-            std::io::ErrorKind::ConnectionRefused => Net(format!("{host} refuse la connexion sur le port {port}")),
-            _ if crate::diag::name_error(&e) => Net(format!("le nom {host} est introuvable (DNS)")),
-            _ => Net(format!("{host} est injoignable")),
+            std::io::ErrorKind::ConnectionRefused => Net(tr!("{host} refuse la connexion sur le port {port}", host = host, port = port)),
+            _ if crate::diag::name_error(&e) => Net(tr!("le nom {host} est introuvable (DNS)", host = host)),
+            _ => Net(tr!("{host} est injoignable", host = host)),
         })?;
     let _ = stream.set_nodelay(true);
     Ok(stream)
@@ -499,7 +500,7 @@ async fn run(
 ) -> Result<Status> {
     let conn = open(target, shared.clone()).await?;
     let handle = conn.handle.clone();
-    let channel = handle.channel_open_session().await.context("ouverture du terminal")?;
+    let channel = handle.channel_open_session().await.context(tr!("ouverture du terminal"))?;
     channel.request_pty(false, "xterm-256color", size.0.into(), size.1.into(), 0, 0, &[]).await?;
     channel.request_shell(false).await?;
     let (mut read, write) = channel.split();
@@ -510,7 +511,7 @@ async fn run(
     let mut tasks = tokio::task::JoinSet::new();
     tasks.spawn(files_task(handle.clone(), file_rx, shared.clone()));
 
-    let lost = || Net("Connexion coupée".into());
+    let lost = || Net(tr!("Connexion coupée").into());
     let mut exited = false;
     let mut typed: Option<std::time::Instant> = None;
     let end = loop {
@@ -521,9 +522,9 @@ async fn run(
                     (shared.notify)();
                 }
                 Some(ChannelMsg::ExitStatus { .. }) => exited = true,
-                Some(ChannelMsg::ExitSignal { .. }) => break Status::Ended("Session fermée par le serveur".into()),
+                Some(ChannelMsg::ExitSignal { .. }) => break Status::Ended(tr!("Session fermée par le serveur").into()),
                 Some(ChannelMsg::Close) if exited || typed.is_some_and(|t| t.elapsed() < JUST_TYPED) => break Status::Closed,
-                Some(ChannelMsg::Close) => break Status::Ended("Session fermée par le serveur".into()),
+                Some(ChannelMsg::Close) => break Status::Ended(tr!("Session fermée par le serveur").into()),
                 None if exited => break Status::Closed,
                 None => return Err(lost().into()),
                 _ => {}
@@ -549,9 +550,9 @@ async fn run(
 async fn authenticate(h: &mut Handle<Checker>, shared: &Shared, t: Target) -> Result<()> {
     let host = t.host.clone();
     let user = if t.user.is_empty() {
-        let u = shared.ask(Question::User { host: host.clone() }).await.context("connexion annulée")?;
+        let u = shared.ask(Question::User { host: host.clone() }).await.context(tr!("connexion annulée"))?;
         if u.trim().is_empty() {
-            bail!("aucun utilisateur indiqué");
+            bail!(tr!("aucun utilisateur indiqué"));
         }
         u.trim().to_string()
     } else {
@@ -580,7 +581,7 @@ async fn authenticate(h: &mut Handle<Checker>, shared: &Shared, t: Target) -> Re
         }
         if stored.is_none() {
             if prompts == MAX_PROMPTS {
-                bail!("authentification refusée après {MAX_PROMPTS} essais");
+                bail!(tr!("authentification refusée après {MAX_PROMPTS} essais", MAX_PROMPTS = MAX_PROMPTS));
             }
             prompts += 1;
         }
@@ -590,11 +591,11 @@ async fn authenticate(h: &mut Handle<Checker>, shared: &Shared, t: Target) -> Re
                 None => {
                     let q = Question::Secret {
                         host: host.clone(),
-                        prompt: format!("Mot de passe de {user}"),
+                        prompt: tr!("Mot de passe de {user}", user = user),
                         echo: false,
                         retry: had_password || prompts > 1,
                     };
-                    shared.ask(q).await.context("connexion annulée")?
+                    shared.ask(q).await.context(tr!("connexion annulée"))?
                 }
             };
             match h.authenticate_password(&user, pw.as_str()).await? {
@@ -619,7 +620,7 @@ async fn authenticate(h: &mut Handle<Checker>, shared: &Shared, t: Target) -> Re
                                 Some(s) => s,
                                 None => {
                                     let q = Question::Secret { host: host.clone(), prompt: p.prompt, echo: p.echo, retry: prompts > 1 };
-                                    shared.ask(q).await.context("connexion annulée")?
+                                    shared.ask(q).await.context(tr!("connexion annulée"))?
                                 }
                             };
                             answers.push(a.to_string());
@@ -629,7 +630,7 @@ async fn authenticate(h: &mut Handle<Checker>, shared: &Shared, t: Target) -> Re
                 }
             }
         } else {
-            bail!("authentification refusée : le serveur n'accepte ni mot de passe ni aucune de tes clés");
+            bail!(tr!("authentification refusée : le serveur n'accepte ni mot de passe ni aucune de tes clés"));
         }
     }
 }
@@ -642,7 +643,10 @@ async fn load_key(host: &str, path: &Path, shared: &Shared) -> Option<keys::Priv
             let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
             let pass = shared
                 .ask(Question::Secret {
-                    host: host.into(), prompt: format!("Phrase secrète de la clé {name}"), echo: false, retry: false
+                    host: host.into(),
+                    prompt: tr!("Phrase secrète de la clé {name}", name = name),
+                    echo: false,
+                    retry: false,
                 })
                 .await?;
             keys::load_secret_key(path, Some(&pass)).ok()
@@ -675,7 +679,7 @@ pub fn local_name(name: &str) -> String {
     let s: String = name.chars().map(|c| if c.is_control() || "\\/:*?\"<>|".contains(c) { '_' } else { c }).collect();
     let s = s.trim_end_matches(['.', ' ']);
     if s.is_empty() {
-        "fichier".into()
+        tr!("fichier").into()
     } else {
         s.into()
     }
@@ -688,7 +692,7 @@ async fn files_task(handle: Arc<Handle<Checker>>, mut rx: mpsc::UnboundedReceive
             if sftp.is_none() {
                 let ch = handle.channel_open_session().await?;
                 ch.request_subsystem(true, "sftp").await?;
-                sftp = Some(SftpSession::new(ch.into_stream()).await.context("ce serveur ne propose pas SFTP")?);
+                sftp = Some(SftpSession::new(ch.into_stream()).await.context(tr!("ce serveur ne propose pas SFTP"))?);
             }
             file_cmd(sftp.as_ref().unwrap(), cmd, &shared).await
         }
@@ -736,15 +740,15 @@ async fn file_cmd(s: &SftpSession, cmd: FileCmd, shared: &Shared) -> Result<Opti
             // Fichier partiel à côté : jamais de fichier tronqué sous le vrai nom.
             let mut part = local.clone().into_os_string();
             part.push(".part");
-            let mut to = tokio::fs::File::create(&part).await.context("création du fichier local")?;
+            let mut to = tokio::fs::File::create(&part).await.context(tr!("création du fichier local"))?;
             let copied = copy(&mut from, &mut to, &remote, total, false, shared).await;
             drop(to);
             if let Err(e) = copied {
                 let _ = tokio::fs::remove_file(&part).await;
                 return Err(e);
             }
-            tokio::fs::rename(&part, &local).await.context("enregistrement du fichier local")?;
-            return Ok(Some(format!("Reçu : {}", local.display())));
+            tokio::fs::rename(&part, &local).await.context(tr!("enregistrement du fichier local"))?;
+            return Ok(Some(tr!("Reçu : {}", local.display())));
         }
         FileCmd::Upload { local, remote } => {
             let total = tokio::fs::metadata(&local).await?.len();
@@ -752,23 +756,23 @@ async fn file_cmd(s: &SftpSession, cmd: FileCmd, shared: &Shared) -> Result<Opti
             let mut to = s.create(remote.as_str()).await?;
             copy(&mut from, &mut to, &remote, total, true, shared).await?;
             to.close().await?;
-            format!("Envoyé : {remote}")
+            tr!("Envoyé : {remote}", remote = remote)
         }
         FileCmd::Mkdir(p) => {
             s.create_dir(p.as_str()).await?;
-            format!("Dossier créé : {p}")
+            tr!("Dossier créé : {p}", p = p)
         }
         FileCmd::Rename { from, to } => {
             s.rename(from.as_str(), to.as_str()).await?;
-            format!("Renommé en {to}")
+            tr!("Renommé en {to}", to = to)
         }
         FileCmd::Delete { path, dir: true } => {
-            s.remove_dir(path.as_str()).await.context("suppression impossible (le dossier doit être vide)")?;
-            format!("Dossier supprimé : {path}")
+            s.remove_dir(path.as_str()).await.context(tr!("suppression impossible (le dossier doit être vide)"))?;
+            tr!("Dossier supprimé : {path}", path = path)
         }
         FileCmd::Delete { path, dir: false } => {
             s.remove_file(path.as_str()).await?;
-            format!("Supprimé : {path}")
+            tr!("Supprimé : {path}", path = path)
         }
     };
     list(s, &here, shared).await?;
@@ -790,7 +794,7 @@ async fn copy(
     loop {
         shared.files(|f| f.transfer = Some(Transfer { name: name.clone(), done, total, upload }));
         if shared.cancel.load(Ordering::Relaxed) {
-            bail!("transfert annulé");
+            bail!(tr!("transfert annulé"));
         }
         let n = from.read(&mut buf).await?;
         if n == 0 {

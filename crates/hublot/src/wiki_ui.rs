@@ -1,5 +1,6 @@
 //! Wiki intégré : les pages de `docs/wiki/`, les mêmes que sur GitHub,
-//! embarquées dans l'exe avec leurs captures.
+//! embarquées dans l'exe avec leurs captures. Le français est à la racine,
+//! les autres langues dans un sous-dossier à leur code (`docs/wiki/de/`).
 //!
 //! Le Markdown reconnu se limite à ce que ces pages utilisent : titres,
 //! paragraphes, listes, tableaux, notes (`>`), images, gras, code et liens.
@@ -7,6 +8,7 @@ use std::collections::HashMap;
 
 use eframe::egui::{self, CornerRadius, RichText, Stroke};
 use hublot_core::fuzzy;
+use hublot_core::lang;
 
 use crate::app::{HublotApp, Tab};
 use crate::settings_ui::rail_item;
@@ -16,19 +18,45 @@ struct Page {
     id: &'static str,
     title: &'static str,
     glyph: &'static str,
-    text: &'static str,
+    /// Un texte par langue, dans l'ordre de `Lang::ALL`.
+    texts: [&'static str; 8],
+}
+
+impl Page {
+    fn text(&self) -> &'static str {
+        self.texts[lang::current() as usize]
+    }
+
+    fn title(&self) -> &'static str {
+        lang::tr(self.title)
+    }
+}
+
+macro_rules! in_each_language {
+    ($include:ident, $dir:literal, $file:expr) => {
+        [
+            $include!(concat!("../../../docs/wiki/", $dir, $file)),
+            $include!(concat!("../../../docs/wiki/", $dir, "en/", $file)),
+            $include!(concat!("../../../docs/wiki/", $dir, "de/", $file)),
+            $include!(concat!("../../../docs/wiki/", $dir, "es/", $file)),
+            $include!(concat!("../../../docs/wiki/", $dir, "pt/", $file)),
+            $include!(concat!("../../../docs/wiki/", $dir, "ru/", $file)),
+            $include!(concat!("../../../docs/wiki/", $dir, "ja/", $file)),
+            $include!(concat!("../../../docs/wiki/", $dir, "zh/", $file)),
+        ]
+    };
 }
 
 macro_rules! page {
     ($id:literal, $title:literal, $glyph:expr) => {
-        Page { id: $id, title: $title, glyph: $glyph, text: include_str!(concat!("../../../docs/wiki/", $id, ".md")) }
+        Page { id: $id, title: msg!($title), glyph: $glyph, texts: in_each_language!(include_str, "", concat!($id, ".md")) }
     };
 }
 
 /// Pages par catégorie, dans l'ordre de lecture.
 const SECTIONS: [(&str, &[Page]); 6] = [
     (
-        "Prise en main",
+        msg!("Prise en main"),
         &[
             page!("demarrer", "Démarrer", ic::PLAY),
             page!("interface", "Interface", ic::DESKTOP),
@@ -39,7 +67,7 @@ const SECTIONS: [(&str, &[Page]); 6] = [
         ],
     ),
     (
-        "Connexions",
+        msg!("Connexions"),
         &[
             page!("rdp", "Bureau à distance (RDP)", ic::DESKTOP),
             page!("ssh", "SSH et fichiers (SFTP)", ic::TERMINAL),
@@ -50,11 +78,11 @@ const SECTIONS: [(&str, &[Page]); 6] = [
         ],
     ),
     (
-        "Hyperviseurs et sauvegardes",
+        msg!("Hyperviseurs et sauvegardes"),
         &[page!("proxmox", "Proxmox", ic::LAYERS), page!("vcenter", "vCenter et ESXi", ic::LAYERS), page!("veeam", "Veeam", ic::BACKUP)],
     ),
     (
-        "Mots de passe",
+        msg!("Mots de passe"),
         &[
             page!("coffre", "Coffre et bilan", ic::LOCK),
             page!("bitwarden", "Bitwarden", ic::KEY),
@@ -62,7 +90,7 @@ const SECTIONS: [(&str, &[Page]); 6] = [
         ],
     ),
     (
-        "Réseau et suivi",
+        msg!("Réseau et suivi"),
         &[
             page!("outils", "Outils réseau", ic::TOOLS),
             page!("multiping", "Multi-ping", ic::NETWORK),
@@ -71,7 +99,7 @@ const SECTIONS: [(&str, &[Page]); 6] = [
         ],
     ),
     (
-        "Réglages et sécurité",
+        msg!("Réglages et sécurité"),
         &[
             page!("reglages", "Réglages", ic::SETTINGS),
             page!("sauvegardes", "Sauvegardes", ic::DISK),
@@ -292,12 +320,17 @@ fn rich(ui: &mut egui::Ui, p: &Palette, text: &str, bold: bool) -> Option<String
     go
 }
 
+/// Largeur d'un texte en lettres : un signe chinois ou japonais en vaut deux.
+fn text_width(t: &str) -> usize {
+    t.chars().map(|c| 1 + usize::from(c >= '\u{2e80}')).sum()
+}
+
 /// Tableau dont les colonnes se partagent la largeur selon leur contenu.
 fn table(ui: &mut egui::Ui, p: &Palette, rows: &[Vec<&str>]) -> Option<String> {
     let mut go = None;
     let cols = rows.iter().map(Vec::len).max().unwrap_or(1);
     let gap = theme::SPACE_ML;
-    let weight = |c: usize| rows.iter().filter_map(|r| r.get(c)).map(|t| t.chars().count()).max().unwrap_or(0).clamp(9, 60) as f32;
+    let weight = |c: usize| rows.iter().filter_map(|r| r.get(c)).map(|t| text_width(t)).max().unwrap_or(0).clamp(9, 60) as f32;
     let total: f32 = (0..cols).map(weight).sum();
     let room = ui.available_width().min(TEXT_W) - 24.0 - gap * (cols - 1) as f32;
     egui::Frame::new().fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(CornerRadius::same(8)).inner_margin(12).show(
@@ -326,10 +359,11 @@ fn table(ui: &mut egui::Ui, p: &Palette, rows: &[Vec<&str>]) -> Option<String> {
 /// Pages qui contiennent tous les mots cherchés, titre d'abord, avec un extrait.
 fn search(query: &str) -> Vec<(&'static Page, String)> {
     let words: Vec<&str> = query.split_whitespace().collect();
-    let mut found: Vec<_> = pages().filter(|p| words.iter().all(|w| fuzzy::contains(w, p.text) || fuzzy::contains(w, p.title))).collect();
-    found.sort_by_key(|p| !words.iter().any(|w| fuzzy::contains(w, p.title)));
+    let mut found: Vec<_> =
+        pages().filter(|p| words.iter().all(|w| fuzzy::contains(w, p.text()) || fuzzy::contains(w, p.title()))).collect();
+    found.sort_by_key(|p| !words.iter().any(|w| fuzzy::contains(w, p.title())));
     let excerpt = |p: &Page| {
-        let lines = || p.text.lines().filter(|l| !l.starts_with(['#', '!']) && !l.is_empty());
+        let lines = || p.text().lines().filter(|l| !l.starts_with(['#', '!']) && !l.is_empty());
         let hits = |l: &str| words.iter().filter(|w| fuzzy::contains(w, l)).count();
         let best = lines().rev().max_by_key(|l| hits(l)).unwrap_or("");
         let text: String = spans(best.trim_start_matches(['-', '>', '|', ' ']))
@@ -359,9 +393,9 @@ impl WikiState {
     fn ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
         let st = self;
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Wiki").heading());
+            ui.label(RichText::new(tr!("Wiki")).heading());
             ui.add_space(theme::SPACE_L);
-            ui.add(egui::TextEdit::singleline(&mut st.query).hint_text("Chercher dans le wiki").desired_width(260.0));
+            ui.add(egui::TextEdit::singleline(&mut st.query).hint_text(tr!("Chercher dans le wiki")).desired_width(260.0));
         });
         ui.add_space(theme::SPACE_L);
         let current = pages().find(|q| q.id == st.page).or_else(|| pages().next()).expect("le wiki a des pages");
@@ -377,9 +411,9 @@ impl WikiState {
                             if i > 0 {
                                 ui.add_space(theme::SPACE_M);
                             }
-                            ui.label(RichText::new(*section).small().color(p.muted));
+                            ui.label(RichText::new(lang::tr(section)).small().color(p.muted));
                             for q in *list {
-                                if rail_item(ui, p, q.glyph, q.title, q.id == current.id && st.query.is_empty(), RAIL_W) {
+                                if rail_item(ui, p, q.glyph, q.title(), q.id == current.id && st.query.is_empty(), RAIL_W) {
                                     go = Some(q.id.to_string());
                                 }
                             }
@@ -390,9 +424,9 @@ impl WikiState {
                 ui.vertical(|ui| go = st.body(ui, p, current).or(go.take()));
             });
         } else {
-            egui::ComboBox::from_id_salt("wiki-page").selected_text(current.title).width(260.0).height(420.0).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("wiki-page").selected_text(current.title()).width(260.0).height(420.0).show_ui(ui, |ui| {
                 for q in pages() {
-                    if ui.selectable_label(q.id == current.id, q.title).clicked() {
+                    if ui.selectable_label(q.id == current.id, q.title()).clicked() {
                         go = Some(q.id.to_string());
                     }
                 }
@@ -426,10 +460,10 @@ impl WikiState {
         if !self.query.trim().is_empty() {
             let found = search(&self.query);
             if found.is_empty() {
-                ui.label(RichText::new("Aucune page ne contient tous ces mots.").color(p.muted));
+                ui.label(RichText::new(tr!("Aucune page ne contient tous ces mots.")).color(p.muted));
             }
             for (q, excerpt) in found {
-                if ui.link(RichText::new(q.title).size(16.0).family(theme::semibold()).color(p.accent)).clicked() {
+                if ui.link(RichText::new(q.title()).size(16.0).family(theme::semibold()).color(p.accent)).clicked() {
                     go = Some(q.id.to_string());
                 }
                 ui.scope(|ui| {
@@ -440,7 +474,7 @@ impl WikiState {
             }
             return go;
         }
-        let list = blocks(page.text);
+        let list = blocks(page.text());
         for (i, b) in list.iter().enumerate() {
             let gap = match (b, list.get(i + 1)) {
                 (Block::Item(..), Some(Block::Item(..))) => theme::SPACE_S,
@@ -500,10 +534,11 @@ impl WikiState {
         let at = pages().position(|q| q.id == page.id).unwrap_or(0);
         ui.separator();
         ui.horizontal(|ui| {
-            for (q, arrow) in [(at.checked_sub(1).and_then(|i| pages().nth(i)), "Page précédente"), (pages().nth(at + 1), "Page suivante")]
+            for (q, arrow) in
+                [(at.checked_sub(1).and_then(|i| pages().nth(i)), tr!("Page précédente")), (pages().nth(at + 1), tr!("Page suivante"))]
             {
                 if let Some(q) = q {
-                    if ui.button(q.title).on_hover_text(arrow).clicked() {
+                    if ui.button(q.title()).on_hover_text(arrow).clicked() {
                         go = Some(q.id.to_string());
                     }
                 }
@@ -545,8 +580,8 @@ mod tests {
     fn pages_completes() {
         let mut used = std::collections::HashSet::new();
         for p in pages() {
-            assert!(matches!(blocks(p.text).first(), Some(Block::Title(_))), "{} : sans titre", p.id);
-            for b in blocks(p.text) {
+            assert!(matches!(blocks(p.text()).first(), Some(Block::Title(_))), "{} : sans titre", p.id);
+            for b in blocks(p.text()) {
                 let texts: Vec<&str> = match &b {
                     Block::Image(alt, src) => {
                         assert!(!alt.is_empty() && IMAGES.iter().any(|(n, _)| n == src), "{} : image {src}", p.id);
@@ -580,7 +615,7 @@ mod tests {
     /// Une fonction ajoutée à Hublot doit entrer au wiki.
     #[test]
     fn tout_est_explique() {
-        let all: String = pages().map(|p| p.text).collect();
+        let all: String = pages().map(|p| p.text()).collect();
         let types = hublot_core::model::ENTRY_TYPES.iter().map(|&(p, k)| hublot_core::model::type_label(p, k));
         let settings = SettingsPage::ALL.iter().map(|s| s.label());
         let status = hublot_core::EntryStatus::ALL.iter().map(|s| s.label());

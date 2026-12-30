@@ -35,8 +35,8 @@ impl HublotApp {
             }
         };
         let list = vec![
-            (make("Armateur du Nord", "admin", "ARMATEUR", "admin Armateur du Nord"), true),
-            (make("Chantier Naval", "support", "", "support Chantier Naval"), false),
+            (make(tr!("Armateur du Nord"), "admin", "ARMATEUR", tr!("admin Armateur du Nord")), true),
+            (make("Chantier Naval", "support", "", tr!("support Chantier Naval")), false),
         ];
         self.regroup = Some(Regroup { list, missing: 3 });
     }
@@ -48,31 +48,31 @@ impl HublotApp {
         let list_h = (ctx.content_rect().height() - 300.0).clamp(120.0, 460.0);
         let resp = egui::Modal::new(egui::Id::unique("regroup")).show(ctx, |ui| {
             ui.set_width(560.0);
-            ui.label(RichText::new("Regrouper les comptes répétés").heading());
+            ui.label(RichText::new(tr!("Regrouper les comptes répétés")).heading());
             ui.add_space(theme::SPACE_S);
-            let help = "Chez un même client, ces fiches se connectent avec le même compte. \
-                        Coche celles à relier à un compte partagé : son mot de passe se changera une seule fois.";
+            let help = tr!("Chez un même client, ces fiches se connectent avec le même compte. \
+                        Coche celles à relier à un compte partagé : son mot de passe se changera une seule fois.");
             ui.label(RichText::new(help).color(p.muted));
             ui.add_space(theme::SPACE_ML);
             if r.list.is_empty() {
-                ui.label("Aucun compte répété à regrouper.");
+                ui.label(tr!("Aucun compte répété à regrouper."));
             } else {
                 let all = r.list.iter().all(|(_, on)| *on);
-                if ui.link(if all { "Tout décocher" } else { "Tout cocher" }).clicked() {
+                if ui.link(if all { tr!("Tout décocher") } else { tr!("Tout cocher") }).clicked() {
                     r.list.iter_mut().for_each(|(_, on)| *on = !all);
                 }
                 egui::ScrollArea::vertical().max_height(list_h).min_scrolled_height(list_h).auto_shrink([false, true]).show(ui, |ui| {
                     for (i, (g, on)) in r.list.iter_mut().enumerate() {
                         ui.push_id(i, |ui| {
                             ui.separator();
-                            let client = if g.client.is_empty() { "Racine" } else { &g.client };
-                            ui.checkbox(on, RichText::new(hublot_core::accord!("{client} : {} fiche(s)", g.entries.len())).strong());
+                            let client = if g.client.is_empty() { tr!("Racine") } else { &g.client };
+                            ui.checkbox(on, RichText::new(trn!("{client} : {} fiche(s)", g.entries.len(), client = client)).strong());
                             ui.horizontal(|ui| {
                                 ui.add_space(theme::SPACE_XL);
                                 ui.label(RichText::new(g.full_username()).monospace());
                                 ui.label("vers");
                                 if g.existing.is_some() {
-                                    ui.label(format!("le compte existant « {} »", g.name));
+                                    ui.label(tr!("le compte existant « {} »", g.name));
                                 } else {
                                     ui.add(egui::TextEdit::singleline(&mut g.name).desired_width(ui.available_width() - 8.0));
                                 }
@@ -88,7 +88,7 @@ impl HublotApp {
             }
             if r.missing > 0 {
                 ui.add_space(theme::SPACE_M);
-                let text = hublot_core::accord!("{} fiche(s) sans mot de passe enregistré : non comparée(s).", r.missing);
+                let text = trn!("{} fiche(s) sans mot de passe enregistré : non comparée(s).", r.missing);
                 ui.label(RichText::new(text).color(p.muted));
             }
             ui.add_space(theme::SPACE_L);
@@ -96,9 +96,9 @@ impl HublotApp {
                 let chosen = r.list.iter().filter(|(_, on)| *on);
                 let ok = chosen.clone().count() > 0 && chosen.clone().all(|(g, _)| !g.name.trim().is_empty());
                 if !r.list.is_empty() {
-                    apply = ui.add_enabled_ui(ok, |ui| theme::primary_button(ui, ic::CHECK, "Regrouper")).inner.clicked();
+                    apply = ui.add_enabled_ui(ok, |ui| theme::primary_button(ui, ic::CHECK, tr!("Regrouper"))).inner.clicked();
                 }
-                close = ui.button(if r.list.is_empty() { "Fermer" } else { "Annuler" }).clicked();
+                close = ui.button(if r.list.is_empty() { tr!("Fermer") } else { tr!("Annuler") }).clicked();
             });
         });
         if apply && !self.demo {
@@ -111,14 +111,14 @@ impl HublotApp {
     fn apply_regroup(&mut self, r: &Regroup) {
         // Verrouillé pendant que la fenêtre était ouverte.
         let Some(vault) = self.vault.as_mut() else {
-            self.toasts.warn("Coffre verrouillé : rien n'a été regroupé");
+            self.toasts.warn(tr!("Coffre verrouillé : rien n'a été regroupé"));
             return;
         };
         let (mut accounts, mut linked, mut error) = (0, 0, None);
         for (g, _) in r.list.iter().filter(|(_, on)| *on) {
             match regroup::apply(&mut self.db, vault, g) {
                 Ok(n) => (accounts, linked) = (accounts + 1, linked + n),
-                Err(e) => error = Some(format!("{} : {e:#}", g.name)),
+                Err(e) => error = Some(tr!("{} : {e}", g.name, e = format_args!("{e:#}"))),
             }
         }
         // Une fiche ouverte dans l'éditeur ne doit pas défaire le lien en s'enregistrant.
@@ -131,8 +131,10 @@ impl HublotApp {
         }
         self.save();
         match error {
-            Some(e) => self.toasts.error(format!("Regroupement incomplet. {e}")),
-            None => self.toasts.ok(hublot_core::accord!("{linked} fiche(s) reliée(s) à {accounts} compte(s) partagé(s)")),
+            Some(e) => self.toasts.error(tr!("Regroupement incomplet. {e}", e = e)),
+            None => {
+                self.toasts.ok(trn!("{linked} fiche(s) reliée(s) à {accounts} compte(s) partagé(s)", linked = linked, accounts = accounts))
+            }
         }
     }
 }

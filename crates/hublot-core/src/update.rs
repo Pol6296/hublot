@@ -61,21 +61,21 @@ pub fn check(json: &str, current: &str) -> Result<Option<Release>> {
         #[serde(default)]
         digest: Option<String>,
     }
-    let l: Latest = serde_json::from_str(json).context("réponse de GitHub illisible")?;
+    let l: Latest = serde_json::from_str(json).context(tr!("réponse de GitHub illisible"))?;
     if l.prerelease || l.draft {
         return Ok(None);
     }
-    let new = parts(&l.tag_name).context("numéro de version illisible")?;
-    if new <= parts(current).context("numéro de la version en cours illisible")? {
+    let new = parts(&l.tag_name).context(tr!("numéro de version illisible"))?;
+    if new <= parts(current).context(tr!("numéro de la version en cours illisible"))? {
         return Ok(None);
     }
     let version = new.map(|n| n.to_string()).join(".");
     let file = l.assets.into_iter().find(|a| a.name == FILE);
-    let file = file.with_context(|| format!("la version {version} est publiée sans {FILE}"))?;
-    ensure!((1..=MAX_SIZE).contains(&file.size), "la taille annoncée pour la version {version} est anormale");
+    let file = file.with_context(|| tr!("la version {version} est publiée sans {FILE}", version = version, FILE = FILE))?;
+    ensure!((1..=MAX_SIZE).contains(&file.size), tr!("la taille annoncée pour la version {version} est anormale"));
     let sha256 = file.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")).map(str::to_lowercase);
     let sha256 = sha256.filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()));
-    let sha256 = sha256.with_context(|| format!("la version {version} n'a pas d'empreinte : impossible de la contrôler"))?;
+    let sha256 = sha256.with_context(|| tr!("la version {version} n'a pas d'empreinte : impossible de la contrôler", version = version))?;
     Ok(Some(Release { version, notes: plain(&l.body.unwrap_or_default()), size: file.size, sha256 }))
 }
 
@@ -109,20 +109,20 @@ pub fn old_path(exe: &Path) -> PathBuf {
 
 /// Taille et empreinte du fichier sur le disque.
 pub fn verify(path: &Path, r: &Release) -> Result<()> {
-    let mut f = File::open(path).context("relecture du fichier téléchargé")?;
+    let mut f = File::open(path).context(tr!("relecture du fichier téléchargé"))?;
     let size = f.metadata()?.len();
-    ensure!(size == r.size, "le fichier téléchargé est incomplet ({size} octets sur {})", r.size);
+    ensure!(size == r.size, tr!("le fichier téléchargé est incomplet ({size} octets sur {})", r.size, size = size));
     let mut hash = Sha256::new();
     let mut buf = vec![0u8; 1 << 16];
     loop {
-        let n = f.read(&mut buf).context("relecture du fichier téléchargé")?;
+        let n = f.read(&mut buf).context(tr!("relecture du fichier téléchargé"))?;
         if n == 0 {
             break;
         }
         hash.update(&buf[..n]);
     }
     let got: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    ensure!(got == r.sha256, "le fichier téléchargé ne correspond pas à l'empreinte publiée par GitHub");
+    ensure!(got == r.sha256, tr!("le fichier téléchargé ne correspond pas à l'empreinte publiée par GitHub"));
     Ok(())
 }
 
@@ -135,14 +135,14 @@ pub fn install(exe: &Path, r: &Release) -> Result<()> {
         return Err(e);
     }
     if old.exists() {
-        fs::remove_file(&old).context("une version précédente tourne encore : ferme les autres fenêtres de Hublot")?;
+        fs::remove_file(&old).context(tr!("une version précédente tourne encore : ferme les autres fenêtres de Hublot"))?;
     }
-    fs::rename(exe, &old).context("Hublot n'a pas le droit de remplacer son fichier")?;
+    fs::rename(exe, &old).context(tr!("Hublot n'a pas le droit de remplacer son fichier"))?;
     if let Err(e) = fs::rename(&new, exe) {
         if let Err(back) = fs::rename(&old, exe) {
-            bail!("remplacement impossible ({e}). Renomme {} en {FILE} ({back})", old.display());
+            bail!(tr!("remplacement impossible ({e}). Renomme {} en {FILE} ({back})", old.display(), e = e, FILE = FILE, back = back));
         }
-        return Err(e).context("remplacement impossible, la version en place est gardée");
+        return Err(e).context(tr!("remplacement impossible, la version en place est gardée"));
     }
     Ok(())
 }

@@ -58,20 +58,20 @@ impl VncHost {
             Status::Connecting => centered(ui, rect, |ui| {
                 ui.vertical_centered(|ui| {
                     ui.spinner();
-                    ui.label(RichText::new(format!("Connexion à {}…", self.host)).color(p.muted));
+                    ui.label(RichText::new(tr!("Connexion à {}…", self.host)).color(p.muted));
                 });
             }),
             Status::NeedPassword { refused } => {
                 let mut ok = false;
                 centered(ui, rect, |ui| {
-                    ui.label(RichText::new("Mot de passe VNC").heading());
+                    ui.label(RichText::new(tr!("Mot de passe VNC")).heading());
                     ui.label(RichText::new(&self.host).monospace().color(p.muted));
                     ui.add_space(theme::SPACE_M);
                     if refused {
-                        ui.label(RichText::new("Refusé par le serveur. Réessaie.").color(p.danger));
+                        ui.label(RichText::new(tr!("Refusé par le serveur. Réessaie.")).color(p.danger));
                         ui.add_space(theme::SPACE_S);
                     }
-                    ok = secret_form(ui, &mut self.typed, false, "Se connecter");
+                    ok = secret_form(ui, &mut self.typed, false, tr!("Se connecter"));
                 });
                 if ok {
                     self.password = Some(std::mem::take(&mut self.typed));
@@ -82,14 +82,14 @@ impl VncHost {
                 let mut again = false;
                 centered(ui, rect, |ui| {
                     let (title, detail) = match &s {
-                        Status::Failed(e) => ("Connexion impossible", e.as_str()),
-                        _ => ("Session terminée", ""),
+                        Status::Failed(e) => (tr!("Connexion impossible"), e.as_str()),
+                        _ => (tr!("Session terminée"), ""),
                     };
                     ui.label(RichText::new(title).heading());
                     ui.add_space(theme::SPACE_M);
                     theme::error_text(ui, detail);
                     ui.add_space(theme::SPACE_M);
-                    again = theme::primary_button(ui, ic::REFRESH, "Reconnecter").clicked();
+                    again = theme::primary_button(ui, ic::REFRESH, tr!("Reconnecter")).clicked();
                 });
                 if again {
                     self.reconnect(&ctx);

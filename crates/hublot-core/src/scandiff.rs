@@ -51,17 +51,15 @@ pub fn path_for(db_path: &Path) -> PathBuf {
 /// Scans enregistrés ; vide si le fichier n'existe pas encore, erreur s'il est abîmé.
 pub fn load(path: &Path) -> Result<Vec<SavedScan>> {
     match std::fs::read(path) {
-        Ok(raw) => {
-            serde_json::from_slice(&crate::sealed::decode(path, raw)?).with_context(|| format!("JSON invalide dans {}", path.display()))
-        }
+        Ok(raw) => serde_json::from_slice(&crate::sealed::decode(path, raw)?).with_context(|| tr!("JSON invalide dans {}", path.display())),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(e) => Err(e).with_context(|| format!("lecture de {}", path.display())),
+        Err(e) => Err(e).with_context(|| tr!("lecture de {}", path.display())),
     }
 }
 
 /// Écrit via un fichier temporaire. Un fichier existant illisible n'est jamais remplacé.
 pub fn save(path: &Path, scans: &[SavedScan]) -> Result<()> {
-    load(path).context("scans enregistrés illisibles, fichier laissé tel quel")?;
+    load(path).context(tr!("scans enregistrés illisibles, fichier laissé tel quel"))?;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -111,9 +109,9 @@ pub enum Kind {
 impl Kind {
     pub fn label(&self) -> &'static str {
         match self {
-            Kind::Appeared => "Apparu",
-            Kind::Disappeared => "Disparu",
-            Kind::Changed { .. } => "Modifié",
+            Kind::Appeared => tr!("Apparu"),
+            Kind::Disappeared => tr!("Disparu"),
+            Kind::Changed { .. } => tr!("Modifié"),
         }
     }
 }
@@ -133,19 +131,19 @@ impl Change {
     /// Ce qui a changé, en une ligne.
     pub fn detail(&self) -> String {
         match &self.kind {
-            Kind::Appeared | Kind::Disappeared if self.open_ports.is_empty() => "aucun port ouvert".into(),
-            Kind::Appeared => format!("ports ouverts : {}", fmt_ports(&self.open_ports)),
-            Kind::Disappeared => format!("avait ouvert : {}", fmt_ports(&self.open_ports)),
+            Kind::Appeared | Kind::Disappeared if self.open_ports.is_empty() => tr!("aucun port ouvert").into(),
+            Kind::Appeared => tr!("ports ouverts : {}", fmt_ports(&self.open_ports)),
+            Kind::Disappeared => tr!("avait ouvert : {}", fmt_ports(&self.open_ports)),
             Kind::Changed { opened, closed, old_ip } => {
                 let mut parts = Vec::new();
                 if let Some(ip) = old_ip {
-                    parts.push(format!("ancienne adresse : {ip}"));
+                    parts.push(tr!("ancienne adresse : {ip}", ip = ip));
                 }
                 if !opened.is_empty() {
-                    parts.push(format!("ouverts : {}", fmt_ports(opened)));
+                    parts.push(tr!("ouverts : {}", fmt_ports(opened)));
                 }
                 if !closed.is_empty() {
-                    parts.push(format!("fermés : {}", fmt_ports(closed)));
+                    parts.push(tr!("fermés : {}", fmt_ports(closed)));
                 }
                 parts.join(" · ")
             }
@@ -234,7 +232,7 @@ pub fn compare(old: &SavedScan, new: &SavedScan) -> Vec<Change> {
 /// Export CSV (séparateur `;` pour Excel en français).
 pub fn changes_csv(changes: &[Change]) -> Result<String> {
     let mut w = csv::WriterBuilder::new().delimiter(b';').from_writer(Vec::new());
-    w.write_record(["État", "Adresse", "Nom", "MAC", "Détail", "Reconnu par"])?;
+    w.write_record([tr!("État"), tr!("Adresse"), tr!("Nom"), "MAC", tr!("Détail"), tr!("Reconnu par")])?;
     for c in changes {
         w.write_record([
             c.kind.label().to_string(),

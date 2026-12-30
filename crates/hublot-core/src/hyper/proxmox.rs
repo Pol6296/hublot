@@ -73,17 +73,17 @@ impl Proxmox {
         if (200..300).contains(&r.status) {
             return json
                 .map(|mut v| v["data"].take())
-                .ok_or_else(|| Error::Other("Réponse inattendue : est-ce bien un serveur Proxmox ?".into()));
+                .ok_or_else(|| Error::Other(tr!("Réponse inattendue : est-ce bien un serveur Proxmox ?").into()));
         }
         let mut why = json.as_ref().and_then(|v| v["message"].as_str()).unwrap_or(&r.reason).trim().to_string();
         for (k, v) in json.as_ref().and_then(|v| v["errors"].as_object()).into_iter().flatten() {
             why.push_str(&format!(" ; {k} : {}", v.as_str().unwrap_or_default().trim()));
         }
         Err(match r.status {
-            401 if self.is_token() => Error::Login("jeton refusé".into()),
+            401 if self.is_token() => Error::Login(tr!("jeton refusé").into()),
             401 => Error::Expired,
             403 => Error::Forbidden(why),
-            s if why.is_empty() => Error::Other(format!("Proxmox a répondu par une erreur {s}")),
+            s if why.is_empty() => Error::Other(tr!("Proxmox a répondu par une erreur {s}", s = s)),
             _ => Error::Other(format!("Proxmox : {why}")),
         })
     }
@@ -134,7 +134,7 @@ impl Hypervisor for Proxmox {
                 }
             };
             let v = sent.map_err(|e| match e {
-                Error::Expired if answer.is_some() => Error::Login("code refusé".into()),
+                Error::Expired if answer.is_some() => Error::Login(tr!("code refusé").into()),
                 Error::Expired => Error::Login(String::new()),
                 e => e,
             })?;
@@ -162,7 +162,7 @@ impl Hypervisor for Proxmox {
         let all = self.call("GET", "/cluster/resources", &[])?;
         // Sans liste, ne pas annoncer « aucune machine ».
         if !all.is_array() {
-            return Err(Error::Other("Réponse inattendue de Proxmox : la liste des machines manque".into()));
+            return Err(Error::Other(tr!("Réponse inattendue de Proxmox : la liste des machines manque").into()));
         }
         let mut inv = Inventory { product: format!("Proxmox VE {}", self.version), ..Default::default() };
         for r in all.as_array().into_iter().flatten() {
@@ -334,7 +334,7 @@ impl Hypervisor for Proxmox {
     fn console(&mut self, vm: &Vm) -> Result<Page> {
         if self.is_token() {
             return Err(Error::Other(
-                "Proxmox refuse la console avec un jeton : mets un utilisateur et son mot de passe dans la fiche".into(),
+                tr!("Proxmox refuse la console avec un jeton : mets un utilisateur et son mot de passe dans la fiche").into(),
             ));
         }
         let (kind, viewer) = if vm.container { ("lxc", "xtermjs") } else { ("kvm", "novnc") };

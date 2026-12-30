@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Color32, RichText};
 use hublot_core::hyper::Error;
+use hublot_core::lang::{decimal, percent};
 use hublot_core::veeam::{Job, JobOp, Outcome, Overview, Veeam};
 use hublot_core::Entry;
 use zeroize::Zeroizing;
@@ -207,7 +208,7 @@ impl VeeamHost {
     /// Liste vide : une lecture ratée ne dit rien du serveur.
     fn none(&self, text: &'static str) -> &'static str {
         if self.stale.is_some() {
-            "Liste indisponible."
+            tr!("Liste indisponible.")
         } else {
             text
         }
@@ -246,8 +247,8 @@ impl VeeamHost {
                 Event::Done(job, op, r) => {
                     self.busy = None;
                     out.push(match r {
-                        Ok(()) => HyperAction::Ok(format!("{} : demande envoyée à Veeam ({})", job.name, op.label().to_lowercase())),
-                        Err(e) => HyperAction::Error(format!("{} : {}. {e}", job.name, op.label().to_lowercase())),
+                        Ok(()) => HyperAction::Ok(tr!("{} : demande envoyée à Veeam ({})", job.name, op.label().to_lowercase())),
+                        Err(e) => HyperAction::Error(tr!("{} : {}. {e}", job.name, op.label().to_lowercase(), e = e)),
                     });
                 }
             }
@@ -296,30 +297,31 @@ impl VeeamHost {
         let count = |o: Outcome| self.data.jobs.iter().filter(|j| j.last == o).count();
         let running = self.data.jobs.iter().filter(|j| j.running()).count();
         ui.horizontal_wrapped(|ui| {
-            for (n, what, color) in [
-                (count(Outcome::Failed), "en échec", p.danger),
-                (count(Outcome::Warning), "avec avertissement", p.warn),
-                (count(Outcome::Success), "réussi(s)", p.ok),
-                (running, "en cours", p.accent),
+            let (failed, warned, good) = (count(Outcome::Failed), count(Outcome::Warning), count(Outcome::Success));
+            for (n, text, color) in [
+                (failed, tr!("{} en échec", failed), p.danger),
+                (warned, tr!("{} avec avertissement", warned), p.warn),
+                (good, trn!("{} réussi(s)", good), p.ok),
+                (running, tr!("{} en cours", running), p.accent),
             ] {
-                ui.label(RichText::new(hublot_core::accord!("{n} {what}")).color(if n > 0 { color } else { p.muted }));
+                ui.label(RichText::new(text).color(if n > 0 { color } else { p.muted }));
                 ui.add_space(theme::SPACE_S);
             }
         });
         if let Some(why) = &self.stale {
-            theme::error_text(ui, format!("Non actualisé : {why}"));
+            theme::error_text(ui, tr!("Non actualisé : {why}", why = why));
         }
         for m in &self.data.missing {
             ui.label(RichText::new(m).small().color(p.muted));
         }
         ui.add_space(theme::SPACE_M);
         ui.horizontal_wrapped(|ui| {
-            for (v, label) in [(View::Jobs, "Travaux"), (View::History, "Historique"), (View::Repositories, "Dépôts")] {
+            for (v, label) in [(View::Jobs, tr!("Travaux")), (View::History, tr!("Historique")), (View::Repositories, tr!("Dépôts"))] {
                 ui.selectable_value(&mut self.view, v, label);
             }
             ui.add_space(theme::SPACE_M);
-            ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Filtrer").desired_width(150.0));
-            if theme::ghost_icon(ui, ic::REFRESH, "Actualiser maintenant").clicked() {
+            ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text(tr!("Filtrer")).desired_width(150.0));
+            if theme::ghost_icon(ui, ic::REFRESH, tr!("Actualiser maintenant")).clicked() {
                 self.send(Cmd::Refresh, out);
             }
         });
@@ -328,7 +330,7 @@ impl VeeamHost {
 
     fn send(&self, cmd: Cmd, out: &mut Vec<HyperAction>) {
         if self.demo {
-            out.push(HyperAction::Ok("Démo : action simulée".into()));
+            out.push(HyperAction::Ok(tr!("Démo : action simulée").into()));
         } else {
             let _ = self.tx.send(cmd);
         }
@@ -342,7 +344,7 @@ impl VeeamHost {
         let selected = self.selected.as_ref().and_then(|id| self.data.jobs.iter().find(|j| j.id == *id)).cloned();
         ui.horizontal_wrapped(|ui| match &selected {
             None => {
-                ui.label(RichText::new("Sélectionne un travail pour le démarrer, le relancer ou l'arrêter.").color(p.muted));
+                ui.label(RichText::new(tr!("Sélectionne un travail pour le démarrer, le relancer ou l'arrêter.")).color(p.muted));
             }
             Some(j) => {
                 ui.label(RichText::new(&j.name).strong());
@@ -355,14 +357,19 @@ impl VeeamHost {
         // Volet étroit : l'essentiel, sans date coupée (part nulle = colonne retirée).
         let narrow = ui.available_width() < NARROW;
         let w = if narrow { [0.3, 0.0, 0.2, 0.24, 0.26, 0.0, 0.0] } else { [0.24, 0.16, 0.13, 0.14, 0.12, 0.12, 0.09] };
-        head(ui, p, &["Travail", "Type", "État", "Dernier résultat", "Dernier passage", "Prochain", "Objets"], &w);
+        head(
+            ui,
+            p,
+            &[tr!("Travail"), tr!("Type"), tr!("État"), tr!("Dernier résultat"), tr!("Dernier passage"), tr!("Prochain"), tr!("Objets")],
+            &w,
+        );
         if rows.is_empty() {
-            return empty(ui, p, self.data.jobs.is_empty(), self.none("Aucun travail visible avec ce compte."));
+            return empty(ui, p, self.data.jobs.is_empty(), self.none(tr!("Aucun travail visible avec ce compte.")));
         }
         egui::ScrollArea::vertical().id_salt("veeam-jobs").auto_shrink(false).show_rows(ui, ROW_H, rows.len(), |ui, range| {
             for j in &rows[range] {
                 let state = match j.progress.filter(|_| j.running()) {
-                    Some(n) => format!("{} {n} %", j.status_label()),
+                    Some(n) => format!("{} {}", j.status_label(), percent(n as f64)),
                     None => j.status_label().to_string(),
                 };
                 let objects = j.objects.to_string();
@@ -401,13 +408,13 @@ impl VeeamHost {
         let rows: Vec<_> = self.data.sessions.iter().filter(|s| self.matches(&format!("{} {} {}", s.name, s.kind, s.message))).collect();
         let narrow = ui.available_width() < NARROW;
         let w = if narrow { [0.3, 0.0, 0.24, 0.22, 0.0, 0.24] } else { [0.24, 0.16, 0.14, 0.12, 0.12, 0.22] };
-        head(ui, p, &["Travail", "Type", "Résultat", "Début", "Fin", "Message"], &w);
+        head(ui, p, &[tr!("Travail"), tr!("Type"), tr!("Résultat"), tr!("Début"), tr!("Fin"), tr!("Message")], &w);
         if rows.is_empty() {
-            return empty(ui, p, self.data.sessions.is_empty(), self.none("Aucun passage récent visible avec ce compte."));
+            return empty(ui, p, self.data.sessions.is_empty(), self.none(tr!("Aucun passage récent visible avec ce compte.")));
         }
         egui::ScrollArea::vertical().id_salt("veeam-history").auto_shrink(false).show_rows(ui, ROW_H, rows.len(), |ui, range| {
             for s in &rows[range] {
-                let (label, c) = if s.running { ("En cours", p.accent) } else { (s.outcome.label(), color(p, s.outcome)) };
+                let (label, c) = if s.running { (tr!("En cours"), p.accent) } else { (s.outcome.label(), color(p, s.outcome)) };
                 let end = if s.running { "—" } else { dash(&s.end) };
                 let cells: [(&str, f32, Color32); 6] = [
                     (&s.name, w[0], p.text),
@@ -428,18 +435,20 @@ impl VeeamHost {
     fn repositories_ui(&self, ui: &mut egui::Ui, p: &Palette) {
         let rows: Vec<_> = self.data.repositories.iter().filter(|r| self.matches(&format!("{} {} {}", r.name, r.host, r.path))).collect();
         let w = [0.24, 0.18, 0.26, 0.2, 0.12];
-        head(ui, p, &["Dépôt", "Serveur", "Chemin", "Occupation", "État"], &w);
+        head(ui, p, &[tr!("Dépôt"), tr!("Serveur"), tr!("Chemin"), tr!("Occupation"), tr!("État")], &w);
         if rows.is_empty() {
-            return empty(ui, p, self.data.repositories.is_empty(), self.none("Aucun dépôt visible avec ce compte."));
+            return empty(ui, p, self.data.repositories.is_empty(), self.none(tr!("Aucun dépôt visible avec ce compte.")));
         }
         egui::ScrollArea::vertical().id_salt("veeam-repos").auto_shrink(false).show_rows(ui, ROW_H, rows.len(), |ui, range| {
             for r in &rows[range] {
                 let used = r.used();
-                let text = used.map_or("—".into(), |u| format!("{:.0} % de {:.1} To", u * 100.0, r.capacity_gb / 1024.0));
+                let text = used.map_or("—".into(), |u| {
+                    tr!("{} de {}", percent(u as f64 * 100.0), decimal(format!("{:.1} {}", r.capacity_gb / 1024.0, tr!("To"))))
+                });
                 let full = used.is_some_and(|u| u > 0.9);
                 let (state, c) = match r.online {
-                    Some(true) => ("En ligne", p.ok),
-                    Some(false) => ("Hors ligne", p.danger),
+                    Some(true) => (tr!("En ligne"), p.ok),
+                    Some(false) => (tr!("Hors ligne"), p.danger),
                     None => ("—", p.muted),
                 };
                 let cells: [(&str, f32, Color32); 5] = [
@@ -458,13 +467,13 @@ impl VeeamHost {
         let Some((job, op)) = &self.confirm else { return };
         let (title, text) = match op {
             JobOp::Start => (
-                format!("Démarrer « {} » ?", job.name),
-                "Le travail part maintenant, avec ses réglages habituels. Il peut ralentir les serveurs sauvegardés.",
+                tr!("Démarrer « {} » ?", job.name),
+                tr!("Le travail part maintenant, avec ses réglages habituels. Il peut ralentir les serveurs sauvegardés."),
             ),
-            JobOp::Retry => (format!("Relancer « {} » ?", job.name), "Seuls les objets en échec au dernier passage sont repris."),
+            JobOp::Retry => (tr!("Relancer « {} » ?", job.name), tr!("Seuls les objets en échec au dernier passage sont repris.")),
             JobOp::Stop => (
-                format!("Arrêter « {} » ?", job.name),
-                "Veeam termine l'objet en cours, puis s'arrête. Les objets restants ne seront pas sauvegardés.",
+                tr!("Arrêter « {} » ?", job.name),
+                tr!("Veeam termine l'objet en cours, puis s'arrête. Les objets restants ne seront pas sauvegardés."),
             ),
         };
         let mut decision = None;
@@ -474,7 +483,7 @@ impl VeeamHost {
             ui.add_space(theme::SPACE_S);
             ui.label(RichText::new(text).color(p.muted));
             ui.add_space(theme::SPACE_S);
-            ui.label(RichText::new(format!("Serveur : {}", self.entry.name)).small().color(p.muted));
+            ui.label(RichText::new(tr!("Serveur : {}", self.entry.name)).small().color(p.muted));
             ui.add_space(theme::SPACE_ML);
             ui.horizontal(|ui| {
                 let fill = if *op == JobOp::Stop { p.danger } else { p.accent };
@@ -482,7 +491,7 @@ impl VeeamHost {
                 if ui.add(b).clicked() {
                     decision = Some(true);
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(tr!("Annuler")).clicked() {
                     decision = Some(false);
                 }
             });
@@ -512,7 +521,7 @@ fn row(ui: &mut egui::Ui, p: &Palette, cells: &[(&str, f32, Color32)], head: boo
 
 fn empty(ui: &mut egui::Ui, p: &Palette, none: bool, text: &str) {
     ui.add_space(theme::SPACE_L);
-    ui.label(RichText::new(if none { text } else { "Rien ne correspond au filtre." }).color(p.muted));
+    ui.label(RichText::new(if none { text } else { tr!("Rien ne correspond au filtre.") }).color(p.muted));
 }
 
 fn dash(s: &str) -> &str {

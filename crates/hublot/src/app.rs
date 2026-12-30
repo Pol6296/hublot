@@ -118,6 +118,8 @@ pub struct HublotApp {
     pub show_status_bar: bool,
     /// Accueil du premier démarrage ou assistant de migration, à la place de l'interface.
     pub welcome: Option<Welcome>,
+    /// Premier démarrage : la langue reste à choisir.
+    pub ask_language: bool,
     /// Carnet chiffré en attente du mot de passe maître.
     pub locked_notebook: Option<crate::notebook_ui::LockedNotebook>,
     pub protection: crate::notebook_ui::Protection,
@@ -211,10 +213,15 @@ pub struct HublotApp {
 
 impl HublotApp {
     pub fn load(ctx: &egui::Context, args: capture::Args) -> Self {
+        if let Some(l) = args.lang {
+            crate::lang_ui::apply(ctx, l);
+        }
         let mut app = if args.demo {
             Self::open(ctx, demo::database(), PathBuf::new(), None, PathBuf::new())
         } else {
             let mut locked = None;
+            // Avant la lecture du carnet : son message d'erreur est déjà dans la bonne langue.
+            let ask_language = Database::default_path().is_ok_and(|p| crate::lang_ui::start(ctx, &p));
             let (db, db_path, error) = match Database::default_path() {
                 Ok(path) if hublot_core::sealed::is_sealed_file(&path) => {
                     locked = Some(crate::notebook_ui::LockedNotebook::default());
@@ -222,7 +229,7 @@ impl HublotApp {
                 }
                 Ok(path) => match Database::load(&path) {
                     Ok(db) => (db, path, None),
-                    Err(e) => (Database::default(), path, Some(format!("Base illisible : {e:#}"))),
+                    Err(e) => (Database::default(), path, Some(tr!("Base illisible : {e}", e = format_args!("{e:#}")))),
                 },
                 Err(e) => (Database::default(), PathBuf::from("data.json"), Some(format!("{e:#}"))),
             };
@@ -235,6 +242,7 @@ impl HublotApp {
             if app.locked_notebook.is_none() {
                 app.load_layout();
             }
+            app.ask_language = ask_language && first_start;
             app.welcome = first_start.then(|| Welcome::new(Page::Intro));
             app
         };
@@ -273,6 +281,7 @@ impl HublotApp {
                 app.bw.prompt =
                     Some(crate::bw_ui::BwPrompt { password: Default::default(), error: Some("Mot de passe maître incorrect".into()) })
             }
+            Some("langue") => app.ask_language = true,
             Some("accueil") => app.welcome = Some(Welcome::new(Page::Intro)),
             Some("migration") => app.open_migration(),
             Some("compte") => {
@@ -428,6 +437,7 @@ impl HublotApp {
             tab_seen: None,
             show_status_bar: true,
             welcome: None,
+            ask_language: false,
             locked_notebook: None,
             protection: Default::default(),
             diagnosis: None,
@@ -533,12 +543,12 @@ impl HublotApp {
             return;
         }
         if self.read_only {
-            self.toasts.not_saved("Carnet illisible au démarrage : modifications non enregistrées pour ne pas l'écraser");
+            self.toasts.not_saved(tr!("Carnet illisible au démarrage : modifications non enregistrées pour ne pas l'écraser"));
             return;
         }
         match self.db.save(&self.db_path) {
             Ok(()) => applog::info(&hublot_core::accord!("Carnet enregistré : {} fiche(s)", self.db.entries.len())),
-            Err(e) => self.toasts.not_saved(format!("Échec de l'enregistrement : {e:#}")),
+            Err(e) => self.toasts.not_saved(tr!("Échec de l'enregistrement : {e}", e = format_args!("{e:#}"))),
         }
     }
 
@@ -549,7 +559,7 @@ impl HublotApp {
     /// Ouvre la fenêtre adaptée : déverrouiller si le coffre existe, sinon le créer.
     pub fn ask_vault(&mut self) {
         if self.demo {
-            self.toasts.info("Coffre indisponible en mode démo");
+            self.toasts.info(tr!("Coffre indisponible en mode démo"));
             return;
         }
         let mode = if Vault::exists(&self.vault_path) { Mode::Unlock } else { Mode::Create };
@@ -567,7 +577,7 @@ impl HublotApp {
     pub fn lock(&mut self) {
         self.shown_secret = None;
         if self.vault.take().is_some() {
-            self.toasts.info("Coffre verrouillé");
+            self.toasts.info(tr!("Coffre verrouillé"));
         }
     }
 
@@ -696,11 +706,11 @@ impl HublotApp {
                     let host = host.trim_matches(['[', ']']).to_string();
                     hublot_core::tunnel::Route { host, port, socks: web.is_some() }
                 });
-                let started = route.ok_or_else(|| anyhow::anyhow!("adresse incomplète"));
+                let started = route.ok_or_else(|| anyhow::anyhow!(tr!("adresse incomplète")));
                 match started.and_then(|r| crate::tunnel_ui::TunnelHost::start(&self.ctx, entry.id, via, r)) {
                     Ok(t) => (None, Some(t)),
                     Err(e) => {
-                        self.toasts.error(format!("{} : tunnel impossible ({e:#})", entry.name));
+                        self.toasts.error(tr!("{} : tunnel impossible ({e})", entry.name, e = format_args!("{e:#}")));
                         return;
                     }
                 }
@@ -726,7 +736,7 @@ impl HublotApp {
                 match crate::term_embed::Terminal::spawn(&self.ctx, "powershell.exe".into(), args) {
                     Ok(t) => SessionKind::Shell(Box::new(t)),
                     Err(e) => {
-                        self.toasts.error(format!("{} : terminal impossible ({e:#})", entry.name));
+                        self.toasts.error(tr!("{} : terminal impossible ({e})", entry.name, e = format_args!("{e:#}")));
                         return;
                     }
                 }
@@ -766,7 +776,7 @@ impl HublotApp {
             None => self.open_tab(tab),
         }
         crate::session::want_keyboard(&self.ctx);
-        self.toasts.info(format!("Connexion à {}…", entry.name));
+        self.toasts.info(tr!("Connexion à {}…", entry.name));
     }
 
     /// Session coupée fictive, en attente de son prochain essai.
@@ -825,31 +835,34 @@ impl HublotApp {
         // Un fichier importé repart tel quel ; sinon, avec les réglages du dossier.
         let e = if e.rdp_file.is_some() { e.clone() } else { self.effective(e).entry };
         if self.demo {
-            self.toasts.info("Mode démo : export désactivé");
+            self.toasts.info(tr!("Mode démo : export désactivé"));
             return;
         }
         let bytes = match hublot_core::rdpfile::file_bytes(&e) {
             Ok(b) => b,
             Err(err) => {
-                self.toasts.error(format!("Export impossible : {err:#}"));
+                self.toasts.error(tr!("Export impossible : {err}", err = format_args!("{err:#}")));
                 return;
             }
         };
         let name = format!("{}.rdp", hublot_core::launch::safe_title(&e.name));
-        let Some(path) =
-            rfd::FileDialog::new().set_title("Exporter en .rdp").set_file_name(name).add_filter("Bureau à distance", &["rdp"]).save_file()
+        let Some(path) = rfd::FileDialog::new()
+            .set_title(tr!("Exporter en .rdp"))
+            .set_file_name(name)
+            .add_filter(tr!("Bureau à distance"), &["rdp"])
+            .save_file()
         else {
             return;
         };
         let tmp = path.with_extension("rdp.tmp");
         match std::fs::write(&tmp, &bytes).and_then(|_| std::fs::rename(&tmp, &path)) {
             Ok(()) => {
-                let signed = if hublot_core::rdpfile::is_signed(&e) { " (fichier signé d'origine)" } else { "" };
-                self.toasts.ok(format!("{} exportée{signed}", e.name));
+                let signed = if hublot_core::rdpfile::is_signed(&e) { tr!(" (fichier signé d'origine)") } else { "" };
+                self.toasts.ok(tr!("{} exportée{signed}", e.name, signed = signed));
             }
             Err(err) => {
                 let _ = std::fs::remove_file(&tmp);
-                self.toasts.error(format!("Export impossible : {err}"));
+                self.toasts.error(tr!("Export impossible : {err}", err = err));
             }
         }
     }
@@ -864,9 +877,9 @@ impl HublotApp {
         let Some(e) = self.db.get(id) else { return Err(()) };
         let own_gateway = e.uses_gateway() && e.jump().is_some();
         let chain = match self.db.jumps(e) {
-            Ok(_) if own_gateway => Err("une passerelle Bureau à distance et un rebond SSH ne vont pas ensemble".to_string()),
+            Ok(_) if own_gateway => Err(tr!("une passerelle Bureau à distance et un rebond SSH ne vont pas ensemble").to_string()),
             Ok(chain) => match chain.iter().find(|j| j.status == EntryStatus::Locked || !safe_target(j)) {
-                Some(j) => Err(format!("rebond par « {} » impossible, cette fiche est verrouillée ou invalide", j.name)),
+                Some(j) => Err(tr!("rebond par « {} » impossible, cette fiche est verrouillée ou invalide", j.name)),
                 None => Ok(chain.into_iter().cloned().collect::<Vec<_>>()),
             },
             Err(why) => Err(why.to_string()),
@@ -874,7 +887,7 @@ impl HublotApp {
         let chain = match chain {
             Ok(c) => c,
             Err(why) => {
-                self.toasts.error(format!("{} : {why}", self.db.get(id).map_or("", |e| e.name.as_str())));
+                self.toasts.error(tr!("{} : {why}", self.db.get(id).map_or("", |e| e.name.as_str()), why = why));
                 return Err(());
             }
         };
@@ -889,7 +902,7 @@ impl HublotApp {
                     return Err(());
                 }
                 let Some(it) = self.bw.vault.get(item) else {
-                    self.toasts.error(format!("{} : élément Bitwarden lié introuvable", j.name));
+                    self.toasts.error(tr!("{} : élément Bitwarden lié introuvable", j.name));
                     return Err(());
                 };
                 if !it.username.is_empty() {
@@ -916,22 +929,24 @@ impl HublotApp {
         let jumps = entry.jump().is_some();
         if jumps && (force_external || entry.open_mode == OpenMode::External) {
             (force_external, entry.open_mode) = (false, OpenMode::Integrated);
-            self.toasts.info(format!("{} passe par un rebond SSH : ouverte dans Hublot", entry.name));
+            self.toasts.info(tr!("{} passe par un rebond SSH : ouverte dans Hublot", entry.name));
         }
         let how = if force_external { ", en externe" } else { "" };
         applog::info(&format!("{} ({}, {}) : connexion demandée{how}", entry.name, entry.type_label(), entry.host));
         if entry.status == EntryStatus::Locked {
-            let why = if entry.status_message.trim().is_empty() { String::new() } else { format!(" : {}", entry.status_message.trim()) };
-            self.toasts.error(format!("{} est verrouillée{why}", entry.name));
+            self.toasts.error(match entry.status_message.trim() {
+                "" => tr!("{} est verrouillée", entry.name),
+                why => tr!("{} est verrouillée : {}", entry.name, why),
+            });
             return;
         }
         if entry.is_expired(&hublot_core::model::today()) {
             let date = entry.expires.clone().unwrap_or_default();
             let why = if entry.expire_message.trim().is_empty() { String::new() } else { format!(" — {}", entry.expire_message.trim()) };
-            self.toasts.warn(format!("{} a expiré le {date}{why}", entry.name));
+            self.toasts.warn(tr!("{} a expiré le {date}{why}", entry.name, date = date, why = why));
         }
         if self.demo {
-            self.toasts.info(format!("Démo : connexion à {} simulée", entry.name));
+            self.toasts.info(tr!("Démo : connexion à {} simulée", entry.name));
             return;
         }
         if entry.protocol == Protocol::OpenVpn {
@@ -960,13 +975,13 @@ impl HublotApp {
                     bw_password = Some(Zeroizing::new(it.password.to_string()));
                 }
                 None => {
-                    self.toasts.error(format!("{} : élément Bitwarden lié introuvable", entry.name));
+                    self.toasts.error(tr!("{} : élément Bitwarden lié introuvable", entry.name));
                     return;
                 }
             }
         }
         if entry.protocol != Protocol::Web && !safe_target(&entry) {
-            self.toasts.error(format!("{} : hôte ou utilisateur contenant des caractères interdits", entry.name));
+            self.toasts.error(tr!("{} : hôte ou utilisateur contenant des caractères interdits", entry.name));
             return;
         }
         // Une page web liée à Bitwarden est remplie par Bitwarden, sans ouvrir le coffre.
@@ -995,7 +1010,7 @@ impl HublotApp {
             if let Some(pw) = password.as_ref().or(linked.as_ref()).filter(|p| !p.is_empty()) {
                 let pw = pw.clone();
                 self.copy_secret(&pw);
-                self.toasts.ok("Mot de passe copié : colle-le dans la page, effacé dans 30 s");
+                self.toasts.ok(tr!("Mot de passe copié : colle-le dans la page, effacé dans 30 s"));
             }
         }
         // Client externe SSH ou modèle : le mot de passe Bitwarden est mis au presse-papiers.
@@ -1003,7 +1018,7 @@ impl HublotApp {
             if let Some(pw) = password.as_ref().filter(|p| !p.is_empty()) {
                 let pw = pw.clone();
                 self.copy_secret(&pw);
-                self.toasts.ok("Mot de passe Bitwarden copié, effacé du presse-papiers dans 30 s");
+                self.toasts.ok(tr!("Mot de passe Bitwarden copié, effacé du presse-papiers dans 30 s"));
             }
         }
         match entry.protocol {
@@ -1017,10 +1032,10 @@ impl HublotApp {
                 }
                 // mstsc ne connaît pas le tunnel : pas de connexion directe à la place.
                 Some(why) if via.is_some() => {
-                    self.toasts.error(format!("{} : rebond SSH impossible ({why})", entry.name));
+                    self.toasts.error(tr!("{} : rebond SSH impossible ({why})", entry.name, why = why));
                     return;
                 }
-                Some(why) => self.toasts.info(format!("{} : {why}", entry.name)),
+                Some(why) => self.toasts.info(tr!("{} : {why}", entry.name, why = why)),
             },
             _ => {}
         }
@@ -1047,7 +1062,7 @@ impl HublotApp {
             let logged = if result.is_ok() { hublot_core::journal::begin(&journal, &record) } else { Ok(()) };
             let _ = tx.send(Launched { name: entry.name.clone(), result });
             if let Err(e) = logged {
-                let _ = tx.send(Launched { name: "Journal des connexions".into(), result: Err(format!("{e:#}")) });
+                let _ = tx.send(Launched { name: tr!("Journal des connexions").into(), result: Err(format!("{e:#}")) });
             }
             // Seul mstsc est suivi : la fin des autres programmes n'est pas connue.
             if let Some(mut child) = child {
@@ -1063,13 +1078,13 @@ impl HublotApp {
         });
         self.db.touch(id);
         self.save();
-        self.toasts.info(format!("Ouverture de {}…", self.db.get(id).map(|e| e.name.as_str()).unwrap_or("")));
+        self.toasts.info(tr!("Ouverture de {}…", self.db.get(id).map(|e| e.name.as_str()).unwrap_or("")));
     }
 
     /// Met un mot de passe au presse-papiers pour 30 s.
     fn copy_secret(&mut self, secret: &str) {
         if !crate::clip::copy_secret(secret) {
-            self.toasts.error("Presse-papiers occupé par un autre programme : rien n'a été copié");
+            self.toasts.error(tr!("Presse-papiers occupé par un autre programme : rien n'a été copié"));
             return;
         }
         self.clipboard_clear = Some((Instant::now() + Duration::from_secs(30), Zeroizing::new(secret.to_string())));
@@ -1093,9 +1108,9 @@ impl HublotApp {
             Some(Some(p)) => {
                 let p = Zeroizing::new(p.to_string());
                 self.copy_secret(&p);
-                self.toasts.ok("Mot de passe copié, effacé du presse-papiers dans 30 s");
+                self.toasts.ok(tr!("Mot de passe copié, effacé du presse-papiers dans 30 s"));
             }
-            Some(None) => self.toasts.info("Aucun mot de passe enregistré pour cette connexion"),
+            Some(None) => self.toasts.info(tr!("Aucun mot de passe enregistré pour cette connexion")),
             None => {
                 self.pending_copy = Some(id);
                 self.ask_vault();
@@ -1116,7 +1131,7 @@ impl HublotApp {
                 self.pending_show = Some(id);
                 self.ask_vault();
             }
-            _ => self.toasts.info("Aucun mot de passe enregistré pour cette connexion"),
+            _ => self.toasts.info(tr!("Aucun mot de passe enregistré pour cette connexion")),
         }
     }
 
@@ -1134,7 +1149,7 @@ impl HublotApp {
     }
 
     pub fn new_entry(&mut self, protocol: Protocol, kind: hublot_core::WebKind, folder: Option<String>) {
-        let mut e = Entry::new("Nouvelle connexion", protocol);
+        let mut e = Entry::new(tr!("Nouvelle connexion"), protocol);
         e.web_kind = kind;
         e.folder = folder.unwrap_or_else(|| self.selected.and_then(|id| self.db.get(id)).map(|s| s.folder.clone()).unwrap_or_default());
         self.open_tab(Tab::Editor(Box::new(Editor::new(e, true))));
@@ -1144,7 +1159,11 @@ impl HublotApp {
     pub fn create_folder(&mut self, folder: &str) -> bool {
         let folder = hublot_core::store::normalize_folder(folder);
         if !self.db.create_folder(&folder) {
-            let why = if folder.is_empty() { "Donne un nom au dossier".into() } else { format!("Le dossier « {folder} » existe déjà") };
+            let why = if folder.is_empty() {
+                tr!("Donne un nom au dossier").into()
+            } else {
+                tr!("Le dossier « {folder} » existe déjà", folder = folder)
+            };
             self.toasts.error(why);
             return false;
         }
@@ -1153,7 +1172,7 @@ impl HublotApp {
             self.reveal(parent);
         }
         self.save();
-        self.toasts.ok(format!("Dossier « {folder} » créé"));
+        self.toasts.ok(tr!("Dossier « {folder} » créé", folder = folder));
         true
     }
 
@@ -1164,14 +1183,14 @@ impl HublotApp {
             self.db.upsert(d);
             self.save();
             self.show_entry(did);
-            self.toasts.ok(format!("{name} créée"));
+            self.toasts.ok(tr!("{name} créée", name = name));
         }
     }
 
     pub fn toggle_favorite(&mut self, id: Uuid) {
         let Some(e) = self.db.entries.iter_mut().find(|e| e.id == id) else { return };
         e.favorite = !e.favorite;
-        let msg = if e.favorite { format!("{} ajoutée aux favoris", e.name) } else { format!("{} retirée des favoris", e.name) };
+        let msg = if e.favorite { tr!("{} ajoutée aux favoris", e.name) } else { tr!("{} retirée des favoris", e.name) };
         self.save();
         self.toasts.ok(msg);
     }
@@ -1198,9 +1217,9 @@ impl HublotApp {
         }
         self.save();
         self.toasts.ok(match (&removal.folder, gone.as_slice()) {
-            (Some(f), _) => format!("Dossier « {f} » supprimé, {}", hublot_core::accord!("{} connexion(s)", gone.len())),
-            (None, [e]) => format!("{} supprimée", e.name),
-            (None, _) => hublot_core::accord!("{} connexion(s) supprimée(s)", gone.len()),
+            (Some(f), _) => tr!("Dossier « {f} » supprimé, {}", trn!("{} connexion(s)", gone.len()), f = f),
+            (None, [e]) => tr!("{} supprimée", e.name),
+            (None, _) => trn!("{} connexion(s) supprimée(s)", gone.len()),
         });
     }
 
@@ -1216,12 +1235,12 @@ impl HublotApp {
                 }
                 self.save();
                 if moved {
-                    let to = if folder.is_empty() { "la racine".to_string() } else { format!("« {folder} »") };
+                    let to = if folder.is_empty() { tr!("la racine").to_string() } else { tr!("« {folder} »", folder = folder) };
                     self.toasts.ok(match items {
-                        [Item::Folder(_)] => format!("Dossier déplacé vers {to}"),
-                        [Item::Group(_)] => format!("Groupe déplacé vers {to}"),
-                        [_] => format!("Déplacée vers {to}"),
-                        _ => format!("{} connexions déplacées vers {to}", items.len()),
+                        [Item::Folder(_)] => tr!("Dossier déplacé vers {to}", to = to),
+                        [Item::Group(_)] => tr!("Groupe déplacé vers {to}", to = to),
+                        [_] => tr!("Déplacée vers {to}", to = to),
+                        _ => tr!("{} connexions déplacées vers {to}", items.len(), to = to),
                     });
                 }
             }
@@ -1252,7 +1271,7 @@ impl HublotApp {
             self.reveal(parent);
         }
         self.save();
-        self.toasts.ok("Dossier renommé");
+        self.toasts.ok(tr!("Dossier renommé"));
     }
 
     /// Un dossier a changé de chemin : il reste déplié s'il l'était, et garde ses scans.
@@ -1270,7 +1289,7 @@ impl HublotApp {
             .collect();
         if !self.demo {
             if let Err(e) = hublot_core::scandiff::rename_client(&hublot_core::scandiff::path_for(&self.db_path), from, to) {
-                self.toasts.warn(format!("Scans enregistrés non rattachés au nouveau nom : {e:#}"));
+                self.toasts.warn(tr!("Scans enregistrés non rattachés au nouveau nom : {e}", e = format_args!("{e:#}")));
             }
         }
     }
@@ -1294,9 +1313,9 @@ impl HublotApp {
         if let Some((id, name)) = self.renaming.take() {
             if self.db.rename(id, &name) {
                 self.save();
-                self.toasts.ok("Renommée");
+                self.toasts.ok(tr!("Renommée"));
             } else {
-                self.toasts.error("Le nom ne peut pas être vide");
+                self.toasts.error(tr!("Le nom ne peut pas être vide"));
             }
         }
     }
@@ -1311,8 +1330,8 @@ impl HublotApp {
     pub fn export_json(&mut self) {
         let Some(p) = rfd::FileDialog::new().set_file_name("hublot-export.json").save_file() else { return };
         match self.db.export(&p) {
-            Ok(()) => self.toasts.ok(format!("Exporté vers {}", p.display())),
-            Err(e) => self.toasts.error(format!("Export impossible : {e:#}")),
+            Ok(()) => self.toasts.ok(tr!("Exporté vers {}", p.display())),
+            Err(e) => self.toasts.error(tr!("Export impossible : {e}", e = format_args!("{e:#}"))),
         }
     }
 
@@ -1321,8 +1340,8 @@ impl HublotApp {
     fn poll_launches(&mut self) {
         while let Ok(l) = self.launch_rx.try_recv() {
             match l.result {
-                Ok(()) => self.toasts.ok(format!("{} lancée", l.name)),
-                Err(e) => self.toasts.error(format!("{} : {e}", l.name)),
+                Ok(()) => self.toasts.ok(tr!("{} lancée", l.name)),
+                Err(e) => self.toasts.error(tr!("{} : {e}", l.name, e = e)),
             }
         }
     }
@@ -1335,7 +1354,7 @@ impl HublotApp {
         if self.vault.is_some() && minutes > 0 {
             if locked && self.db.settings.lock_with_windows {
                 self.vault = None;
-                self.toasts.info("Coffre verrouillé avec Windows");
+                self.toasts.info(tr!("Coffre verrouillé avec Windows"));
             } else if self.last_activity.elapsed() >= Duration::from_secs(u64::from(minutes) * 60) {
                 self.vault = None;
                 self.toasts.info(tr!("Coffre verrouillé après {} sans activité", crate::settings_ui::lock_delay(minutes)));
@@ -1360,7 +1379,7 @@ impl HublotApp {
             }
             Some(Outcome::Changed) => {
                 self.vault_dialog = None;
-                self.toasts.ok("Mot de passe maître changé");
+                self.toasts.ok(tr!("Mot de passe maître changé"));
             }
             Some(Outcome::Opened(mut vault)) => {
                 self.vault_dialog = None;
@@ -1373,8 +1392,8 @@ impl HublotApp {
                 let purged = if self.read_only || db.entries.is_empty() { 0 } else { vault.retain(|id| db.owns_secret(id)).unwrap_or(0) };
                 self.vault = Some(vault);
                 match purged {
-                    0 => self.toasts.ok("Coffre ouvert"),
-                    n => self.toasts.ok(hublot_core::accord!("Coffre ouvert, {n} mot(s) de passe orphelin(s) supprimé(s)")),
+                    0 => self.toasts.ok(tr!("Coffre ouvert")),
+                    n => self.toasts.ok(trn!("Coffre ouvert, {n} mot(s) de passe orphelin(s) supprimé(s)", n = n)),
                 }
                 if let Some(id) = self.pending_connect.take() {
                     self.connect(id);
@@ -1408,11 +1427,10 @@ impl HublotApp {
         }
         let p = theme::palette(ctx);
         let one = entries.len() == 1 && removal.folder.is_none();
-        let plural = |n: usize, one: &str, many: &str| if n == 1 { one.to_string() } else { many.to_string() };
         let quoted = |names: &[&str]| {
-            let shown = names.iter().take(5).map(|n| format!("« {n} »")).collect::<Vec<_>>().join(", ");
+            let shown = names.iter().take(5).map(|n| tr!("« {n} »", n = n)).collect::<Vec<_>>().join(", ");
             if names.len() > 5 {
-                format!("{shown} et {} de plus", names.len() - 5)
+                tr!("{shown} et {} de plus", names.len() - 5, shown = shown)
             } else {
                 shown
             }
@@ -1421,22 +1439,22 @@ impl HublotApp {
             |f: &str| removal.folder.as_ref().is_some_and(|d| f == d || f.strip_prefix(d.as_str()).is_some_and(|r| r.starts_with('/')));
         let (inner, outer): (Vec<_>, Vec<_>) = self.db.groups.iter().partition(|g| within(&g.folder));
         let title = match &removal.folder {
-            Some(f) => format!("Supprimer le dossier « {} » ?", f.rsplit('/').next().unwrap_or(f)),
-            None if one => format!("Supprimer « {} » ?", entries[0].name),
-            None => format!("Supprimer {} connexions ?", entries.len()),
+            Some(f) => tr!("Supprimer le dossier « {} » ?", f.rsplit('/').next().unwrap_or(f)),
+            None if one => tr!("Supprimer « {} » ?", entries[0].name),
+            None => tr!("Supprimer {} connexions ?", entries.len()),
         };
         let what = if one {
-            "La fiche et son mot de passe enregistré seront effacés. Cette action est définitive.".to_string()
+            tr!("La fiche et son mot de passe enregistré seront effacés. Cette action est définitive.").to_string()
         } else {
             let subs = self.db.folder_tree().iter().filter(|f| within(f)).count().saturating_sub(1);
-            let mut parts = vec![hublot_core::accord!("{} connexion(s)", entries.len())];
+            let mut parts = vec![trn!("{} connexion(s)", entries.len())];
             if subs > 0 {
-                parts.push(hublot_core::accord!("{} sous-dossier(s)", subs));
+                parts.push(trn!("{} sous-dossier(s)", subs));
             }
             if !inner.is_empty() {
-                parts.push(plural(inner.len(), "1 groupe de lancement", &format!("{} groupes de lancement", inner.len())));
+                parts.push(trn!("{} groupe(s) de lancement", inner.len()));
             }
-            format!("Seront effacés, avec les mots de passe enregistrés : {}. Cette action est définitive.", parts.join(", "))
+            tr!("Seront effacés, avec les mots de passe enregistrés : {}. Cette action est définitive.", parts.join(", "))
         };
         let jumps: Vec<&str> = self
             .db
@@ -1449,20 +1467,28 @@ impl HublotApp {
         let open = self.tabs.iter().filter(|t| matches!(t, Tab::Session(s) if ids.contains(&s.entry_id) && !s.ended())).count();
         let mut uses = Vec::new();
         if !jumps.is_empty() {
-            let verb = plural(jumps.len(), "qui ne pourra", "qui ne pourront");
-            let who = if one { "Sert" } else { "L'une d'elles sert" };
-            uses.push(format!("{who} de rebond SSH à {}, {verb} plus se connecter.", quoted(&jumps)));
+            let names = quoted(&jumps);
+            uses.push(match (one, jumps.len()) {
+                (true, 1) => tr!("Sert de rebond SSH à {}, qui ne pourra plus se connecter.", names),
+                (true, _) => tr!("Sert de rebond SSH à {}, qui ne pourront plus se connecter.", names),
+                (false, 1) => tr!("L'une d'elles sert de rebond SSH à {}, qui ne pourra plus se connecter.", names),
+                (false, _) => tr!("L'une d'elles sert de rebond SSH à {}, qui ne pourront plus se connecter.", names),
+            });
         }
         if !groups.is_empty() {
-            let of = plural(groups.len(), "du groupe", "des groupes");
-            let who = if one { "Sera retirée" } else { "Des connexions seront retirées" };
-            uses.push(format!("{who} {of} {}.", quoted(&groups)));
+            let names = quoted(&groups);
+            uses.push(match (one, groups.len()) {
+                (true, 1) => tr!("Sera retirée du groupe {}.", names),
+                (true, _) => tr!("Sera retirée des groupes {}.", names),
+                (false, 1) => tr!("Des connexions seront retirées du groupe {}.", names),
+                (false, _) => tr!("Des connexions seront retirées des groupes {}.", names),
+            });
         }
         match open {
             0 => {}
-            1 if one => uses.push("Sa session en cours sera fermée.".into()),
-            1 => uses.push("1 session en cours sera fermée.".into()),
-            n => uses.push(format!("{n} sessions en cours seront fermées.")),
+            1 if one => uses.push(tr!("Sa session en cours sera fermée.").into()),
+            1 => uses.push(tr!("1 session en cours sera fermée.").into()),
+            n => uses.push(tr!("{n} sessions en cours seront fermées.", n = n)),
         }
         let mut decision = None;
         let resp = egui::Modal::new(egui::Id::unique("confirm-delete")).show(ctx, |ui| {
@@ -1495,15 +1521,15 @@ impl HublotApp {
             }
             ui.add_space(theme::SPACE_ML);
             ui.horizontal(|ui| {
-                let label = if one { "Supprimer".to_string() } else { hublot_core::accord!("Supprimer {} connexion(s)", entries.len()) };
-                let label = if entries.is_empty() { "Supprimer le dossier".to_string() } else { label };
+                let label = if one { tr!("Supprimer").to_string() } else { trn!("Supprimer {} connexion(s)", entries.len()) };
+                let label = if entries.is_empty() { tr!("Supprimer le dossier").to_string() } else { label };
                 let del =
                     ui.add(egui::Button::new(egui::RichText::new(label).color(p.on_accent)).fill(p.danger).min_size(egui::vec2(0.0, 32.0)));
                 // Plusieurs fiches d'un coup : il faut cliquer, une touche Entrée de trop ne suffit pas.
                 if del.clicked() || one && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     decision = Some(true);
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(tr!("Annuler")).clicked() {
                     decision = Some(false);
                 }
             });
@@ -1552,7 +1578,7 @@ impl HublotApp {
             return;
         }
         if let Err(e) = crate::awake::set(self.db.settings.keep_awake, &self.db_path) {
-            self.toasts.error(format!("Veille : {e:#}"));
+            self.toasts.error(tr!("Veille : {e}", e = format_args!("{e:#}")));
         }
     }
 
@@ -1589,6 +1615,8 @@ impl HublotApp {
         }
         if self.locked_notebook.is_some() {
             self.locked_ui(ui);
+        } else if self.ask_language {
+            self.ask_language_ui(ui);
         } else if self.welcome.is_some() {
             self.welcome_ui(ui);
         } else {
@@ -2299,7 +2327,7 @@ pub(crate) mod tests {
         step(&mut app, vec![]);
         for (page, inside) in [
             ("Connexions", "Commandes d'ouverture externe"),
-            ("Mots de passe", "Bitwarden"),
+            ("Mots de passe", "Comptes partagés"),
             ("Sauvegardes", "Ajouter une destination"),
             ("Système", "Veille"),
             ("Performances", "Lancer le benchmark"),

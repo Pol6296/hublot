@@ -31,20 +31,20 @@ pub fn icon_name(bytes: &[u8], ext: &str) -> String {
 pub fn import_icon(src: &Path, dir: &Path) -> Result<String> {
     let ext = src.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).unwrap_or_default();
     if !EXTENSIONS.contains(&ext.as_str()) {
-        bail!("format non pris en charge (PNG, SVG ou ICO)");
+        bail!(tr!("format non pris en charge (PNG, SVG ou ICO)"));
     }
-    let size = fs::metadata(src).with_context(|| format!("lecture de {}", src.display()))?.len();
+    let size = fs::metadata(src).with_context(|| tr!("lecture de {}", src.display()))?.len();
     if size > MAX_ICON_BYTES {
-        bail!("image trop lourde ({} Ko, 2 Mo au plus)", size / 1024);
+        bail!(tr!("image trop lourde ({} Ko, 2 Mo au plus)", size / 1024));
     }
-    let bytes = fs::read(src).with_context(|| format!("lecture de {}", src.display()))?;
+    let bytes = fs::read(src).with_context(|| tr!("lecture de {}", src.display()))?;
     let name = icon_name(&bytes, &ext);
     fs::create_dir_all(dir)?;
     let dest = dir.join(&name);
     if !dest.exists() {
         let tmp = dir.join(format!("{name}.tmp"));
         fs::write(&tmp, &bytes)?;
-        fs::rename(&tmp, &dest).with_context(|| format!("écriture de {}", dest.display()))?;
+        fs::rename(&tmp, &dest).with_context(|| tr!("écriture de {}", dest.display()))?;
     }
     Ok(name)
 }

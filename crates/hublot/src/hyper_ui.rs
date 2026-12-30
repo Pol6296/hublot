@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Color32, RichText};
 use hublot_core::hyper::{self, Details, Error, Hypervisor, Inventory, Matches, Page, Power, PowerOp, Snapshot, Task, Vm};
+use hublot_core::lang::percent;
 use hublot_core::{Database, Entry, Protocol, WebKind};
 use uuid::Uuid;
 use zeroize::Zeroizing;
@@ -51,9 +52,9 @@ impl Act {
     fn label(&self) -> String {
         match self {
             Act::Power(op) => op.label().into(),
-            Act::SnapCreate { name, .. } => format!("Snapshot « {name} »"),
-            Act::SnapRestore(s) => format!("Restauration de « {} »", s.name),
-            Act::SnapDelete(s) => format!("Suppression de « {} »", s.name),
+            Act::SnapCreate { name, .. } => tr!("Snapshot « {name} »", name = name),
+            Act::SnapRestore(s) => tr!("Restauration de « {} »", s.name),
+            Act::SnapDelete(s) => tr!("Suppression de « {} »", s.name),
         }
     }
     fn snapshot(&self) -> bool {
@@ -192,7 +193,7 @@ impl Worker {
                                     tasks.push((t, vm, act, since));
                                     continue;
                                 }
-                                Ok(false) => Err(Error::Other("toujours en cours après 10 minutes : à suivre sur le serveur".into())),
+                                Ok(false) => Err(Error::Other(tr!("toujours en cours après 10 minutes : à suivre sur le serveur").into())),
                                 Err(e) => Err(e),
                             };
                             self.send(Event::Done { vm, act, result });
@@ -343,33 +344,33 @@ pub fn door(
                 State::Connecting => {
                     ui.spinner();
                     ui.add_space(theme::SPACE_M);
-                    ui.label(RichText::new(format!("Connexion à {}…", entry.name)).color(p.muted));
+                    ui.label(RichText::new(tr!("Connexion à {}…", entry.name)).color(p.muted));
                 }
                 State::Certificate(sha, changed) => {
                     let sha = sha.clone();
-                    title(ui, if *changed { "Le certificat de ce serveur a changé" } else { "Certificat non reconnu" });
+                    title(ui, if *changed { tr!("Le certificat de ce serveur a changé") } else { tr!("Certificat non reconnu") });
                     let text = if *changed {
-                        "Ce n'est plus celui que tu avais accepté. C'est normal après un renouvellement ou une réinstallation ; sinon, quelqu'un se fait peut-être passer pour le serveur."
+                        tr!("Ce n'est plus celui que tu avais accepté. C'est normal après un renouvellement ou une réinstallation ; sinon, quelqu'un se fait peut-être passer pour le serveur.")
                     } else {
-                        "Windows ne reconnaît pas ce certificat, ce qui est courant sur un serveur interne (certificat auto-signé). Compare l'empreinte avec celle du serveur si tu as un doute."
+                        tr!("Windows ne reconnaît pas ce certificat, ce qui est courant sur un serveur interne (certificat auto-signé). Compare l'empreinte avec celle du serveur si tu as un doute.")
                     };
                     ui.label(if *changed { RichText::new(text).color(p.danger) } else { RichText::new(text) });
                     ui.add_space(theme::SPACE_ML);
-                    ui.label(RichText::new("Empreinte SHA-256").small().color(p.muted));
+                    ui.label(RichText::new(tr!("Empreinte SHA-256")).small().color(p.muted));
                     let pairs: Vec<&str> = (0..sha.len()).step_by(2).filter_map(|i| sha.get(i..i + 2)).collect();
                     for line in pairs.chunks(16) {
                         ui.label(RichText::new(line.join(":").to_uppercase()).monospace());
                     }
                     ui.add_space(theme::SPACE_M);
-                    ui.label(RichText::new("Le mot de passe n'a pas été envoyé.").color(p.muted));
+                    ui.label(RichText::new(tr!("Le mot de passe n'a pas été envoyé.")).color(p.muted));
                     ui.add_space(theme::SPACE_ML);
-                    if theme::primary_button(ui, ic::CHECK, "Accepter ce certificat").clicked() {
+                    if theme::primary_button(ui, ic::CHECK, tr!("Accepter ce certificat")).clicked() {
                         act = Some(Door::Trust(sha));
                     }
                 }
                 State::Code => {
-                    title(ui, "Double authentification");
-                    ui.label("Saisis le code de ton application (TOTP).");
+                    title(ui, tr!("Double authentification"));
+                    ui.label(tr!("Saisis le code de ton application (TOTP)."));
                     ui.add_space(theme::SPACE_M);
                     let r = ui.add(egui::TextEdit::singleline(&mut **code).hint_text("123456").desired_width(140.0));
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
@@ -377,12 +378,12 @@ pub fn door(
                         r.request_focus();
                     }
                     ui.add_space(theme::SPACE_ML);
-                    if (theme::primary_button(ui, ic::CHECK, "Valider").clicked() || enter) && !code.trim().is_empty() {
+                    if (theme::primary_button(ui, ic::CHECK, tr!("Valider")).clicked() || enter) && !code.trim().is_empty() {
                         act = Some(Door::Code);
                     }
                 }
                 State::Login(why) => {
-                    title(ui, &format!("Connexion à {}", entry.name));
+                    title(ui, &tr!("Connexion à {}", entry.name));
                     if !why.is_empty() {
                         theme::error_text(ui, why);
                         ui.add_space(theme::SPACE_M);
@@ -394,24 +395,24 @@ pub fn door(
 };
                     ui.add(egui::TextEdit::singleline(&mut entry.username).hint_text(hint).desired_width(300.0));
                     ui.add_space(theme::SPACE_S);
-                    let r = ui.add(egui::TextEdit::singleline(&mut **password).password(true).hint_text("Mot de passe").desired_width(300.0));
+                    let r = ui.add(egui::TextEdit::singleline(&mut **password).password(true).hint_text(tr!("Mot de passe")).desired_width(300.0));
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     if !entry.username.is_empty() && ui.memory(|m| m.focused().is_none()) {
                         r.request_focus();
                     }
                     ui.add_space(theme::SPACE_S);
-                    ui.label(RichText::new("Pour ne plus le saisir, enregistre-le dans la fiche.").small().color(p.muted));
+                    ui.label(RichText::new(tr!("Pour ne plus le saisir, enregistre-le dans la fiche.")).small().color(p.muted));
                     ui.add_space(theme::SPACE_ML);
                     let full = !password.is_empty() && !entry.username.trim().is_empty();
-                    if (theme::primary_button(ui, ic::PLAY, "Se connecter").clicked() || enter) && full {
+                    if (theme::primary_button(ui, ic::PLAY, tr!("Se connecter")).clicked() || enter) && full {
  act = Some(Door::Restart);
 }
                 }
                 State::Failed(why) => {
-                    title(ui, "Connexion impossible");
+                    title(ui, tr!("Connexion impossible"));
                     ui.label(theme::sentence(why));
                     ui.add_space(theme::SPACE_ML);
-                    if theme::primary_button(ui, ic::REFRESH, "Réessayer").clicked() {
+                    if theme::primary_button(ui, ic::REFRESH, tr!("Réessayer")).clicked() {
  act = Some(Door::Restart);
 }
                 }
@@ -496,7 +497,7 @@ impl HyperHost {
                 let w = Worker { client, rx, tx: etx, ctx: ctx.clone(), visible: self.visible.clone() };
                 std::thread::spawn(move || w.run());
             }
-            Ok(None) => self.state = State::Failed("Type d'hyperviseur inconnu".into()),
+            Ok(None) => self.state = State::Failed(tr!("Type d'hyperviseur inconnu").into()),
             Err(e) => self.state = State::Failed(e.to_string()),
         }
     }
@@ -606,8 +607,8 @@ impl HyperHost {
                 Event::Done { vm, act, result } => {
                     self.busy.retain(|(id, l)| !(*id == vm.id && *l == act.label()));
                     match result {
-                        Ok(()) => out.push(HyperAction::Ok(format!("{} : {}, c'est fait", vm.name, act.label().to_lowercase()))),
-                        Err(e) => out.push(HyperAction::Error(format!("{} : {}. {e}", vm.name, act.label().to_lowercase()))),
+                        Ok(()) => out.push(HyperAction::Ok(tr!("{} : {}, c'est fait", vm.name, act.label().to_lowercase()))),
+                        Err(e) => out.push(HyperAction::Error(tr!("{} : {}. {e}", vm.name, act.label().to_lowercase(), e = e))),
                     }
                     if act.snapshot() && self.snaps.as_ref().is_some_and(|s| s.vm.id == vm.id) {
                         let _ = self.tx.send(Cmd::Snapshots(vm));
@@ -624,7 +625,7 @@ impl HyperHost {
                     self.consoles.retain(|(v, _)| v.id != vm.id);
                     self.consoles.push((vm, w));
                 }
-                Event::Console(vm, Err(e)) => out.push(HyperAction::Error(format!("Console de {} : {e}", vm.name))),
+                Event::Console(vm, Err(e)) => out.push(HyperAction::Error(tr!("Console de {} : {e}", vm.name, e = e))),
                 Event::Web(page) => self.web = Some(self.page(page, false)),
             }
         }
@@ -651,7 +652,7 @@ impl HyperHost {
 
     fn send(&self, cmd: Cmd, out: &mut Vec<HyperAction>) {
         if self.demo {
-            out.push(HyperAction::Ok("Démo : action simulée".into()));
+            out.push(HyperAction::Ok(tr!("Démo : action simulée").into()));
         } else {
             let _ = self.tx.send(cmd);
         }
@@ -726,8 +727,8 @@ impl HyperHost {
         egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(8, 8)).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
-                ui.selectable_value(&mut self.view, View::Machines, "Machines");
-                if ui.selectable_label(self.view == View::Web, "Interface web").clicked() {
+                ui.selectable_value(&mut self.view, View::Machines, tr!("Machines"));
+                if ui.selectable_label(self.view == View::Web, tr!("Interface web")).clicked() {
                     self.view = View::Web;
                     if self.web.is_none() {
                         self.send(Cmd::Web, out);
@@ -735,14 +736,14 @@ impl HyperHost {
                 }
                 for (vm, _) in &self.consoles {
                     let on = self.view == View::Console(vm.id.clone());
-                    if ui.selectable_label(on, format!("Console {}", vm.name)).clicked() {
+                    if ui.selectable_label(on, tr!("Console {}", vm.name)).clicked() {
                         self.view = View::Console(vm.id.clone());
                     }
                     if on {
-                        if theme::ghost_icon(ui, ic::REFRESH, "Rouvrir la console").clicked() {
+                        if theme::ghost_icon(ui, ic::REFRESH, tr!("Rouvrir la console")).clicked() {
                             again = Some(vm.clone());
                         }
-                        if theme::ghost_icon(ui, ic::CLOSE, "Fermer la console").clicked() {
+                        if theme::ghost_icon(ui, ic::CLOSE, tr!("Fermer la console")).clicked() {
                             close = Some(vm.id.clone());
                         }
                     }
@@ -759,14 +760,14 @@ impl HyperHost {
     }
 
     fn list_tools(&mut self, ui: &mut egui::Ui, db: &Database, out: &mut Vec<HyperAction>) {
-        if theme::ghost_icon(ui, ic::REFRESH, "Actualiser maintenant").clicked() {
+        if theme::ghost_icon(ui, ic::REFRESH, tr!("Actualiser maintenant")).clicked() {
             self.send(Cmd::Refresh, out);
         }
-        if ui.button("Créer les fiches…").on_hover_text("Ajoute à Hublot les machines qui n'y sont pas encore").clicked() {
+        if ui.button(tr!("Créer les fiches…")).on_hover_text(tr!("Ajoute à Hublot les machines qui n'y sont pas encore")).clicked() {
             self.open_create(db);
         }
-        ui.checkbox(&mut self.only_on, "Allumées");
-        ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Filtrer").desired_width(150.0));
+        ui.checkbox(&mut self.only_on, tr!("Allumées"));
+        ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text(tr!("Filtrer")).desired_width(150.0));
     }
 
     fn machines_ui(&mut self, ui: &mut egui::Ui, p: &Palette, db: &Database, out: &mut Vec<HyperAction>) {
@@ -777,7 +778,7 @@ impl HyperHost {
         let total = self.inv.vms.iter().filter(|v| !v.template).count();
         ui.horizontal(|ui| {
             ui.label(RichText::new(if self.inv.product.is_empty() { &self.entry.name } else { &self.inv.product }).heading());
-            ui.label(RichText::new(hublot_core::accord!("{on} allumée(s) sur {total}")).color(p.muted));
+            ui.label(RichText::new(trn!("{on} allumée(s) sur {total}", on = on, total = total)).color(p.muted));
             if !narrow {
                 ui.with_layout(right, |ui| self.list_tools(ui, db, out));
             }
@@ -788,7 +789,7 @@ impl HyperHost {
         if let Some(why) = &self.stale {
             ui.horizontal(|ui| {
                 ui.label(theme::icon(ic::WARNING, 13.0).color(p.danger));
-                theme::error_text(ui, format!("Liste non actualisée : {why}"));
+                theme::error_text(ui, tr!("Liste non actualisée : {why}", why = why));
             });
         }
         ui.add_space(theme::SPACE_M);
@@ -799,14 +800,14 @@ impl HyperHost {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_L, theme::SPACE_S);
             for n in &self.inv.nodes {
-                let cpu = n.cpu.map_or("—".into(), |c| format!("{:.0} %", c * 100.0));
-                let mem = if n.mem_max > 0 { format!("{:.0} %", n.mem as f64 / n.mem_max as f64 * 100.0) } else { "—".into() };
+                let cpu = n.cpu.map_or("—".into(), |c| percent(c as f64 * 100.0));
+                let mem = if n.mem_max > 0 { percent(n.mem as f64 / n.mem_max as f64 * 100.0) } else { "—".into() };
                 let text = if n.online { format!("{}  CPU {cpu}  RAM {mem}", n.name) } else { format!("{}  hors ligne", n.name) };
                 ui.label(RichText::new(text).small().color(if n.online { p.muted } else { p.danger }));
             }
             for s in &self.inv.storages {
                 let r = if s.total > 0 { s.used as f64 / s.total as f64 } else { 0.0 };
-                let text = format!("{}  {:.0} % de {}", s.name, r * 100.0, fmt_bytes(s.total));
+                let text = tr!("{}  {} de {}", s.name, percent(r as f64 * 100.0), fmt_bytes(s.total));
                 ui.label(RichText::new(text).small().color(if r > 0.9 { p.danger } else { p.muted }));
             }
         });
@@ -830,17 +831,17 @@ impl HyperHost {
         rows.sort_by_cached_key(|v| (v.power != Power::On, v.name.to_lowercase()));
         let wide = if narrow { [0.22, 0.12, 0.11, 0.08, 0.2, 0.15, 0.12] } else { [0.24, 0.12, 0.12, 0.09, 0.15, 0.13, 0.15] };
         let c = p.muted;
-        let head = ["Machine", "État", "Serveur", "CPU", "Mémoire", "Adresse", "Fiche"];
+        let head = [tr!("Machine"), tr!("État"), tr!("Serveur"), "CPU", tr!("Mémoire"), tr!("Adresse"), tr!("Fiche")];
         table_row(ui, p, &std::array::from_fn::<_, 7, _>(|i| (head[i], wide[i], c)), true);
         if rows.is_empty() {
             ui.add_space(theme::SPACE_L);
             ui.label(
                 RichText::new(if self.stale.is_some() && total == 0 {
-                    "Liste indisponible."
+                    tr!("Liste indisponible.")
                 } else if total == 0 {
-                    "Aucune machine visible avec ce compte."
+                    tr!("Aucune machine visible avec ce compte.")
                 } else {
-                    "Aucune machine ne correspond au filtre."
+                    tr!("Aucune machine ne correspond au filtre.")
                 })
                 .color(c),
             );
@@ -849,19 +850,19 @@ impl HyperHost {
         egui::ScrollArea::vertical().auto_shrink(false).show_rows(ui, ROW_H, rows.len(), |ui, range| {
             for vm in &rows[range] {
                 let busy = self.busy.iter().find(|(id, _)| *id == vm.id).map(|(_, l)| format!("{l}…"));
-                let lock = (!vm.lock.is_empty()).then(|| format!("Verrou : {}", vm.lock));
+                let lock = (!vm.lock.is_empty()).then(|| tr!("Verrou : {}", vm.lock));
                 let state = busy.or(lock).unwrap_or_else(|| vm.power.label().into());
                 let state_color = if vm.power == Power::On { p.ok } else { p.muted };
                 let name = format!("{}  {}", vm.name, vm.number());
-                let cpu = vm.cpu.map_or("—".into(), |c| format!("{:.0} %", c * 100.0));
+                let cpu = vm.cpu.map_or("—".into(), |c| percent(c as f64 * 100.0));
                 let mem = vm.mem.map_or(fmt_bytes(vm.mem_max), |m| format!("{} / {}", fmt_bytes(m), fmt_bytes(vm.mem_max)));
                 let addr = vm.ips.first().cloned().unwrap_or_else(|| "—".into());
                 let m = self.matches.get(&vm.id).cloned().unwrap_or_default();
                 let link = match (&m.near[..], &m.far[..]) {
                     ([one], _) => db.get(*one).map(|e| e.name.clone()).unwrap_or_default(),
                     ([], []) => "—".into(),
-                    ([], _) => "Dans un autre dossier".into(),
-                    (many, _) => format!("{} fiches", many.len()),
+                    ([], _) => tr!("Dans un autre dossier").into(),
+                    (many, _) => tr!("{} fiches", many.len()),
                 };
                 let cells: [(&str, f32, Color32); 7] = [
                     (&name, wide[0], p.text),
@@ -882,11 +883,11 @@ impl HyperHost {
                 if r.double_clicked() {
                     match &m.near[..] {
                         [one] => out.push(HyperAction::Open(*one)),
-                        [] => out.push(HyperAction::Error(format!(
+                        [] => out.push(HyperAction::Error(tr!(
                             "{} n'a pas de fiche dans ce dossier : clic droit pour en créer une ou en choisir une autre",
                             vm.name
                         ))),
-                        _ => out.push(HyperAction::Error(format!("{} a plusieurs fiches : clic droit pour choisir", vm.name))),
+                        _ => out.push(HyperAction::Error(tr!("{} a plusieurs fiches : clic droit pour choisir", vm.name))),
                     }
                 }
                 r.context_menu(|ui| self.vm_menu(ui, db, vm, &m, out));
@@ -898,13 +899,13 @@ impl HyperHost {
     fn selected_bar(&mut self, ui: &mut egui::Ui, p: &Palette, db: &Database, vm: Option<&Vm>, out: &mut Vec<HyperAction>) {
         ui.horizontal_wrapped(|ui| {
             let Some(vm) = vm else {
-                ui.label(RichText::new("Sélectionne une machine. Un double-clic ouvre sa fiche.").color(p.muted));
+                ui.label(RichText::new(tr!("Sélectionne une machine. Un double-clic ouvre sa fiche.")).color(p.muted));
                 return;
             };
             let m = self.matches.get(&vm.id).cloned().unwrap_or_default();
             ui.label(RichText::new(&vm.name).strong());
-            ui.menu_button("Connexion", |ui| self.links_menu(ui, db, vm, &m, out));
-            if ui.add_enabled(vm.power == Power::On, egui::Button::new("Console")).clicked() {
+            ui.menu_button(tr!("Connexion"), |ui| self.links_menu(ui, db, vm, &m, out));
+            if ui.add_enabled(vm.power == Power::On, egui::Button::new(tr!("Console"))).clicked() {
                 self.send(Cmd::Console(vm.clone()), out);
             }
             let free = !self.busy.iter().any(|(id, _)| *id == vm.id);
@@ -913,7 +914,7 @@ impl HyperHost {
                     self.confirm = Some((vm.clone(), Act::Power(op)));
                 }
             }
-            if ui.button("Snapshots").clicked() {
+            if ui.button(tr!("Snapshots")).clicked() {
                 self.open_snaps(vm, out);
             }
         });
@@ -922,7 +923,7 @@ impl HyperHost {
     fn links_menu(&mut self, ui: &mut egui::Ui, db: &Database, vm: &Vm, m: &Matches, out: &mut Vec<HyperAction>) {
         for id in &m.near {
             if let Some(e) = db.get(*id) {
-                if ui.button(format!("Ouvrir {} ({})", e.name, e.type_label())).clicked() {
+                if ui.button(tr!("Ouvrir {} ({})", e.name, e.type_label())).clicked() {
                     ui.close();
                     out.push(HyperAction::Open(*id));
                 }
@@ -930,8 +931,8 @@ impl HyperHost {
         }
         for id in &m.far {
             if let Some(e) = db.get(*id) {
-                let r = ui.button(format!("Ouvrir {} ({})", e.name, if e.folder.is_empty() { "racine" } else { &e.folder }));
-                if r.on_hover_text("Rangée ailleurs : vérifie que c'est bien le même client").clicked() {
+                let r = ui.button(tr!("Ouvrir {} ({})", e.name, if e.folder.is_empty() { "racine" } else { &e.folder }));
+                if r.on_hover_text(tr!("Rangée ailleurs : vérifie que c'est bien le même client")).clicked() {
                     ui.close();
                     out.push(HyperAction::Open(*id));
                 }
@@ -940,7 +941,7 @@ impl HyperHost {
         if !m.near.is_empty() || !m.far.is_empty() {
             ui.separator();
         }
-        if ui.button("Créer une fiche…").clicked() {
+        if ui.button(tr!("Créer une fiche…")).clicked() {
             ui.close();
             self.open_create(db);
             if let Some(c) = &mut self.create {
@@ -953,7 +954,7 @@ impl HyperHost {
             }
         }
         if let Some(ip) = vm.ips.first() {
-            if ui.button(format!("Copier {ip}")).clicked() {
+            if ui.button(tr!("Copier {ip}", ip = ip)).clicked() {
                 ui.close();
                 out.push(HyperAction::Copy(ip.clone()));
             }
@@ -963,7 +964,7 @@ impl HyperHost {
     fn vm_menu(&mut self, ui: &mut egui::Ui, db: &Database, vm: &Vm, m: &Matches, out: &mut Vec<HyperAction>) {
         self.links_menu(ui, db, vm, m, out);
         ui.separator();
-        if ui.add_enabled(vm.power == Power::On, egui::Button::new("Console")).clicked() {
+        if ui.add_enabled(vm.power == Power::On, egui::Button::new(tr!("Console"))).clicked() {
             ui.close();
             self.send(Cmd::Console(vm.clone()), out);
         }
@@ -974,7 +975,7 @@ impl HyperHost {
                 self.confirm = Some((vm.clone(), Act::Power(op)));
             }
         }
-        if ui.button("Snapshots…").clicked() {
+        if ui.button(tr!("Snapshots…")).clicked() {
             ui.close();
             self.open_snaps(vm, out);
         }
@@ -1020,18 +1021,18 @@ impl HyperHost {
         let mut close = false;
         let resp = egui::Modal::new(egui::Id::unique("hyper-create")).show(ctx, |ui| {
             ui.set_width(600.0);
-            ui.label(RichText::new("Créer les fiches").heading());
+            ui.label(RichText::new(tr!("Créer les fiches")).heading());
             ui.add_space(theme::SPACE_S);
             if d.rows.is_empty() {
-                ui.label("Toutes les machines ont déjà une fiche dans ce dossier.");
+                ui.label(tr!("Toutes les machines ont déjà une fiche dans ce dossier."));
             } else {
-                ui.label(RichText::new("Windows s'ouvre en RDP, le reste en SSH : change le type si besoin.").color(p.muted));
+                ui.label(RichText::new(tr!("Windows s'ouvre en RDP, le reste en SSH : change le type si besoin.")).color(p.muted));
                 ui.add_space(theme::SPACE_M);
                 ui.horizontal(|ui| {
-                    ui.label("Dossier");
+                    ui.label(tr!("Dossier"));
                     ui.add(egui::TextEdit::singleline(&mut d.folder).hint_text("(racine)").desired_width(320.0));
                     let all = d.rows.iter().all(|r| r.1);
-                    if ui.button(if all { "Tout décocher" } else { "Tout cocher" }).clicked() {
+                    if ui.button(if all { tr!("Tout décocher") } else { tr!("Tout cocher") }).clicked() {
                         d.rows.iter_mut().for_each(|r| r.1 = !all);
                     }
                 });
@@ -1047,11 +1048,11 @@ impl HyperHost {
                             ui.label(RichText::new(vm.address()).monospace());
                             match far {
                                 Some(f) => ui.label(
-                                    RichText::new(format!("ressemble à une fiche de {}", if f.is_empty() { "la racine" } else { f }))
+                                    RichText::new(tr!("ressemble à une fiche de {}", if f.is_empty() { "la racine" } else { f }))
                                         .small()
                                         .color(p.muted),
                                 ),
-                                None if vm.ips.is_empty() => ui.label(RichText::new("adresse inconnue").small().color(p.muted)),
+                                None if vm.ips.is_empty() => ui.label(RichText::new(tr!("adresse inconnue")).small().color(p.muted)),
                                 None => ui.label(""),
                             };
                             ui.end_row();
@@ -1062,13 +1063,13 @@ impl HyperHost {
             ui.add_space(theme::SPACE_ML);
             ui.horizontal(|ui| {
                 let n = d.rows.iter().filter(|r| r.1).count();
-                let label = format!("Créer {n} fiche{}", if n > 1 { "s" } else { "" });
+                let label = tr!("Créer {n} fiche{}", if n > 1 { "s" } else { "" }, n = n);
                 if n > 0 && theme::primary_button(ui, ic::ADD, &label).clicked() {
                     let made = d.rows.iter().filter(|r| r.1).map(|r| hyper::entry_for(&r.0, r.2, &d.folder)).collect();
                     out.push(HyperAction::Create(made));
                     close = true;
                 }
-                close |= ui.button(if d.rows.is_empty() { "Fermer" } else { "Annuler" }).clicked();
+                close |= ui.button(if d.rows.is_empty() { tr!("Fermer") } else { tr!("Annuler") }).clicked();
             });
         });
         if close || resp.should_close() {
@@ -1085,7 +1086,7 @@ impl HyperHost {
         let mut ask = None;
         let resp = egui::Modal::new(egui::Id::unique("hyper-snaps")).show(ctx, |ui| {
             ui.set_width(600.0);
-            ui.label(RichText::new(format!("Snapshots de {}", d.vm.name)).heading());
+            ui.label(RichText::new(tr!("Snapshots de {}", d.vm.name)).heading());
             ui.add_space(theme::SPACE_M);
             match &d.list {
                 None => {
@@ -1095,7 +1096,7 @@ impl HyperHost {
                     theme::error_text(ui, e);
                 }
                 Some(Ok(list)) if list.is_empty() => {
-                    ui.label(RichText::new("Aucun snapshot.").color(p.muted));
+                    ui.label(RichText::new(tr!("Aucun snapshot.")).color(p.muted));
                 }
                 Some(Ok(list)) => {
                     egui::ScrollArea::vertical().max_height(240.0).min_scrolled_height(240.0).show(ui, |ui| {
@@ -1109,13 +1110,13 @@ impl HyperHost {
                                     }
                                 });
                                 ui.label(RichText::new(&s.created).color(p.muted));
-                                ui.label(RichText::new(if s.current { "état actuel" } else { "" }).small().color(p.muted));
+                                ui.label(RichText::new(if s.current { tr!("état actuel") } else { "" }).small().color(p.muted));
                                 ui.add_enabled_ui(busy.is_none(), |ui| {
                                     ui.horizontal(|ui| {
-                                        if ui.button("Restaurer").clicked() {
+                                        if ui.button(tr!("Restaurer")).clicked() {
                                             ask = Some(Act::SnapRestore(s.clone()));
                                         }
-                                        if ui.button("Supprimer").clicked() {
+                                        if ui.button(tr!("Supprimer")).clicked() {
                                             ask = Some(Act::SnapDelete(s.clone()));
                                         }
                                     });
@@ -1132,20 +1133,21 @@ impl HyperHost {
             if let Some(b) = &busy {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(format!("{b} en cours…"));
+                    ui.label(tr!("{b} en cours…", b = b));
                 });
             } else {
                 egui::Grid::new("hyper-snap-new").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
-                    ui.label("Nouveau");
-                    let hint = if kind == WebKind::Proxmox { "avant-maj (lettres, chiffres, - et _)" } else { "Avant mise à jour" };
+                    ui.label(tr!("Nouveau"));
+                    let hint =
+                        if kind == WebKind::Proxmox { tr!("avant-maj (lettres, chiffres, - et _)") } else { tr!("Avant mise à jour") };
                     ui.add(egui::TextEdit::singleline(&mut d.name).hint_text(hint).desired_width(320.0));
                     ui.end_row();
-                    ui.label("Description");
+                    ui.label(tr!("Description"));
                     ui.add(egui::TextEdit::singleline(&mut d.description).desired_width(320.0));
                     ui.end_row();
                     if !d.vm.container && d.vm.power == Power::On {
                         ui.label("");
-                        ui.checkbox(&mut d.memory, "Inclure la mémoire (plus long, plus gros)");
+                        ui.checkbox(&mut d.memory, tr!("Inclure la mémoire (plus long, plus gros)"));
                         ui.end_row();
                     }
                 });
@@ -1154,7 +1156,7 @@ impl HyperHost {
             ui.horizontal(|ui| {
                 let valid = busy.is_none() && hyper::valid_snapshot_name(kind, &d.name);
                 ui.add_enabled_ui(valid, |ui| {
-                    if theme::primary_button(ui, ic::ADD, "Créer le snapshot").clicked() {
+                    if theme::primary_button(ui, ic::ADD, tr!("Créer le snapshot")).clicked() {
                         let act = Act::SnapCreate {
                             name: d.name.trim().into(),
                             description: d.description.trim().into(),
@@ -1163,7 +1165,7 @@ impl HyperHost {
                         ask = Some(act);
                     }
                 });
-                close |= ui.button("Fermer").clicked();
+                close |= ui.button(tr!("Fermer")).clicked();
             });
         });
         let vm = d.vm.clone();
@@ -1177,31 +1179,31 @@ impl HyperHost {
     fn confirm_ui(&mut self, ctx: &egui::Context, p: &Palette, out: &mut Vec<HyperAction>) {
         let Some((vm, act)) = &self.confirm else { return };
         let (title, text, danger) = match act {
-            Act::Power(PowerOp::Start) => (format!("Démarrer {} ?", vm.name), "La machine s'allume sur le serveur.".to_string(), false),
+            Act::Power(PowerOp::Start) => (tr!("Démarrer {} ?", vm.name), tr!("La machine s'allume sur le serveur.").to_string(), false),
             Act::Power(PowerOp::Shutdown) => {
-                (format!("Arrêter {} ?", vm.name), "Son système reçoit une demande d'arrêt propre. Les utilisateurs connectés seront coupés.".into(), true)
+                (tr!("Arrêter {} ?", vm.name), tr!("Son système reçoit une demande d'arrêt propre. Les utilisateurs connectés seront coupés.").into(), true)
             }
             Act::Power(PowerOp::Reboot) => {
-                (format!("Redémarrer {} ?", vm.name), "Son système redémarre proprement. Les utilisateurs connectés seront coupés.".into(), true)
+                (tr!("Redémarrer {} ?", vm.name), tr!("Son système redémarre proprement. Les utilisateurs connectés seront coupés.").into(), true)
             }
             Act::Power(PowerOp::Stop) => (
-                format!("Forcer l'arrêt de {} ?", vm.name),
-                "Comme débrancher la prise : le travail non enregistré est perdu et des fichiers peuvent être abîmés. À garder pour une machine bloquée.".into(),
+                tr!("Forcer l'arrêt de {} ?", vm.name),
+                tr!("Comme débrancher la prise : le travail non enregistré est perdu et des fichiers peuvent être abîmés. À garder pour une machine bloquée.").into(),
                 true,
             ),
             Act::SnapCreate { name, .. } => (
-                format!("Créer le snapshot « {name} » de {} ?", vm.name),
-                "Il garde l'état actuel des disques et grossit avec le temps : supprime-le quand il ne sert plus. Ce n'est pas une sauvegarde.".into(),
+                tr!("Créer le snapshot « {name} » de {} ?", vm.name, name = name),
+                tr!("Il garde l'état actuel des disques et grossit avec le temps : supprime-le quand il ne sert plus. Ce n'est pas une sauvegarde.").into(),
                 false,
             ),
             Act::SnapRestore(s) => (
-                format!("Revenir au snapshot « {} » ?", s.name),
-                format!("{} retrouve son état de ce moment-là. Tout ce qui a changé depuis est perdu définitivement.", vm.name),
+                tr!("Revenir au snapshot « {} » ?", s.name),
+                tr!("{} retrouve son état de ce moment-là. Tout ce qui a changé depuis est perdu définitivement.", vm.name),
                 true,
             ),
             Act::SnapDelete(s) => (
-                format!("Supprimer le snapshot « {} » ?", s.name),
-                format!("{} garde son état actuel, mais tu ne pourras plus revenir à ce snapshot.", vm.name),
+                tr!("Supprimer le snapshot « {} » ?", s.name),
+                tr!("{} garde son état actuel, mais tu ne pourras plus revenir à ce snapshot.", vm.name),
                 true,
             ),
         };
@@ -1212,21 +1214,21 @@ impl HyperHost {
             ui.add_space(theme::SPACE_S);
             ui.label(RichText::new(text).color(p.muted));
             ui.add_space(theme::SPACE_S);
-            ui.label(RichText::new(format!("Serveur : {}", self.entry.name)).small().color(p.muted));
+            ui.label(RichText::new(tr!("Serveur : {}", self.entry.name)).small().color(p.muted));
             ui.add_space(theme::SPACE_ML);
             ui.horizontal(|ui| {
                 let verb = match act {
                     Act::Power(op) => op.label(),
-                    Act::SnapCreate { .. } => "Créer",
-                    Act::SnapRestore(_) => "Restaurer",
-                    Act::SnapDelete(_) => "Supprimer",
+                    Act::SnapCreate { .. } => tr!("Créer"),
+                    Act::SnapRestore(_) => tr!("Restaurer"),
+                    Act::SnapDelete(_) => tr!("Supprimer"),
                 };
                 let fill = if danger { p.danger } else { p.accent };
                 let b = egui::Button::new(RichText::new(verb).color(p.on_accent)).fill(fill).min_size(egui::vec2(0.0, 32.0));
                 if ui.add(b).clicked() {
                     decision = Some(true);
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(tr!("Annuler")).clicked() {
                     decision = Some(false);
                 }
             });

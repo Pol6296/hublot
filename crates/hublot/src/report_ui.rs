@@ -20,7 +20,7 @@ enum Show {
 
 impl Show {
     const ALL: [(Show, &'static str); 4] =
-        [(Show::Issues, "À revoir"), (Show::Weak, "Faibles"), (Show::Old, "Plus d'un an"), (Show::All, "Tous")];
+        [(Show::Issues, msg!("À revoir")), (Show::Weak, msg!("Faibles")), (Show::Old, msg!("Plus d'un an")), (Show::All, msg!("Tous"))];
 
     fn keeps(self, r: &Row) -> bool {
         match self {
@@ -56,7 +56,7 @@ impl ReportState {
             .map(|(i, e)| {
                 let (score, level, time) = [
                     (1, Level::Faible, "3 minutes"),
-                    (4, Level::Fort, "des siècles"),
+                    (4, Level::Fort, tr!("des siècles")),
                     (2, Level::Moyen, "4 jours"),
                     (3, Level::Fort, "7 ans"),
                 ][i % 4];
@@ -86,15 +86,15 @@ impl HublotApp {
     pub fn report_ui(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize) {
         let mut protect = false;
         let Some(Tab::Report(st)) = self.tabs.get_mut(i) else { return };
-        ui.label(RichText::new("Bilan des mots de passe").heading());
+        ui.label(RichText::new(tr!("Bilan des mots de passe")).heading());
         ui.add_space(theme::SPACE_S);
-        ui.label(RichText::new("Tous les mots de passe du coffre, examinés sur ce PC : rien n'est envoyé.").color(p.muted));
+        ui.label(RichText::new(tr!("Tous les mots de passe du coffre, examinés sur ce PC : rien n'est envoyé.")).color(p.muted));
         let sealed = !self.demo && hublot_core::sealed::is_sealed_file(&self.db_path);
         ui.horizontal_wrapped(|ui| {
             let (glyph, text, color) = if sealed {
-                (ic::LOCK, "Coffre et carnet chiffrés.", p.ok)
+                (ic::LOCK, tr!("Coffre et carnet chiffrés."), p.ok)
             } else {
-                (ic::UNLOCK, "Coffre chiffré. Le carnet (noms, adresses, comptes) est lisible.", p.muted)
+                (ic::UNLOCK, tr!("Coffre chiffré. Le carnet (noms, adresses, comptes) est lisible."), p.muted)
             };
             ui.label(theme::icon(glyph, 12.0).color(color));
             ui.label(RichText::new(text).color(p.muted));
@@ -111,9 +111,9 @@ impl HublotApp {
         let mut again = false;
         match &self.vault {
             None if !self.demo => {
-                ui.label("Le coffre est verrouillé.");
+                ui.label(tr!("Le coffre est verrouillé."));
                 ui.add_space(theme::SPACE_M);
-                unlock = theme::primary_button(ui, ic::UNLOCK, "Ouvrir le coffre").clicked();
+                unlock = theme::primary_button(ui, ic::UNLOCK, tr!("Ouvrir le coffre")).clicked();
                 // Un bilan fait plus tôt ne reste pas affiché coffre fermé.
                 st.rows = None;
                 st.rx = None;
@@ -123,16 +123,16 @@ impl HublotApp {
                 if let Some(rows) = &st.rows {
                     ui.horizontal_wrapped(|ui| {
                         for (show, label) in Show::ALL {
-                            let n = rows.iter().filter(|r| show.keeps(r)).count();
+                            let (n, label) = (rows.iter().filter(|r| show.keeps(r)).count(), hublot_core::lang::tr(label));
                             ui.selectable_value(&mut st.show, show, format!("{label} ({n})"));
                         }
-                        if !self.demo && theme::icon_button(ui, ic::REFRESH, "Refaire le bilan").clicked() {
+                        if !self.demo && theme::icon_button(ui, ic::REFRESH, tr!("Refaire le bilan")).clicked() {
                             again = true;
                         }
                     });
                     ui.add_space(theme::SPACE_M);
                     if st.missing > 0 {
-                        let text = hublot_core::accord!("{} fiche(s) sans mot de passe dans le coffre : pas de score.", st.missing);
+                        let text = trn!("{} fiche(s) sans mot de passe dans le coffre : pas de score.", st.missing);
                         ui.label(RichText::new(text).color(p.muted));
                         ui.add_space(theme::SPACE_S);
                     }
@@ -140,7 +140,7 @@ impl HublotApp {
                 } else {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label("Examen en cours…");
+                        ui.label(tr!("Examen en cours…"));
                     });
                     again = st.rx.is_none();
                 }
@@ -176,12 +176,18 @@ impl HublotApp {
 fn rows_ui(ui: &mut egui::Ui, p: &Palette, rows: &[Row], show: Show) -> Option<(uuid::Uuid, bool)> {
     let shown: Vec<&Row> = rows.iter().filter(|r| show.keeps(r)).collect();
     if shown.is_empty() {
-        let text = if rows.is_empty() { "Le coffre ne contient aucun mot de passe." } else { "Rien à signaler ici." };
+        let text = if rows.is_empty() { tr!("Le coffre ne contient aucun mot de passe.") } else { tr!("Rien à signaler ici.") };
         ui.label(RichText::new(text).color(p.muted));
         return None;
     }
     let mut open = None;
-    let head = [("Fiche ou compte", 0.26), ("Dossier", 0.24), ("Score", 0.16), ("Temps pour le deviner", 0.2), ("Inchangé depuis", 0.14)];
+    let head = [
+        (tr!("Fiche ou compte"), 0.26),
+        (tr!("Dossier"), 0.24),
+        (tr!("Score"), 0.16),
+        (tr!("Temps pour le deviner"), 0.2),
+        (tr!("Inchangé depuis"), 0.14),
+    ];
     table_row(ui, p, &head.map(|(t, w)| (t, w, p.muted)), true);
     let height = (ui.ctx().content_rect().bottom() - ui.cursor().top() - 100.0).max(240.0);
     ui.scope(|ui| {
@@ -197,9 +203,9 @@ fn rows_ui(ui: &mut egui::Ui, p: &Palette, rows: &[Row], show: Show) -> Option<(
                         Level::Moyen => p.warn,
                         Level::Fort => p.ok,
                     };
-                    let folder = if r.shared { "Compte partagé" } else { &r.folder };
+                    let folder = if r.shared { tr!("Compte partagé") } else { &r.folder };
                     let score = format!("{} · {}/4", r.level.label(), r.score);
-                    let days = r.days.map(|d| hublot_core::accord!("{d} jour(s)")).unwrap_or_else(|| "date inconnue".into());
+                    let days = r.days.map(|d| trn!("{d} jour(s)", d = d)).unwrap_or_else(|| tr!("date inconnue").into());
                     let cells = [
                         (r.name.as_str(), 0.26, p.text),
                         (folder, 0.24, p.muted),
@@ -207,7 +213,7 @@ fn rows_ui(ui: &mut egui::Ui, p: &Palette, rows: &[Row], show: Show) -> Option<(
                         (&r.crack_time, 0.2, p.muted),
                         (&days, 0.14, if r.old() { p.warn } else { p.muted }),
                     ];
-                    let resp = table_row(ui, p, &cells, false).on_hover_text(pwcheck::CRITERIA);
+                    let resp = table_row(ui, p, &cells, false).on_hover_text(hublot_core::lang::tr(pwcheck::CRITERIA));
                     if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                         open = Some((r.id, r.shared));
                     }
@@ -216,8 +222,8 @@ fn rows_ui(ui: &mut egui::Ui, p: &Palette, rows: &[Row], show: Show) -> Option<(
         );
     });
     ui.add_space(theme::SPACE_M);
-    let tip = "Clique une ligne pour changer le mot de passe. Le score juge chaque mot de passe pour lui-même. \
-               La durée part du dernier changement fait dans Hublot, ou de l'arrivée de la fiche ici.";
+    let tip = tr!("Clique une ligne pour changer le mot de passe. Le score juge chaque mot de passe pour lui-même. \
+               La durée part du dernier changement fait dans Hublot, ou de l'arrivée de la fiche ici.");
     ui.label(RichText::new(tip).small().color(p.muted));
     open
 }

@@ -60,7 +60,7 @@ impl HublotApp {
     /// Demande le mot de passe maître Bitwarden, puis reprend l'action en attente.
     pub fn ask_bitwarden(&mut self, then: BwPending) {
         if self.demo {
-            self.toasts.info("Bitwarden : coffre fictif en mode démo");
+            self.toasts.info(tr!("Bitwarden : coffre fictif en mode démo"));
             return;
         }
         self.bw.pending = Some(then);
@@ -80,7 +80,7 @@ impl HublotApp {
                     // Sans compte connecté, le déverrouillage ne peut pas marcher : le dire clairement.
                     let hint = match bw.status() {
                         Ok(Status::Unauthenticated) => {
-                            " — aucun compte connecté : lance « bw login » une fois dans un terminal".to_string()
+                            tr!(" — aucun compte connecté : lance « bw login » une fois dans un terminal").to_string()
                         }
                         _ => String::new(),
                     };
@@ -104,7 +104,7 @@ impl HublotApp {
                         let n = vault.items().len();
                         self.bw.vault = vault;
                         self.bw.prompt = None;
-                        self.toasts.ok(hublot_core::accord!("Bitwarden déverrouillé : {n} identifiant(s)"));
+                        self.toasts.ok(trn!("Bitwarden déverrouillé : {n} identifiant(s)", n = n));
                         if let Some(BwPending::Connect(id)) = self.bw.pending.take() {
                             self.connect(id);
                         }
@@ -113,7 +113,7 @@ impl HublotApp {
                         if let Some(p) = self.bw.prompt.as_mut() {
                             p.error = Some(e);
                         } else {
-                            self.toasts.error(format!("Bitwarden : {e}"));
+                            self.toasts.error(tr!("Bitwarden : {e}", e = e));
                         }
                     }
                 }
@@ -125,7 +125,7 @@ impl HublotApp {
     /// Verrouillage automatique, fenêtre réduite comprise.
     pub fn auto_lock_bitwarden(&mut self, ctx: &egui::Context) {
         if self.bw.vault.tick() {
-            self.toasts.info("Bitwarden verrouillé après inactivité");
+            self.toasts.info(tr!("Bitwarden verrouillé après inactivité"));
         } else if self.bw.vault.is_unlocked() {
             ctx.request_repaint_after(Duration::from_secs(30));
         }
@@ -139,10 +139,10 @@ impl HublotApp {
         let mut close = false;
         egui::Modal::new(egui::Id::unique("bitwarden-unlock")).show(ctx, |ui| {
             ui.set_width(380.0);
-            ui.label(RichText::new("Déverrouiller Bitwarden").heading());
+            ui.label(RichText::new(tr!("Déverrouiller Bitwarden")).heading());
             ui.add_space(theme::SPACE_M);
             ui.label(
-                RichText::new("Le mot de passe maître reste en mémoire le temps du déverrouillage ; il n'est jamais enregistré.")
+                RichText::new(tr!("Le mot de passe maître reste en mémoire le temps du déverrouillage ; il n'est jamais enregistré."))
                     .color(p.muted),
             );
             ui.add_space(theme::SPACE_M);
@@ -150,7 +150,7 @@ impl HublotApp {
                 !busy,
                 egui::TextEdit::singleline(&mut *prompt.password)
                     .password(true)
-                    .hint_text("Mot de passe maître")
+                    .hint_text(tr!("Mot de passe maître"))
                     .desired_width(f32::INFINITY),
             );
             if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
@@ -166,12 +166,12 @@ impl HublotApp {
             ui.horizontal(|ui| {
                 if busy {
                     ui.spinner();
-                    ui.label(RichText::new("Déverrouillage…").color(p.muted));
+                    ui.label(RichText::new(tr!("Déverrouillage…")).color(p.muted));
                 } else {
-                    if theme::primary_button(ui, ic::UNLOCK, "Déverrouiller").clicked() {
+                    if theme::primary_button(ui, ic::UNLOCK, tr!("Déverrouiller")).clicked() {
                         submit = true;
                     }
-                    if ui.button("Annuler").clicked() {
+                    if ui.button(tr!("Annuler")).clicked() {
                         close = true;
                     }
                 }
@@ -196,25 +196,25 @@ impl HublotApp {
         let mut changed = false;
         let s = &mut self.db.settings;
         ui.horizontal(|ui| {
-            ui.label("CLI bw");
+            ui.label(tr!("CLI bw"));
             changed |= ui
                 .add(
                     egui::TextEdit::singleline(&mut s.bitwarden_exe)
                         .desired_width((ui.available_width() - 110.0).clamp(140.0, 360.0))
-                        .hint_text("bw.exe (cherché dans le PATH)"),
+                        .hint_text(tr!("bw.exe (cherché dans le PATH)")),
                 )
                 .changed();
-            if ui.button("Parcourir…").clicked() {
-                if let Some(path) = rfd::FileDialog::new().add_filter("Programme", &["exe"]).pick_file() {
+            if ui.button(tr!("Parcourir…")).clicked() {
+                if let Some(path) = rfd::FileDialog::new().add_filter(tr!("Programme"), &["exe"]).pick_file() {
                     s.bitwarden_exe = path.display().to_string();
                     changed = true;
                 }
             }
         });
         ui.horizontal(|ui| {
-            ui.label("Verrouiller après");
+            ui.label(tr!("Verrouiller après"));
             changed |= ui.add(egui::DragValue::new(&mut s.bitwarden_lock_minutes).range(0..=480).suffix(" min")).changed();
-            ui.label(RichText::new("sans utilisation (0 = jamais)").color(p.muted));
+            ui.label(RichText::new(tr!("sans utilisation (0 = jamais)")).color(p.muted));
         });
         if changed {
             self.bw.vault.lock_after = minutes_to(self.db.settings.bitwarden_lock_minutes);
@@ -226,15 +226,15 @@ impl HublotApp {
         ui.horizontal(|ui| {
             if self.bw.vault.is_unlocked() {
                 ui.label(theme::icon(ic::UNLOCK, 13.0).color(p.ok));
-                ui.label(hublot_core::accord!("Déverrouillé : {} identifiant(s)", self.bw.vault.items().len()));
-                if ui.button("Verrouiller").clicked() {
+                ui.label(trn!("Déverrouillé : {} identifiant(s)", self.bw.vault.items().len()));
+                if ui.button(tr!("Verrouiller")).clicked() {
                     self.bw.vault.lock();
-                    self.toasts.info("Bitwarden verrouillé");
+                    self.toasts.info(tr!("Bitwarden verrouillé"));
                 }
             } else {
                 ui.label(theme::icon(ic::LOCK, 13.0).color(p.muted));
-                ui.label(RichText::new("Verrouillé").color(p.muted));
-                if ui.add_enabled(!self.bw.busy(), egui::Button::new("Déverrouiller…")).clicked() {
+                ui.label(RichText::new(tr!("Verrouillé")).color(p.muted));
+                if ui.add_enabled(!self.bw.busy(), egui::Button::new(tr!("Déverrouiller…"))).clicked() {
                     self.ask_bitwarden(BwPending::Nothing);
                 }
             }
@@ -256,20 +256,20 @@ pub fn item_picker(
     ui.horizontal_wrapped(|ui| {
         let current = item
             .as_deref()
-            .map(|id| bw.items().iter().find(|i| i.id == id).map(|i| i.name.clone()).unwrap_or_else(|| "élément lié".into()));
+            .map(|id| bw.items().iter().find(|i| i.id == id).map(|i| i.name.clone()).unwrap_or_else(|| tr!("élément lié").into()));
         match &current {
             Some(name) => {
                 ui.label(theme::icon(ic::KEY, 12.0).color(p.accent));
                 ui.label(name);
             }
             None => {
-                ui.label(RichText::new("Aucun").color(p.muted));
+                ui.label(RichText::new(tr!("Aucun")).color(p.muted));
             }
         }
         if bw.is_unlocked() {
-            ui.menu_button("Choisir…", |ui| {
+            ui.menu_button(tr!("Choisir…"), |ui| {
                 ui.set_width(320.0);
-                ui.add(egui::TextEdit::singleline(query).hint_text("Rechercher").desired_width(f32::INFINITY));
+                ui.add(egui::TextEdit::singleline(query).hint_text(tr!("Rechercher")).desired_width(f32::INFINITY));
                 egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                     for it in bw.search(query).into_iter().take(80) {
                         let label = if it.username.is_empty() { it.name.clone() } else { format!("{}  —  {}", it.name, it.username) };
@@ -283,10 +283,10 @@ pub fn item_picker(
                     }
                 });
             });
-        } else if ui.button("Déverrouiller Bitwarden…").clicked() {
+        } else if ui.button(tr!("Déverrouiller Bitwarden…")).clicked() {
             *unlock = true;
         }
-        if item.is_some() && ui.small_button("Retirer").clicked() {
+        if item.is_some() && ui.small_button(tr!("Retirer")).clicked() {
             *item = None;
             changed = true;
         }

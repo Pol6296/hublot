@@ -80,13 +80,13 @@ impl OpenVpnState {
             (Some(State::Disconnected | State::Failed(_)) | None, Some((Order::Connect, at))) if just(at) => State::Connecting,
             (Some(State::Connected), Some((Order::Disconnect, at))) if just(at) => State::Disconnecting,
             (Some(s), _) => s,
-            (None, _) => State::Unknown("lecture en cours".into()),
+            (None, _) => State::Unknown(tr!("lecture en cours").into()),
         }
     }
 
     /// Ligne d'infobulle d'une fiche OpenVPN.
     pub fn note(&self, e: &Entry) -> Option<String> {
-        (e.protocol == Protocol::OpenVpn).then(|| format!("VPN : {}", self.state(e).label().to_lowercase()))
+        (e.protocol == Protocol::OpenVpn).then(|| tr!("VPN : {}", self.state(e).label().to_lowercase()))
     }
 
     /// Pastille de l'arbre : rien quand le VPN est fermé.
@@ -118,7 +118,7 @@ impl HublotApp {
         while let Ok((name, profile, order, result)) = self.openvpn.answers.1.try_recv() {
             if let Err(why) = result {
                 applog::error(&format!("{name} : ordre OpenVPN refusé, {why}"));
-                self.toasts.error(format!("{name} : {why}"));
+                self.toasts.error(tr!("{name} : {why}", name = name, why = why));
                 // Un ordre plus récent a pu partir entre-temps : lui seul compte.
                 let k = key(&profile);
                 if self.openvpn.asked.get(&k).is_some_and(|(o, _)| *o == order) {
@@ -171,7 +171,7 @@ impl HublotApp {
                     let known = profiles.iter().find(|p| key(&p.name) == n);
                     let state = match known {
                         Some(p) => setup.state(&p.name, asked.get(&n).copied(), SystemTime::now()),
-                        None => State::Unknown("ce profil n'est pas dans les dossiers d'OpenVPN GUI".into()),
+                        None => State::Unknown(tr!("ce profil n'est pas dans les dossiers d'OpenVPN GUI").into()),
                     };
                     (n, state)
                 })
@@ -186,14 +186,14 @@ impl HublotApp {
         let Some(e) = self.db.get(id).cloned() else { return };
         let k = key(&e.host);
         if k.is_empty() {
-            self.toasts.error(format!("{} : choisis d'abord un profil OpenVPN dans la fiche", e.name));
+            self.toasts.error(tr!("{} : choisis d'abord un profil OpenVPN dans la fiche", e.name));
             return;
         }
         // La page de la fiche montre la suite.
         self.show_entry(id);
         match (order, self.openvpn.state(&e)) {
-            (Order::Connect, State::Connected) => return self.toasts.info(format!("{} est déjà connecté", e.name)),
-            (Order::Connect, State::Connecting) => return self.toasts.info(format!("{} : connexion déjà en cours", e.name)),
+            (Order::Connect, State::Connected) => return self.toasts.info(tr!("{} est déjà connecté", e.name)),
+            (Order::Connect, State::Connecting) => return self.toasts.info(tr!("{} : connexion déjà en cours", e.name)),
             (Order::Disconnect, State::Disconnecting) => return,
             _ => {}
         }
@@ -238,28 +238,31 @@ impl HublotApp {
         let mut order = None;
         ui.horizontal_wrapped(|ui| {
             let open = matches!(state, State::Disconnected | State::Failed(_) | State::Unknown(_));
-            if open && theme::primary_button(ui, ic::PLAY, "Se connecter").on_hover_text("Entrée").clicked() {
+            if open && theme::primary_button(ui, ic::PLAY, tr!("Se connecter")).on_hover_text(tr!("Entrée")).clicked() {
                 order = Some(Order::Connect);
             }
             let close = matches!(state, State::Connected | State::Connecting | State::Unknown(_));
-            let tip = "Coupe ce profil seulement : les autres VPN restent ouverts";
-            if close && theme::icon_button(ui, ic::CLOSE, "Se déconnecter").on_hover_text(tip).clicked() {
+            let tip = tr!("Coupe ce profil seulement : les autres VPN restent ouverts");
+            if close && theme::icon_button(ui, ic::CLOSE, tr!("Se déconnecter")).on_hover_text(tip).clicked() {
                 order = Some(Order::Disconnect);
             }
-            if theme::icon_button(ui, ic::EDIT, "Modifier").on_hover_text("Ctrl+E").clicked() {
+            if theme::icon_button(ui, ic::EDIT, tr!("Modifier")).on_hover_text("Ctrl+E").clicked() {
                 self.edit(e.id);
             }
-            if theme::icon_button(ui, ic::HELP, "Diagnostiquer").on_hover_text("Client, profil et état : trouver ce qui bloque").clicked()
+            if theme::icon_button(ui, ic::HELP, tr!("Diagnostiquer"))
+                .on_hover_text(tr!("Client, profil et état : trouver ce qui bloque"))
+                .clicked()
             {
                 self.diagnose(e.id);
             }
         });
         ui.add_space(theme::SPACE_M);
-        let help =
-            "OpenVPN GUI ouvre la connexion et demande lui-même l'identifiant : Hublot ne le connaît pas. L'état vient de son journal.";
+        let help = tr!(
+            "OpenVPN GUI ouvre la connexion et demande lui-même l'identifiant : Hublot ne le connaît pas. L'état vient de son journal."
+        );
         ui.add(egui::Label::new(RichText::new(help).color(p.muted)).wrap());
         match (order, self.demo) {
-            (Some(_), true) => self.toasts.info("Démo : aucun VPN n'est ouvert"),
+            (Some(_), true) => self.toasts.info(tr!("Démo : aucun VPN n'est ouvert")),
             (Some(o), false) => self.openvpn_order(e.id, o),
             _ => {}
         }
@@ -286,9 +289,9 @@ impl HublotApp {
         ui.horizontal(|ui| {
             ui.label("OpenVPN GUI");
             let width = (ui.available_width() - 120.0).clamp(140.0, 420.0);
-            changed |= ui.add(egui::TextEdit::singleline(path).hint_text("Trouvé automatiquement").desired_width(width)).changed();
-            if ui.button("Parcourir…").clicked() {
-                let pick = rfd::FileDialog::new().set_title("openvpn-gui.exe").add_filter("Programme", &["exe"]).pick_file();
+            changed |= ui.add(egui::TextEdit::singleline(path).hint_text(tr!("Trouvé automatiquement")).desired_width(width)).changed();
+            if ui.button(tr!("Parcourir…")).clicked() {
+                let pick = rfd::FileDialog::new().set_title("openvpn-gui.exe").add_filter(tr!("Programme"), &["exe"]).pick_file();
                 if let Some(f) = pick {
                     *path = f.display().to_string();
                     changed = true;
@@ -297,7 +300,7 @@ impl HublotApp {
         });
         let Some(r) = &self.openvpn.read else { return changed };
         let (text, color) = match r.setup.client(path) {
-            Ok(exe) => (format!("Utilisé : {} · {}", exe.display(), hublot_core::accord!("{} profil(s)", r.profiles.len())), p.muted),
+            Ok(exe) => (tr!("Utilisé : {} · {}", exe.display(), trn!("{} profil(s)", r.profiles.len())), p.muted),
             Err(why) => (why, p.warn),
         };
         ui.add(egui::Label::new(RichText::new(text).color(color)).wrap());
@@ -318,7 +321,7 @@ pub fn profile_field(ui: &mut egui::Ui, p: &Palette, st: &mut OpenVpnState, prof
     st.want();
     ui.vertical(|ui| {
         ui.horizontal(|ui| {
-            let shown = if profile.is_empty() { "Choisir un profil…" } else { profile.as_str() }.to_string();
+            let shown = if profile.is_empty() { tr!("Choisir un profil…") } else { profile.as_str() }.to_string();
             let known = st.read.as_ref().map(|r| r.profiles.as_slice()).unwrap_or_default();
             egui::ComboBox::from_id_salt("openvpn-profil").selected_text(shown).width(260.0).truncate().show_ui(ui, |ui| {
                 for k in known {
@@ -328,11 +331,11 @@ pub fn profile_field(ui: &mut egui::Ui, p: &Palette, st: &mut OpenVpnState, prof
                     }
                 }
                 if known.is_empty() {
-                    ui.label("Aucun profil trouvé");
+                    ui.label(tr!("Aucun profil trouvé"));
                 }
             });
-            if ui.button("Fichier…").on_hover_text("Un fichier .ovpn déjà importé dans OpenVPN GUI").clicked() {
-                let file = rfd::FileDialog::new().set_title("Profil OpenVPN").add_filter("Profil OpenVPN", &["ovpn"]).pick_file();
+            if ui.button(tr!("Fichier…")).on_hover_text(tr!("Un fichier .ovpn déjà importé dans OpenVPN GUI")).clicked() {
+                let file = rfd::FileDialog::new().set_title(tr!("Profil OpenVPN")).add_filter(tr!("Profil OpenVPN"), &["ovpn"]).pick_file();
                 if let (Some(f), Some(r)) = (file, &st.read) {
                     match r.setup.profile_of(&f) {
                         Ok(k) => (*profile, *error) = (k.name, None),
@@ -345,7 +348,7 @@ pub fn profile_field(ui: &mut egui::Ui, p: &Palette, st: &mut OpenVpnState, prof
         if let Some(why) = error.clone().or(missing) {
             ui.add(egui::Label::new(RichText::new(why).small().color(p.danger)).wrap());
         } else {
-            let help = "Hublot n'enregistre que le nom du profil. Il ne lit ni ne modifie le fichier.";
+            let help = tr!("Hublot n'enregistre que le nom du profil. Il ne lit ni ne modifie le fichier.");
             ui.label(RichText::new(help).small().color(p.muted));
         }
     });

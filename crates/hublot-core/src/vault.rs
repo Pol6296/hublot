@@ -59,16 +59,17 @@ impl Drop for Vault {
 
 fn random<const N: usize>() -> Result<[u8; N]> {
     let mut b = [0u8; N];
-    getrandom::fill(&mut b).map_err(|e| anyhow::anyhow!("aléa système indisponible : {e}"))?;
+    getrandom::fill(&mut b).map_err(|e| anyhow::anyhow!(tr!("aléa système indisponible : {e}", e = e)))?;
     Ok(b)
 }
 
 fn derive(master: &str, salt: &[u8], p: KdfParams) -> Result<Zeroizing<[u8; 32]>> {
-    let params = Params::new(p.m_cost, p.t_cost, p.p_cost, Some(32)).map_err(|e| anyhow::anyhow!("paramètres Argon2 invalides : {e}"))?;
+    let params = Params::new(p.m_cost, p.t_cost, p.p_cost, Some(32))
+        .map_err(|e| anyhow::anyhow!(tr!("paramètres Argon2 invalides : {e}", e = e)))?;
     let mut key = Zeroizing::new([0u8; 32]);
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
         .hash_password_into(master.as_bytes(), salt, key.as_mut())
-        .map_err(|e| anyhow::anyhow!("dérivation de clé : {e}"))?;
+        .map_err(|e| anyhow::anyhow!(tr!("dérivation de clé : {e}", e = e)))?;
     Ok(key)
 }
 
@@ -89,10 +90,10 @@ impl Vault {
 
     pub fn create_with(path: &Path, master: &str, params: KdfParams) -> Result<Self> {
         if path.exists() {
-            bail!("un coffre existe déjà : {}", path.display());
+            bail!(tr!("un coffre existe déjà : {}", path.display()));
         }
         if master.chars().count() < 8 {
-            bail!("le mot de passe maître doit faire au moins 8 caractères");
+            bail!(tr!("le mot de passe maître doit faire au moins 8 caractères"));
         }
         let salt = random::<SALT_LEN>()?;
         let vault = Self { path: path.to_path_buf(), params, salt, key: derive(master, &salt, params)?, secrets: BTreeMap::new() };
@@ -103,12 +104,12 @@ impl Vault {
     /// Ouvre le coffre. Un mauvais mot de passe et un fichier altéré donnent
     /// la même erreur : le chiffrement authentifié ne distingue pas les deux.
     pub fn open(path: &Path, master: &str) -> Result<Self> {
-        let raw = fs::read(path).with_context(|| format!("lecture de {}", path.display()))?;
+        let raw = fs::read(path).with_context(|| tr!("lecture de {}", path.display()))?;
         if raw.len() < HEADER_LEN + NONCE_LEN || &raw[..4] != MAGIC {
-            bail!("ce fichier n'est pas un coffre Hublot");
+            bail!(tr!("ce fichier n'est pas un coffre Hublot"));
         }
         if raw[4] != VERSION {
-            bail!("version de coffre non gérée : {}", raw[4]);
+            bail!(tr!("version de coffre non gérée : {}", raw[4]));
         }
         let u32_at = |i: usize| u32::from_le_bytes(raw[i..i + 4].try_into().unwrap());
         let params = KdfParams { m_cost: u32_at(5), t_cost: u32_at(9), p_cost: u32_at(13) };
@@ -120,9 +121,9 @@ impl Vault {
         let plain = Zeroizing::new(
             cipher
                 .decrypt(&XNonce::from(nonce), Payload { msg: &raw[HEADER_LEN + NONCE_LEN..], aad: &raw[..HEADER_LEN] })
-                .map_err(|_| anyhow::anyhow!("mot de passe maître incorrect (ou coffre altéré)"))?,
+                .map_err(|_| anyhow::anyhow!(tr!("mot de passe maître incorrect (ou coffre altéré)")))?,
         );
-        let secrets = serde_json::from_slice(&plain).context("contenu du coffre illisible")?;
+        let secrets = serde_json::from_slice(&plain).context(tr!("contenu du coffre illisible"))?;
         Ok(Self { path: path.to_path_buf(), params, salt, key, secrets })
     }
 
@@ -151,7 +152,7 @@ impl Vault {
         let cipher = XChaCha20Poly1305::new(&Key::from(*self.key));
         let sealed = cipher
             .encrypt(&XNonce::from(nonce), Payload { msg: &plain, aad: &header })
-            .map_err(|_| anyhow::anyhow!("chiffrement impossible"))?;
+            .map_err(|_| anyhow::anyhow!(tr!("chiffrement impossible")))?;
 
         let mut out = header;
         out.extend_from_slice(&nonce);
@@ -222,7 +223,7 @@ impl Vault {
     /// Nouveau mot de passe maître : nouveau sel, nouvelle clé, réécriture.
     pub fn change_master(&mut self, new_master: &str) -> Result<()> {
         if new_master.chars().count() < 8 {
-            bail!("le mot de passe maître doit faire au moins 8 caractères");
+            bail!(tr!("le mot de passe maître doit faire au moins 8 caractères"));
         }
         let salt = random::<SALT_LEN>()?;
         self.key = derive(new_master, &salt, self.params)?;
@@ -245,16 +246,16 @@ impl VaultChecker {
     /// Nombre de mots de passe lus dans la copie ; erreur si elle est illisible.
     pub fn verify(&self, raw: &[u8]) -> Result<usize> {
         if raw.len() < HEADER_LEN + NONCE_LEN || raw[..HEADER_LEN] != self.header[..] {
-            bail!("copie du coffre : en-tête différent du coffre ouvert");
+            bail!(tr!("copie du coffre : en-tête différent du coffre ouvert"));
         }
         let nonce: [u8; NONCE_LEN] = raw[HEADER_LEN..HEADER_LEN + NONCE_LEN].try_into().unwrap();
         let cipher = XChaCha20Poly1305::new(&Key::from(*self.key));
         let plain = Zeroizing::new(
             cipher
                 .decrypt(&XNonce::from(nonce), Payload { msg: &raw[HEADER_LEN + NONCE_LEN..], aad: &raw[..HEADER_LEN] })
-                .map_err(|_| anyhow::anyhow!("copie du coffre indéchiffrable"))?,
+                .map_err(|_| anyhow::anyhow!(tr!("copie du coffre indéchiffrable")))?,
         );
-        let mut secrets: BTreeMap<Uuid, String> = serde_json::from_slice(&plain).context("copie du coffre illisible")?;
+        let mut secrets: BTreeMap<Uuid, String> = serde_json::from_slice(&plain).context(tr!("copie du coffre illisible"))?;
         let n = passwords(&secrets);
         secrets.values_mut().for_each(Zeroize::zeroize);
         Ok(n)

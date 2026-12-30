@@ -193,25 +193,26 @@ fn run(out: Arc<Mutex<Option<Snapshot>>>, seen: Arc<AtomicBool>, slow: Arc<Atomi
 
 /// Taille lisible en base 1024, à la française (« 7,8 Go »).
 pub fn fmt_bytes(n: u64) -> String {
-    const UNITS: [&str; 5] = ["o", "Ko", "Mo", "Go", "To"];
+    const UNITS: [&str; 5] = [msg!("o"), msg!("Ko"), msg!("Mo"), msg!("Go"), msg!("To")];
     let mut v = n as f64;
     let mut i = 0;
     while v >= 1024.0 && i < UNITS.len() - 1 {
         v /= 1024.0;
         i += 1;
     }
+    let unit = hublot_core::lang::tr(UNITS[i]);
     if i == 0 {
-        format!("{n} o")
+        format!("{n} {unit}")
     } else if v >= 100.0 {
-        format!("{v:.0} {}", UNITS[i])
+        format!("{v:.0} {unit}")
     } else {
-        format!("{v:.1} {}", UNITS[i]).replace('.', ",")
+        hublot_core::lang::decimal(format!("{v:.1} {unit}"))
     }
 }
 
 /// Débit lisible (« 1,4 Mo/s »).
 pub fn fmt_rate(bps: u64) -> String {
-    format!("{}/s", fmt_bytes(bps))
+    tr!("{}/s", fmt_bytes(bps))
 }
 
 #[cfg(test)]

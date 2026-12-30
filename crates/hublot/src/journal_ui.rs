@@ -166,7 +166,7 @@ impl HublotApp {
     fn journal_result(&mut self, r: anyhow::Result<()>) {
         if let Err(e) = r {
             if !std::mem::replace(&mut self.live.failed, true) {
-                self.toasts.error(format!("Journal des connexions : {e:#}"));
+                self.toasts.error(tr!("Journal des connexions : {e}", e = format_args!("{e:#}")));
             }
         }
     }
@@ -176,23 +176,23 @@ impl HublotApp {
         let demo = self.demo;
         let Some(Tab::Journal(st)) = self.tabs.get_mut(i) else { return };
         let read = if demo { Ok(()) } else { st.refresh(&path) };
-        ui.label(RichText::new("Journal des connexions").heading());
+        ui.label(RichText::new(tr!("Journal des connexions")).heading());
         ui.add_space(theme::SPACE_S);
-        ui.label(RichText::new("Qui s'est connecté, quand et combien de temps. Aucun mot de passe n'y figure.").color(p.muted));
+        ui.label(RichText::new(tr!("Qui s'est connecté, quand et combien de temps. Aucun mot de passe n'y figure.")).color(p.muted));
         ui.add_space(theme::SPACE_L);
         let mut export = false;
         ui.horizontal_wrapped(|ui| {
-            let shown = if st.folder.is_empty() { "Tous les dossiers" } else { &st.folder };
+            let shown = if st.folder.is_empty() { tr!("Tous les dossiers") } else { &st.folder };
             let before = st.folder.clone();
             egui::ComboBox::from_id_salt("journal-folder").selected_text(shown.to_string()).width(240.0).show_ui(ui, |ui| {
-                ui.selectable_value(&mut st.folder, String::new(), "Tous les dossiers");
+                ui.selectable_value(&mut st.folder, String::new(), tr!("Tous les dossiers"));
                 for f in &st.folders {
                     ui.selectable_value(&mut st.folder, f.clone(), f);
                 }
             });
-            let search = egui::TextEdit::singleline(&mut st.query).hint_text("Nom, adresse, compte…").desired_width(220.0);
+            let search = egui::TextEdit::singleline(&mut st.query).hint_text(tr!("Nom, adresse, compte…")).desired_width(220.0);
             st.dirty |= ui.add(search).changed() | (before != st.folder);
-            export = theme::icon_button(ui, ic::EXPORT, "Exporter (CSV)").on_hover_text("Les connexions affichées").clicked();
+            export = theme::icon_button(ui, ic::EXPORT, tr!("Exporter (CSV)")).on_hover_text(tr!("Les connexions affichées")).clicked();
         });
         st.filter();
         ui.add_space(theme::SPACE_M);
@@ -200,16 +200,16 @@ impl HublotApp {
             theme::error_text(ui, format!("{e:#}"));
         }
         let total: u64 = st.shown.iter().filter_map(|i| st.all[*i].seconds()).sum();
-        ui.label(
-            RichText::new(hublot_core::accord!("{} connexion(s), {} au total", st.shown.len(), journal::duration(total)))
-                .small()
-                .color(p.muted),
-        );
+        ui.label(RichText::new(trn!("{} connexion(s), {} au total", st.shown.len(), journal::duration(total))).small().color(p.muted));
         ui.add_space(theme::SPACE_S);
         let mut open = None;
         if st.shown.is_empty() {
             ui.add_space(theme::SPACE_L);
-            let empty = if st.all.is_empty() { "Les prochaines connexions apparaîtront ici." } else { "Aucune connexion ne correspond." };
+            let empty = if st.all.is_empty() {
+                tr!("Les prochaines connexions apparaîtront ici.")
+            } else {
+                tr!("Aucune connexion ne correspond.")
+            };
             ui.label(RichText::new(empty).color(p.muted));
         } else {
             let m = p.muted;
@@ -217,8 +217,14 @@ impl HublotApp {
             let w: [f32; 6] =
                 if ui.available_width() < 700.0 { [0.24, 0.14, 0.22, 0.2, 0.2, 0.0] } else { [0.15, 0.1, 0.2, 0.2, 0.2, 0.15] };
             let shown = if w[5] > 0.0 { 6 } else { 5 };
-            let head =
-                [("Début", w[0]), ("Durée", w[1]), ("Connexion", w[2]), ("Dossier", w[3]), ("Compte", w[4]), ("Utilisateur Windows", w[5])];
+            let head = [
+                (tr!("Début"), w[0]),
+                (tr!("Durée"), w[1]),
+                (tr!("Connexion"), w[2]),
+                (tr!("Dossier"), w[3]),
+                (tr!("Compte"), w[4]),
+                (tr!("Utilisateur Windows"), w[5]),
+            ];
             table_row(ui, p, &head.map(|(t, w)| (t, w, m))[..shown], true);
             // La page défile déjà : le tableau garde sa propre hauteur pour ne dessiner que le visible.
             let height = (ui.ctx().content_rect().bottom() - ui.cursor().top() - 60.0).max(240.0);
@@ -233,7 +239,7 @@ impl HublotApp {
                         let live = self.live.open.get(&r.entry) == Some(&r.id);
                         let (time, color) = match r.seconds() {
                             Some(s) => (journal::duration(s), p.text),
-                            None if live => ("en cours".into(), p.ok),
+                            None if live => (tr!("en cours").into(), p.ok),
                             None => ("inconnue".into(), p.muted),
                         };
                         let start = hublot_core::multiping::fmt_local_date(r.start);
@@ -245,9 +251,14 @@ impl HublotApp {
                             (&r.account, w[4], m),
                             (&r.windows_user, w[5], m),
                         ];
-                        let external = if r.external { " · ouverte hors de Hublot" } else { "" };
-                        let resp = table_row(ui, p, &cells[..shown], false)
-                            .on_hover_text(format!("{} {}{external}\nUtilisateur Windows : {}", r.kind, r.host, r.windows_user));
+                        let external = if r.external { tr!(" · ouverte hors de Hublot") } else { "" };
+                        let resp = table_row(ui, p, &cells[..shown], false).on_hover_text(tr!(
+                            "{} {}{external}\nUtilisateur Windows : {}",
+                            r.kind,
+                            r.host,
+                            r.windows_user,
+                            external = external
+                        ));
                         if resp.clicked() {
                             open = Some(r.entry);
                         }
@@ -268,7 +279,7 @@ impl HublotApp {
             if self.db.get(id).is_some() {
                 self.show_entry(id);
             } else {
-                self.toasts.info("Cette fiche n'existe plus");
+                self.toasts.info(tr!("Cette fiche n'existe plus"));
             }
         }
     }

@@ -93,7 +93,7 @@ pub fn apply(db: &mut Database, vault: &mut Vault, p: &Proposal) -> Result<usize
         Some(id) => id,
         None => {
             let first = p.entries.iter().find_map(|id| vault.get(*id));
-            let password = Zeroizing::new(first.ok_or_else(|| anyhow::anyhow!("mot de passe introuvable"))?.to_string());
+            let password = Zeroizing::new(first.ok_or_else(|| anyhow::anyhow!(tr!("mot de passe introuvable")))?.to_string());
             // « Inchangé depuis » : la date la plus ancienne connue.
             let since = p.entries.iter().filter_map(|id| db.get(*id)?.password_since).min();
             let c = Credential {

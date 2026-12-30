@@ -79,9 +79,9 @@ enum Kind {
 impl Kind {
     fn label(self) -> &'static str {
         match self {
-            Kind::None => "Aucun",
-            Kind::Windows => "VPN de Windows",
-            Kind::Command => "Autre programme",
+            Kind::None => tr!("Aucun"),
+            Kind::Windows => tr!("VPN de Windows"),
+            Kind::Command => tr!("Autre programme"),
         }
     }
 }
@@ -108,7 +108,7 @@ impl VpnForm {
 
     /// Lignes de la grille des réglages du dossier.
     pub fn rows(&mut self, ui: &mut egui::Ui, p: &Palette) {
-        ui.label("VPN").on_hover_text("Établi avant d'ouvrir une fiche du dossier, coupé après la dernière si Hublot l'a ouvert");
+        ui.label("VPN").on_hover_text(tr!("Établi avant d'ouvrir une fiche du dossier, coupé après la dernière si Hublot l'a ouvert"));
         egui::ComboBox::from_id_salt("folder-vpn").selected_text(self.kind.label()).width(300.0).show_ui(ui, |ui| {
             for k in [Kind::None, Kind::Windows, Kind::Command] {
                 ui.selectable_value(&mut self.kind, k, k.label());
@@ -118,10 +118,10 @@ impl VpnForm {
         match self.kind {
             Kind::None => {}
             Kind::Windows => {
-                ui.label("Nom du VPN");
+                ui.label(tr!("Nom du VPN"));
                 ui.vertical(|ui| {
                     if !self.known.is_empty() {
-                        let shown = if self.name.is_empty() { "Choisir…" } else { &self.name }.to_string();
+                        let shown = if self.name.is_empty() { tr!("Choisir…") } else { &self.name }.to_string();
                         egui::ComboBox::from_id_salt("folder-vpn-name").selected_text(shown).width(300.0).show_ui(ui, |ui| {
                             for n in &self.known {
                                 ui.selectable_value(&mut self.name, n.clone(), n);
@@ -129,10 +129,12 @@ impl VpnForm {
                         });
                     } else {
                         ui.add(
-                            egui::TextEdit::singleline(&mut self.name).desired_width(300.0).hint_text("Nom dans les réglages de Windows"),
+                            egui::TextEdit::singleline(&mut self.name)
+                                .desired_width(300.0)
+                                .hint_text(tr!("Nom dans les réglages de Windows")),
                         );
                     }
-                    let help = "Le mot de passe est celui que Windows a enregistré pour ce VPN.";
+                    let help = tr!("Le mot de passe est celui que Windows a enregistré pour ce VPN.");
                     ui.label(RichText::new(help).small().color(p.muted));
                 });
                 ui.end_row();
@@ -141,13 +143,13 @@ impl VpnForm {
                 let field = |ui: &mut egui::Ui, v: &mut String, hint: &str| {
                     ui.add(egui::TextEdit::singleline(v).font(egui::TextStyle::Monospace).desired_width(300.0).hint_text(hint));
                 };
-                ui.label("Connexion");
+                ui.label(tr!("Connexion"));
                 field(ui, &mut self.connect, "openvpn-gui.exe --command connect client");
                 ui.end_row();
-                ui.label("Déconnexion");
+                ui.label(tr!("Déconnexion"));
                 ui.vertical(|ui| {
                     field(ui, &mut self.disconnect, "openvpn-gui.exe --command disconnect client");
-                    let help = "Sans mot de passe dans la commande. Sans commande de déconnexion, le VPN reste ouvert.";
+                    let help = tr!("Sans mot de passe dans la commande. Sans commande de déconnexion, le VPN reste ouvert.");
                     ui.label(RichText::new(help).small().color(p.muted));
                 });
                 ui.end_row();
@@ -168,22 +170,23 @@ impl HublotApp {
     pub fn vpn_accepted(&mut self, vpn: Option<&Vpn>) -> bool {
         let Some(vpn @ Vpn::Command { connect, disconnect }) = vpn else { return true };
         // La déconnexion est facultative, mais jamais mal écrite : le VPN ne serait pas coupé.
-        for (what, cmd) in [("connexion", connect), ("déconnexion", disconnect)] {
+        for (what, cmd) in [("connexion", connect), (tr!("déconnexion"), disconnect)] {
             if what == "déconnexion" && cmd.trim().is_empty() {
                 continue;
             }
             if let Err(e) = hublot_core::vpn::split_command(cmd) {
-                self.toasts.error(format!("VPN, {what} : {e:#}"));
+                self.toasts.error(tr!("VPN, {what} : {e}", what = what, e = format_args!("{e:#}")));
                 return false;
             }
         }
         if self.vault.is_none() && self.vault_exists() {
-            self.toasts.info("Ouvre le coffre, puis enregistre : Hublot vérifie que la commande ne contient aucun mot de passe");
+            self.toasts.info(tr!("Ouvre le coffre, puis enregistre : Hublot vérifie que la commande ne contient aucun mot de passe"));
             self.ask_vault();
             return false;
         }
         if self.vpn_leaks(vpn) {
-            self.toasts.error("Cette commande contient un mot de passe du coffre : retire-le, il serait visible par les autres programmes");
+            self.toasts
+                .error(tr!("Cette commande contient un mot de passe du coffre : retire-le, il serait visible par les autres programmes"));
             return false;
         }
         true
@@ -205,7 +208,7 @@ impl HublotApp {
                     w.entries.push((id, external));
                 }
             } else {
-                self.toasts.info("Un autre VPN est en cours d'ouverture : réessaie ensuite");
+                self.toasts.info(tr!("Un autre VPN est en cours d'ouverture : réessaie ensuite"));
             }
             return false;
         }
@@ -213,7 +216,7 @@ impl HublotApp {
         let first_hop = self.db.jumps(e).ok().and_then(|j| j.last().and_then(|j| j.probe()));
         let probe = first_hop.or_else(|| self.effective(e).entry.probe());
         if self.vpn_leaks(&vpn) {
-            self.toasts.error("VPN non lancé : sa commande contient un mot de passe du coffre");
+            self.toasts.error(tr!("VPN non lancé : sa commande contient un mot de passe du coffre"));
             self.cancel_launch();
             return false;
         }
@@ -252,9 +255,9 @@ impl HublotApp {
                 Ok(by_us) => {
                     self.vpn.tracker.opened(&w.vpn, by_us);
                     if by_us {
-                        self.toasts.ok(format!("VPN {} établi", w.vpn.label()));
+                        self.toasts.ok(tr!("VPN {} établi", w.vpn.label()));
                     } else if matches!(w.vpn, Vpn::Command { .. }) {
-                        self.toasts.info(format!("Le serveur répond déjà : VPN {} non lancé", w.vpn.label()));
+                        self.toasts.info(tr!("Le serveur répond déjà : VPN {} non lancé", w.vpn.label()));
                     }
                     self.vpn.fresh = Some(w.vpn);
                     for (id, external) in w.entries {
@@ -281,9 +284,9 @@ impl HublotApp {
         let (done, closing): (Vec<_>, Vec<_>) = std::mem::take(&mut self.vpn.closing).into_iter().partition(|(_, t)| t.is_finished());
         self.vpn.closing = closing;
         for (name, t) in done {
-            match t.join().unwrap_or_else(|_| Err("erreur interne".into())) {
-                Ok(()) => self.toasts.info(format!("VPN {name} coupé")),
-                Err(e) => self.toasts.warn(format!("VPN {name} peut-être encore ouvert : {e}")),
+            match t.join().unwrap_or_else(|_| Err(tr!("erreur interne").into())) {
+                Ok(()) => self.toasts.info(tr!("VPN {name} coupé", name = name)),
+                Err(e) => self.toasts.warn(tr!("VPN {name} peut-être encore ouvert : {e}", name = name, e = e)),
             }
         }
         if !self.vpn.closing.is_empty() {
@@ -323,18 +326,18 @@ impl HublotApp {
             ui.set_width(360.0);
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(RichText::new(format!("Ouverture du VPN {}…", w.opening.label())).heading());
+                ui.label(RichText::new(tr!("Ouverture du VPN {}…", w.opening.label())).heading());
             });
             ui.add_space(theme::SPACE_S);
-            ui.label(RichText::new(format!("{name} s'ouvrira ensuite.")).color(p.muted));
+            ui.label(RichText::new(tr!("{name} s'ouvrira ensuite.", name = name)).color(p.muted));
             ui.add_space(theme::SPACE_L);
-            cancel = ui.button("Annuler").clicked();
+            cancel = ui.button(tr!("Annuler")).clicked();
         });
         if cancel || resp.should_close() {
             w.opening.cancel();
             self.vpn.waiting = None;
             self.cancel_launch();
-            self.toasts.info("Connexion annulée");
+            self.toasts.info(tr!("Connexion annulée"));
         }
     }
 }

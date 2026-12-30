@@ -16,7 +16,7 @@ const REMOVE: &str = "\u{E738}";
 const TRASH: &str = "\u{E74D}";
 /// Hauteur d'une ligne de `table_row`.
 const ROW_H: f32 = 28.0;
-const NO_CLIENT: &str = "Aucun client";
+const NO_CLIENT: &str = msg!("Aucun client");
 
 /// Scan en cours d'enregistrement.
 pub struct Draft {
@@ -49,7 +49,7 @@ impl ScansState {
         let scan = |when, devices| SavedScan {
             id: Uuid::new_v4(),
             client: "Lab".into(),
-            name: format!("Scan du {}", fmt_local_date(when)),
+            name: tr!("Scan du {}", fmt_local_date(when)),
             when,
             ranges: "192.168.10.0/24".into(),
             ports: netscan::default_ports().into(),
@@ -81,7 +81,7 @@ impl ScansState {
                 self.all = all;
                 self.error = None;
             }
-            Err(e) => self.error = Some(format!("{e:#}. Le fichier est laissé tel quel.")),
+            Err(e) => self.error = Some(tr!("{e}. Le fichier est laissé tel quel.", e = format_args!("{e:#}"))),
         }
         self.result = None;
         self.error.is_none()
@@ -131,7 +131,7 @@ impl ScansState {
 
     /// Ouvre l'enregistrement d'un scan terminé à l'instant `when`.
     pub fn start_draft(&mut self, when: u64) {
-        self.draft = Some(Draft { client: self.last_client.clone(), name: format!("Scan du {}", fmt_local_date(when)) });
+        self.draft = Some(Draft { client: self.last_client.clone(), name: tr!("Scan du {}", fmt_local_date(when)) });
     }
 
     /// Nom, date s'il ne la dit pas déjà, et client si la liste les mélange.
@@ -150,7 +150,7 @@ impl ScansState {
 
 fn client_label(c: &str) -> &str {
     if c.is_empty() {
-        NO_CLIENT
+        hublot_core::lang::tr(NO_CLIENT)
     } else {
         c
     }
@@ -171,9 +171,9 @@ fn change_list(ui: &mut egui::Ui, p: &Palette, changes: &[Change]) {
     let m = p.muted;
     let wide = ui.available_width() >= 640.0;
     let head: &[(&str, f32)] = if wide {
-        &[("État", 0.14), ("Adresse", 0.16), ("Nom", 0.24), ("Détail", 0.34), ("Reconnu par", 0.12)]
+        &[(tr!("État"), 0.14), (tr!("Adresse"), 0.16), (tr!("Nom"), 0.24), (tr!("Détail"), 0.34), (tr!("Reconnu par"), 0.12)]
     } else {
-        &[("État", 0.26), ("Adresse", 0.3), ("Nom et détail", 0.44)]
+        &[(tr!("État"), 0.26), (tr!("Adresse"), 0.3), (tr!("Nom et détail"), 0.44)]
     };
     table_row(ui, p, &head.iter().map(|(t, w)| (*t, *w, m)).collect::<Vec<_>>(), true);
     let row = if wide { ROW_H } else { 2.0 * ROW_H };
@@ -191,7 +191,7 @@ fn change_list(ui: &mut egui::Ui, p: &Palette, changes: &[Change]) {
                     ui.label(RichText::new(format!("{name} ({ip})")).strong());
                     ui.label(&detail);
                     let mac = c.mac.as_ref().map(hublot_core::icmp::fmt_mac).unwrap_or("inconnue".into());
-                    ui.label(RichText::new(format!("MAC : {mac}")).color(p.muted));
+                    ui.label(RichText::new(tr!("MAC : {mac}", mac = mac)).color(p.muted));
                 });
             };
             if wide {
@@ -205,7 +205,7 @@ fn change_list(ui: &mut egui::Ui, p: &Palette, changes: &[Change]) {
                 tip(table_row(ui, p, &cells, false));
             } else {
                 tip(table_row(ui, p, &[(&label, 0.26, color), (&ip, 0.3, p.text), (name, 0.44, p.text)], false));
-                let by = format!("par {}", c.by.label());
+                let by = tr!("par {}", c.by.label());
                 tip(table_row(ui, p, &[(&by, 0.26, m), (&detail, 0.74, m)], false));
             }
         }
@@ -242,32 +242,29 @@ impl HublotApp {
         let mut done = None;
         let resp = egui::Modal::new(egui::Id::unique("scan-save")).show(ctx, |ui| {
             ui.set_width(360.0);
-            ui.label(RichText::new("Enregistrer ce scan").heading());
+            ui.label(RichText::new(tr!("Enregistrer ce scan")).heading());
             ui.add_space(theme::SPACE_S);
-            ui.label(
-                RichText::new(hublot_core::accord!("{} équipement(s), à comparer plus tard avec un autre scan.", st.devices.len()))
-                    .color(p.muted),
-            );
+            ui.label(RichText::new(trn!("{} équipement(s), à comparer plus tard avec un autre scan.", st.devices.len())).color(p.muted));
             ui.add_space(theme::SPACE_ML);
-            ui.label("Client");
+            ui.label(tr!("Client"));
             egui::ComboBox::from_id_salt("scan-client").selected_text(client_label(&d.client)).width(360.0).truncate().show_ui(ui, |ui| {
-                ui.selectable_value(&mut d.client, String::new(), NO_CLIENT);
+                ui.selectable_value(&mut d.client, String::new(), hublot_core::lang::tr(NO_CLIENT));
                 for f in self.db.folder_tree() {
                     ui.selectable_value(&mut d.client, f.clone(), f);
                 }
             });
             ui.add_space(theme::SPACE_M);
-            ui.label("Nom");
+            ui.label(tr!("Nom"));
             let r = ui.add(egui::TextEdit::singleline(&mut d.name).desired_width(f32::INFINITY));
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             ui.add_space(theme::SPACE_ML);
             let ready = !d.name.trim().is_empty();
             ui.horizontal(|ui| {
-                let save = ui.add_enabled_ui(ready, |ui| theme::primary_button(ui, ic::CHECK, "Enregistrer")).inner;
+                let save = ui.add_enabled_ui(ready, |ui| theme::primary_button(ui, ic::CHECK, tr!("Enregistrer"))).inner;
                 if save.clicked() || (enter && ready) {
                     done = Some(true);
                 }
-                if ui.add(egui::Button::new("Annuler").min_size(egui::vec2(0.0, 32.0))).clicked() {
+                if ui.add(egui::Button::new(tr!("Annuler")).min_size(egui::vec2(0.0, 32.0))).clicked() {
                     done = Some(false);
                 }
             });
@@ -288,7 +285,7 @@ impl HublotApp {
                     ports,
                     devices: st.devices.iter().map(SavedDevice::from).collect(),
                 };
-                let msg = format!("« {} » enregistré", scan.name);
+                let msg = tr!("« {} » enregistré", scan.name);
                 let add = |all: &mut Vec<SavedScan>| {
                     all.push(scan);
                     all.sort_by_key(|s| std::cmp::Reverse(s.when));
@@ -299,7 +296,7 @@ impl HublotApp {
                         self.toasts.ok(msg);
                     }
                     Err(e) => {
-                        self.toasts.error(format!("Scan non enregistré : {e}"));
+                        self.toasts.error(tr!("Scan non enregistré : {e}", e = e));
                         st.scans.draft = Some(d);
                     }
                 }
@@ -313,30 +310,30 @@ impl HublotApp {
         let Some(Tab::Scanner(st)) = self.tabs.get_mut(i) else { return };
         let s = &mut st.scans;
         ui.horizontal(|ui| {
-            if theme::ghost_icon(ui, ic::BACK, "Retour au scanner").clicked() {
+            if theme::ghost_icon(ui, ic::BACK, tr!("Retour au scanner")).clicked() {
                 s.open = false;
             }
-            ui.label(RichText::new("Comparer deux scans").heading());
+            ui.label(RichText::new(tr!("Comparer deux scans")).heading());
         });
-        ui.label(RichText::new("Ce qui est apparu, a disparu ou a changé sur un réseau entre deux scans enregistrés.").color(p.muted));
+        ui.label(RichText::new(tr!("Ce qui est apparu, a disparu ou a changé sur un réseau entre deux scans enregistrés.")).color(p.muted));
         ui.add_space(theme::SPACE_L);
         if let Some(e) = &s.error {
             theme::error_text(ui, e);
             return;
         }
         if s.all.is_empty() {
-            ui.label(RichText::new("Aucun scan enregistré. Lance un scan, puis « Enregistrer ce scan ».").color(p.muted));
+            ui.label(RichText::new(tr!("Aucun scan enregistré. Lance un scan, puis « Enregistrer ce scan ».")).color(p.muted));
             return;
         }
 
         let width = (ui.available_width() - 120.0).clamp(160.0, 420.0);
         egui::Grid::new("scan-choice").num_columns(3).spacing([12.0, 8.0]).show(ui, |ui| {
-            ui.label("Client");
+            ui.label(tr!("Client"));
             let clients: std::collections::BTreeSet<String> = s.all.iter().map(|x| x.client.clone()).collect();
             let chosen = s.client.clone();
-            let shown = chosen.as_deref().map_or("Tous les clients", client_label);
+            let shown = chosen.as_deref().map_or(tr!("Tous les clients"), client_label);
             egui::ComboBox::from_id_salt("scans-client").selected_text(shown).width(width).truncate().show_ui(ui, |ui| {
-                ui.selectable_value(&mut s.client, None, "Tous les clients");
+                ui.selectable_value(&mut s.client, None, tr!("Tous les clients"));
                 for c in clients {
                     ui.selectable_value(&mut s.client, Some(c.clone()), client_label(&c));
                 }
@@ -345,17 +342,17 @@ impl HublotApp {
                 s.pick();
             }
             ui.end_row();
-            for (label, is_after) in [("Avant", false), ("Après", true)] {
+            for (label, is_after) in [(tr!("Avant"), false), (tr!("Après"), true)] {
                 ui.label(label);
                 let mut id = if is_after { s.after } else { s.before };
-                let shown = s.get(id).map_or("Choisis un scan".into(), |x| s.label(x));
+                let shown = s.get(id).map_or(tr!("Choisis un scan").into(), |x| s.label(x));
                 egui::ComboBox::from_id_salt(label).selected_text(shown).width(width).truncate().show_ui(ui, |ui| {
                     for x in s.listed() {
-                        let tip = hublot_core::accord!("{} équipement(s)\n{}\nPorts : {}", x.devices.len(), x.ranges, x.ports);
+                        let tip = trn!("{} équipement(s)\n{}\nPorts : {}", x.devices.len(), x.ranges, x.ports);
                         ui.selectable_value(&mut id, Some(x.id), s.label(x)).on_hover_text(tip);
                     }
                 });
-                if ui.add_enabled_ui(id.is_some(), |ui| theme::ghost_icon(ui, TRASH, "Supprimer ce scan")).inner.clicked() {
+                if ui.add_enabled_ui(id.is_some(), |ui| theme::ghost_icon(ui, TRASH, tr!("Supprimer ce scan"))).inner.clicked() {
                     s.confirm = id;
                 }
                 *(if is_after { &mut s.after } else { &mut s.before }) = id;
@@ -368,39 +365,43 @@ impl HublotApp {
         match &s.result {
             None => {
                 let few = s.listed().nth(1).is_none();
-                let hint = if few { "Il faut deux scans enregistrés pour comparer." } else { "Choisis un scan avant et un scan après." };
+                let hint = if few {
+                    tr!("Il faut deux scans enregistrés pour comparer.")
+                } else {
+                    tr!("Choisis un scan avant et un scan après.")
+                };
                 ui.label(RichText::new(hint).color(p.muted));
             }
             Some((a, b, ..)) if a == b => {
-                ui.label(RichText::new("C'est deux fois le même scan : choisis-en un autre.").color(p.muted));
+                ui.label(RichText::new(tr!("C'est deux fois le même scan : choisis-en un autre.")).color(p.muted));
             }
             Some((_, _, changes, differs)) => {
                 if *differs {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(theme::icon(ic::WARNING, 14.0).color(p.warn));
-                        ui.label(
-                            "Ces scans n'ont pas couvert les mêmes adresses ou les mêmes ports : seule leur partie commune est comparée.",
-                        );
+                        ui.label(tr!(
+                            "Ces scans n'ont pas couvert les mêmes adresses ou les mêmes ports : seule leur partie commune est comparée."
+                        ));
                     });
                     ui.add_space(theme::SPACE_M);
                 }
                 if changes.is_empty() {
                     ui.horizontal(|ui| {
                         ui.label(theme::icon(ic::CHECK, 14.0).color(p.ok));
-                        ui.label("Aucun changement");
+                        ui.label(tr!("Aucun changement"));
                     });
                 } else {
                     let count = |f: fn(&Kind) -> bool| changes.iter().filter(|c| f(&c.kind)).count();
                     let (on, off) = (count(|k| *k == Kind::Appeared), count(|k| *k == Kind::Disappeared));
                     ui.horizontal_wrapped(|ui| {
-                        if theme::icon_button(ui, ic::EXPORT, "Exporter en CSV").clicked() {
+                        if theme::icon_button(ui, ic::EXPORT, tr!("Exporter en CSV")).clicked() {
                             match save_csv("comparaison-scans.csv", scandiff::changes_csv(changes)) {
                                 Some(Ok(m)) => self.toasts.ok(m),
                                 Some(Err(m)) => self.toasts.error(m),
                                 None => {}
                             }
                         }
-                        let text = hublot_core::accord!("{on} apparu(s) · {off} disparu(s) · {} modifié(s)", changes.len() - on - off);
+                        let text = trn!("{on} apparu(s) · {off} disparu(s) · {} modifié(s)", changes.len() - on - off, on = on, off = off);
                         ui.label(RichText::new(text).color(p.muted));
                     });
                     ui.add_space(theme::SPACE_M);
@@ -417,16 +418,17 @@ impl HublotApp {
         let mut decision = None;
         let resp = egui::Modal::new(egui::Id::unique("scan-delete")).show(ui.ctx(), |ui| {
             ui.set_width(360.0);
-            ui.label(RichText::new(format!("Supprimer «\u{a0}{name}\u{a0}»\u{a0}?")).heading());
+            ui.label(RichText::new(tr!("Supprimer «\u{a0}{name}\u{a0}»\u{a0}?", name = name)).heading());
             ui.add_space(theme::SPACE_S);
-            ui.label(RichText::new("Ce scan enregistré sera effacé. Cette action est définitive.").color(p.muted));
+            ui.label(RichText::new(tr!("Ce scan enregistré sera effacé. Cette action est définitive.")).color(p.muted));
             ui.add_space(theme::SPACE_ML);
             ui.horizontal(|ui| {
-                let del = egui::Button::new(RichText::new("Supprimer").color(p.on_accent)).fill(p.danger).min_size(egui::vec2(0.0, 32.0));
+                let del =
+                    egui::Button::new(RichText::new(tr!("Supprimer")).color(p.on_accent)).fill(p.danger).min_size(egui::vec2(0.0, 32.0));
                 if ui.add(del).clicked() {
                     decision = Some(true);
                 }
-                if ui.add(egui::Button::new("Annuler").min_size(egui::vec2(0.0, 32.0))).clicked() {
+                if ui.add(egui::Button::new(tr!("Annuler")).min_size(egui::vec2(0.0, 32.0))).clicked() {
                     decision = Some(false);
                 }
             });
@@ -447,9 +449,9 @@ impl HublotApp {
                     if s.before == Some(id) || s.after == Some(id) {
                         s.pick();
                     }
-                    self.toasts.ok(format!("« {name} » supprimé"));
+                    self.toasts.ok(tr!("« {name} » supprimé", name = name));
                 }
-                Err(e) => self.toasts.error(format!("Scan non supprimé : {e}")),
+                Err(e) => self.toasts.error(tr!("Scan non supprimé : {e}", e = e)),
             }
         }
     }

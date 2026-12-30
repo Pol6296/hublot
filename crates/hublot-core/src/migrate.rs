@@ -30,14 +30,19 @@ pub fn backup_path(path: &Path, version: u32) -> PathBuf {
 pub fn upgrade(path: &Path, value: &mut Value) -> Result<bool> {
     let from = version_of(value);
     if from > LATEST {
-        bail!("{} vient d'une version plus récente de Hublot (schéma {from}, ce programme gère {LATEST})", path.display());
+        bail!(tr!(
+            "{} vient d'une version plus récente de Hublot (schéma {from}, ce programme gère {LATEST})",
+            path.display(),
+            from = from,
+            LATEST = LATEST
+        ));
     }
     if from == LATEST {
         return Ok(false);
     }
     let bak = backup_path(path, from);
     if !bak.exists() {
-        fs::copy(path, &bak).with_context(|| format!("copie de sauvegarde {}", bak.display()))?;
+        fs::copy(path, &bak).with_context(|| tr!("copie de sauvegarde {}", bak.display()))?;
     }
     migrate_value(value)?;
     Ok(true)
@@ -65,7 +70,7 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
             15 => migrate_15_to_16(value),
             16 => migrate_16_to_17(value),
             17 => migrate_17_to_18(value),
-            _ => bail!("aucune migration depuis le schéma {v}"),
+            _ => bail!(tr!("aucune migration depuis le schéma {v}", v = v)),
         }
         v += 1;
         value["version"] = json!(v);

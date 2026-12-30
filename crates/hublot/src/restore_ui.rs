@@ -51,7 +51,7 @@ impl HublotApp {
         for d in self.db.settings.backups.iter().filter(|d| !d.path.trim().is_empty()) {
             dirs.push((d.path.trim().into(), PathBuf::from(d.path.trim())));
         }
-        dirs.push(("Avant une restauration".into(), self.db_path.with_file_name(SAFETY_DIR)));
+        dirs.push((tr!("Avant une restauration").into(), self.db_path.with_file_name(SAFETY_DIR)));
         self.restore = Some(Restore { listing: Some(search(&self.ctx, dirs)), ..Default::default() });
     }
 
@@ -65,7 +65,7 @@ impl HublotApp {
         let last = 1_766_430_000;
         let found: Listed = vec![
             row("D:\\Sauvegardes\\Hublot", last, Some(15)),
-            row("Avant une restauration", last - day / 2, Some(14)),
+            row(tr!("Avant une restauration"), last - day / 2, Some(14)),
             row("D:\\Sauvegardes\\Hublot", last - day, Some(14)),
             row("D:\\Sauvegardes\\Hublot", last - 2 * day, Some(12)),
         ];
@@ -104,31 +104,30 @@ impl HublotApp {
         let list_h = (ctx.content_rect().height() - 420.0).clamp(90.0, 340.0);
         let resp = egui::Modal::new(egui::Id::unique("restore")).show(ctx, |ui| {
             ui.set_width(600.0);
-            ui.label(RichText::new("Restaurer une sauvegarde").heading());
+            ui.label(RichText::new(tr!("Restaurer une sauvegarde")).heading());
             ui.add_space(theme::SPACE_S);
             let chosen = r.found.iter().flatten().find(|(_, f)| Some(&f.dir) == r.chosen.as_ref());
             if let (true, Some((origin, f))) = (r.confirm, chosen) {
-                ui.label(format!("Revenir au {} ({origin}) ?", fmt_local(f.info.at)));
+                ui.label(tr!("Revenir au {} ({origin}) ?", fmt_local(f.info.at), origin = origin));
                 ui.add_space(theme::SPACE_M);
-                let count = f.info.entries.map_or("un nombre inconnu de".into(), |n| n.to_string());
                 if sealed_now && !f.info.sealed {
-                    let text = "Cette sauvegarde est en clair : ton carnet ne sera plus chiffré. Tu pourras le chiffrer de nouveau dans les réglages.";
+                    let text = tr!("Cette sauvegarde est en clair : ton carnet ne sera plus chiffré. Tu pourras le chiffrer de nouveau dans les réglages.");
                     ui.label(RichText::new(text).color(p.warn));
                     ui.add_space(theme::SPACE_S);
                 }
                 for line in [
-                    if self.locked_notebook.is_some() || self.read_only {
-                        hublot_core::accord!("Le carnet affichera {count} fiche(s).")
-                    } else {
-                        hublot_core::accord!("Le carnet affichera {count} fiche(s), au lieu de {}.", self.db.entries.len())
+                    match f.info.entries {
+                        None => tr!("Le nombre de fiches de cette sauvegarde n'est pas connu.").into(),
+                        Some(n) if self.locked_notebook.is_some() || self.read_only => trn!("Le carnet affichera {} fiche(s).", n),
+                        Some(n) => trn!("Le carnet affichera {} fiche(s), au lieu de {}.", n, self.db.entries.len()),
                     },
                     if f.info.vault {
-                        "Le coffre revient aussi à cette date : utilise le mot de passe maître de ce jour-là.".into()
+                        tr!("Le coffre revient aussi à cette date : utilise le mot de passe maître de ce jour-là.").into()
                     } else {
-                        "Cette sauvegarde n'a pas de coffre : le coffre actuel est gardé.".to_string()
+                        tr!("Cette sauvegarde n'a pas de coffre : le coffre actuel est gardé.").to_string()
                     },
-                    "Les onglets ouverts se ferment. Le journal et les destinations de sauvegarde ne changent pas.".into(),
-                    "L'état actuel est d'abord copié : il apparaîtra dans cette liste, pour revenir en arrière.".into(),
+                    tr!("Les onglets ouverts se ferment. Le journal et les destinations de sauvegarde ne changent pas.").into(),
+                    tr!("L'état actuel est d'abord copié : il apparaîtra dans cette liste, pour revenir en arrière.").into(),
                 ] {
                     ui.label(RichText::new(line).color(p.muted));
                 }
@@ -136,34 +135,34 @@ impl HublotApp {
                 ui.horizontal(|ui| {
                     if r.loading.is_some() {
                         ui.spinner();
-                        ui.label("Restauration…");
+                        ui.label(tr!("Restauration…"));
                         return;
                     }
-                    go = theme::primary_button(ui, ic::REFRESH, "Restaurer").clicked();
-                    if ui.button("Retour").clicked() {
+                    go = theme::primary_button(ui, ic::REFRESH, tr!("Restaurer")).clicked();
+                    if ui.button(tr!("Retour")).clicked() {
                         r.confirm = false;
                     }
                 });
                 return;
             }
-            ui.label(RichText::new("Choisis la date à laquelle revenir.").color(p.muted));
+            ui.label(RichText::new(tr!("Choisis la date à laquelle revenir.")).color(p.muted));
             ui.add_space(theme::SPACE_M);
             match &r.found {
                 None => {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label("Recherche des sauvegardes…");
+                        ui.label(tr!("Recherche des sauvegardes…"));
                     });
                 }
                 Some(list) if list.is_empty() => {
-                    ui.label("Aucune sauvegarde trouvée. Choisis le dossier où elles se trouvent.");
+                    ui.label(tr!("Aucune sauvegarde trouvée. Choisis le dossier où elles se trouvent."));
                 }
                 Some(list) => {
                     egui::ScrollArea::vertical().max_height(list_h).min_scrolled_height(list_h).auto_shrink([false, true]).show(ui, |ui| {
                         egui::Grid::new("restore-list").num_columns(4).spacing([20.0, 8.0]).show(ui, |ui| {
                             for (origin, f) in list {
                                 let on = r.chosen.as_ref() == Some(&f.dir);
-                                let date = if f.info.at == 0 { "date inconnue".into() } else { fmt_local(f.info.at) };
+                                let date = if f.info.at == 0 { tr!("date inconnue").into() } else { fmt_local(f.info.at) };
                                 let pick = ui.add_enabled(f.info.problem.is_none(), egui::RadioButton::new(on, date));
                                 let tip = f.dir.display().to_string();
                                 if pick.on_hover_text(&tip).on_disabled_hover_text(&tip).clicked() {
@@ -173,11 +172,11 @@ impl HublotApp {
                                     ui.label(RichText::new("inutilisable").color(p.danger)).on_hover_text(why);
                                     ui.label(RichText::new(shorten(why)).color(p.danger)).on_hover_text(why);
                                 } else {
-                                    ui.label(f.info.entries.map_or_else(|| "chiffrée".into(), |n| hublot_core::accord!("{n} fiche(s)")));
+                                    ui.label(f.info.entries.map_or_else(|| tr!("chiffrée").into(), |n| trn!("{n} fiche(s)", n = n)));
                                     let vault = match (f.info.vault, f.info.sealed) {
-                                        (true, true) => "chiffrée, avec coffre",
-                                        (true, false) => "avec coffre",
-                                        _ => "sans coffre",
+                                        (true, true) => tr!("chiffrée, avec coffre"),
+                                        (true, false) => tr!("avec coffre"),
+                                        _ => tr!("sans coffre"),
                                     };
                                     ui.label(RichText::new(vault).color(p.muted));
                                 }
@@ -196,16 +195,16 @@ impl HublotApp {
                         ui.add(
                             egui::TextEdit::singleline(&mut *r.master)
                                 .password(true)
-                                .hint_text("Mot de passe maître de ce jour-là (facultatif)")
+                                .hint_text(tr!("Mot de passe maître de ce jour-là (facultatif)"))
                                 .desired_width(300.0),
                         );
                     }
                     if r.loading.is_some() {
                         ui.spinner();
-                        ui.label("Lecture…");
+                        ui.label(tr!("Lecture…"));
                     } else {
-                        let tip = "Essai complet de restauration, sans rien remplacer";
-                        verify = ui.button("Faire un essai").on_hover_text(tip).clicked();
+                        let tip = tr!("Essai complet de restauration, sans rien remplacer");
+                        verify = ui.button(tr!("Faire un essai")).on_hover_text(tip).clicked();
                     }
                 });
                 if let Some((_, text, complete)) = r.tried.as_ref().filter(|t| t.0 == f.dir) {
@@ -219,7 +218,7 @@ impl HublotApp {
             }
             if sessions > 0 {
                 ui.add_space(theme::SPACE_M);
-                ui.label(RichText::new(hublot_core::accord!("Ferme d'abord les {sessions} session(s) ouverte(s).")).color(p.warn));
+                ui.label(RichText::new(trn!("Ferme d'abord les {sessions} session(s) ouverte(s).", sessions = sessions)).color(p.warn));
             }
             if let Some(e) = &r.error {
                 ui.add_space(theme::SPACE_M);
@@ -228,15 +227,15 @@ impl HublotApp {
             ui.add_space(theme::SPACE_L);
             ui.horizontal(|ui| {
                 let ok = chosen.is_some() && sessions == 0 && r.loading.is_none();
-                if ui.add_enabled_ui(ok, |ui| theme::primary_button(ui, ic::FORWARD, "Continuer")).inner.clicked() {
+                if ui.add_enabled_ui(ok, |ui| theme::primary_button(ui, ic::FORWARD, tr!("Continuer"))).inner.clicked() {
                     (r.confirm, r.error) = (true, None);
                 }
-                browse = ui.button("Choisir un dossier…").clicked();
-                close = ui.button("Annuler").clicked();
+                browse = ui.button(tr!("Choisir un dossier…")).clicked();
+                close = ui.button(tr!("Annuler")).clicked();
             });
         });
         if browse {
-            if let Some(dir) = rfd::FileDialog::new().set_title("Dossier de sauvegardes").pick_folder() {
+            if let Some(dir) = rfd::FileDialog::new().set_title(tr!("Dossier de sauvegardes")).pick_folder() {
                 let name = dir.display().to_string();
                 r = Restore { listing: Some(search(ctx, vec![(name, dir)])), ..Default::default() };
             }
@@ -265,7 +264,7 @@ impl HublotApp {
     /// Remplace les données, puis repart comme au démarrage.
     fn apply_restore(&mut self, loaded: Loaded) -> Result<(), String> {
         if self.tabs.iter().any(|t| t.is_session()) {
-            return Err("Une session vient de s'ouvrir : rien n'a été restauré".into());
+            return Err(tr!("Une session vient de s'ouvrir : rien n'a été restauré").into());
         }
         let icons = hublot_core::icons::icons_dir().unwrap_or_else(|_| Path::new("icons").to_path_buf());
         let db = restore::apply(loaded, &self.db, &self.db_path, &self.vault_path, &icons, now_unix()).map_err(|e| format!("{e:#}"))?;
@@ -283,7 +282,7 @@ impl HublotApp {
         theme::apply(&self.ctx, self.db.settings.theme);
         self.apply_awake();
         self.vault_dialog = Vault::exists(&self.vault_path).then(|| VaultDialog::new(Mode::Unlock));
-        self.toasts.ok(hublot_core::accord!("Sauvegarde restaurée : {} fiche(s)", self.db.entries.len()));
+        self.toasts.ok(trn!("Sauvegarde restaurée : {} fiche(s)", self.db.entries.len()));
         Ok(())
     }
 }

@@ -17,7 +17,9 @@ const TIMEOUT: Duration = Duration::from_secs(45);
 /// Délai laissé à Windows, ou à la commande, pour couper le VPN.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(1);
-const CANCELLED: &str = "Connexion au VPN annulée";
+fn cancelled() -> &'static str {
+    tr!("Connexion au VPN annulée")
+}
 
 /// Connexions VPN et réseau à distance de Windows (utilisateur et poste).
 pub fn windows_vpns() -> Vec<String> {
@@ -97,7 +99,7 @@ impl Shared {
                 let _ = tear_down(vpn);
             }
             state = self.lock();
-            state.result = Some(Err(CANCELLED.into()));
+            state.result = Some(Err(cancelled().into()));
         } else {
             state.result = Some(result);
         }
@@ -142,7 +144,7 @@ impl Opening {
         let mut state = self.shared.lock();
         state.cancelled = true;
         if state.result == Some(Ok(true)) {
-            state.result = Some(Err(CANCELLED.into()));
+            state.result = Some(Err(cancelled().into()));
             close(self.vpn.clone());
         }
         self.shared.wake.notify_all();
@@ -155,7 +157,7 @@ impl Opening {
 
 /// Lance une commande sans shell ni console. L'erreur ne cite que le programme.
 fn spawn(cmd: &str) -> Result<Child, String> {
-    let (program, args) = split_command(cmd).map_err(|e| format!("VPN : {e}"))?;
+    let (program, args) = split_command(cmd).map_err(|e| tr!("VPN : {e}", e = e))?;
     Command::new(&program)
         .args(args)
         .stdin(Stdio::null())
@@ -163,21 +165,21 @@ fn spawn(cmd: &str) -> Result<Child, String> {
         .stderr(Stdio::null())
         .creation_flags(CREATE_NO_WINDOW.0)
         .spawn()
-        .map_err(|e| format!("Impossible de lancer le programme du VPN « {program} » : {e}"))
+        .map_err(|e| tr!("Impossible de lancer le programme du VPN « {program} » : {e}", program = program, e = e))
 }
 
 fn run_disconnect(cmd: &str) -> Result<(), String> {
     if cmd.trim().is_empty() {
-        return Err("aucune commande de déconnexion n'est renseignée".into());
+        return Err(tr!("aucune commande de déconnexion n'est renseignée").into());
     }
     let mut child = spawn(cmd)?;
     let deadline = Instant::now() + CLOSE_TIMEOUT;
     loop {
         match child.try_wait() {
             Ok(Some(s)) if s.success() => return Ok(()),
-            Ok(Some(s)) => return Err(format!("la commande de déconnexion a échoué (code {})", s.code().unwrap_or(-1))),
+            Ok(Some(s)) => return Err(tr!("la commande de déconnexion a échoué (code {})", s.code().unwrap_or(-1))),
             Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
-            _ => return Err("la commande de déconnexion ne s'est pas terminée à temps".into()),
+            _ => return Err(tr!("la commande de déconnexion ne s'est pas terminée à temps").into()),
         }
     }
 }
@@ -197,7 +199,7 @@ fn open_command(
         return Ok(false);
     }
     if shared.lock().cancelled {
-        return Err(CANCELLED.into());
+        return Err(cancelled().into());
     }
     let mut child = spawn(connect)?;
     let stop = loop {
@@ -207,9 +209,9 @@ fn open_command(
             // Sans serveur à sonder, la fin de la commande fait foi.
             None => match child.try_wait() {
                 Ok(Some(s)) if s.success() => return Ok(true),
-                Ok(Some(s)) => return Err(format!("Le programme du VPN a échoué (code {})", s.code().unwrap_or(-1))),
+                Ok(Some(s)) => return Err(tr!("Le programme du VPN a échoué (code {})", s.code().unwrap_or(-1))),
                 Ok(None) => Duration::from_millis(100),
-                Err(e) => return Err(format!("Programme du VPN perdu de vue : {e}")),
+                Err(e) => return Err(tr!("Programme du VPN perdu de vue : {e}", e = e)),
             },
         };
         if let Err(stop) = shared.pause(step, deadline) {
@@ -223,11 +225,11 @@ fn open_command(
         let _ = run_disconnect(disconnect);
     }
     Err(match (stop, probe) {
-        (Stop::Cancelled, _) => CANCELLED.into(),
+        (Stop::Cancelled, _) => cancelled().into(),
         (Stop::Timeout, Some((host, port))) => {
-            format!("Le programme du VPN a été lancé, mais le serveur {host}:{port} ne répond pas")
+            tr!("Le programme du VPN a été lancé, mais le serveur {host}:{port} ne répond pas", host = host, port = port)
         }
-        (Stop::Timeout, None) => "Le programme du VPN ne s'est pas terminé à temps".into(),
+        (Stop::Timeout, None) => tr!("Le programme du VPN ne s'est pas terminé à temps").into(),
     })
 }
 
@@ -327,7 +329,7 @@ mod ras {
         if active(name).is_empty() {
             Ok(())
         } else {
-            Err("Windows n'a pas pu le couper".into())
+            Err(tr!("Windows n'a pas pu le couper").into())
         }
     }
 
@@ -336,7 +338,7 @@ mod ras {
         let mut buf = [0u16; 512];
         // SAFETY : tampon et longueur cohérents.
         if unsafe { RasGetErrorStringW(code, &mut buf) } == 0 {
-            format!("{} (erreur {code})", text(&buf).trim().trim_end_matches('.'))
+            tr!("{} (erreur {code})", text(&buf).trim().trim_end_matches('.'), code = code)
         } else {
             std::io::Error::from_raw_os_error(code as i32).to_string()
         }
@@ -346,19 +348,19 @@ mod ras {
         let name = name.trim();
         // 703 : Windows voudrait poser une question à l'utilisateur.
         if (!has_password && code == ERROR_AUTHENTICATION_FAILURE) || code == ERROR_INTERACTIVE_MODE {
-            return format!("VPN « {name} » : {}", hint());
+            return tr!("VPN « {name} » : {}", hint(), name = name);
         }
-        let text = format!("Le VPN « {name} » n'a pas pu se connecter : {}", error_text(code));
+        let text = tr!("Le VPN « {name} » n'a pas pu se connecter : {}", error_text(code), name = name);
         if has_password {
             text
         } else {
-            format!("{text}. {}", hint())
+            tr!("{text}. {}", hint(), text = text)
         }
     }
 
     fn hint() -> &'static str {
-        "Windows n'a pas de mot de passe enregistré pour cette connexion. Connecte-la une fois depuis les réglages VPN de Windows en \
-         cochant « Mémoriser mes informations de connexion », puis réessaie."
+        tr!("Windows n'a pas de mot de passe enregistré pour cette connexion. Connecte-la une fois depuis les réglages VPN de Windows en \
+         cochant « Mémoriser mes informations de connexion », puis réessaie.")
     }
 
     /// Paramètres d'appel, mot de passe compris, effacés de la mémoire à la fin.
@@ -415,8 +417,8 @@ mod ras {
 
     pub fn connect(name: &str, shared: &Shared, deadline: Instant) -> Result<bool, String> {
         let stopped = |s| match s {
-            Stop::Cancelled => CANCELLED.to_string(),
-            Stop::Timeout => format!("Le VPN « {} » ne s'est pas connecté à temps", name.trim()),
+            Stop::Cancelled => cancelled().to_string(),
+            Stop::Timeout => tr!("Le VPN « {} » ne s'est pas connecté à temps", name.trim()),
         };
         // Déjà établie, ou en train de l'être par l'utilisateur : on l'attend sans y toucher.
         loop {
@@ -432,7 +434,7 @@ mod ras {
         let entry = entries()
             .into_iter()
             .find(|e| same(&e.name, name))
-            .ok_or_else(|| format!("La connexion VPN « {} » n'existe pas dans Windows", name.trim()))?;
+            .ok_or_else(|| tr!("La connexion VPN « {} » n'existe pas dans Windows", name.trim()))?;
         let (book, entry_name) = (HSTRING::from(&entry.book), HSTRING::from(&entry.name));
 
         let mut params = Params(Box::default());
@@ -561,7 +563,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(20));
         }
         o.cancel();
-        assert_eq!(wait(&o), Err(CANCELLED.into()));
+        assert_eq!(wait(&o), Err(cancelled().into()));
         assert!(down.exists());
     }
 
@@ -572,7 +574,7 @@ mod tests {
         let o = open(command(OK, &touch(&down)), None, 10);
         assert_eq!(wait(&o), Ok(true));
         o.cancel();
-        assert_eq!(o.poll(), Some(Err(CANCELLED.into())));
+        assert_eq!(o.poll(), Some(Err(cancelled().into())));
         let limit = Instant::now() + Duration::from_secs(10);
         while !down.exists() {
             assert!(Instant::now() < limit);

@@ -114,13 +114,13 @@ fn matches(f: Field, v: &str, e: &Entry, health: Health) -> bool {
         Field::Tag => e.tags.iter().any(|t| contains(v, t)),
         Field::State => {
             let is = |words: &[&str]| words.iter().any(|w| contains(v, w) && w.chars().next() == plain_first(v));
-            is(&["joignable", "en ligne"]) && health == Health::Up
-                || is(&["injoignable", "hors ligne"]) && health == Health::Down
+            is(&["joignable", tr!("en ligne")]) && health == Health::Up
+                || is(&["injoignable", tr!("hors ligne")]) && health == Health::Down
                 || is(&["inconnu"]) && health == Health::Unknown
                 || is(&["favori"]) && e.favorite
                 || is(&["maintenance"]) && e.status == EntryStatus::Maintenance
-                || is(&["hors service"]) && e.status == EntryStatus::OutOfService
-                || is(&["verrouillé"]) && e.status == EntryStatus::Locked
+                || is(&[tr!("hors service")]) && e.status == EntryStatus::OutOfService
+                || is(&[tr!("verrouillé")]) && e.status == EntryStatus::Locked
         }
     }
 }

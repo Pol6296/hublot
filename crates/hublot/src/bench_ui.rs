@@ -39,7 +39,7 @@ impl BenchState {
         let cancel = Arc::new(AtomicBool::new(false));
         self.cancel = cancel.clone();
         self.rx = Some(rx);
-        self.stage = (0, bench::STAGES[0].1.to_string());
+        self.stage = (0, hublot_core::lang::tr(bench::STAGES[0].1).to_string());
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let progress = |i: usize, label: &str| {
@@ -90,19 +90,19 @@ impl HublotApp {
         }
         if crashed {
             self.bench.rx = None;
-            self.toasts.error("Le benchmark s'est arrêté sur une erreur");
+            self.toasts.error(tr!("Le benchmark s'est arrêté sur une erreur"));
             return;
         }
         match done {
             Some(Some(report)) => {
                 self.bench.rx = None;
-                self.toasts.ok(format!("Benchmark terminé : score {}", report.total));
+                self.toasts.ok(tr!("Benchmark terminé : score {}", report.total));
                 self.db.settings.last_bench = Some(report);
                 self.save();
             }
             Some(None) => {
                 self.bench.rx = None;
-                self.toasts.info("Benchmark annulé");
+                self.toasts.info(tr!("Benchmark annulé"));
             }
             None => {}
         }
@@ -122,18 +122,18 @@ impl HublotApp {
                         .corner_radius(CornerRadius::same(theme::RADIUS))
                         .text(RichText::new(format!("{}/{n} · {label}…", i + 1)).color(p.text)),
                 );
-                if theme::icon_button(ui, ic::CLOSE, "Annuler").clicked() {
+                if theme::icon_button(ui, ic::CLOSE, tr!("Annuler")).clicked() {
                     self.bench.cancel();
                 }
             } else {
-                if theme::primary_button(ui, ic::PLAY, "Lancer le benchmark").clicked() {
+                if theme::primary_button(ui, ic::PLAY, tr!("Lancer le benchmark")).clicked() {
                     let ctx = ui.ctx().clone();
                     self.bench.start(&ctx, Sizes::FULL);
                 }
                 if let Some(r) = &self.db.settings.last_bench {
-                    if theme::icon_button(ui, ic::COPY, "Copier le rapport").clicked() {
+                    if theme::icon_button(ui, ic::COPY, tr!("Copier le rapport")).clicked() {
                         ui.ctx().copy_text(r.to_text());
-                        self.toasts.ok("Rapport copié");
+                        self.toasts.ok(tr!("Rapport copié"));
                     }
                 }
             }
@@ -165,7 +165,7 @@ fn report_card(ui: &mut egui::Ui, p: &Palette, r: &BenchReport, dimmed: bool) ->
                 ui.vertical(|ui| {
                     ui.set_width(170.0);
                     ui.label(RichText::new(r.total.to_string()).size(46.0).family(theme::semibold()).color(p.accent));
-                    ui.label(RichText::new("score global").color(p.muted));
+                    ui.label(RichText::new(tr!("score global")).color(p.muted));
                     ui.add_space(theme::SPACE_M);
                     ui.label(bench::verdict(r.total));
                     ui.add_space(theme::SPACE_M);
@@ -182,7 +182,7 @@ fn report_card(ui: &mut egui::Ui, p: &Palette, r: &BenchReport, dimmed: bool) ->
                         ui.add_space(theme::SPACE_M);
                     }
                     ui.add_space(2.0);
-                    ui.label(RichText::new("Le trait vertical marque le PC de référence (1000) : à 2000, c'est deux fois plus rapide. Ces épreuves mesurent le processeur, pas l'affichage ni le réseau.").small().color(p.muted));
+                    ui.label(RichText::new(tr!("Le trait vertical marque le PC de référence (1000) : à 2000, c'est deux fois plus rapide. Ces épreuves mesurent le processeur, pas l'affichage ni le réseau.")).small().color(p.muted));
                 });
             });
         })

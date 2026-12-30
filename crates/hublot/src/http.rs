@@ -43,12 +43,12 @@ impl Drop for Handle {
 fn net_error(code: u32) -> Error {
     match code {
         ERROR_WINHTTP_TIMEOUT => Error::Timeout,
-        ERROR_WINHTTP_NAME_NOT_RESOLVED => Error::Unreachable("nom introuvable".into()),
-        ERROR_WINHTTP_CANNOT_CONNECT => Error::Unreachable("connexion refusée".into()),
-        ERROR_WINHTTP_CONNECTION_ERROR => Error::Unreachable("connexion interrompue".into()),
-        ERROR_WINHTTP_INVALID_SERVER_RESPONSE => Error::Unreachable("il a coupé sans réponse valable".into()),
-        ERROR_WINHTTP_RESPONSE_DRAIN_OVERFLOW => Error::Unreachable("réponse trop volumineuse".into()),
-        c => Error::Unreachable(format!("erreur réseau {c}")),
+        ERROR_WINHTTP_NAME_NOT_RESOLVED => Error::Unreachable(tr!("nom introuvable").into()),
+        ERROR_WINHTTP_CANNOT_CONNECT => Error::Unreachable(tr!("connexion refusée").into()),
+        ERROR_WINHTTP_CONNECTION_ERROR => Error::Unreachable(tr!("connexion interrompue").into()),
+        ERROR_WINHTTP_INVALID_SERVER_RESPONSE => Error::Unreachable(tr!("il a coupé sans réponse valable").into()),
+        ERROR_WINHTTP_RESPONSE_DRAIN_OVERFLOW => Error::Unreachable(tr!("réponse trop volumineuse").into()),
+        c => Error::Unreachable(tr!("erreur réseau {c}", c = c)),
     }
 }
 
@@ -86,7 +86,7 @@ impl WinHttp {
     /// `base` : `https://hôte[:port]`.
     pub fn new(base: &str, pinned: Option<&str>, timeout_ms: i32, spki: Arc<Mutex<Option<String>>>) -> Result<Self, Error> {
         let (scheme, host, port) =
-            hublot_core::bitwarden::origin(base).ok_or_else(|| Error::Other(format!("Adresse invalide : {base}")))?;
+            hublot_core::bitwarden::origin(base).ok_or_else(|| Error::Other(tr!("Adresse invalide : {base}", base = base)))?;
         // SAFETY : chaînes UTF-16 vivantes pendant les appels, poignées vérifiées.
         unsafe {
             let session = Handle::new(WinHttpOpen(w!("Hublot"), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, PCWSTR::null(), PCWSTR::null(), 0))?;
@@ -198,7 +198,7 @@ pub fn read_public(url: &str, timeout_ms: i32, mut sink: impl FnMut(&[u8]) -> bo
             flags,
         ))?;
         let fail = |e: windows::core::Error| match last(e) {
-            ERROR_WINHTTP_SECURE_FAILURE => Error::Other("son certificat n'est pas reconnu par Windows".into()),
+            ERROR_WINHTTP_SECURE_FAILURE => Error::Other(tr!("son certificat n'est pas reconnu par Windows").into()),
             c => net_error(c),
         };
         let off = WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_AUTHENTICATION;
@@ -331,7 +331,7 @@ impl Transport for WinHttp {
             *s = Some(seen.spki).filter(|k| !k.is_empty() && !check.refused.get());
         }
         sent.map_err(|c| match c {
-            ERROR_WINHTTP_SECURE_FAILURE => Error::Unreachable("liaison chiffrée impossible".into()),
+            ERROR_WINHTTP_SECURE_FAILURE => Error::Unreachable(tr!("liaison chiffrée impossible").into()),
             c => net_error(c),
         })
     }

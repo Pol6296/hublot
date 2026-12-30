@@ -21,12 +21,12 @@ impl SettingsPage {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Look => "Apparence",
-            Self::Connections => "Connexions",
-            Self::Passwords => "Mots de passe",
-            Self::Backups => "Sauvegardes",
-            Self::System => "Système",
-            Self::Performance => "Performances",
+            Self::Look => tr!("Apparence"),
+            Self::Connections => tr!("Connexions"),
+            Self::Passwords => tr!("Mots de passe"),
+            Self::Backups => tr!("Sauvegardes"),
+            Self::System => tr!("Système"),
+            Self::Performance => tr!("Performances"),
         }
     }
 
@@ -43,23 +43,23 @@ impl SettingsPage {
 
     fn intro(self) -> &'static str {
         match self {
-            Self::Look => "Le thème s'applique tout de suite, à toute la fenêtre.",
-            Self::Connections => "Sessions ouvertes dans Hublot, et programmes utilisés pour les ouvrir ailleurs.",
-            Self::Passwords => "D'où viennent les identifiants, et comment ils sont protégés.",
+            Self::Look => tr!("Le thème s'applique tout de suite, à toute la fenêtre."),
+            Self::Connections => tr!("Sessions ouvertes dans Hublot, et programmes utilisés pour les ouvrir ailleurs."),
+            Self::Passwords => tr!("D'où viennent les identifiants, et comment ils sont protégés."),
             Self::Backups => {
-                "Copie du carnet, du coffre (toujours chiffré) et des icônes : autre disque, OneDrive, Google Drive… \
-                 Une sauvegarde manquée (PC éteint) est faite au démarrage suivant."
+                tr!("Copie du carnet, du coffre (toujours chiffré) et des icônes : autre disque, OneDrive, Google Drive… \
+                 Une sauvegarde manquée (PC éteint) est faite au démarrage suivant.")
             }
-            Self::System => "Comportement du PC et emplacement de tes fichiers.",
+            Self::System => tr!("Comportement du PC et emplacement de tes fichiers."),
             Self::Performance => {
-                "Six épreuves sur des données fictives, quelques secondes. 1000 = poste de référence ; plus c'est haut, plus c'est rapide."
+                tr!("Six épreuves sur des données fictives, quelques secondes. 1000 = poste de référence ; plus c'est haut, plus c'est rapide.")
             }
         }
     }
 
     /// Page demandée en ligne de commande (captures), par son nom affiché.
     pub fn from_label(s: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|p| p.label().eq_ignore_ascii_case(s))
+        Self::ALL.into_iter().find(|p| hublot_core::lang::with(hublot_core::lang::Lang::Fr, || p.label()).eq_ignore_ascii_case(s))
     }
 }
 
@@ -130,7 +130,7 @@ fn parse_delay(text: &str) -> Option<f64> {
 
 impl HublotApp {
     pub fn settings_ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
-        ui.label(RichText::new("Réglages").heading());
+        ui.label(RichText::new(tr!("Réglages")).heading());
         ui.add_space(theme::SPACE_L);
         if ui.available_width() >= 620.0 {
             ui.horizontal_top(|ui| {
@@ -188,8 +188,9 @@ impl HublotApp {
 
     fn look_page(&mut self, ui: &mut egui::Ui, p: &Palette) -> bool {
         let mut changed = false;
+        self.language_block(ui, p);
         let s = &mut self.db.settings;
-        block(ui, p, "Thème", "", |ui| {
+        block(ui, p, tr!("Thème"), "", |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_ML, theme::SPACE_M);
                 for c in ThemeChoice::ALL {
@@ -200,8 +201,8 @@ impl HublotApp {
                 }
             });
         });
-        let hint = "S'applique tout de suite. Favoris, dossiers, recherche et raccourcis restent les mêmes.";
-        block(ui, p, "Colonne de gauche", hint, |ui| {
+        let hint = tr!("S'applique tout de suite. Favoris, dossiers, recherche et raccourcis restent les mêmes.");
+        block(ui, p, tr!("Colonne de gauche"), hint, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_ML, theme::SPACE_M);
                 for style in SidebarStyle::ALL {
@@ -212,9 +213,9 @@ impl HublotApp {
                 }
             });
             let what = match s.sidebar {
-                SidebarStyle::Classique => "Une ligne par fiche. Chaque client ressort, des traits relient ses sous-dossiers.",
-                SidebarStyle::Compact => "Le plus de fiches à l'écran : lignes serrées, dossiers sans icône.",
-                SidebarStyle::Confort => "Deux lignes par fiche, avec son adresse et un bouton pour se connecter.",
+                SidebarStyle::Classique => tr!("Une ligne par fiche. Chaque client ressort, des traits relient ses sous-dossiers."),
+                SidebarStyle::Compact => tr!("Le plus de fiches à l'écran : lignes serrées, dossiers sans icône."),
+                SidebarStyle::Confort => tr!("Deux lignes par fiche, avec son adresse et un bouton pour se connecter."),
             };
             ui.label(RichText::new(what).color(p.muted));
         });
@@ -224,28 +225,28 @@ impl HublotApp {
     fn connections_page(&mut self, ui: &mut egui::Ui, p: &Palette) -> bool {
         let mut changed = false;
         let s = &mut self.db.settings;
-        let hint = "Une coupure réseau ou un refus garde toujours l'onglet ouvert, avec la cause.";
-        block(ui, p, "Sessions", hint, |ui| {
-            changed |= ui.checkbox(&mut s.close_on_disconnect, "Fermer l'onglet quand je me déconnecte").changed();
-            changed |= ui.checkbox(&mut s.confirm_close, "Demander avant de fermer une session connectée").changed();
+        let hint = tr!("Une coupure réseau ou un refus garde toujours l'onglet ouvert, avec la cause.");
+        block(ui, p, tr!("Sessions"), hint, |ui| {
+            changed |= ui.checkbox(&mut s.close_on_disconnect, tr!("Fermer l'onglet quand je me déconnecte")).changed();
+            changed |= ui.checkbox(&mut s.confirm_close, tr!("Demander avant de fermer une session connectée")).changed();
         });
         let hint =
-            "Les fiches OpenVPN passent par OpenVPN GUI, installé sur ce PC. OpenVPN Connect ne permet pas d'ouvrir un profil précis.";
+            tr!("Les fiches OpenVPN passent par OpenVPN GUI, installé sur ce PC. OpenVPN Connect ne permet pas d'ouvrir un profil précis.");
         block(ui, p, "OpenVPN", hint, |ui| changed |= self.openvpn_settings_ui(ui, p));
         let s = &mut self.db.settings;
-        block(ui, p, "Terminal", "", |ui| {
+        block(ui, p, tr!("Terminal"), "", |ui| {
             ui.horizontal(|ui| {
-                ui.label("SSH externe");
+                ui.label(tr!("SSH externe"));
                 egui::ComboBox::from_id_salt("ssh-terminal").selected_text(s.ssh_terminal.label()).width(200.0).show_ui(ui, |ui| {
                     for t in SshTerminal::ALL {
                         changed |= ui.selectable_value(&mut s.ssh_terminal, t, t.label()).changed();
                     }
                 });
             });
-            changed |= ui.checkbox(&mut s.use_windows_terminal, "Ouvrir PowerShell dans Windows Terminal").changed();
+            changed |= ui.checkbox(&mut s.use_windows_terminal, tr!("Ouvrir PowerShell dans Windows Terminal")).changed();
         });
-        let hint = "Programme et arguments, avec {host}, {port} et {user}. Lancé sans shell ; vide = ouverture habituelle.";
-        block(ui, p, "Commandes d'ouverture externe", hint, |ui| {
+        let hint = tr!("Programme et arguments, avec {host}, {port} et {user}. Lancé sans shell ; vide = ouverture habituelle.");
+        block(ui, p, tr!("Commandes d'ouverture externe"), hint, |ui| {
             egui::Grid::new("command-templates").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
                 for (proto, hint) in [
                     (Protocol::Vnc, "\"C:\\Program Files\\RealVNC\\vncviewer.exe\" {host}:{port}"),
@@ -262,15 +263,15 @@ impl HublotApp {
             });
         });
         s.command_templates.retain(|_, t| !t.trim().is_empty());
-        let hint = "Un bouton par commande au-dessus du terminal SSH : un clic l'exécute aussitôt. \
-                    N'y mets pas de mot de passe : ces commandes ne vont pas dans le coffre.";
-        block(ui, p, "Commandes SSH", hint, |ui| {
+        let hint = tr!("Un bouton par commande au-dessus du terminal SSH : un clic l'exécute aussitôt. \
+                    N'y mets pas de mot de passe : ces commandes ne vont pas dans le coffre.");
+        block(ui, p, tr!("Commandes SSH"), hint, |ui| {
             let mut remove = None;
             for (i, c) in s.ssh_commands.iter_mut().enumerate() {
                 ui.push_id(i, |ui| {
                     ui.horizontal_top(|ui| {
                         changed |=
-                            ui.add(egui::TextEdit::singleline(&mut c.name).hint_text("Espace disque").desired_width(150.0)).changed();
+                            ui.add(egui::TextEdit::singleline(&mut c.name).hint_text(tr!("Espace disque")).desired_width(150.0)).changed();
                         let width = (ui.available_width() - 44.0).clamp(120.0, 460.0);
                         let rows = c.command.lines().count().max(1);
                         let field = egui::TextEdit::multiline(&mut c.command)
@@ -279,7 +280,7 @@ impl HublotApp {
                             .desired_width(width)
                             .hint_text("df -h");
                         changed |= ui.add(field).changed();
-                        if theme::ghost_icon(ui, ic::CLOSE, "Supprimer cette commande").clicked() {
+                        if theme::ghost_icon(ui, ic::CLOSE, tr!("Supprimer cette commande")).clicked() {
                             remove = Some(i);
                         }
                     });
@@ -290,7 +291,7 @@ impl HublotApp {
                 changed = true;
             }
             ui.add_space(theme::SPACE_S);
-            if theme::icon_button(ui, ic::ADD, "Ajouter une commande").clicked() {
+            if theme::icon_button(ui, ic::ADD, tr!("Ajouter une commande")).clicked() {
                 s.ssh_commands.push(Default::default());
             }
         });
@@ -299,11 +300,11 @@ impl HublotApp {
 
     fn passwords_page(&mut self, ui: &mut egui::Ui, p: &Palette) -> bool {
         let mut changed = false;
-        let hint = "Un compte utilisé par plusieurs fiches, par exemple l'administrateur d'un client. \
-                    Choisis-le dans une fiche, ou pour tout un dossier par un clic droit › Réglages du dossier.";
-        block(ui, p, "Comptes partagés", hint, |ui| self.accounts_settings_ui(ui, p));
+        let hint = tr!("Un compte utilisé par plusieurs fiches, par exemple l'administrateur d'un client. \
+                    Choisis-le dans une fiche, ou pour tout un dossier par un clic droit › Réglages du dossier.");
+        block(ui, p, tr!("Comptes partagés"), hint, |ui| self.accounts_settings_ui(ui, p));
         let s = &mut self.db.settings;
-        block(ui, p, "Verrouillage du coffre", "Une session ouverte continue quand le coffre se verrouille. Hublot redemande le mot de passe maître pour en ouvrir une autre, ou la rétablir.", |ui| {
+        block(ui, p, tr!("Verrouillage du coffre"), tr!("Une session ouverte continue quand le coffre se verrouille. Hublot redemande le mot de passe maître pour en ouvrir une autre, ou la rétablir."), |ui| {
             let mut once = s.vault_lock_minutes == 0;
             if ui.checkbox(&mut once, tr!("Demander le mot de passe maître seulement au lancement")).changed() {
                 s.vault_lock_minutes = if once { 0 } else { hublot_core::store::VAULT_LOCK_MINUTES };
@@ -321,40 +322,40 @@ impl HublotApp {
                 }
             });
             if once {
-                let risk = "Le coffre reste ouvert tant que Hublot l'est, même quand Windows est verrouillé. \
-                            Qui utilise ce PC peut se servir de tes mots de passe : verrouille-le avec Ctrl+L si tu le laisses.";
+                let risk = tr!("Le coffre reste ouvert tant que Hublot l'est, même quand Windows est verrouillé. \
+                            Qui utilise ce PC peut se servir de tes mots de passe : verrouille-le avec Ctrl+L si tu le laisses.");
                 ui.label(RichText::new(risk).small().color(p.muted));
             } else {
-                changed |= ui.checkbox(&mut s.lock_with_windows, "Verrouiller aussi quand je verrouille Windows").changed();
+                changed |= ui.checkbox(&mut s.lock_with_windows, tr!("Verrouiller aussi quand je verrouille Windows")).changed();
             }
         });
-        block(ui, p, "Bilan", "Le score de chaque mot de passe, et ceux inchangés depuis plus d'un an.", |ui| {
-            if theme::icon_button(ui, ic::KEY, "Faire le bilan").clicked() {
+        block(ui, p, tr!("Bilan"), tr!("Le score de chaque mot de passe, et ceux inchangés depuis plus d'un an."), |ui| {
+            if theme::icon_button(ui, ic::KEY, tr!("Faire le bilan")).clicked() {
                 self.open_report();
             }
         });
-        let hint = "Identifiants fournis par la CLI officielle bw : remplissage des pages web et identifiants des fiches liées. \
-                    Rien n'est écrit sur le disque ; un compte doit être connecté une fois avec « bw login ».";
+        let hint = tr!("Identifiants fournis par la CLI officielle bw : remplissage des pages web et identifiants des fiches liées. \
+                    Rien n'est écrit sur le disque ; un compte doit être connecté une fois avec « bw login ».");
         block(ui, p, "Bitwarden", hint, |ui| changed |= self.bitwarden_settings_ui(ui, p));
-        let hint = "Un export RDM ne contient que des mots de passe chiffrés. Hublot peut les relire dans RDM, installé sur ce PC.";
-        block(ui, p, "Remote Desktop Manager", hint, |ui| {
-            if theme::icon_button(ui, ic::KEY, "Récupérer depuis Remote Desktop Manager").clicked() {
+        let hint = tr!("Un export RDM ne contient que des mots de passe chiffrés. Hublot peut les relire dans RDM, installé sur ce PC.");
+        block(ui, p, tr!("Remote Desktop Manager"), hint, |ui| {
+            if theme::icon_button(ui, ic::KEY, tr!("Récupérer depuis Remote Desktop Manager")).clicked() {
                 self.ask_rdm();
             }
         });
-        let hint = "Facultatif : personne ne lit la liste de tes serveurs dans data.json sans ton mot de passe maître.";
-        block(ui, p, "Protection du carnet", hint, |ui| self.protection_ui(ui, p));
+        let hint = tr!("Facultatif : personne ne lit la liste de tes serveurs dans data.json sans ton mot de passe maître.");
+        block(ui, p, tr!("Protection du carnet"), hint, |ui| self.protection_ui(ui, p));
         changed
     }
 
     fn system_page(&mut self, ui: &mut egui::Ui, p: &Palette) -> bool {
         let mut changed = false;
-        let hint = "L'écran reste allumé, et le capot et les boutons n'endorment plus le PC, même sur batterie. \
-                    Tout revient à la fermeture de Hublot. Ferme-le avant de ranger le PC dans un sac : il chaufferait.";
+        let hint = tr!("L'écran reste allumé, et le capot et les boutons n'endorment plus le PC, même sur batterie. \
+                    Tout revient à la fermeture de Hublot. Ferme-le avant de ranger le PC dans un sac : il chaufferait.");
         let mut awake = false;
         let s = &mut self.db.settings;
-        block(ui, p, "Veille", hint, |ui| {
-            if ui.checkbox(&mut s.keep_awake, "Empêcher la mise en veille du PC tant que Hublot est ouvert").changed() {
+        block(ui, p, tr!("Veille"), hint, |ui| {
+            if ui.checkbox(&mut s.keep_awake, tr!("Empêcher la mise en veille du PC tant que Hublot est ouvert")).changed() {
                 awake = true;
             }
         });
@@ -362,13 +363,13 @@ impl HublotApp {
             self.apply_awake();
             changed = true;
         }
-        block(ui, p, "Fichiers", "À copier ensemble pour emporter Hublot ailleurs.", |ui| {
+        block(ui, p, tr!("Fichiers"), tr!("À copier ensemble pour emporter Hublot ailleurs."), |ui| {
             egui::Grid::new("files").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
                 for (label, path) in [
-                    ("Carnet", &self.db_path),
+                    (tr!("Carnet"), &self.db_path),
                     ("Coffre", &self.vault_path),
-                    ("Journal des connexions", &hublot_core::journal::path_for(&self.db_path)),
-                    ("Journal technique", &hublot_core::applog::path_for(&self.db_path)),
+                    (tr!("Journal des connexions"), &hublot_core::journal::path_for(&self.db_path)),
+                    (tr!("Journal technique"), &hublot_core::applog::path_for(&self.db_path)),
                 ] {
                     ui.label(label);
                     ui.add(egui::Label::new(RichText::new(path.display().to_string()).monospace().size(12.0).color(p.muted)).wrap());

@@ -113,7 +113,7 @@ fn text(n: Xml, path: &str) -> String {
 }
 
 fn unexpected() -> Error {
-    Error::Other("Réponse inattendue : est-ce bien un serveur vCenter ou ESXi ?".into())
+    Error::Other(tr!("Réponse inattendue : est-ce bien un serveur vCenter ou ESXi ?").into())
 }
 
 impl Vsphere {
@@ -145,8 +145,8 @@ impl Vsphere {
         }
         // Une erreur vSphere arrive en XML, même avec un code 500 ; une page HTML, non.
         let doc = Document::parse(&r.body).map_err(|_| match r.status {
-            503 => Error::Other("Le serveur répond « service indisponible » (503) : ses services démarrent peut-être encore".into()),
-            s @ 500.. => Error::Other(format!("Le serveur a répondu par une erreur {s}")),
+            503 => Error::Other(tr!("Le serveur répond « service indisponible » (503) : ses services démarrent peut-être encore").into()),
+            s @ 500.. => Error::Other(tr!("Le serveur a répondu par une erreur {s}", s = s)),
             _ => unexpected(),
         })?;
         let body = doc.descendants().find(|n| n.tag_name().name() == "Body").ok_or_else(unexpected)?;
@@ -173,7 +173,9 @@ impl Vsphere {
     /// Propriétés d'un seul objet.
     fn object(&mut self, kind: &str, id: &str, props: &[&str]) -> Result<Object> {
         let objects = format!(r#"<objectSet><obj type="{kind}">{}</obj></objectSet>"#, xml(id).as_str());
-        self.retrieve(&spec(kind, props), &objects)?.pop().ok_or_else(|| Error::Other("Machine introuvable : actualise la liste".into()))
+        self.retrieve(&spec(kind, props), &objects)?
+            .pop()
+            .ok_or_else(|| Error::Other(tr!("Machine introuvable : actualise la liste").into()))
     }
 
     /// Appel qui renvoie une tâche à suivre.
@@ -233,8 +235,8 @@ fn fault(f: Xml) -> Error {
         "InvalidLogin" => Error::Login(String::new()),
         "NoPermission" => Error::Forbidden(detail.map(|d| text(d, "privilegeId")).unwrap_or_default()),
         "NotAuthenticated" => Error::Expired,
-        "ToolsUnavailable" => Error::Other("VMware Tools ne répond pas dans cette machine : seul l'arrêt forcé est possible".into()),
-        _ => Error::Other(format!("vSphere : {}", if why.is_empty() { kind } else { why })),
+        "ToolsUnavailable" => Error::Other(tr!("VMware Tools ne répond pas dans cette machine : seul l'arrêt forcé est possible").into()),
+        _ => Error::Other(tr!("vSphere : {}", if why.is_empty() { kind } else { why })),
     }
 }
 
@@ -380,7 +382,7 @@ impl Hypervisor for Vsphere {
             "success" => Ok(true),
             "error" => {
                 let why = t.text("info.error");
-                Err(Error::Other(format!("vSphere : {}", if why.is_empty() { "l'opération a échoué" } else { why })))
+                Err(Error::Other(tr!("vSphere : {}", if why.is_empty() { tr!("l'opération a échoué") } else { why })))
             }
             _ => Ok(false),
         }
@@ -448,7 +450,7 @@ impl Hypervisor for Vsphere {
         }
         let args = format!("{}<name>VirtualCenter.FQDN</name>", this("OptionManager", &s.setting));
         let fqdn = self.call("QueryOptions", &args, |a| Ok(child(a, "returnval").map(|r| text(r, "value")).unwrap_or_default()))?;
-        let thumb = self.http.thumbprint().ok_or_else(|| Error::Other("Certificat du serveur illisible".into()))?;
+        let thumb = self.http.thumbprint().ok_or_else(|| Error::Other(tr!("Certificat du serveur illisible").into()))?;
         // Billet à usage unique, consommé par la page dès son ouverture.
         let ticket = self.call("AcquireCloneTicket", &this("SessionManager", &s.sessions), |a| Ok(Zeroizing::new(text(a, "returnval"))))?;
         let path = format!(

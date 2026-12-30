@@ -48,7 +48,7 @@ impl std::fmt::Debug for Key {
 impl Key {
     fn random() -> Result<Self> {
         let mut k = Zeroizing::new([0u8; 32]);
-        getrandom::fill(k.as_mut()).map_err(|e| anyhow::anyhow!("aléa système indisponible : {e}"))?;
+        getrandom::fill(k.as_mut()).map_err(|e| anyhow::anyhow!(tr!("aléa système indisponible : {e}", e = e)))?;
         Ok(Self(k))
     }
 
@@ -60,13 +60,13 @@ impl Key {
 
     fn seal(&self, name: &str, plain: &[u8]) -> Result<Vec<u8>> {
         let mut nonce = [0u8; NONCE_LEN];
-        getrandom::fill(&mut nonce).map_err(|e| anyhow::anyhow!("aléa système indisponible : {e}"))?;
+        getrandom::fill(&mut nonce).map_err(|e| anyhow::anyhow!(tr!("aléa système indisponible : {e}", e = e)))?;
         let mut out = MAGIC.to_vec();
         out.push(VERSION);
         let aad = [&out[..], name.as_bytes()].concat();
         let sealed = XChaCha20Poly1305::new(&chacha20poly1305::Key::from(*self.0))
             .encrypt(&XNonce::from(nonce), Payload { msg: plain, aad: &aad })
-            .map_err(|_| anyhow::anyhow!("chiffrement impossible"))?;
+            .map_err(|_| anyhow::anyhow!(tr!("chiffrement impossible")))?;
         out.extend_from_slice(&nonce);
         out.extend_from_slice(&sealed);
         Ok(out)
@@ -75,17 +75,17 @@ impl Key {
     /// Déchiffre le contenu du fichier `name`.
     pub fn open(&self, name: &str, raw: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
         if !is_sealed(raw) || raw.len() < HEADER_LEN + NONCE_LEN {
-            bail!("{name} est tronqué");
+            bail!(tr!("{name} est tronqué", name = name));
         }
         if raw[4] != VERSION {
-            bail!("{name} : version de chiffrement non gérée ({})", raw[4]);
+            bail!(tr!("{name} : version de chiffrement non gérée ({})", raw[4], name = name));
         }
         let nonce: [u8; NONCE_LEN] = raw[HEADER_LEN..HEADER_LEN + NONCE_LEN].try_into().unwrap();
         let aad = [&raw[..HEADER_LEN], name.as_bytes()].concat();
         XChaCha20Poly1305::new(&chacha20poly1305::Key::from(*self.0))
             .decrypt(&XNonce::from(nonce), Payload { msg: &raw[HEADER_LEN + NONCE_LEN..], aad: &aad })
             .map(Zeroizing::new)
-            .map_err(|_| anyhow::anyhow!("{name} indéchiffrable : autre clé, ou fichier abîmé"))
+            .map_err(|_| anyhow::anyhow!(tr!("{name} indéchiffrable : autre clé, ou fichier abîmé", name = name)))
     }
 }
 
@@ -135,7 +135,7 @@ pub fn decode(path: &Path, raw: Vec<u8>) -> Result<Zeroizing<Vec<u8>>> {
     if !is_sealed(&raw) {
         return Ok(Zeroizing::new(raw));
     }
-    let key = key_for(path).context("fichier chiffré : ouvre d'abord le coffre")?;
+    let key = key_for(path).context(tr!("fichier chiffré : ouvre d'abord le coffre"))?;
     key.open(&name_of(path), &raw)
 }
 
@@ -177,7 +177,7 @@ pub fn protect(db: &Database, db_path: &Path, vault: &mut Vault) -> Result<()> {
         Some(k) => k,
         None => {
             let k = Key::random()?;
-            vault.set(KEY_ID, &Zeroizing::new(b64_encode(k.0.as_ref()))).context("clé du carnet non enregistrée dans le coffre")?;
+            vault.set(KEY_ID, &Zeroizing::new(b64_encode(k.0.as_ref()))).context(tr!("clé du carnet non enregistrée dans le coffre"))?;
             k
         }
     };
@@ -194,7 +194,7 @@ fn convert(db: &Database, db_path: &Path, key: Option<Key>) -> Result<()> {
         // Le carnet en dernier : c'est lui qui dit au démarrage si tout est chiffré.
         db.save(db_path)?;
         if Database::load(db_path)? != *db {
-            bail!("carnet relu différent de l'original");
+            bail!(tr!("carnet relu différent de l'original"));
         }
         Ok(())
     })
@@ -212,7 +212,7 @@ fn write(p: &Path, bytes: &[u8]) -> Result<()> {
 fn change_key(db_path: &Path, key: Option<Key>, notebook: impl FnOnce() -> Result<()>) -> Result<()> {
     let _writing = journal::lock();
     let journal = journal::path_for(db_path);
-    let read = |p: &Path| p.is_file().then(|| std::fs::read(p).with_context(|| format!("lecture de {}", p.display()))).transpose();
+    let read = |p: &Path| p.is_file().then(|| std::fs::read(p).with_context(|| tr!("lecture de {}", p.display()))).transpose();
     // Contenu lisible de chaque fichier, avant de changer de clé.
     let mut before = vec![(db_path.to_path_buf(), read(db_path)?)];
     let mut plain = Vec::new();
@@ -230,7 +230,7 @@ fn change_key(db_path: &Path, key: Option<Key>, notebook: impl FnOnce() -> Resul
         for (p, text) in &plain {
             write(p, &encode(p, text)?)?;
             if *decode(p, std::fs::read(p)?)? != **text {
-                bail!("{} relu différent de l'original", p.display());
+                bail!(tr!("{} relu différent de l'original", p.display()));
             }
         }
         if let Some((text, _)) = &lines {
@@ -241,7 +241,7 @@ fn change_key(db_path: &Path, key: Option<Key>, notebook: impl FnOnce() -> Resul
             }
             write(&journal, out.as_bytes())?;
             if decode_lines(&journal, &std::fs::read_to_string(&journal)?) != *text {
-                bail!("journal relu différent de l'original");
+                bail!(tr!("journal relu différent de l'original"));
             }
         }
         notebook()
@@ -250,10 +250,11 @@ fn change_key(db_path: &Path, key: Option<Key>, notebook: impl FnOnce() -> Resul
         set_key(db_path, previous);
         for (p, raw) in before {
             if let Some(raw) = raw {
-                write(&p, &raw).with_context(|| format!("{e:#} ; et {} n'a pas pu être remis en place", p.display()))?;
+                write(&p, &raw)
+                    .with_context(|| tr!("{e} ; et {} n'a pas pu être remis en place", p.display(), e = format_args!("{e:#}")))?;
             }
         }
-        return Err(e.context("rien n'a changé"));
+        return Err(e.context(tr!("rien n'a changé")));
     }
     Ok(())
 }
@@ -286,7 +287,7 @@ pub fn clear_backups(dir: &Path) -> Vec<PathBuf> {
 pub fn delete_copies(copies: &[PathBuf]) -> Result<()> {
     for c in copies {
         let r = if c.is_dir() { std::fs::remove_dir_all(c) } else { std::fs::remove_file(c) };
-        r.with_context(|| format!("suppression de {}", c.display()))?;
+        r.with_context(|| tr!("suppression de {}", c.display()))?;
     }
     Ok(())
 }

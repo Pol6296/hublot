@@ -54,15 +54,10 @@ fn broken(c: &Content) -> bool {
     }
 }
 
-/// « 1 machine éteinte », « 3 machines éteintes ».
-fn count(n: usize, one: &str, many: &str) -> String {
-    format!("{n} {}", if n > 1 { many } else { one })
-}
-
 fn names(list: &[String]) -> String {
-    let mut out = list.iter().take(NAMES).cloned().collect::<Vec<_>>().join(", ");
+    let out = list.iter().take(NAMES).cloned().collect::<Vec<_>>().join(", ");
     if list.len() > NAMES {
-        out.push_str(&format!(" et {}", count(list.len() - NAMES, "autre", "autres")));
+        return trn!("{list} et {} autre(s)", list.len() - NAMES, list = out);
     }
     out
 }
@@ -78,27 +73,27 @@ enum Tone {
 /// Phrases d'un relevé, de la plus grave à la moins grave.
 fn describe(c: &Content) -> Vec<(Tone, String)> {
     let mut out = Vec::new();
-    let mut say = |list: &[String], tone, one: &str, many: &str| {
+    let mut say = |list: &[String], tone, text: fn(usize) -> String| {
         if !list.is_empty() {
-            out.push((tone, format!("{} : {}", count(list.len(), one, many), names(list))));
+            out.push((tone, tr!("{} : {}", text(list.len()), names(list))));
         }
     };
     match c {
         Content::Machines { on, stopped, other, nodes_down } => {
-            say(nodes_down, Tone::Error, "nœud hors ligne", "nœuds hors ligne");
-            say(other, Tone::Warning, "machine suspendue ou d'état inconnu", "machines suspendues ou d'état inconnu");
-            say(stopped, Tone::Info, "machine éteinte", "machines éteintes");
-            out.push((Tone::Ok, count(*on, "machine allumée", "machines allumées")));
+            say(nodes_down, Tone::Error, |n| trn!("{} nœud(s) hors ligne", n));
+            say(other, Tone::Warning, |n| trn!("{} machine(s) suspendue(s) ou d'état inconnu", n));
+            say(stopped, Tone::Info, |n| trn!("{} machine(s) éteinte(s)", n));
+            out.push((Tone::Ok, trn!("{} machine(s) allumée(s)", *on)));
         }
         Content::Backups { jobs, failed, warnings, unknown, repositories_down } => {
-            say(failed, Tone::Error, "sauvegarde en échec", "sauvegardes en échec");
-            say(repositories_down, Tone::Error, "dépôt hors ligne", "dépôts hors ligne");
-            say(warnings, Tone::Warning, "sauvegarde avec avertissement", "sauvegardes avec avertissement");
+            say(failed, Tone::Error, |n| trn!("{} sauvegarde(s) en échec", n));
+            say(repositories_down, Tone::Error, |n| trn!("{} dépôt(s) hors ligne", n));
+            say(warnings, Tone::Warning, |n| trn!("{} sauvegarde(s) avec avertissement", n));
             if *unknown > 0 {
-                out.push((Tone::Info, count(*unknown, "travail sans résultat connu", "travaux sans résultat connu")));
+                out.push((Tone::Info, trn!("{} (travail|travaux) sans résultat connu", *unknown)));
             }
             let good = jobs.saturating_sub(failed.len() + warnings.len() + unknown);
-            out.push((Tone::Ok, format!("{} sur {jobs}", count(good, "travail réussi", "travaux réussis"))));
+            out.push((Tone::Ok, trn!("{} (travail réussi|travaux réussis) sur {jobs}", good, jobs = jobs)));
         }
     }
     out
@@ -169,9 +164,9 @@ impl HublotApp {
     }
 
     pub fn dashboard_ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
-        ui.label(RichText::new("Tableau de bord").heading());
+        ui.label(RichText::new(tr!("Tableau de bord")).heading());
         ui.add_space(theme::SPACE_S);
-        let intro = "Ce que Hublot sait déjà, client par client. Rien n'est demandé aux serveurs ici : ouvre la fiche d'un hyperviseur ou de Veeam pour rafraîchir son état.";
+        let intro = tr!("Ce que Hublot sait déjà, client par client. Rien n'est demandé aux serveurs ici : ouvre la fiche d'un hyperviseur ou de Veeam pour rafraîchir son état.");
         ui.scope(|ui| {
             ui.set_max_width(ui.available_width().min(crate::settings_ui::PAGE_W));
             ui.label(RichText::new(intro).color(p.muted));
@@ -182,18 +177,18 @@ impl HublotApp {
         let mut changed = false;
         ui.horizontal_wrapped(|ui| {
             let (text, color) = match alerts {
-                0 => ("Aucune erreur connue".to_string(), p.muted),
-                n => (format!("{} avec une erreur", count(n, "client", "clients")), p.danger),
+                0 => (tr!("Aucune erreur connue").to_string(), p.muted),
+                n => (trn!("{} client(s) avec une erreur", n), p.danger),
             };
             ui.label(RichText::new(text).strong().color(color));
             ui.add_space(theme::SPACE_L);
-            ui.checkbox(&mut self.dashboard.only_alerts, "Seulement les erreurs");
+            ui.checkbox(&mut self.dashboard.only_alerts, tr!("Seulement les erreurs"));
             ui.add_space(theme::SPACE_L);
-            ui.label("Un client =");
+            ui.label(tr!("Un client ="));
             let label = |l: u8| match l {
                 0 => "automatique",
-                1 => "dossier principal",
-                _ => "sous-dossier",
+                1 => tr!("dossier principal"),
+                _ => tr!("sous-dossier"),
             };
             let level = &mut self.db.settings.client_level;
             egui::ComboBox::from_id_salt("client-level").selected_text(label(*level)).show_ui(ui, |ui| {
@@ -207,9 +202,9 @@ impl HublotApp {
         }
         ui.add_space(theme::SPACE_ML);
         if cards.is_empty() {
-            ui.label(RichText::new("Le carnet est vide : ajoute des connexions, rangées dans un dossier par client.").color(p.muted));
+            ui.label(RichText::new(tr!("Le carnet est vide : ajoute des connexions, rangées dans un dossier par client.")).color(p.muted));
         } else if self.dashboard.only_alerts && alerts == 0 {
-            ui.label(RichText::new("Aucun client n'a d'erreur connue.").color(p.muted));
+            ui.label(RichText::new(tr!("Aucun client n'a d'erreur connue.")).color(p.muted));
         }
         let now = now_unix();
         let mut open = None;
@@ -236,9 +231,9 @@ fn card_ui(ui: &mut egui::Ui, p: &Palette, c: &Card, now: u64, open: &mut Option
         .show(ui, |ui| {
             ui.set_width(ui.available_width().min(crate::settings_ui::PAGE_W));
             ui.horizontal_wrapped(|ui| {
-                let name = if c.name.is_empty() { "Sans dossier".to_string() } else { c.name.replace('/', " › ") };
+                let name = if c.name.is_empty() { tr!("Sans dossier").to_string() } else { c.name.replace('/', " › ") };
                 ui.label(RichText::new(name).size(15.0).family(theme::semibold()));
-                ui.label(RichText::new(count(c.entries, "connexion", "connexions")).color(p.muted));
+                ui.label(RichText::new(trn!("{} connexion(s)", c.entries)).color(p.muted));
             });
             ui.add_space(theme::SPACE_S);
             // Hauteur d'une ligne de texte : l'intitulé et son contenu restent alignés.
@@ -250,22 +245,22 @@ fn card_ui(ui: &mut egui::Ui, p: &Palette, c: &Card, now: u64, open: &mut Option
                         ui.add(egui::Label::new(RichText::new(t).color(p.muted)).truncate());
                     });
                 };
-                head(ui, "Serveurs");
+                head(ui, tr!("Serveurs"));
                 ui.horizontal_wrapped(|ui| {
                     if c.followed() == 0 {
-                        ui.label(RichText::new("État en direct non activé pour ce dossier").color(p.muted));
+                        ui.label(RichText::new(tr!("État en direct non activé pour ce dossier")).color(p.muted));
                         return;
                     }
                     for (id, name) in &c.down {
-                        link(ui, *id, &format!("{name} ne répond pas"), p.danger, open);
+                        link(ui, *id, &tr!("{name} ne répond pas", name = name), p.danger, open);
                     }
                     if c.up > 0 {
-                        line(ui, p, Tone::Ok, &count(c.up, "répond", "répondent"));
+                        line(ui, p, Tone::Ok, &trn!("{} (répond|répondent)", c.up));
                     }
                     if c.unknown > 0 {
-                        line(ui, p, Tone::Info, &format!("{} sans réponse connue", c.unknown));
+                        line(ui, p, Tone::Info, &tr!("{} sans réponse connue", c.unknown));
                     }
-                    ui.label(RichText::new("en direct").small().color(p.muted));
+                    ui.label(RichText::new(tr!("en direct")).small().color(p.muted));
                 });
                 ui.end_row();
                 for (id, name, reading) in &c.servers {
@@ -279,7 +274,7 @@ fn card_ui(ui: &mut egui::Ui, p: &Palette, c: &Card, now: u64, open: &mut Option
                     ui.end_row();
                 }
                 if !c.recent.is_empty() {
-                    head(ui, "Dernières visites");
+                    head(ui, tr!("Dernières visites"));
                     ui.horizontal_wrapped(|ui| {
                         for (id, name, at) in &c.recent {
                             link(ui, *id, name, p.text, open);
@@ -305,11 +300,13 @@ fn server_ui(ui: &mut egui::Ui, p: &Palette, reading: Option<&Reading>, now: u64
     let empty = Reading::default();
     let r = reading.unwrap_or(&empty);
     if let Some((at, why)) = &r.failed {
-        ui.add(egui::Label::new(RichText::new(format!("Dernière lecture impossible {} : {why}", age(now, *at))).color(p.warn)).wrap());
+        ui.add(
+            egui::Label::new(RichText::new(tr!("Dernière lecture impossible {} : {why}", age(now, *at), why = why)).color(p.warn)).wrap(),
+        );
     }
     let Some((at, content)) = &r.ok else {
         if r.failed.is_none() {
-            ui.label(RichText::new("Jamais lu : ouvre cette fiche une fois").color(p.muted));
+            ui.label(RichText::new(tr!("Jamais lu : ouvre cette fiche une fois")).color(p.muted));
         }
         return;
     };
@@ -317,7 +314,7 @@ fn server_ui(ui: &mut egui::Ui, p: &Palette, reading: Option<&Reading>, now: u64
     for (tone, text) in describe(content) {
         line(ui, p, tone, &text);
     }
-    let when = format!("Relevé {}{}", age(now, *at), if old { ", à rafraîchir" } else { "" });
+    let when = tr!("Relevé {}{}", age(now, *at), if old { ", à rafraîchir" } else { "" });
     ui.label(RichText::new(when).small().color(if old { p.warn } else { p.muted }));
 }
 

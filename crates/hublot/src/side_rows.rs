@@ -66,10 +66,10 @@ impl Presence {
     fn words(&self) -> Option<String> {
         let n = match self.tabs {
             0 => return None,
-            1 => "Ouverte dans un onglet".to_string(),
-            n => format!("Ouverte dans {n} onglets"),
+            1 => tr!("Ouverte dans un onglet").to_string(),
+            n => tr!("Ouverte dans {n} onglets", n = n),
         };
-        Some(if self.active { format!("{n}, affichée en ce moment") } else { n })
+        Some(if self.active { tr!("{n}, affichée en ce moment", n = n) } else { n })
     }
 }
 
@@ -268,8 +268,8 @@ pub fn entry_row(
             let color = if b.hovered() { p.text } else { p.accent };
             ui.painter().text(button.center(), Align2::CENTER_CENTER, ic::PLAY, icons_font(13.0), color);
             focus_ring(ui, p, button, &b);
-            b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Se connecter à {}", e.name)));
-            launch = b.on_hover_text("Se connecter").clicked();
+            b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Se connecter à {}", e.name)));
+            launch = b.on_hover_text(tr!("Se connecter")).clicked();
         }
     }
     let facts = || {
@@ -358,22 +358,22 @@ pub fn folder_row(ui: &mut egui::Ui, p: &Palette, rows: &Rows, icons: &IconCache
             SidebarStyle::Classique => {}
             SidebarStyle::Compact => drop(painter.text(egui::pos2(end + 6.0, y), Align2::LEFT_CENTER, f.count.to_string(), small, p.muted)),
             SidebarStyle::Confort => {
-                let text = hublot_core::accord!("{} connexion(s)", f.count);
+                let text = trn!("{} connexion(s)", f.count);
                 second_line(painter, p, &text, egui::pos2(left, y2), rect.right() - 6.0);
             }
         }
         focus_ring(ui, p, rect, &resp);
     }
     let facts = || {
-        let mut out = vec![f.path.replace('/', " › "), hublot_core::accord!("{} connexion(s)", f.count)];
+        let mut out = vec![f.path.replace('/', " › "), trn!("{} connexion(s)", f.count)];
         if f.opened.tabs > 0 {
-            out.push(hublot_core::accord!("{} onglet(s) ouvert(s)", f.opened.tabs));
+            out.push(trn!("{} onglet(s) ouvert(s)", f.opened.tabs));
         }
         out
     };
     resp.widget_info(|| {
-        let state = if f.open { "déplié" } else { "replié" };
-        egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Dossier {}, {state}", facts().join(", ")))
+        let state = if f.open { tr!("déplié") } else { tr!("replié") };
+        egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Dossier {}, {state}", facts().join(", "), state = state))
     });
     resp.on_hover_ui(|ui| {
         for t in facts() {
@@ -395,15 +395,15 @@ pub fn group_row(ui: &mut egui::Ui, p: &Palette, rows: &Rows, g: &LaunchGroup, d
     let left = x + rows.icon + 6.0;
     let galley = one_line(painter, &g.name, FontId::new(rows.text, theme::semibold()), p.text, rect.right() - left - 34.0);
     painter.galley(egui::pos2(left, y - galley.size().y / 2.0), galley, p.text);
-    let count = hublot_core::accord!("{} connexion(s)", g.entries.len());
+    let count = trn!("{} connexion(s)", g.entries.len());
     if rows.roomy() {
-        second_line(painter, p, &format!("Groupe · {count}"), egui::pos2(left, y2), rect.right() - 6.0);
+        second_line(painter, p, &tr!("Groupe · {count}", count = count), egui::pos2(left, y2), rect.right() - 6.0);
     } else {
         let at = egui::pos2(rect.right() - 10.0, y);
         painter.text(at, Align2::RIGHT_CENTER, g.entries.len().to_string(), FontId::proportional(11.5), p.muted);
     }
     focus_ring(ui, p, rect, &resp);
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Groupe {}, {count}", g.name)));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("Groupe {}, {count}", g.name, count = count)));
     resp
 }
 
@@ -453,7 +453,7 @@ pub fn preview(ui: &mut egui::Ui, p: &Palette, style: SidebarStyle, selected: bo
     let at = egui::pos2(rect.left() + 2.0, frame.bottom() + 15.0);
     let color = if selected { p.text } else { p.muted };
     ui.painter().text(at, Align2::LEFT_CENTER, style.label(), FontId::proportional(13.0), color);
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, format!("Colonne {}", style.label())));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, tr!("Colonne {}", style.label())));
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 

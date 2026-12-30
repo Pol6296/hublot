@@ -29,6 +29,7 @@ mod icon_ui;
 mod import_ui;
 mod jiggler;
 mod journal_ui;
+mod lang_ui;
 mod layout;
 #[cfg(test)]
 mod layout_audit;

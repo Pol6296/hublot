@@ -282,10 +282,10 @@ impl WebHost {
                     Err(e) => {
                         // WebView2 absent ou en panne (rare sous Windows 11) : page ouverte dans le navigateur de Windows.
                         if self.bare {
-                            self.failed = Some(format!("Navigateur intégré indisponible ({e})"));
+                            self.failed = Some(tr!("Navigateur intégré indisponible ({e})", e = e));
                         } else {
                             self.failed =
-                                Some(format!("Navigateur intégré indisponible ({e}) : page ouverte dans le navigateur de Windows"));
+                                Some(tr!("Navigateur intégré indisponible ({e}) : page ouverte dans le navigateur de Windows", e = e));
                             out.push(WebAction::OpenExternal(self.start.clone()));
                         }
                     }
@@ -306,13 +306,13 @@ impl WebHost {
             ui.set_min_width(ui.available_width());
             ui.horizontal(|ui| {
                 let nav = |ui: &mut egui::Ui, glyph: &str, tip: &str| theme::ghost_icon(ui, glyph, tip).clicked();
-                if nav(ui, ic::BACK, "Précédent") {
+                if nav(ui, ic::BACK, tr!("Précédent")) {
                     self.eval("history.back()");
                 }
-                if nav(ui, ic::FORWARD, "Suivant") {
+                if nav(ui, ic::FORWARD, tr!("Suivant")) {
                     self.eval("history.forward()");
                 }
-                if nav(ui, ic::REFRESH, "Recharger") {
+                if nav(ui, ic::REFRESH, tr!("Recharger")) {
                     self.eval("location.reload()");
                 }
                 let right = 220.0;
@@ -327,17 +327,17 @@ impl WebHost {
                         _ => {}
                     }
                 }
-                let fill = ui.add_enabled(self.can_fill, egui::Button::new(RichText::new(format!("{}  Remplir", ic::KEY))));
+                let fill = ui.add_enabled(self.can_fill, egui::Button::new(RichText::new(format!("{}  {}", ic::KEY, tr!("Remplir")))));
                 if fill
-                    .on_hover_text("Remplir avec les identifiants de la fiche")
-                    .on_disabled_hover_text(
-                        "Enregistre un mot de passe dans la fiche ou lie un élément Bitwarden ; la page doit être à l'adresse de la fiche",
-                    )
+                    .on_hover_text(tr!("Remplir avec les identifiants de la fiche"))
+                    .on_disabled_hover_text(tr!(
+                        "Enregistre un mot de passe dans la fiche ou lie un élément Bitwarden ; la page doit être à l'adresse de la fiche"
+                    ))
                     .clicked()
                 {
                     out.push(WebAction::Fill);
                 }
-                if theme::ghost_icon(ui, ic::EXTERNAL, "Ouvrir dans le navigateur").clicked() {
+                if theme::ghost_icon(ui, ic::EXTERNAL, tr!("Ouvrir dans le navigateur")).clicked() {
                     out.push(WebAction::OpenExternal(self.url.clone()));
                 }
             });
@@ -374,24 +374,24 @@ fn load_loader() -> Result<(), String> {
     let dir = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.join("webview")))
-        .ok_or_else(|| "dossier de l'exe introuvable".to_string())?;
+        .ok_or_else(|| tr!("dossier de l'exe introuvable").to_string())?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("{} : {e}", dir.display()))?;
     let path = dir.join("WebView2Loader.dll");
     if !std::fs::read(&path).is_ok_and(|b| b == LOADER) {
         let tmp = dir.join("WebView2Loader.dll.tmp");
         std::fs::write(&tmp, LOADER).and_then(|()| std::fs::rename(&tmp, &path)).map_err(|e| {
             let _ = std::fs::remove_file(&tmp);
-            format!("écriture de {} : {e}", path.display())
+            tr!("écriture de {} : {e}", path.display(), e = e)
         })?;
         if !std::fs::read(&path).is_ok_and(|b| b == LOADER) {
-            return Err("WebView2Loader.dll modifiée sur le disque : chargement refusé".into());
+            return Err(tr!("WebView2Loader.dll modifiée sur le disque : chargement refusé").into());
         }
     }
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
     // SAFETY : chemin UTF-16 terminé par zéro ; la DLL vient de l'exe et vient d'être vérifiée.
     unsafe { windows::Win32::System::LibraryLoader::LoadLibraryW(windows::core::PCWSTR(wide.as_ptr())) }
         .map(|_| ())
-        .map_err(|e| format!("chargement de WebView2Loader.dll : {e}"))
+        .map_err(|e| tr!("chargement de WebView2Loader.dll : {e}", e = e))
 }
 
 /// Adresse tapée → URL http(s) ; refuse les autres schémas (`file:`, `javascript:`…).

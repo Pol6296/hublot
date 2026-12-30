@@ -42,8 +42,8 @@ pub struct GroupEditor {
 impl HublotApp {
     pub fn new_group(&mut self, folder: &str, entries: Vec<Uuid>) {
         let name = match folder.rsplit('/').next() {
-            Some(client) if !client.is_empty() => format!("Régie {client}"),
-            _ => "Régie".into(),
+            Some(client) if !client.is_empty() => tr!("Régie {client}", client = client),
+            _ => tr!("Régie").into(),
         };
         self.edit_group_with(LaunchGroup { id: Uuid::new_v4(), name, folder: normalize_folder(folder), entries, position: None }, true);
     }
@@ -69,20 +69,24 @@ impl HublotApp {
         let Some(g) = self.db.groups.iter_mut().find(|g| g.id == group) else { return };
         let new: Vec<Uuid> = entries.iter().copied().filter(|e| !g.entries.contains(e)).collect();
         if new.is_empty() {
-            self.toasts.info(format!("Déjà dans « {} »", g.name));
+            self.toasts.info(tr!("Déjà dans « {} »", g.name));
             return;
         }
         let n = new.len();
         g.entries.extend(new);
         let name = g.name.clone();
         self.save();
-        self.toasts.ok(if n == 1 { format!("Ajoutée à « {name} »") } else { format!("{n} connexions ajoutées à « {name} »") });
+        self.toasts.ok(if n == 1 {
+            tr!("Ajoutée à « {name} »", name = name)
+        } else {
+            tr!("{n} connexions ajoutées à « {name} »", n = n, name = name)
+        });
     }
 
     pub fn delete_group(&mut self, id: Uuid) {
         if let Some(g) = self.db.remove_group(id) {
             self.save();
-            self.toasts.ok(format!("Groupe « {} » supprimé ; ses fiches sont gardées", g.name));
+            self.toasts.ok(tr!("Groupe « {} » supprimé ; ses fiches sont gardées", g.name));
         }
     }
 
@@ -91,7 +95,7 @@ impl HublotApp {
         let Some(g) = self.db.group(id) else { return };
         let todo: VecDeque<Uuid> = g.entries.iter().copied().filter(|e| self.db.get(*e).is_some()).collect();
         if todo.is_empty() {
-            self.toasts.info(format!("« {} » est vide : ajoute des connexions avec « Modifier »", g.name));
+            self.toasts.info(tr!("« {} » est vide : ajoute des connexions avec « Modifier »", g.name));
             return;
         }
         self.launch_all(todo);
@@ -154,21 +158,22 @@ impl HublotApp {
         let list_h = (ctx.content_rect().height() - 330.0).clamp(90.0, 320.0);
         let resp = egui::Modal::new(egui::Id::unique("launch-group")).show(ctx, |ui| {
             ui.set_width(480.0);
-            ui.label(RichText::new(if ed.is_new { "Nouveau groupe de lancement" } else { "Modifier le groupe" }).heading());
+            ui.label(RichText::new(if ed.is_new { tr!("Nouveau groupe de lancement") } else { tr!("Modifier le groupe") }).heading());
             ui.add_space(theme::SPACE_M);
             ui.label(
-                RichText::new("Un double-clic sur le groupe ouvre toutes ses connexions, dans l'ordre où tu les coches.").color(p.muted),
+                RichText::new(tr!("Un double-clic sur le groupe ouvre toutes ses connexions, dans l'ordre où tu les coches."))
+                    .color(p.muted),
             );
             ui.add_space(theme::SPACE_M);
             egui::Grid::new("group-fields").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
-                ui.label("Nom");
+                ui.label(tr!("Nom"));
                 ui.add(egui::TextEdit::singleline(&mut ed.group.name).desired_width(360.0));
                 ui.end_row();
-                ui.label("Dossier");
+                ui.label(tr!("Dossier"));
                 ui.add(egui::TextEdit::singleline(&mut ed.group.folder).hint_text("(racine)").desired_width(360.0));
                 ui.end_row();
-                ui.label("Chercher");
-                ui.add(egui::TextEdit::singleline(&mut ed.filter).hint_text("nom, adresse, dossier").desired_width(360.0));
+                ui.label(tr!("Chercher"));
+                ui.add(egui::TextEdit::singleline(&mut ed.filter).hint_text(tr!("nom, adresse, dossier")).desired_width(360.0));
                 ui.end_row();
             });
             ui.add_space(theme::SPACE_M);
@@ -222,13 +227,13 @@ impl HublotApp {
             let n = ed.group.entries.len();
             let ready = n > 0 && !ed.group.name.trim().is_empty();
             ui.horizontal(|ui| {
-                if ui.add_enabled_ui(ready, |ui| theme::primary_button(ui, ic::CHECK, "Enregistrer")).inner.clicked() {
+                if ui.add_enabled_ui(ready, |ui| theme::primary_button(ui, ic::CHECK, tr!("Enregistrer"))).inner.clicked() {
                     done = Some(true);
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(tr!("Annuler")).clicked() {
                     done = Some(false);
                 }
-                ui.label(RichText::new(hublot_core::accord!("{n} connexion(s)")).color(p.muted));
+                ui.label(RichText::new(trn!("{n} connexion(s)", n = n)).color(p.muted));
             });
         });
         if resp.should_close() {
@@ -242,7 +247,7 @@ impl HublotApp {
                 g.name = g.name.trim().to_string();
                 g.folder = normalize_folder(&g.folder);
                 self.reveal(&g.folder);
-                self.toasts.ok(format!("Groupe « {} » enregistré", g.name));
+                self.toasts.ok(tr!("Groupe « {} » enregistré", g.name));
                 self.db.upsert_group(g);
                 self.save();
             }

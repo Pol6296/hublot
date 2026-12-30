@@ -4,12 +4,14 @@
 //! nuit (thème sombre « eau profonde »), écume froide (thème clair), vert-de-gris
 //! pour les états sains.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use eframe::egui::{
     self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, RichText, Shadow, Stroke, TextStyle, Theme,
     ThemePreference,
 };
+use hublot_core::lang::Lang;
 use hublot_core::ThemeChoice;
 
 /// Échelle d'espacement unique : 4, 8, 12, 16, 24, 32 points.
@@ -427,6 +429,48 @@ fn load(defs: &mut FontDefinitions, name: &str, files: &[&str]) -> bool {
     false
 }
 
+/// Polices de Windows pour une écriture que Segoe UI ne connaît pas : fichier et rang dans la collection.
+fn script_files(l: Lang) -> &'static [(&'static str, u32)] {
+    match l {
+        Lang::Ja => &[("YuGothM.ttc", 1), ("meiryo.ttc", 2), ("msgothic.ttc", 1)],
+        Lang::Zh => &[("msyh.ttc", 1), ("simsun.ttc", 1)],
+        _ => &[],
+    }
+}
+
+fn load_script(defs: &mut FontDefinitions, l: Lang) -> bool {
+    let dir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
+    let found = script_files(l).iter().find_map(|(f, i)| Some((std::fs::read(format!(r"{dir}\Fonts\{f}")).ok()?, *i)));
+    let Some((bytes, index)) = found else { return false };
+    defs.font_data.insert(l.code().into(), Arc::new(FontData { index, ..FontData::from_owned(bytes) }));
+    true
+}
+
+/// Ce Windows a-t-il de quoi écrire cette langue ?
+pub fn has_script(l: Lang) -> bool {
+    let dir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
+    let files = script_files(l);
+    files.is_empty() || files.iter().any(|(f, _)| std::path::Path::new(&format!(r"{dir}\Fonts\{f}")).is_file())
+}
+
+/// Les noms des langues sont à l'écran : 日本語 et 简体中文 compris. La police chinoise, lourde, attend ce moment.
+static EVERY_SCRIPT: AtomicBool = AtomicBool::new(false);
+
+pub fn need_every_script(ctx: &egui::Context) {
+    if !EVERY_SCRIPT.swap(true, Ordering::Relaxed) {
+        reload_fonts(ctx);
+    }
+}
+
+/// Après un changement de langue.
+pub fn reload_fonts(ctx: &egui::Context) {
+    ctx.set_fonts(font_defs(ctx.data(|d| d.get_temp::<bool>(mono_id())).unwrap_or(false)));
+}
+
+fn mono_id() -> egui::Id {
+    egui::Id::unique("hublot-mono")
+}
+
 /// Case de grille qui passe à la ligne : la grille centre une ligne sur sa hauteur
 /// précédente et ne coupe aucun texte, d'où ce bloc posé en haut.
 pub fn wrapped(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
@@ -482,6 +526,16 @@ fn font_defs(mono: bool) -> FontDefinitions {
     if load(&mut defs, "ui", &["segoeui.ttf"]) {
         front.push("ui".to_owned());
     }
+    // La langue choisie d'abord : le japonais et le chinois partagent des signes, dessinés autrement.
+    let now = hublot_core::lang::current();
+    let mut scripts = Vec::new();
+    for l in [now, Lang::Zh] {
+        let wanted = l == now || EVERY_SCRIPT.load(Ordering::Relaxed);
+        if wanted && !scripts.contains(&l.code().to_owned()) && load_script(&mut defs, l) {
+            scripts.push(l.code().to_owned());
+        }
+    }
+    front.extend(scripts.iter().cloned());
     let has_icons = load(&mut defs, "icons", &["SegoeIcons.ttf", "segmdl2.ttf"]);
     let has_sb = load(&mut defs, "ui-semibold", &["seguisb.ttf", "segoeuib.ttf"]) && !(mono && has_mono);
 
@@ -513,6 +567,7 @@ fn font_defs(mono: bool) -> FontDefinitions {
     if has_mono {
         defs.families.entry(FontFamily::Monospace).or_default().insert(0, "mono".into());
     }
+    defs.families.entry(FontFamily::Monospace).or_default().extend(scripts);
     defs
 }
 
@@ -616,10 +671,9 @@ pub fn apply(ctx: &egui::Context, choice: ThemeChoice) {
     }
     // Les polices ne se rechargent que si on entre dans un thème rétro ou qu'on en sort.
     let mono = l.is_some_and(|l| l.mono);
-    let mono_id = egui::Id::unique("hublot-mono");
-    if ctx.data(|d| d.get_temp::<bool>(mono_id)).unwrap_or(false) != mono {
+    if ctx.data(|d| d.get_temp::<bool>(mono_id())).unwrap_or(false) != mono {
         ctx.set_fonts(font_defs(mono));
-        ctx.data_mut(|d| d.insert_temp(mono_id, mono));
+        ctx.data_mut(|d| d.insert_temp(mono_id(), mono));
     }
 }
 

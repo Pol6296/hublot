@@ -102,23 +102,23 @@ impl Sizes {
 
 /// Identifiant et libellé des six épreuves, dans l'ordre d'exécution.
 pub const STAGES: [(&str, &str); 6] = [
-    ("fuzzy", "Recherche floue"),
-    ("json", "Écriture et relecture JSON"),
-    ("tree", "Arbre des dossiers"),
-    ("rdp", "Génération de fichiers .rdp"),
-    ("vault", "Coffre chiffré (Argon2id)"),
-    ("rdm", "Analyse d'un export RDM"),
+    ("fuzzy", msg!("Recherche floue")),
+    ("json", msg!("Écriture et relecture JSON")),
+    ("tree", msg!("Arbre des dossiers")),
+    ("rdp", msg!("Génération de fichiers .rdp")),
+    ("vault", msg!("Coffre chiffré (Argon2id)")),
+    ("rdm", msg!("Analyse d'un export RDM")),
 ];
 
 /// Ce que mesure une épreuve et où on le ressent dans Hublot.
 pub fn explain(name: &str) -> &'static str {
     match name {
-        "fuzzy" => "20 recherches parmi 20 000 fiches. Tu le ressens en tapant dans Ctrl+K ou dans le filtre de l'arbre.",
-        "json" => "Enregistre puis relit un carnet de 10 000 fiches. Tu le ressens au démarrage et à chaque modification.",
-        "tree" => "Classe 10 000 fiches dans leurs dossiers. Tu le ressens quand l'arbre change.",
-        "rdp" => "Prépare 10 000 connexions Bureau à distance. Une seule prend toujours un temps imperceptible.",
-        "vault" => "Crée puis déverrouille un coffre. C'est lent exprès : c'est ce qui freine quelqu'un qui essaierait de deviner ton mot de passe maître.",
-        "rdm" => "Lit un export Remote Desktop Manager de 5 000 connexions. Tu le ressens seulement pendant une migration.",
+        "fuzzy" => tr!("20 recherches parmi 20 000 fiches. Tu le ressens en tapant dans Ctrl+K ou dans le filtre de l'arbre."),
+        "json" => tr!("Enregistre puis relit un carnet de 10 000 fiches. Tu le ressens au démarrage et à chaque modification."),
+        "tree" => tr!("Classe 10 000 fiches dans leurs dossiers. Tu le ressens quand l'arbre change."),
+        "rdp" => tr!("Prépare 10 000 connexions Bureau à distance. Une seule prend toujours un temps imperceptible."),
+        "vault" => tr!("Crée puis déverrouille un coffre. C'est lent exprès : c'est ce qui freine quelqu'un qui essaierait de deviner ton mot de passe maître."),
+        "rdm" => tr!("Lit un export Remote Desktop Manager de 5 000 connexions. Tu le ressens seulement pendant une migration."),
         _ => "",
     }
 }
@@ -126,10 +126,10 @@ pub fn explain(name: &str) -> &'static str {
 /// Lecture du score global, en une phrase.
 pub fn verdict(total: u32) -> &'static str {
     match total {
-        1200.. => "Plus rapide que le PC de référence : rien à optimiser.",
-        800..=1199 => "Au niveau du PC de référence : Hublot est fluide, même avec des milliers de fiches.",
-        400..=799 => "Plus lent que le PC de référence, mais fluide avec quelques centaines de fiches. Branche le PC sur secteur et relance pour comparer.",
-        _ => "PC lent ou très occupé en ce moment. Ferme les gros programmes, branche-le sur secteur, puis relance.",
+        1200.. => tr!("Plus rapide que le PC de référence : rien à optimiser."),
+        800..=1199 => tr!("Au niveau du PC de référence : Hublot est fluide, même avec des milliers de fiches."),
+        400..=799 => tr!("Plus lent que le PC de référence, mais fluide avec quelques centaines de fiches. Branche le PC sur secteur et relance pour comparer."),
+        _ => tr!("PC lent ou très occupé en ce moment. Ferme les gros programmes, branche-le sur secteur, puis relance."),
     }
 }
 
@@ -156,14 +156,14 @@ pub fn geometric_mean(scores: &[u32]) -> u32 {
 
 /// Processeur (variable d'environnement Windows) et cœurs logiques.
 pub fn machine() -> String {
-    let cpu = std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_else(|_| "processeur inconnu".into());
+    let cpu = std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_else(|_| tr!("processeur inconnu").into());
     with_cores(cpu.trim())
 }
 
 /// « nom (N cœurs logiques) ».
 pub fn with_cores(cpu: &str) -> String {
     let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
-    format!("{cpu} ({cores} cœurs logiques)")
+    tr!("{cpu} ({cores} cœurs logiques)", cpu = cpu, cores = cores)
 }
 
 fn now_secs() -> u64 {
@@ -183,7 +183,7 @@ pub fn run_with(sizes: Sizes, progress: impl Fn(usize, &str), cancel: &AtomicBoo
         if stop() {
             return None;
         }
-        progress(i, label);
+        progress(i, crate::lang::tr(label));
         let elapsed = match i {
             0 => fuzzy_stage(&sizes, cancel)?,
             1 => json_stage(&sizes),
@@ -264,7 +264,7 @@ fn vault_stage(s: &Sizes) -> Option<Duration> {
         v.set_many(secrets.iter().map(|(id, p)| (*id, p.as_str())))?;
         drop(v);
         let v = Vault::open(&path, "maître-benchmark")?;
-        anyhow::ensure!(secrets.iter().all(|(id, p)| v.get(*id) == Some(p.as_str())), "secret relu différent");
+        anyhow::ensure!(secrets.iter().all(|(id, p)| v.get(*id) == Some(p.as_str())), tr!("secret relu différent"));
         Ok(())
     })();
     let elapsed = t.elapsed();
@@ -356,7 +356,7 @@ fn entries(n: usize) -> Vec<Entry> {
             e.username = rng.pick(&USERS).to_string();
             e.domain = if protocol == Protocol::Rdp { slug(company).to_uppercase() } else { String::new() };
             e.tags = (0..rng.below(3)).map(|_| rng.pick(&TAGS).to_string()).collect();
-            e.notes = format!("Fiche fictive n° {i} pour le benchmark.");
+            e.notes = tr!("Fiche fictive n° {i} pour le benchmark.", i = i);
             e.favorite = rng.below(10) == 0;
             e.rdp.fullscreen = rng.below(2) == 0;
             e
@@ -429,7 +429,7 @@ pub fn fmt_date(ts: u64) -> String {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{d:02}/{m:02}/{y} {:02}:{:02}", secs / 3600, secs % 3600 / 60)
+    format!("{} {:02}:{:02}", crate::lang::date(y, m as u32, d as u32), secs / 3600, secs % 3600 / 60)
 }
 
 /// Durée lisible : `850 µs`, `12,4 ms`, `1,32 s`.
@@ -442,13 +442,13 @@ pub fn fmt_duration(d: Duration) -> String {
     } else {
         format!("{:.2} s", us as f64 / 1e6)
     };
-    s.replace('.', ",")
+    crate::lang::decimal(s)
 }
 
 impl BenchReport {
     /// Texte du bouton « Copier le rapport ».
     pub fn to_text(&self) -> String {
-        let mut out = format!(
+        let mut out = tr!(
             "Benchmark Hublot {}\nDate : {} UTC\nMachine : {}\nScore global : {}\n\n",
             env!("CARGO_PKG_VERSION"),
             fmt_date(self.date),

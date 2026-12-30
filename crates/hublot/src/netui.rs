@@ -114,13 +114,13 @@ fn notifier(ctx: &egui::Context) -> Notify {
 pub fn save_csv(name: &str, content: anyhow::Result<String>) -> Option<Result<String, String>> {
     let content = match content {
         Ok(c) => c,
-        Err(e) => return Some(Err(format!("Export impossible : {e:#}"))),
+        Err(e) => return Some(Err(tr!("Export impossible : {e}", e = format_args!("{e:#}")))),
     };
     let path = rfd::FileDialog::new().set_file_name(name).add_filter("CSV", &["csv"]).save_file()?;
     // BOM UTF-8 : Excel lit alors correctement les accents.
     Some(match std::fs::write(&path, format!("\u{FEFF}{content}")) {
-        Ok(()) => Ok(format!("Exporté vers {}", path.display())),
-        Err(e) => Err(format!("Export impossible : {e}")),
+        Ok(()) => Ok(tr!("Exporté vers {}", path.display())),
+        Err(e) => Err(tr!("Export impossible : {e}", e = e)),
     })
 }
 
@@ -140,12 +140,12 @@ enum Tpl {
 fn template_bar(ui: &mut egui::Ui, p: &Palette, items: &[(String, String)], draft: &mut String, enabled: bool) -> Option<Tpl> {
     let mut act = None;
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new("Modèles").strong());
+        ui.label(RichText::new(tr!("Modèles")).strong());
         for (i, (name, tip)) in items.iter().enumerate() {
             ui.scope(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 let run = ui.add_enabled_ui(enabled, |ui| theme::icon_button(ui, ic::PLAY, name)).inner;
-                if run.on_hover_text(format!("Lancer tout de suite\n{tip}")).clicked() {
+                if run.on_hover_text(tr!("Lancer tout de suite\n{tip}", tip = tip)).clicked() {
                     act = Some(Tpl::Run(i));
                 }
                 let menu = ui.menu_button(theme::icon(ic::CHEVRON_DOWN, 10.0).color(p.muted), |ui| {
@@ -155,24 +155,24 @@ fn template_bar(ui: &mut egui::Ui, p: &Palette, items: &[(String, String)], draf
                             ui.close();
                         }
                     };
-                    item(ui, enabled, "Remplir les champs sans lancer".into(), Tpl::Load(i));
-                    item(ui, true, "Remplacer par les champs actuels".into(), Tpl::Update(i));
+                    item(ui, enabled, tr!("Remplir les champs sans lancer").into(), Tpl::Load(i));
+                    item(ui, true, tr!("Remplacer par les champs actuels").into(), Tpl::Update(i));
                     ui.separator();
-                    item(ui, true, RichText::new("Supprimer le modèle").color(p.danger), Tpl::Delete(i));
+                    item(ui, true, RichText::new(tr!("Supprimer le modèle")).color(p.danger), Tpl::Delete(i));
                 });
-                theme::named(menu.response, "Actions sur ce modèle");
+                theme::named(menu.response, tr!("Actions sur ce modèle"));
             });
         }
-        ui.menu_button(format!("+ {}", if items.is_empty() { "Enregistrer ces champs comme modèle" } else { "Nouveau" }), |ui| {
+        ui.menu_button(format!("+ {}", if items.is_empty() { tr!("Enregistrer ces champs comme modèle") } else { tr!("Nouveau") }), |ui| {
             ui.set_min_width(240.0);
-            ui.label("Nom du modèle");
-            let r = ui.add(egui::TextEdit::singleline(draft).hint_text("Acme, tour du matin").desired_width(f32::INFINITY));
+            ui.label(tr!("Nom du modèle"));
+            let r = ui.add(egui::TextEdit::singleline(draft).hint_text(tr!("Acme, tour du matin")).desired_width(f32::INFINITY));
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if !r.has_focus() && !enter {
                 r.request_focus();
             }
             let known = items.iter().any(|(n, _)| n.eq_ignore_ascii_case(draft.trim()));
-            let label = if known { "Remplacer" } else { "Enregistrer" };
+            let label = if known { tr!("Remplacer") } else { tr!("Enregistrer") };
             let clicked = ui.add_enabled_ui(!draft.trim().is_empty(), |ui| theme::primary_button(ui, SAVE, label)).inner.clicked();
             if (clicked || enter) && !draft.trim().is_empty() {
                 act = Some(Tpl::Save(std::mem::take(draft).trim().to_string()));
@@ -379,7 +379,7 @@ impl ScannerState {
             s.scans = ScansState::demo(&s.devices);
             s.coverage = Some((s.ranges.clone(), s.ports.clone()));
             s.finished_at = now_unix();
-            s.summary = Some(format!("254 adresses sondées en 18 s · {} équipements trouvés", s.devices.len()));
+            s.summary = Some(tr!("254 adresses sondées en 18 s · {} équipements trouvés", s.devices.len()));
         }
         s
     }
@@ -412,13 +412,13 @@ impl ScannerState {
         }
         if scan.is_finished() {
             let secs = scan.started.elapsed().as_secs();
-            let verb = if scan.is_cancelled() { "Scan annulé" } else { "Scan terminé" };
-            self.summary = Some(format!(
-                "{verb} : {} {} en {secs} s · {} équipements trouvés",
-                scan.done(),
-                if self.one_host { "ports testés" } else { "adresses sondées" },
-                self.devices.len()
-            ));
+            let (done, found) = (scan.done(), self.devices.len());
+            self.summary = Some(match (scan.is_cancelled(), self.one_host) {
+                (true, true) => trn!("Scan annulé : {} port(s) testé(s) en {} s · {} équipement(s) trouvé(s)", done, secs, found),
+                (true, false) => trn!("Scan annulé : {} adresse(s) sondée(s) en {} s · {} équipement(s) trouvé(s)", done, secs, found),
+                (false, true) => trn!("Scan terminé : {} port(s) testé(s) en {} s · {} équipement(s) trouvé(s)", done, secs, found),
+                (false, false) => trn!("Scan terminé : {} adresse(s) sondée(s) en {} s · {} équipement(s) trouvé(s)", done, secs, found),
+            });
             self.coverage = self.covering.take().filter(|_| !scan.is_cancelled());
             self.finished_at = now_unix();
             self.scan = None;
@@ -433,7 +433,7 @@ impl ScannerState {
         };
         let ports = match tools::parse_ports(&self.ports) {
             Ok(p) => p,
-            Err(e) => return self.error = Some(format!("Ports : {e:#}")),
+            Err(e) => return self.error = Some(tr!("Ports : {e}", e = format_args!("{e:#}"))),
         };
         self.devices.clear();
         self.coverage = None;
@@ -444,7 +444,7 @@ impl ScannerState {
             self.devices = demo_devices();
             self.coverage = self.covering.take();
             self.finished_at = now_unix();
-            self.summary = Some(format!("Démo : résultats fictifs, aucun paquet envoyé · {} équipements", self.devices.len()));
+            self.summary = Some(tr!("Démo : résultats fictifs, aucun paquet envoyé · {} équipements", self.devices.len()));
             return;
         }
         let timeout = Duration::from_millis(self.timeout_ms as u64);
@@ -525,10 +525,10 @@ fn demo_devices() -> Vec<Device> {
             .iter()
             .filter_map(|p| match (last, p) {
                 (_, 22) => Some((22, "SSH-2.0-OpenSSH_9.6".to_string())),
-                (1, 80) => Some((80, "Passerelle du labo (nginx)".to_string())),
+                (1, 80) => Some((80, tr!("Passerelle du labo (nginx)").to_string())),
                 (12, 80) => Some((80, "Intranet (Microsoft-IIS/10.0)".to_string())),
-                (20, 80) => Some((80, "NAS du labo (nginx)".to_string())),
-                (31, 80) => Some((80, "Imprimante 2e étage".to_string())),
+                (20, 80) => Some((80, tr!("NAS du labo (nginx)").to_string())),
+                (31, 80) => Some((80, tr!("Imprimante 2e étage").to_string())),
                 _ => None,
             })
             .collect(),
@@ -570,14 +570,14 @@ impl HublotApp {
     /// Ouvre le scanner et cherche tous les ports ouverts d'un hôte (IP, nom ou URL).
     pub fn scan_host_ports(&mut self, host: &str) {
         if self.demo {
-            self.toasts.info("Démo : aucun scan réel n'est lancé");
+            self.toasts.info(tr!("Démo : aucun scan réel n'est lancé"));
             return;
         }
         self.open_scanner();
         let notify = notifier(&self.ctx);
         let Some(Tab::Scanner(st)) = self.tabs.get_mut(self.active) else { return };
         if st.scan.is_some() || st.resolving.is_some() {
-            self.toasts.info("Un scan est déjà en cours");
+            self.toasts.info(tr!("Un scan est déjà en cours"));
             return;
         }
         let target = multiping::ping_target(host);
@@ -586,8 +586,8 @@ impl HublotApp {
         std::thread::spawn(move || {
             let r = match hublot_core::icmp::resolve(&target) {
                 Ok(std::net::IpAddr::V4(ip)) => Ok(ip),
-                Ok(_) => Err(format!("{target} : seules les adresses IPv4 sont prises en charge")),
-                Err(e) => Err(format!("{target} : {e:#}")),
+                Ok(_) => Err(tr!("{target} : seules les adresses IPv4 sont prises en charge", target = target)),
+                Err(e) => Err(tr!("{target} : {e}", target = target, e = format_args!("{e:#}"))),
             };
             let _ = tx.send(r);
             notify();
@@ -609,19 +609,19 @@ impl HublotApp {
         }
         let Some(Tab::MultiPing(st)) = self.tabs.get_mut(i) else { return };
         match st.add_hosts(&hosts, notify) {
-            0 => self.toasts.info("Déjà dans le multi-ping"),
-            1 => self.toasts.ok(format!("{} ajouté au multi-ping", hosts.first().map(String::as_str).unwrap_or(""))),
-            n => self.toasts.ok(format!("{n} hôtes ajoutés au multi-ping")),
+            0 => self.toasts.info(tr!("Déjà dans le multi-ping")),
+            1 => self.toasts.ok(tr!("{} ajouté au multi-ping", hosts.first().map(String::as_str).unwrap_or(""))),
+            n => self.toasts.ok(tr!("{n} hôtes ajoutés au multi-ping", n = n)),
         }
     }
 
     fn entry_from_device(&mut self, d: &Device) {
         let e = d.to_entry(SCANNER_FOLDER);
         if self.db.entries.iter().any(|x| x.folder == SCANNER_FOLDER && x.host == e.host) {
-            self.toasts.info(format!("Une fiche existe déjà pour {} dans « {SCANNER_FOLDER} »", d.ip));
+            self.toasts.info(tr!("Une fiche existe déjà pour {} dans « {SCANNER_FOLDER} »", d.ip, SCANNER_FOLDER = SCANNER_FOLDER));
             return;
         }
-        let msg = format!("Fiche {} {} créée dans « {SCANNER_FOLDER} »", e.protocol.label(), e.name);
+        let msg = tr!("Fiche {} {} créée dans « {SCANNER_FOLDER} »", e.protocol.label(), e.name, SCANNER_FOLDER = SCANNER_FOLDER);
         self.db.upsert(e);
         self.save();
         self.toasts.ok(msg);
@@ -643,16 +643,16 @@ impl HublotApp {
 
     /// Titre de la page et accès aux deux outils de surveillance, en tête des « Outils réseau ».
     pub fn net_tool_cards(&mut self, ui: &mut egui::Ui, p: &Palette) {
-        ui.label(RichText::new("Outils réseau").heading());
+        ui.label(RichText::new(tr!("Outils réseau")).heading());
         ui.add_space(theme::SPACE_L);
         let full = ui.available_width().min(crate::settings_ui::PAGE_W + crate::settings_ui::RAIL_W + 40.0);
         let width = if full >= 560.0 { (full - theme::SPACE_ML) / 2.0 } else { full };
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_ML, theme::SPACE_ML);
-            if tool_card(ui, p, width, ic::NETWORK, "Multi-ping", "Surveiller plusieurs hôtes en continu") {
+            if tool_card(ui, p, width, ic::NETWORK, tr!("Multi-ping"), tr!("Surveiller plusieurs hôtes en continu")) {
                 self.open_multiping();
             }
-            if tool_card(ui, p, width, ic::SEARCH, "Scanner réseau", "Trouver les équipements et leurs ports ouverts") {
+            if tool_card(ui, p, width, ic::SEARCH, tr!("Scanner réseau"), tr!("Trouver les équipements et leurs ports ouverts")) {
                 self.open_scanner();
             }
         });
@@ -662,8 +662,7 @@ impl HublotApp {
     fn ping_templates(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize, notify: &Notify) {
         let Some(Tab::MultiPing(st)) = self.tabs.get_mut(i) else { return };
         let list = &mut self.db.settings.ping_templates;
-        let tip =
-            |t: &PingTemplate| hublot_core::accord!("{} hôte(s), toutes les {} s", multiping::parse_hosts(&t.hosts).len(), t.interval_s);
+        let tip = |t: &PingTemplate| trn!("{} hôte(s), toutes les {} s", multiping::parse_hosts(&t.hosts).len(), t.interval_s);
         let items: Vec<_> = list.iter().map(|t| (t.name.clone(), tip(t))).collect();
         let msg = match template_bar(ui, p, &items, &mut st.template_name, true) {
             None => return,
@@ -671,7 +670,7 @@ impl HublotApp {
             Some(Tpl::Run(k)) => {
                 st.load(&list[k]);
                 if self.demo {
-                    self.toasts.info("Démo : aucun ping réel n'est envoyé");
+                    self.toasts.info(tr!("Démo : aucun ping réel n'est envoyé"));
                 } else {
                     st.start(notify.clone());
                     // Un modèle relancé pendant une pause repart vraiment.
@@ -679,16 +678,16 @@ impl HublotApp {
                 }
                 return;
             }
-            Some(Tpl::Delete(k)) => format!("Modèle « {} » supprimé", list.remove(k).name),
+            Some(Tpl::Delete(k)) => tr!("Modèle « {} » supprimé", list.remove(k).name),
             Some(Tpl::Update(_) | Tpl::Save(_)) if multiping::parse_hosts(&st.hosts_text).is_empty() => {
-                return self.toasts.error("Ajoute au moins un hôte avant d'enregistrer");
+                return self.toasts.error(tr!("Ajoute au moins un hôte avant d'enregistrer"));
             }
             Some(Tpl::Update(k)) => {
                 list[k] = st.template(list[k].name.clone());
-                format!("Modèle « {} » mis à jour", list[k].name)
+                tr!("Modèle « {} » mis à jour", list[k].name)
             }
             Some(Tpl::Save(name)) => {
-                let msg = format!("Modèle « {name} » enregistré");
+                let msg = tr!("Modèle « {name} » enregistré", name = name);
                 save_template(list, st.template(name), |t| &t.name);
                 msg
             }
@@ -700,7 +699,7 @@ impl HublotApp {
     fn scan_templates(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize, notify: &Notify) {
         let Some(Tab::Scanner(st)) = self.tabs.get_mut(i) else { return };
         let list = &mut self.db.settings.scan_templates;
-        let items: Vec<_> = list.iter().map(|t| (t.name.clone(), format!("{}\nPorts : {}", t.ranges, t.ports))).collect();
+        let items: Vec<_> = list.iter().map(|t| (t.name.clone(), tr!("{}\nPorts : {}", t.ranges, t.ports))).collect();
         let idle = st.scan.is_none() && st.resolving.is_none();
         let msg = match template_bar(ui, p, &items, &mut st.template_name, idle) {
             None => return,
@@ -709,16 +708,16 @@ impl HublotApp {
                 st.load(&list[k]);
                 return st.launch(notify.clone());
             }
-            Some(Tpl::Delete(k)) => format!("Modèle « {} » supprimé", list.remove(k).name),
+            Some(Tpl::Delete(k)) => tr!("Modèle « {} » supprimé", list.remove(k).name),
             Some(Tpl::Update(_) | Tpl::Save(_)) if netscan::parse_ranges(&st.ranges).is_err() || tools::parse_ports(&st.ports).is_err() => {
-                return self.toasts.error("Corrige les plages ou les ports avant d'enregistrer");
+                return self.toasts.error(tr!("Corrige les plages ou les ports avant d'enregistrer"));
             }
             Some(Tpl::Update(k)) => {
                 list[k] = st.template(list[k].name.clone());
-                format!("Modèle « {} » mis à jour", list[k].name)
+                tr!("Modèle « {} » mis à jour", list[k].name)
             }
             Some(Tpl::Save(name)) => {
-                let msg = format!("Modèle « {name} » enregistré");
+                let msg = tr!("Modèle « {name} » enregistré", name = name);
                 save_template(list, st.template(name), |t| &t.name);
                 msg
             }
@@ -745,8 +744,8 @@ impl HublotApp {
             .unwrap_or_default();
         let demo = self.demo;
 
-        ui.label(RichText::new("Multi-ping").heading());
-        ui.label(RichText::new("Ping ICMP de chaque hôte dans son propre fil, à intervalle régulier.").color(p.muted));
+        ui.label(RichText::new(tr!("Multi-ping")).heading());
+        ui.label(RichText::new(tr!("Ping ICMP de chaque hôte dans son propre fil, à intervalle régulier.")).color(p.muted));
         ui.add_space(theme::SPACE_L);
         self.ping_templates(ui, p, i, &notify);
         let Some(Tab::MultiPing(st)) = self.tabs.get_mut(i) else { return };
@@ -755,7 +754,7 @@ impl HublotApp {
         let mut add: Vec<String> = Vec::new();
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
-                ui.label(RichText::new("Hôtes (un par ligne : IP ou nom)").strong());
+                ui.label(RichText::new(tr!("Hôtes (un par ligne : IP ou nom)")).strong());
                 ui.add(
                     egui::TextEdit::multiline(&mut st.hosts_text)
                         .desired_rows(5)
@@ -766,30 +765,30 @@ impl HublotApp {
             });
             ui.add_space(theme::SPACE_L);
             ui.vertical(|ui| {
-                ui.label(RichText::new("Réglages").strong());
+                ui.label(RichText::new(tr!("Réglages")).strong());
                 egui::Grid::new("mp-settings").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-                    ui.label("Intervalle");
+                    ui.label(tr!("Intervalle"));
                     if ui.add(egui::DragValue::new(&mut st.interval_s).range(1..=3600).suffix(" s")).changed() {
                         st.monitor.set_interval(Duration::from_secs(st.interval_s as u64));
                     }
                     ui.end_row();
-                    ui.label("Délai d'attente");
+                    ui.label(tr!("Délai d'attente"));
                     if ui.add(egui::DragValue::new(&mut st.timeout_ms).range(100..=10_000).speed(10).suffix(" ms")).changed() {
                         st.monitor.set_timeout(Duration::from_millis(st.timeout_ms as u64));
                     }
                     ui.end_row();
                 });
                 ui.add_space(theme::SPACE_M);
-                ui.label(RichText::new("Depuis le carnet").strong());
+                ui.label(RichText::new(tr!("Depuis le carnet")).strong());
                 ui.horizontal_wrapped(|ui| {
                     let host = selected.as_ref().map(|e| multiping::ping_target(&e.host)).unwrap_or_default();
                     let name = selected.as_ref().map(|e| e.name.clone()).unwrap_or_default();
                     if ui
                         .add_enabled(
                             !host.is_empty(),
-                            egui::Button::new(format!("+ {}", if name.is_empty() { "Fiche sélectionnée".into() } else { name })),
+                            egui::Button::new(format!("+ {}", if name.is_empty() { tr!("Fiche sélectionnée").into() } else { name })),
                         )
-                        .on_hover_text("Ajouter l'hôte de la fiche sélectionnée")
+                        .on_hover_text(tr!("Ajouter l'hôte de la fiche sélectionnée"))
                         .clicked()
                     {
                         add.push(host);
@@ -799,8 +798,11 @@ impl HublotApp {
                         .map(|e| if e.folder.is_empty() { "racine".to_string() } else { e.folder.replace('/', " › ") })
                         .unwrap_or_default();
                     if ui
-                        .add_enabled(!folder_hosts.is_empty(), egui::Button::new(format!("+ Dossier {folder} ({})", folder_hosts.len())))
-                        .on_hover_text("Ajouter toutes les fiches du dossier de la sélection (sous-dossiers compris)")
+                        .add_enabled(
+                            !folder_hosts.is_empty(),
+                            egui::Button::new(tr!("+ Dossier {folder} ({})", folder_hosts.len(), folder = folder)),
+                        )
+                        .on_hover_text(tr!("Ajouter toutes les fiches du dossier de la sélection (sous-dossiers compris)"))
                         .clicked()
                     {
                         add.extend(folder_hosts.iter().cloned());
@@ -810,8 +812,8 @@ impl HublotApp {
         });
         if !add.is_empty() {
             match st.add_hosts(&add, notify.clone()) {
-                0 => toasts.info("Déjà dans la liste"),
-                n => toasts.ok(hublot_core::accord!("{n} hôte(s) ajouté(s)")),
+                0 => toasts.info(tr!("Déjà dans la liste")),
+                n => toasts.ok(trn!("{n} hôte(s) ajouté(s)", n = n)),
             }
         }
 
@@ -819,29 +821,29 @@ impl HublotApp {
         let running = st.monitor.is_running();
         let paused = st.monitor.is_paused();
         ui.horizontal_wrapped(|ui| {
-            let label = if running { "Appliquer la liste" } else { "Démarrer" };
+            let label = if running { tr!("Appliquer la liste") } else { tr!("Démarrer") };
             if theme::primary_button(ui, ic::PLAY, label).clicked() {
                 if demo {
-                    toasts.info("Démo : aucun ping réel n'est envoyé");
+                    toasts.info(tr!("Démo : aucun ping réel n'est envoyé"));
                 } else if multiping::parse_hosts(&st.hosts_text).is_empty() {
-                    toasts.error("Ajoute au moins un hôte");
+                    toasts.error(tr!("Ajoute au moins un hôte"));
                 } else {
                     st.start(notify.clone());
                 }
             }
             if running {
-                let (g, l) = if paused { (ic::PLAY, "Reprendre") } else { (PAUSE, "Pause") };
+                let (g, l) = if paused { (ic::PLAY, tr!("Reprendre")) } else { (PAUSE, tr!("Pause")) };
                 if theme::icon_button(ui, g, l).clicked() {
                     st.monitor.set_paused(!paused);
                 }
-                if theme::icon_button(ui, STOP, "Arrêter").clicked() {
+                if theme::icon_button(ui, STOP, tr!("Arrêter")).clicked() {
                     st.monitor.stop();
                 }
             }
-            if theme::icon_button(ui, REFRESH, "Réinitialiser les compteurs").clicked() {
+            if theme::icon_button(ui, REFRESH, tr!("Réinitialiser les compteurs")).clicked() {
                 st.monitor.reset();
             }
-            if theme::icon_button(ui, SAVE, "Exporter (CSV)").clicked() {
+            if theme::icon_button(ui, SAVE, tr!("Exporter (CSV)")).clicked() {
                 match save_csv("multi-ping.csv", multiping::stats_csv(&st.sorted())) {
                     Some(Ok(m)) => toasts.ok(m),
                     Some(Err(m)) => toasts.error(m),
@@ -855,21 +857,21 @@ impl HublotApp {
         let up = rows.iter().filter(|r| r.last_success == Some(true)).count();
         let down = rows.iter().filter(|r| r.last_success == Some(false)).count();
         let state = if running && paused {
-            "en pause"
+            tr!("en pause")
         } else if running {
-            "en cours"
+            tr!("en cours")
         } else {
-            "arrêtée"
+            tr!("arrêtée")
         };
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("{} hôtes", rows.len())).color(p.muted));
-            ui.label(RichText::new(hublot_core::accord!("· {up} joignable(s)")).color(p.ok));
-            ui.label(RichText::new(hublot_core::accord!("· {down} injoignable(s)")).color(if down > 0 { p.danger } else { p.muted }));
-            ui.label(RichText::new(format!("· surveillance {state}")).color(p.muted));
+            ui.label(RichText::new(tr!("{} hôtes", rows.len())).color(p.muted));
+            ui.label(RichText::new(trn!("· {up} joignable(s)", up = up)).color(p.ok));
+            ui.label(RichText::new(trn!("· {down} injoignable(s)", down = down)).color(if down > 0 { p.danger } else { p.muted }));
+            ui.label(RichText::new(tr!("· surveillance {state}", state = state)).color(p.muted));
         });
         ui.add_space(theme::SPACE_S);
         if rows.is_empty() {
-            ui.label(RichText::new("Saisis des hôtes ci-dessus puis « Démarrer ».").color(p.muted));
+            ui.label(RichText::new(tr!("Saisis des hôtes ci-dessus puis « Démarrer ».")).color(p.muted));
             return;
         }
         if running && !paused {
@@ -878,21 +880,33 @@ impl HublotApp {
 
         egui::ScrollArea::horizontal().id_salt("mp-table").show(ui, |ui| {
             egui::Grid::new("mp-grid").striped(true).spacing([12.0, 4.0]).min_row_height(24.0).show(ui, |ui| {
-                for (col, label) in
-                    ["", "Hôte", "IP", "Temps", "TTL", "Env.", "OK", "Éch.", "% éch.", "Dern. succès", "Dern. échec", "Moy."]
-                        .iter()
-                        .enumerate()
+                for (col, label) in [
+                    "",
+                    tr!("Hôte"),
+                    "IP",
+                    tr!("Temps"),
+                    "TTL",
+                    tr!("Env."),
+                    "OK",
+                    tr!("Éch."),
+                    tr!("% éch."),
+                    tr!("Dern. succès"),
+                    tr!("Dern. échec"),
+                    tr!("Moy."),
+                ]
+                .iter()
+                .enumerate()
                 {
-                    header(ui, p, if col == 0 { "État" } else { label }, col, &mut st.sort);
+                    header(ui, p, if col == 0 { tr!("État") } else { label }, col, &mut st.sort);
                 }
-                ui.label(RichText::new("Courbe").size(12.5).strong().color(p.muted));
+                ui.label(RichText::new(tr!("Courbe")).size(12.5).strong().color(p.muted));
                 ui.end_row();
                 for r in &rows {
                     let (color, tip) = match state_rank(r) {
-                        0 => (p.ok, "Joignable"),
-                        1 => (p.warn, "Instable : échecs récents"),
-                        2 => (p.danger, "Injoignable"),
-                        _ => (p.muted, "Pas encore pingé"),
+                        0 => (p.ok, tr!("Joignable")),
+                        1 => (p.warn, tr!("Instable : échecs récents")),
+                        2 => (p.danger, tr!("Injoignable")),
+                        _ => (p.muted, tr!("Pas encore pingé")),
                     };
                     pill(ui, color, r.error.as_deref().unwrap_or(tip));
                     ui.label(RichText::new(&r.host).strong());
@@ -914,7 +928,9 @@ impl HublotApp {
                     } else {
                         p.text
                     };
-                    ui.label(RichText::new(format!("{pct:.1} %")).monospace().size(12.0).color(pct_color));
+                    ui.label(
+                        RichText::new(tr!("{} %", hublot_core::lang::decimal(format!("{pct:.1}")))).monospace().size(12.0).color(pct_color),
+                    );
                     mono(ui, p, r.last_ok.map(multiping::fmt_local_time));
                     mono(ui, p, r.last_fail.map(multiping::fmt_local_time));
                     mono(ui, p, r.avg().map(|a| format!("{a:.0} ms")));
@@ -935,9 +951,9 @@ impl HublotApp {
         }
         let mut compare = false;
 
-        ui.label(RichText::new("Scanner réseau").heading());
+        ui.label(RichText::new(tr!("Scanner réseau")).heading());
         ui.label(
-            RichText::new("Ping ICMP puis connexion TCP sur chaque port ; un équipement est trouvé s'il répond à l'un ou l'autre.")
+            RichText::new(tr!("Ping ICMP puis connexion TCP sur chaque port ; un équipement est trouvé s'il répond à l'un ou l'autre."))
                 .color(p.muted),
         );
         ui.add_space(theme::SPACE_L);
@@ -952,7 +968,7 @@ impl HublotApp {
         let layout = if side_by_side { egui::Layout::left_to_right(egui::Align::Min) } else { egui::Layout::top_down(egui::Align::Min) };
         ui.with_layout(layout, |ui| {
             ui.vertical(|ui| {
-                ui.label(RichText::new("Plages d'adresses (une par ligne)").strong());
+                ui.label(RichText::new(tr!("Plages d'adresses (une par ligne)")).strong());
                 ui.add_enabled(
                     !scanning,
                     egui::TextEdit::multiline(&mut st.ranges)
@@ -964,41 +980,50 @@ impl HublotApp {
                 if st.range_count.0 != st.ranges {
                     let plages = st.ranges.split(['\n', ',', ';']).filter(|p| !p.trim().is_empty()).count();
                     let n = netscan::parse_ranges(&st.ranges)
-                        .map(
-                            |v| if plages > 1 { format!("{plages} plages, {} adresses", v.len()) } else { format!("{} adresses", v.len()) },
-                        )
+                        .map(|v| {
+                            if plages > 1 {
+                                tr!("{plages} plages, {} adresses", v.len(), plages = plages)
+                            } else {
+                                tr!("{} adresses", v.len())
+                            }
+                        })
                         .unwrap_or_default();
                     st.range_count = (st.ranges.clone(), n);
                 }
                 let count = st.range_count.1.clone();
-                ui.label(RichText::new(format!("{count}  ·  65 536 adresses au plus")).small().color(p.muted));
+                ui.label(RichText::new(tr!("{count}  ·  65 536 adresses au plus", count = count)).small().color(p.muted));
             });
             ui.add_space(theme::SPACE_L);
             ui.vertical(|ui| {
-                ui.label(RichText::new("Ports TCP").strong());
+                ui.label(RichText::new(tr!("Ports TCP")).strong());
                 ui.add_enabled(
                     !scanning,
                     egui::TextEdit::singleline(&mut st.ports).desired_width(ports_w).font(egui::TextStyle::Monospace),
                 );
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new("Préréglages").color(p.muted));
+                    ui.label(RichText::new(tr!("Préréglages")).color(p.muted));
                     for (name, list) in netscan::PRESETS {
                         let on = st.ports.trim() == list;
-                        if ui.add_enabled(!scanning, egui::Button::new(name).small().selected(on)).on_hover_text(list).clicked() {
+                        if ui
+                            .add_enabled(!scanning, egui::Button::new(hublot_core::lang::tr(name)).small().selected(on))
+                            .on_hover_text(list)
+                            .clicked()
+                        {
                             st.ports = list.to_string();
                         }
                     }
                 });
                 if tools::parse_ports(&st.ports).is_ok_and(|l| l.len() > netscan::LONG_LIST) {
-                    let note = "Longue liste : Hublot cherche d'abord les équipements présents, puis teste tous ces ports sur chacun. \
-                                Compte jusqu'à quelques minutes par équipement.";
+                    let note =
+                        tr!("Longue liste : Hublot cherche d'abord les équipements présents, puis teste tous ces ports sur chacun. \
+                                Compte jusqu'à quelques minutes par équipement.");
                     ui.label(RichText::new(note).small().color(p.muted));
                 }
                 ui.add_space(theme::SPACE_S);
                 ui.horizontal_wrapped(|ui| {
-                    ui.label("Délai par port");
+                    ui.label(tr!("Délai par port"));
                     ui.add_enabled(!scanning, egui::DragValue::new(&mut st.timeout_ms).range(50..=5000).speed(10).suffix(" ms"));
-                    ui.label(RichText::new(format!("· {} fils en parallèle", netscan::THREADS)).color(p.muted));
+                    ui.label(RichText::new(tr!("· {} fils en parallèle", netscan::THREADS)).color(p.muted));
                 });
             });
         });
@@ -1006,16 +1031,16 @@ impl HublotApp {
         ui.add_space(theme::SPACE_M);
         ui.horizontal_wrapped(|ui| {
             if scanning {
-                if theme::icon_button(ui, STOP, "Annuler").clicked() {
+                if theme::icon_button(ui, STOP, tr!("Annuler")).clicked() {
                     if let Some(s) = &st.scan {
                         s.cancel();
                     }
                 }
-            } else if theme::primary_button(ui, ic::SEARCH, "Lancer le scan").clicked() {
+            } else if theme::primary_button(ui, ic::SEARCH, tr!("Lancer le scan")).clicked() {
                 st.launch(notify.clone());
             }
             let export = egui::Button::new(theme::icon(SAVE, 13.0)).min_size(egui::vec2(32.0, 32.0));
-            if theme::named(ui.add_enabled(!st.devices.is_empty(), export), "Exporter (CSV)").clicked() {
+            if theme::named(ui.add_enabled(!st.devices.is_empty(), export), tr!("Exporter (CSV)")).clicked() {
                 match save_csv("scan-reseau.csv", netscan::devices_csv(&st.sorted())) {
                     Some(Ok(m)) => toasts.ok(m),
                     Some(Err(m)) => toasts.error(m),
@@ -1023,17 +1048,17 @@ impl HublotApp {
                 }
             }
             if ui
-                .add_enabled(!st.devices.is_empty(), egui::Button::new("Tout ajouter au multi-ping").min_size(egui::vec2(0.0, 32.0)))
+                .add_enabled(!st.devices.is_empty(), egui::Button::new(tr!("Tout ajouter au multi-ping")).min_size(egui::vec2(0.0, 32.0)))
                 .clicked()
             {
                 acts.push(Act::MultiPing(st.sorted().iter().map(|d| d.ip.to_string()).collect()));
             }
-            let save = egui::Button::new("Enregistrer ce scan").min_size(egui::vec2(0.0, 32.0));
-            if ui.add_enabled(st.coverage.is_some(), save).on_disabled_hover_text("Quand un scan sera allé au bout").clicked() {
+            let save = egui::Button::new(tr!("Enregistrer ce scan")).min_size(egui::vec2(0.0, 32.0));
+            if ui.add_enabled(st.coverage.is_some(), save).on_disabled_hover_text(tr!("Quand un scan sera allé au bout")).clicked() {
                 st.scans.start_draft(st.finished_at);
             }
-            let tip = "Deux scans enregistrés : ce qui est apparu, a disparu ou a changé";
-            compare = ui.add(egui::Button::new("Comparer…").min_size(egui::vec2(0.0, 32.0))).on_hover_text(tip).clicked();
+            let tip = tr!("Deux scans enregistrés : ce qui est apparu, a disparu ou a changé");
+            compare = ui.add(egui::Button::new(tr!("Comparer…")).min_size(egui::vec2(0.0, 32.0))).on_hover_text(tip).clicked();
         });
         if let Some(e) = &st.error {
             ui.add_space(theme::SPACE_S);
@@ -1044,22 +1069,29 @@ impl HublotApp {
         if let Some(scan) = &st.scan {
             let secs = scan.started.elapsed().as_secs();
             let (done, total, what) = match scan.deep_progress() {
-                Some((n, tested, ports)) => (tested, ports, hublot_core::accord!("ports, sur {n} équipement(s)")),
-                None => (scan.done(), scan.total, if st.one_host { "ports" } else { "adresses" }.to_string()),
+                Some((n, tested, ports)) => (tested, ports, trn!("ports, sur {n} équipement(s)", n = n)),
+                None => (scan.done(), scan.total, if st.one_host { tr!("ports") } else { tr!("adresses") }.to_string()),
             };
             let frac = if total == 0 { 1.0 } else { done as f32 / total as f32 };
-            let text = hublot_core::accord!("{done} / {total} {what} · {} trouvé(s) · {secs} s", st.devices.len());
+            let text = trn!(
+                "{done} / {total} {what} · {} trouvé(s) · {secs} s",
+                st.devices.len(),
+                done = done,
+                total = total,
+                what = what,
+                secs = secs
+            );
             ui.add(egui::ProgressBar::new(frac).desired_width(ui.available_width().min(720.0)).text(text));
             ui.ctx().request_repaint_after(Duration::from_millis(500));
         } else if st.resolving.is_some() {
-            ui.label(RichText::new("Recherche de l'adresse…").color(p.muted));
+            ui.label(RichText::new(tr!("Recherche de l'adresse…")).color(p.muted));
         } else if let Some(s) = &st.summary {
             ui.label(RichText::new(s).color(p.muted));
         }
         ui.add_space(theme::SPACE_S);
         if st.devices.is_empty() {
             if !scanning {
-                ui.label(RichText::new("Indique une plage et lance le scan.").color(p.muted));
+                ui.label(RichText::new(tr!("Indique une plage et lance le scan.")).color(p.muted));
             }
         } else {
             device_table(ui, p, st, &mut acts);
@@ -1077,11 +1109,11 @@ fn device_table(ui: &mut egui::Ui, p: &Palette, st: &mut ScannerState, acts: &mu
     let rows = st.sorted();
     egui::ScrollArea::horizontal().id_salt("scan-table").show(ui, |ui| {
         egui::Grid::new("scan-grid").striped(true).spacing([12.0, 4.0]).min_row_height(28.0).show(ui, |ui| {
-            for (col, label) in ["IP", "Nom", "MAC", "Fabricant", "Temps", "Ports ouverts"].iter().enumerate() {
+            for (col, label) in ["IP", tr!("Nom"), "MAC", tr!("Fabricant"), tr!("Temps"), tr!("Ports ouverts")].iter().enumerate() {
                 header(ui, p, label, col, &mut st.sort);
             }
-            ui.label(RichText::new("Actions").size(12.5).strong().color(p.muted));
-            ui.label(RichText::new("Services").size(12.5).strong().color(p.muted));
+            ui.label(RichText::new(tr!("Actions")).size(12.5).strong().color(p.muted));
+            ui.label(RichText::new(tr!("Services")).size(12.5).strong().color(p.muted));
             ui.end_row();
             for d in &rows {
                 ui.label(RichText::new(d.ip.to_string()).monospace().strong());
@@ -1098,7 +1130,7 @@ fn device_table(ui: &mut egui::Ui, p: &Palette, st: &mut ScannerState, acts: &mu
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     if d.open_ports.is_empty() {
-                        ui.label(RichText::new("aucun").color(p.muted));
+                        ui.label(RichText::new(tr!("aucun")).color(p.muted));
                     }
                     for &port in &d.open_ports {
                         port_pill(ui, p, port, d.banner(port));
@@ -1107,23 +1139,28 @@ fn device_table(ui: &mut egui::Ui, p: &Palette, st: &mut ScannerState, acts: &mu
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = theme::SPACE_S;
                     let proto = netscan::suggest_protocol(&d.open_ports).unwrap_or(hublot_core::Protocol::Rdp);
-                    if theme::ghost_icon(ui, ic::ADD, &format!("Créer une fiche {} dans « {SCANNER_FOLDER} »", proto.label())).clicked()
+                    if theme::ghost_icon(
+                        ui,
+                        ic::ADD,
+                        &tr!("Créer une fiche {} dans « {SCANNER_FOLDER} »", proto.label(), SCANNER_FOLDER = SCANNER_FOLDER),
+                    )
+                    .clicked()
                     {
                         acts.push(Act::Entry(d.clone()));
                     }
-                    if theme::ghost_icon(ui, ic::NETWORK, "Ajouter au multi-ping").clicked() {
+                    if theme::ghost_icon(ui, ic::NETWORK, tr!("Ajouter au multi-ping")).clicked() {
                         acts.push(Act::MultiPing(vec![d.ip.to_string()]));
                     }
-                    if theme::ghost_icon(ui, ic::SEARCH, "Tester les 65 535 ports de cet équipement").clicked() {
+                    if theme::ghost_icon(ui, ic::SEARCH, tr!("Tester les 65 535 ports de cet équipement")).clicked() {
                         acts.push(Act::AllPorts(d.ip));
                     }
                     if let Some(mac) = &d.mac {
-                        if theme::ghost_icon(ui, "\u{E7E8}", "Préparer un réveil à distance (Wake-on-LAN)").clicked() {
+                        if theme::ghost_icon(ui, "\u{E7E8}", tr!("Préparer un réveil à distance (Wake-on-LAN)")).clicked() {
                             acts.push(Act::Wake(fmt_mac(mac)));
                         }
                     }
                 });
-                let banners = d.banners.iter().map(|(port, b)| format!("{port} : {b}")).collect::<Vec<_>>();
+                let banners = d.banners.iter().map(|(port, b)| tr!("{port} : {b}", port = port, b = b)).collect::<Vec<_>>();
                 match banners.first() {
                     None => ui.label(RichText::new("—").color(p.muted)),
                     Some(first) => {

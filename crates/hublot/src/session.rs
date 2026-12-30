@@ -186,19 +186,19 @@ impl Session {
         let rect = ui.available_rect_before_wrap();
         let secs = at.saturating_duration_since(Instant::now()).as_secs_f32().ceil() as u64;
         crate::ssh_ui::centered(ui, rect, |ui| {
-            ui.label(egui::RichText::new("Connexion coupée").heading());
+            ui.label(egui::RichText::new(tr!("Connexion coupée")).heading());
             ui.add_space(crate::theme::SPACE_M);
             if !why.is_empty() && why != "Connexion coupée" {
                 ui.label(egui::RichText::new(why).color(p.muted));
                 ui.add_space(crate::theme::SPACE_S);
             }
-            ui.label(egui::RichText::new(format!("Essai {n} sur {} dans {secs} s", RETRY_DELAYS.len())).strong());
+            ui.label(egui::RichText::new(tr!("Essai {n} sur {} dans {secs} s", RETRY_DELAYS.len(), n = n, secs = secs)).strong());
             ui.add_space(crate::theme::SPACE_L);
             ui.horizontal(|ui| {
-                if crate::theme::primary_button(ui, ic::REFRESH, "Réessayer maintenant").clicked() {
+                if crate::theme::primary_button(ui, ic::REFRESH, tr!("Réessayer maintenant")).clicked() {
                     self.next = Some((n, Instant::now()));
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(tr!("Annuler")).clicked() {
                     self.next = None;
                 }
             });
@@ -342,8 +342,8 @@ impl HublotApp {
         for id in done {
             if let Some(i) = self.entry_tab(id) {
                 self.close_tab(i);
-                let name = self.db.get(id).map_or_else(|| "Session".into(), |e| e.name.clone());
-                self.toasts.info(format!("{name} : session fermée"));
+                let name = self.db.get(id).map_or_else(|| tr!("Session").into(), |e| e.name.clone());
+                self.toasts.info(tr!("{name} : session fermée", name = name));
             }
         }
     }
@@ -366,8 +366,8 @@ impl HublotApp {
             egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(12, 6)).show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.set_width(ui.available_width());
-                    ui.label(egui::RichText::new("Un problème de connexion ?").color(p.muted));
-                    if crate::theme::icon_button(ui, ic::HELP, "Chercher la cause").clicked() {
+                    ui.label(egui::RichText::new(tr!("Un problème de connexion ?")).color(p.muted));
+                    if crate::theme::icon_button(ui, ic::HELP, tr!("Chercher la cause")).clicked() {
                         self.diagnose(id);
                     }
                 });
@@ -459,7 +459,7 @@ impl HublotApp {
                 WebAction::OpenExternal(url) => {
                     let entry = self.tabs.get(i).and_then(Tab::entry_id).and_then(|id| self.db.get(id));
                     if let Err(e) = launch::open_url(&url, entry.map(|e| e.browser).unwrap_or_default()) {
-                        self.toasts.error(format!("Ouverture impossible : {e:#}"));
+                        self.toasts.error(tr!("Ouverture impossible : {e}", e = format_args!("{e:#}")));
                     }
                 }
             }
@@ -479,7 +479,7 @@ impl HublotApp {
                 }
                 list.into_iter().for_each(|e| self.db.upsert(e));
                 self.save();
-                self.toasts.ok(if n > 1 { format!("{n} fiches créées") } else { "Fiche créée".into() });
+                self.toasts.ok(if n > 1 { tr!("{n} fiches créées", n = n) } else { tr!("Fiche créée").into() });
             }
             A::Trust(sha) => {
                 let ctx = self.ctx.clone();
@@ -497,7 +497,7 @@ impl HublotApp {
             }
             A::Copy(text) => {
                 self.ctx.copy_text(text.clone());
-                self.toasts.ok(format!("{text} copié"));
+                self.toasts.ok(tr!("{text} copié", text = text));
             }
             A::Ok(m) => self.toasts.ok(m),
             A::Error(m) => self.toasts.error(m),
@@ -547,13 +547,13 @@ impl HublotApp {
                 Some(it) if it.uris.iter().any(|u| same_origin(u, url)) => script(&it.username, &it.password, auto),
                 Some(_) => {
                     if !auto {
-                        self.toasts.warn("L'adresse de la page ne correspond à aucune URI de l'élément : remplissage refusé");
+                        self.toasts.warn(tr!("L'adresse de la page ne correspond à aucune URI de l'élément : remplissage refusé"));
                     }
                     return;
                 }
                 None => {
                     if !auto {
-                        self.toasts.error("Élément Bitwarden lié introuvable");
+                        self.toasts.error(tr!("Élément Bitwarden lié introuvable"));
                     }
                     return;
                 }
