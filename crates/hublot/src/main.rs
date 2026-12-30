@@ -41,6 +41,7 @@ mod notebook_ui;
 mod openvpn_ui;
 mod palette;
 mod perf_ui;
+mod quit;
 mod rdm_steps;
 mod rdm_ui;
 mod rdp_embed;
@@ -92,7 +93,7 @@ fn graphics(fast: bool) -> eframe::egui_wgpu::WgpuConfiguration {
     config
 }
 
-fn main() -> eframe::Result<()> {
+fn main() {
     let args = capture::Args::parse();
     let abrupt = !args.demo && hublot_core::Database::default_path().is_ok_and(|p| log_ui::start(&p));
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon-256.png")).expect("icône PNG valide");
@@ -123,8 +124,9 @@ fn main() -> eframe::Result<()> {
     );
     if let Err(e) = &result {
         hublot_core::applog::error(&format!("Fenêtre impossible à ouvrir : {e}"));
+        eprintln!("{e}");
     }
     hublot_core::applog::stop();
     update_ui::restart_if_asked();
-    result
+    quit::now(result.is_err().into())
 }

@@ -624,6 +624,15 @@ impl HublotApp {
         }
     }
 
+    /// À la fermeture, tant que la fenêtre qui porte les sessions existe. Chaque onglet est noté avant d'être lâché.
+    fn close_tabs(&mut self) {
+        while let Some(last) = self.tabs.len().checked_sub(1) {
+            self.close_tab(last);
+        }
+        // Après les pages web qui s'en servent.
+        self.web_context = None;
+    }
+
     /// Déplie tous les dossiers de l'arbre.
     pub fn expand_all(&mut self) {
         self.open_folders = self.db.folder_tree().into_iter().collect();
@@ -935,7 +944,7 @@ impl HublotApp {
             (force_external, entry.open_mode) = (false, OpenMode::Integrated);
             self.toasts.info(tr!("{} passe par un rebond SSH : ouverte dans Hublot", entry.name));
         }
-        let how = if force_external { tr!(", en externe") } else { "" };
+        let how = if force_external { ", en externe" } else { "" };
         applog::info(&format!("{} ({}, {}) : connexion demandée{how}", entry.name, entry.type_label(), entry.host));
         if entry.status == EntryStatus::Locked {
             self.toasts.error(match entry.status_message.trim() {
@@ -1568,14 +1577,21 @@ impl eframe::App for HublotApp {
     }
 
     fn on_exit(&mut self) {
+        use crate::quit::step;
+        step("enregistrement");
         self.poll_clipboard(true);
         self.close_journal();
         self.save_readings(true);
         self.write_layout();
+        step("onglets");
+        self.close_tabs();
+        step("réseaux VPN");
         self.close_vpns();
         if !self.demo {
             let _ = crate::awake::set(false, &self.db_path);
         }
+        step("fenêtre et carte graphique");
+        crate::quit::keep_dlls();
     }
 }
 
