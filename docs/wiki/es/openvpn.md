@@ -1,44 +1,44 @@
 # OpenVPN
 
-Une fiche **OpenVPN** ouvre le profil d'un client, par exemple « VPN Armateur », depuis Hublot. C'est **OpenVPN GUI** qui établit la connexion et demande l'identifiant.
+Una ficha **OpenVPN** abre el perfil de un cliente, por ejemplo «VPN Naviera», desde Hublot. Es **OpenVPN GUI** quien establece la conexión y pide las credenciales.
 
-![Une fiche OpenVPN : état du VPN et bouton pour se déconnecter](../img/es/openvpn.png)
+![Una ficha OpenVPN: estado de la VPN y botón para desconectarse](../img/es/openvpn.png)
 
-## Ce qu'il faut
+## Qué hace falta
 
-- **OpenVPN GUI**, installé avec OpenVPN pour Windows. Hublot n'installe rien et ne touche pas à ses réglages.
-- Le profil `.ovpn` **déjà importé** dans OpenVPN GUI : il apparaît dans son menu.
+- **OpenVPN GUI**, instalado con OpenVPN para Windows. Hublot no instala nada ni toca sus ajustes.
+- El perfil `.ovpn` **ya importado** en OpenVPN GUI: aparece en su menú.
 
-> **OpenVPN Connect** n'est pas pris en charge : ce programme ne documente aucun moyen d'ouvrir un profil précis depuis un autre logiciel.
+> **OpenVPN Connect** no es compatible: ese programa no documenta ninguna forma de abrir un perfil concreto desde otro programa.
 
-## Créer la fiche
+## Crear la ficha
 
-1. **+ Nouvelle › OpenVPN**, puis donne un nom et un dossier.
-2. **Profil** : choisis-le dans la liste, ou par **Fichier…** s'il est déjà dans les dossiers d'OpenVPN GUI.
-3. **Enregistrer**.
+1. **+ Nueva › OpenVPN** y después ponle un nombre y una carpeta.
+2. **Perfil**: elígelo en la lista, o con **Archivo…** si ya está en las carpetas de OpenVPN GUI.
+3. **Guardar**.
 
-Hublot ne garde que le **nom** du profil. Il ne lit pas le fichier `.ovpn`, ne le copie pas et ne le modifie pas. L'identifiant et le mot de passe restent dans OpenVPN GUI.
+Hublot solo guarda el **nombre** del perfil. No lee el archivo `.ovpn`, no lo copia ni lo modifica. El usuario y la contraseña se quedan en OpenVPN GUI.
 
-Si plusieurs OpenVPN GUI sont installés, choisis lequel utiliser dans **Réglages › Connexions › OpenVPN**. Son chemin peut aussi y être indiqué à la main.
+Si hay varios OpenVPN GUI instalados, elige cuál usar en **Ajustes › Conexiones › OpenVPN**. Ahí también se puede indicar su ruta a mano.
 
-## L'état affiché
+## El estado mostrado
 
-| État | Sur quoi Hublot s'appuie |
+| Estado | En qué se basa Hublot |
 |---|---|
-| Déconnecté | Aucun programme OpenVPN n'utilise le journal de ce profil |
-| Connexion en cours | OpenVPN tourne, sans avoir confirmé le tunnel, ou se reconnecte |
-| Connecté | Le journal du profil dit que le tunnel est établi |
-| Déconnexion en cours | L'ordre est donné, OpenVPN n'a pas encore fini |
-| Échec | OpenVPN GUI a refusé, ou OpenVPN s'est arrêté avant la fin |
-| État inconnu | Le journal n'est pas lisible. Hublot ne devine pas |
+| Desconectado | Ningún programa OpenVPN está usando el registro de este perfil |
+| Conectando | OpenVPN está en marcha sin haber confirmado el túnel, o se está reconectando |
+| Conectado | El registro del perfil dice que el túnel está establecido |
+| Desconectando | La orden está dada, OpenVPN aún no ha terminado |
+| Error | OpenVPN GUI se ha negado, u OpenVPN se ha detenido antes de terminar |
+| Estado desconocido | El registro no se puede leer. Hublot no adivina |
 
-« Connecté » veut dire que le tunnel est établi. Un serveur du client peut quand même être arrêté : lance alors [Diagnostiquer](diagnostic.md) sur sa fiche.
+«Conectado» quiere decir que el túnel está establecido. Aun así, un servidor del cliente puede estar apagado: ejecuta entonces [Diagnosticar](diagnostic.md) en su ficha.
 
-## Bon à savoir
+## Conviene saber
 
-- Un double-clic de trop ne relance rien : un profil connecté, ou en cours de connexion, est laissé tel quel.
-- **Se déconnecter** ne coupe que ce profil. Tes autres VPN restent ouverts, et fermer Hublot ne coupe rien.
-- Dans un **groupe de lancement**, place la fiche OpenVPN en premier : Hublot attend la fin de la connexion avant d'ouvrir les suivantes.
-- Pour ouvrir et couper un VPN tout seul avec les sessions d'un client, voir [VPN du client](clients.md).
+- Un doble clic de más no vuelve a lanzar nada: un perfil conectado, o en proceso de conexión, se deja como está.
+- **Desconectar** solo corta este perfil. Tus demás VPN siguen abiertas, y cerrar Hublot no corta nada.
+- En un **grupo de inicio**, pon la ficha OpenVPN en primer lugar: Hublot espera a que termine la conexión antes de abrir las siguientes.
+- Para abrir y cortar una VPN automáticamente con las sesiones de un cliente, consulta [VPN del cliente](clients.md).
 
-> Cette fonction a été essayée avec un faux OpenVPN GUI et un tunnel OpenVPN isolé sur un seul PC. Elle ne l'a pas encore été avec un vrai VPN de client, voir [Ce qui a été essayé](fiabilite.md).
+> Esta función se ha probado con un OpenVPN GUI falso y un túnel OpenVPN aislado en un solo PC. Todavía no se ha probado con una VPN de cliente real, consulta [Qué se ha probado](fiabilite.md).

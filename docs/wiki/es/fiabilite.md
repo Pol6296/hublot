@@ -1,36 +1,36 @@
-# Ce qui a été essayé, et sur quoi
+# Qué se ha probado, y sobre qué
 
-Cette page sépare ce qui a tourné sur du vrai matériel de ce qui n'a été essayé que sur des serveurs **simulés**. Un essai simulé vérifie les réponses décrites par la documentation du fabricant. Il ne prouve pas que ta version répond pareil.
+Esta página separa lo que ha funcionado en equipos reales de lo que solo se ha probado en servidores **simulados**. Una prueba simulada verifica las respuestas descritas en la documentación del fabricante. No demuestra que tu versión responda igual.
 
-| Fonction | Essais automatiques | Vrai service |
+| Función | Pruebas automáticas | Servicio real |
 |---|---|---|
-| Proxmox VE | Serveur simulé | **Jamais essayé** |
-| vCenter | Serveur simulé | **Jamais essayé** |
-| ESXi seul | Serveur simulé | **Jamais essayé** |
-| Veeam Backup & Replication | Serveur simulé | **Jamais essayé** |
-| NAS Synology et QNAP | Pages de connexion imitées | **Jamais essayé** |
-| iLO et iDRAC | Pages de connexion imitées | **Jamais essayé** |
-| SSH, SFTP, rebond et tunnels | Serveur SSH de test, sur ce PC | Aucun équipement réel |
-| VNC | Serveur de test, sur ce PC | Aucun équipement réel |
-| RDP dans un onglet | Port fermé, clavier et curseur, sans bureau distant | Aucun serveur RDP dans les essais |
-| OpenVPN | Faux OpenVPN GUI, et tunnel isolé entre deux programmes de ce PC | Aucun VPN de client, aucun ordre donné au vrai OpenVPN GUI |
-| Import RDM, mRemoteNG | Fichiers fictifs | Aucun fichier mRemoteNG réel |
-| Sauvegarde, restauration, carnet chiffré | Fichiers fictifs, dans l'application | Dossiers de ce PC seulement |
+| Proxmox VE | Servidor simulado | **Nunca probado** |
+| vCenter | Servidor simulado | **Nunca probado** |
+| ESXi solo | Servidor simulado | **Nunca probado** |
+| Veeam Backup & Replication | Servidor simulado | **Nunca probado** |
+| NAS Synology y QNAP | Páginas de inicio de sesión imitadas | **Nunca probado** |
+| iLO e iDRAC | Páginas de inicio de sesión imitadas | **Nunca probado** |
+| SSH, SFTP, saltos y túneles | Servidor SSH de prueba, en este PC | Ningún equipo real |
+| VNC | Servidor de prueba, en este PC | Ningún equipo real |
+| RDP en una pestaña | Puerto cerrado, teclado y cursor, sin escritorio remoto | Ningún servidor RDP en las pruebas |
+| OpenVPN | OpenVPN GUI falso, y túnel aislado entre dos programas de este PC | Ninguna VPN de cliente, ninguna orden dada al OpenVPN GUI real |
+| Importación de RDM, mRemoteNG | Archivos ficticios | Ningún archivo real de mRemoteNG |
+| Copia de seguridad, restauración, libreta cifrada | Archivos ficticios, en la aplicación | Solo carpetas de este PC |
 
-## Pannes simulées
+## Fallos simulados
 
-Pour Proxmox, vCenter, ESXi et Veeam, les essais couvrent aussi :
+Para Proxmox, vCenter, ESXi y Veeam, las pruebas cubren también:
 
-- le serveur injoignable, trop lent, ou coupé au milieu ;
-- une page d'erreur à la place de la réponse attendue, une réponse vide ou incomplète ;
-- un mot de passe refusé, un compte sans droit, une session expirée, un code à deux facteurs ;
-- un certificat inconnu ou changé.
+- el servidor inaccesible, demasiado lento o cortado a mitad;
+- una página de error en lugar de la respuesta esperada, una respuesta vacía o incompleta;
+- una contraseña rechazada, una cuenta sin permisos, una sesión caducada, un código de autenticación en dos pasos;
+- un certificado desconocido o cambiado.
 
-Après un mot de passe refusé, Hublot **ne réessaie jamais seul** : il redemande.
+Tras una contraseña rechazada, Hublot **nunca reintenta por su cuenta**: la vuelve a pedir.
 
-## Premier essai sur un vrai serveur
+## Primera prueba en un servidor real
 
-1. Prends un compte en **lecture seule**.
-2. Ouvre la fiche et compare la liste avec l'interface du fabricant.
-3. Essaie les actions (démarrer, snapshot…) sur une machine sans risque.
-4. En cas d'écart, **menu › Journal technique** garde le message, sans mot de passe.
+1. Usa una cuenta de **solo lectura**.
+2. Abre la ficha y compara la lista con la interfaz del fabricante.
+3. Prueba las acciones (arrancar, instantánea…) en una máquina sin riesgo.
+4. Si hay alguna diferencia, **menú › Registro técnico** conserva el mensaje, sin contraseñas.

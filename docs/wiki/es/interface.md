@@ -1,86 +1,86 @@
-# Interface
+# Interfaz
 
-## La fenêtre
+## La ventana
 
-- **En haut** : la recherche (Ctrl+K), **+ Nouvelle**, les outils réseau, le thème, le cadenas du coffre et le menu.
-- **À gauche** : les favoris et les connexions récentes, puis l'arbre des connexions. L'onglet **Outils**, à côté, ouvre les [outils réseau](outils.md).
-- **Au centre** : les onglets, où s'ouvrent les fiches, les sessions et les outils.
-- **En bas** : un avertissement si une [sauvegarde](sauvegardes.md) pose problème, la version et la recherche de [mise à jour](securite.md), le nombre de connexions, l'état du coffre, puis le processeur, la mémoire, le disque système et le débit réseau du PC.
+- **Arriba**: la búsqueda (Ctrl+K), **+ Nueva**, las herramientas de red, el tema, el candado de la bóveda y el menú.
+- **A la izquierda**: los favoritos y las conexiones recientes, y después el árbol de conexiones. La pestaña **Herramientas**, al lado, abre las [herramientas de red](outils.md).
+- **En el centro**: las pestañas, donde se abren las fichas, las sesiones y las herramientas.
+- **Abajo**: una advertencia si una [copia de seguridad](sauvegardes.md) da problemas, la versión y la búsqueda de [actualizaciones](securite.md), el número de conexiones, el estado de la bóveda y después el procesador, la memoria, el disco del sistema y el tráfico de red del PC.
 
-## Chercher et lancer : la palette
+## Buscar y lanzar: la paleta
 
-Ctrl+K ouvre la palette. Tape quelques lettres dans l'ordre, sans te soucier des accents : `srvad` trouve `SRV-AD01`. La recherche porte sur le nom, l'adresse, le dossier, l'utilisateur et les étiquettes.
+Ctrl+K abre la paleta. Escribe unas letras en orden, sin preocuparte por las tildes: `srvad` encuentra `SRV-AD01`. La búsqueda abarca el nombre, la dirección, la carpeta, el usuario y las etiquetas.
 
-![La palette Ctrl+K](../img/es/palette.png)
+![La paleta Ctrl+K](../img/es/palette.png)
 
-- **Entrée** connecte, **Ctrl+Entrée** ouvre la fiche.
-- **Filtres**, dans la palette et dans l'arbre :
+- **Intro** conecta, **Ctrl+Intro** abre la ficha.
+- **Filtros**, en la paleta y en el árbol:
 
-| Filtre | Trouve |
+| Filtro | Encuentra |
 |---|---|
-| `client:acme` | Les fiches d'un dossier |
-| `type:ssh` | Un type : rdp, ssh, web, vnc, proxmox, vcenter, veeam… |
-| `nom:srv` `hote:10.0` `compte:admin` `tag:prod` | Un champ précis |
-| `etat:injoignable` | joignable, injoignable, inconnu, favori, maintenance, hors service, verrouillé |
+| `client:acme` | Las fichas de una carpeta |
+| `type:ssh` | Un tipo: rdp, ssh, web, vnc, proxmox, vcenter, veeam… |
+| `name:srv` `host:10.0` `account:admin` `tag:prod` | Un campo concreto |
+| `state:down` | up, down, unknown, favorite, maintenance, retired, locked |
 
-`client:acme type:ssh pare` combine deux filtres et une recherche. Le même filtre écrit deux fois vaut « ou ». Entre guillemets si la valeur contient un espace : `client:"acme lyon"`.
-- Les actions y sont aussi : tape « scanner », « sauvegarde », « thème » ou « wiki ».
+`client:acme type:ssh pare` combina dos filtros y una búsqueda. El mismo filtro escrito dos veces equivale a «o». Entre comillas si el valor contiene un espacio: `client:"acme lyon"`. Los nombres en francés también funcionan: `nom:`, `hote:`, `compte:`, `etat:injoignable`.
+- Las acciones también están ahí: escribe «escáner», «copia», «tema» o «wiki».
 
-## Trois présentations de la colonne de gauche
+## Tres presentaciones de la columna izquierda
 
-**Réglages › Apparence › Colonne de gauche**. Le choix s'applique tout de suite et reste au prochain démarrage.
+**Ajustes › Apariencia › Columna izquierda**. La elección se aplica al instante y se mantiene en el próximo arranque.
 
-![Les trois présentations : Classique, Compact et Confort](../img/es/colonnes.png)
+![Las tres presentaciones: Clásico, Compacto y Cómodo](../img/es/colonnes.png)
 
-| Présentation | Pour quoi |
+| Presentación | Para qué |
 |---|---|
-| Classique | Une ligne par fiche. Les dossiers des clients ressortent, des traits relient leurs sous-dossiers. C'est le choix de départ |
-| Compact | Le plus de fiches à l'écran : lignes serrées, nombre de fiches à côté du nom, dossiers sans icône |
-| Confort | Deux lignes par fiche, avec le type et l'adresse, et un bouton pour se connecter sur la ligne choisie ou survolée |
+| Clásico | Una línea por ficha. Las carpetas de los clientes destacan y unas líneas unen sus subcarpetas. Es la opción inicial |
+| Compacto | El máximo de fichas en pantalla: líneas apretadas, número de fichas junto al nombre, carpetas sin icono |
+| Cómodo | Dos líneas por ficha, con el tipo y la dirección, y un botón para conectarse en la línea elegida o señalada con el ratón |
 
-Favoris, dossiers, recherche, clic droit et raccourcis sont les mêmes partout.
+Favoritos, carpetas, búsqueda, clic derecho y atajos son iguales en todas.
 
-## Repérer ce qui est ouvert
+## Ver qué está abierto
 
-| Repère | Sens |
+| Indicador | Significado |
 |---|---|
-| Petite fenêtre vide | La fiche est ouverte dans un onglet |
-| Petite fenêtre pleine et barre à gauche | C'est l'onglet affiché en ce moment |
-| Un nombre à côté | Le nombre d'onglets ouverts sur cette fiche |
-| Fond coloré | La fiche sélectionnée |
-| Contour | La ligne qui a le clavier |
+| Ventanita vacía | La ficha está abierta en una pestaña |
+| Ventanita llena y barra a la izquierda | Es la pestaña que se está mostrando |
+| Un número al lado | El número de pestañas abiertas de esa ficha |
+| Fondo de color | La ficha seleccionada |
+| Contorno | La línea que tiene el foco del teclado |
 
-Un dossier replié montre aussi si l'une de ses fiches est ouverte. Laisse la souris sur une ligne pour lire son nom complet, son dossier et son état.
+Una carpeta plegada también muestra si alguna de sus fichas está abierta. Deja el ratón sobre una línea para leer su nombre completo, su carpeta y su estado.
 
-> « Ouverte dans un onglet » ne veut pas dire « connectée » : l'onglet peut montrer la fiche, ou une session coupée. Le rond et la croix de l'[état en direct](clients.md) parlent du serveur, pas de tes onglets.
+> «Abierta en una pestaña» no quiere decir «conectada»: la pestaña puede mostrar la ficha, o una sesión cortada. El punto y la cruz del [estado en directo](clients.md) hablan del servidor, no de tus pestañas.
 
-## L'arbre
+## El árbol
 
-- **Un clic** montre la fiche, **un double-clic** se connecte. **Ctrl+clic** ou un clic molette ouvre un onglet de plus.
-- **Glisse une fiche, un dossier ou un groupe** : un trait montre où il se posera, au-dessus ou en dessous d'une ligne. Lâché au milieu d'un dossier, il va dedans. Lâchée sur un groupe de lancement, une fiche s'y ajoute. Près d'un bord, la liste défile.
-- **Sans la souris** : Alt+↑ et Alt+↓, ou **Monter** et **Descendre** au clic droit. **Ranger son contenu par nom**, au clic droit sur un dossier rangé à la main, rétablit l'ordre automatique.
-- **Plusieurs fiches à la fois** : clique la première, puis la dernière avec **Maj**. **Ctrl+Maj+clic** ajoute ou retire une seule fiche. Glisse-les ensemble, ou clic droit pour les ouvrir, les déplacer, les ajouter à un groupe ou les supprimer. Échap annule le choix.
-- Le champ **Filtrer** ne garde que les fiches correspondantes. Les deux flèches déplient ou replient tout.
-- **Clic droit sur une fiche** : se connecter, ouvrir en externe, modifier, renommer, dupliquer, favoris, copier l'hôte ou le mot de passe, [diagnostiquer](diagnostic.md), exporter en .rdp, ajouter à un groupe, déplacer, supprimer.
-- **Clic droit sur un dossier** : nouvelle connexion, nouveau sous-dossier, nouveau groupe de lancement, réglages du dossier, renommer, icône et couleur, monter ou descendre, supprimer.
-- **Clic droit dans le vide** : nouvelle connexion ou nouveau dossier, même quand le carnet est vide.
+- **Un clic** muestra la ficha, **un doble clic** conecta. **Ctrl+clic** o un clic con la rueda abre una pestaña más.
+- **Arrastra una ficha, una carpeta o un grupo**: una línea muestra dónde quedará, encima o debajo de una fila. Si lo sueltas en el centro de una carpeta, entra en ella. Una ficha soltada sobre un grupo de inicio se añade a él. Cerca de un borde, la lista se desplaza.
+- **Sin el ratón**: Alt+↑ y Alt+↓, o **Subir** y **Bajar** con el clic derecho. **Ordenar su contenido por nombre**, con el clic derecho en una carpeta ordenada a mano, restablece el orden automático.
+- **Varias fichas a la vez**: haz clic en la primera y después en la última con **Mayús**. **Ctrl+Mayús+clic** añade o quita una sola ficha. Arrástralas juntas, o usa el clic derecho para abrirlas, moverlas, añadirlas a un grupo o eliminarlas. Esc anula la selección.
+- El campo **Filtrar** solo deja las fichas que coinciden. Las dos flechas despliegan o pliegan todo.
+- **Clic derecho en una ficha**: conectar, abrir externamente, editar, cambiar el nombre, duplicar, favoritos, copiar el host o la contraseña, [diagnosticar](diagnostic.md), exportar a .rdp, añadir a un grupo, mover, eliminar.
+- **Clic derecho en una carpeta**: nueva conexión, nueva subcarpeta, nuevo grupo de inicio, ajustes de la carpeta, cambiar el nombre, icono y color, subir o bajar, eliminar.
+- **Clic derecho en un hueco**: nueva conexión o nueva carpeta, incluso con la libreta vacía.
 
-> **Supprimer le dossier et son contenu…** efface aussi ses sous-dossiers, ses fiches et leurs mots de passe enregistrés. Hublot montre d'abord la liste, et prévient si une fiche sert de rebond SSH ou si une session est ouverte. C'est définitif : seule une [sauvegarde](sauvegardes.md) permet de revenir en arrière.
+> **Eliminar la carpeta y su contenido…** borra también sus subcarpetas, sus fichas y las contraseñas guardadas de estas. Hublot muestra primero la lista y avisa si una ficha sirve de host de salto SSH o si hay una sesión abierta. Es definitivo: solo una [copia de seguridad](sauvegardes.md) permite volver atrás.
 
-Tant qu'un filtre est actif, l'ordre ne se change pas : une partie des lignes est cachée.
+Mientras haya un filtro activo, el orden no se puede cambiar: parte de las líneas está oculta.
 
-![Supprimer un dossier : la liste de ce qui sera effacé](../img/es/supprimer-dossier.png)
+![Eliminar una carpeta: la lista de lo que se va a borrar](../img/es/supprimer-dossier.png)
 
-## Plusieurs sessions côte à côte
+## Varias sesiones una al lado de otra
 
-Glisse un onglet vers un bord de la zone centrale : une zone se crée. Les zones s'imbriquent, et leurs séparateurs se déplacent à la souris. Chaque zone garde son propre clavier.
+Arrastra una pestaña hacia un borde de la zona central: se crea una zona. Las zonas se anidan y sus separadores se mueven con el ratón. Cada zona conserva su propio teclado.
 
-Les volets de gauche se déplacent de la même façon. Fermer un volet le masque ; **menu › Disposition** le réaffiche. La disposition est enregistrée dans `layout.json` et retrouvée au démarrage. Une session revient sous forme de fiche : rien ne se connecte tout seul.
+Los paneles de la izquierda se mueven de la misma forma. Cerrar un panel lo oculta; **menú › Disposición** lo vuelve a mostrar. La disposición se guarda en `layout.json` y se recupera al arrancar. Una sesión vuelve como ficha: nada se conecta solo.
 
-Fermer l'onglet d'une session connectée (RDP, SSH, VNC, PowerShell), ou Hublot avec des sessions ouvertes, demande une confirmation. Elle se coupe dans **Réglages › Connexions › Sessions**.
+Cerrar la pestaña de una sesión conectada (RDP, SSH, VNC, PowerShell), o Hublot con sesiones abiertas, pide confirmación. Se desactiva en **Ajustes › Conexiones › Sesiones**.
 
-**Menu › Disposition › Réinitialiser la disposition** remet tout à sa place d'origine.
+**Menú › Disposición › Restablecer disposición** devuelve todo a su sitio original.
 
-## Température du processeur
+## Temperatura del procesador
 
-Beaucoup de PC ne la donnent pas sans droits administrateur. Hublot affiche alors celle de la puce graphique, et le dit au survol.
+Muchos PC no la dan sin derechos de administrador. Hublot muestra entonces la del chip gráfico, y lo indica al pasar el ratón.

@@ -275,6 +275,10 @@ fn audit(size: egui::Vec2, long: bool) -> Vec<String> {
         app.sysmon = crate::sysmon::SysMon::fixed();
         // Une notification à moitié apparue laisserait voir le texte dessous.
         ctx.all_styles_mut(|s| s.animation_time = 0.0);
+        // `HUBLOT_TEST_SCALE=1.5` : comme Windows à 150 %.
+        if let Some(f) = std::env::var("HUBLOT_TEST_SCALE").ok().and_then(|f| f.parse().ok()) {
+            ctx.set_zoom_factor(f);
+        }
         if long {
             long_names(&mut app);
         }

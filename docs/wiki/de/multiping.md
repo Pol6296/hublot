@@ -1,32 +1,32 @@
-# Multi-ping
+# Multi-Ping
 
-Il surveille plusieurs hôtes en continu, comme PingInfoView.
+Er überwacht mehrere Hosts dauerhaft, wie PingInfoView.
 
-![Le multi-ping](../img/de/multiping.png)
+![Der Multi-Ping](../img/de/multiping.png)
 
-## Utilisation
+## Bedienung
 
-1. Écris les hôtes, un par ligne, ou ajoute la fiche sélectionnée ou tout son dossier.
-2. Règle l'intervalle et le délai d'attente.
-3. **Démarrer**. Un clic sur un en-tête trie le tableau.
+1. Schreib die Hosts untereinander, einen pro Zeile, oder füge den ausgewählten Eintrag oder seinen ganzen Ordner hinzu.
+2. Stelle Intervall und Zeitlimit ein.
+3. **Starten**. Ein Klick auf eine Spaltenüberschrift sortiert die Tabelle.
 
-| Réglage | Départ | Limites |
+| Einstellung | Vorgabe | Grenzen |
 |---|---|---|
-| Intervalle | 5 s | 1 à 3600 s |
-| Délai d'attente | 1000 ms | 100 à 10 000 ms |
-| Nombre d'hôtes | | 256 au plus |
+| Intervall | 5 s | 1 bis 3600 s |
+| Zeitlimit | 1000 ms | 100 bis 10.000 ms |
+| Zahl der Hosts | | höchstens 256 |
 
-## Lire le tableau
+## Die Tabelle lesen
 
-- **État** : joignable, instable (un échec parmi les derniers pings), injoignable ou pas encore pingé.
-- Temps du dernier ping, moyenne, TTL, pourcentage d'échec, dernier succès et dernier échec.
-- La **courbe** montre les 60 dernières réponses.
-- Après trois échecs de suite, le nom est résolu à nouveau : l'adresse a pu changer.
+- **Status**: erreichbar, instabil (ein Fehlschlag unter den letzten Pings), nicht erreichbar oder noch nicht angepingt.
+- Zeit des letzten Pings, Mittelwert, TTL, Fehlerquote, letzter Erfolg und letzter Fehlschlag.
+- Die **Kurve** zeigt die letzten 60 Antworten.
+- Nach drei Fehlschlägen in Folge wird der Name erneut aufgelöst: Die Adresse könnte sich geändert haben.
 
-**Exporter (CSV)** ouvre directement dans Excel. **Réinitialiser les compteurs** garde les hôtes.
+**Exportieren (CSV)** öffnet sich direkt in Excel. **Zähler zurücksetzen** behält die Hosts.
 
-## Modèles
+## Vorlagen
 
-**Modèles** enregistre la liste et ses réglages sous un nom, pour la relancer d'un clic.
+**Vorlagen** speichert die Liste und ihre Einstellungen unter einem Namen, um sie mit einem Klick erneut zu starten.
 
-> Un pare-feu peut bloquer le ping d'une machine qui fonctionne. Vérifie alors un de ses ports avec les [outils réseau](outils.md).
+> Eine Firewall kann den Ping einer funktionierenden Maschine blockieren. Prüfe dann einen ihrer Ports mit den [Netzwerktools](outils.md).

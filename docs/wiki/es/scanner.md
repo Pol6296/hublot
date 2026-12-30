@@ -1,48 +1,48 @@
-# Scanner réseau
+# Escáner de red
 
-Il trouve les équipements d'une ou plusieurs plages d'adresses et leurs ports ouverts.
+Encuentra los equipos de uno o varios rangos de direcciones y sus puertos abiertos.
 
-![Le scanner réseau](../img/es/scanner.png)
+![El escáner de red](../img/es/scanner.png)
 
-> Scanne seulement les réseaux dont tu as la charge. Un scan peut déclencher une alerte de sécurité.
+> Escanea solo las redes que estén a tu cargo. Un escaneo puede disparar una alerta de seguridad.
 
-## Plages et ports
+## Rangos y puertos
 
-Écris autant de plages que tu veux, une par ligne, en IPv4 : `192.168.1.0/24`, `10.0.0.1-10.0.0.50`, `10.0.0.1-50` ou une adresse seule. Elles sont scannées en une fois. Un scan accepte 65 536 adresses au plus.
+Escribe tantos rangos como quieras, uno por línea, en IPv4: `192.168.1.0/24`, `10.0.0.1-10.0.0.50`, `10.0.0.1-50` o una sola dirección. Se escanean de una vez. Un escaneo admite 65 536 direcciones como máximo.
 
-| Préréglage | Ports |
+| Preajuste | Puertos |
 |---|---|
-| Rapide | 21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443 |
+| Rápido | 21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443 |
 | Web | 80, 443, 8000, 8008, 8080, 8443, 8888, 9443 |
 | Windows | 135, 139, 445, 3389, 5985, 5986 |
-| Ports les plus utilisés | Une centaine : systèmes, serveurs, bases de données, NAS, sauvegardes, hyperviseurs, imprimantes, caméras |
-| Tous les ports | 1 à 65535, sur toutes les plages |
+| Puertos más usados | Un centenar: sistemas, servidores, bases de datos, NAS, copias de seguridad, hipervisores, impresoras, cámaras |
+| Todos los puertos | 1 a 65535, en todos los rangos |
 
-Avec plus de 1025 ports, Hublot travaille en deux temps : il cherche d'abord les équipements présents, puis teste tous les ports de chacun, quatre équipements à la fois. Un pare-feu qui ne répond pas rallonge le scan : compte jusqu'à quelques minutes par équipement. Un équipement qui ne répond ni au ping ni sur un port courant n'est pas trouvé.
+Con más de 1025 puertos, Hublot trabaja en dos fases: primero busca los equipos presentes y después comprueba todos los puertos de cada uno, cuatro equipos a la vez. Un firewall que no responde alarga el escaneo: cuenta hasta unos minutos por equipo. Un equipo que no responde ni al ping ni en un puerto habitual no se encuentra.
 
-## Ce qui est mesuré
+## Qué se mide
 
-- Un équipement est trouvé s'il répond au ping **ou** sur un des ports.
-- Le nom vient du DNS inverse.
-- L'adresse MAC n'est visible que sur ton réseau local. Le fabricant en est déduit, s'il figure dans la petite table intégrée.
-- **Services** : version SSH, titre de la page web… Hublot n'écrit que sur les ports web et écoute seulement les autres.
-- 64 adresses sont sondées en parallèle. Le délai par port est de 300 ms au départ.
+- Un equipo se encuentra si responde al ping **o** en uno de los puertos.
+- El nombre viene del DNS inverso.
+- La dirección MAC solo es visible en tu red local. El fabricante se deduce de ella, si figura en la pequeña tabla integrada.
+- **Servicios**: versión de SSH, título de la página web… Hublot solo escribe en los puertos web; en los demás únicamente escucha.
+- Se sondean 64 direcciones en paralelo. El tiempo de espera por puerto es de 300 ms al principio.
 
-## Avec le résultat
+## Con el resultado
 
-Chaque ligne permet de créer une fiche, d'ajouter l'équipement au [multi-ping](multiping.md), de tester ses 65 535 ports ou de préparer un Wake-on-LAN. Le type de la fiche est choisi selon les ports : 3389 donne RDP, 22 donne SSH, 443 ou 80 donne Web.
+Cada línea permite crear una ficha, añadir el equipo al [multi-ping](multiping.md), comprobar sus 65 535 puertos o preparar un Wake-on-LAN. El tipo de la ficha se elige según los puertos: 3389 da RDP, 22 da SSH, 443 u 80 dan Web.
 
-**Exporter (CSV)** enregistre le tableau, et **Modèles** garde les plages et les ports pour la prochaine fois.
+**Exportar (CSV)** guarda la tabla, y **Plantillas** conserva los rangos y los puertos para la próxima vez.
 
-## Comparer deux scans
+## Comparar dos escaneos
 
-1. À la fin d'un scan, clique sur **Enregistrer ce scan** et choisis le client.
-2. Au scan suivant, enregistre-le aussi, puis clique sur **Comparer…**.
-3. Choisis le scan **avant** et le scan **après**.
+1. Al final de un escaneo, haz clic en **Guardar este escaneo** y elige el cliente.
+2. En el siguiente escaneo, guárdalo también y haz clic en **Comparar…**.
+3. Elige el escaneo de **antes** y el de **después**.
 
-![La comparaison de deux scans](../img/es/scans.png)
+![La comparación de dos escaneos](../img/es/scans.png)
 
-- Hublot liste les équipements apparus et disparus, les ports ouverts et fermés, et les adresses qui ont changé.
-- Un équipement est reconnu par son adresse MAC, sinon par son IP. La dernière colonne dit laquelle a servi.
-- Seules les adresses et les ports couverts par **les deux** scans sont comparés. Un message t'avertit s'ils diffèrent.
-- Les scans sont gardés dans `scans.json`, à côté du carnet, et suivent les [sauvegardes](sauvegardes.md).
+- Hublot muestra los equipos aparecidos y desaparecidos, los puertos abiertos y cerrados, y las direcciones que han cambiado.
+- Un equipo se reconoce por su dirección MAC y, si no, por su IP. La última columna dice cuál se ha usado.
+- Solo se comparan las direcciones y los puertos cubiertos por **los dos** escaneos. Un mensaje te avisa si son distintos.
+- Los escaneos se guardan en `scans.json`, junto a la libreta, y siguen las [copias de seguridad](sauvegardes.md).

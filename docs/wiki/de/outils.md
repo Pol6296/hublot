@@ -1,21 +1,50 @@
-# Outils réseau
+# Netzwerktools
 
-L'onglet **Outils**, à côté de **Connexions** dans la barre de gauche, donne tous les outils en un clic. Le bouton à droite de **+ Nouvelle** ouvre leur page. Ils sont intégrés à Hublot et ne demandent pas de droits administrateur.
+Der Tab **Tools** neben **Verbindungen** in der linken Leiste bietet alle Werkzeuge mit einem Klick. Die Schaltfläche rechts neben **+ Neu** öffnet ihre Seite. Sie sind in Hublot eingebaut und brauchen keine Administratorrechte, außer um ein Netzwerkprofil anzuwenden.
 
-![Le volet Outils](../img/de/volet-outils.png)
+![Der Bereich Tools](../img/de/volet-outils.png)
 
-![Les outils réseau](../img/de/outils.png)
+![Die Netzwerktools](../img/de/outils.png)
 
-| Outil | Ce qu'il fait |
+| Werkzeug | Was es tut |
 |---|---|
-| Ping | Envoie quatre pings et affiche les temps de réponse |
-| Ports | Teste des ports TCP. Écris `22, 80, 443-445` |
-| DNS | Donne les adresses IP derrière un nom |
-| Wake-on-LAN | Allume une machine à partir de son adresse MAC |
-| Sous-réseau | Calcule le masque, la plage, la diffusion et le nombre d'hôtes |
-| Mot de passe | Génère un mot de passe aléatoire, sans l'enregistrer |
+| Ping | Sendet vier Pings und zeigt die Antwortzeiten |
+| Ports | Prüft TCP-Ports. Schreib `22, 80, 443-445` |
+| DNS | Liefert die IP-Adressen hinter einem Namen |
+| Wake-on-LAN | Schaltet eine Maschine über ihre MAC-Adresse ein |
+| Subnetz | Berechnet Maske, Bereich, Broadcast und Zahl der Hosts |
+| Netzwerkprofile | Ändert Adresse, Gateway und DNS eines Adapters mit einem Klick |
+| Passwort | Erzeugt ein zufälliges Passwort, ohne es zu speichern |
 
-- **Port gris** : fermé ou filtré par un pare-feu. Hublot ne peut pas les distinguer.
-- **Wake-on-LAN** : la machine doit l'autoriser dans son BIOS et sa carte réseau. L'adresse de diffusion `255.255.255.255` ne sort pas du réseau local.
+- **Grauer Port**: geschlossen oder von einer Firewall gefiltert. Hublot kann das nicht unterscheiden.
+- **Wake-on-LAN**: Die Maschine muss es im BIOS und in ihrer Netzwerkkarte erlauben. Die Broadcast-Adresse `255.255.255.255` verlässt das lokale Netzwerk nicht.
 
-Deux outils plus complets s'ouvrent au même endroit : le [multi-ping](multiping.md) et le [scanner réseau](scanner.md).
+Zwei umfangreichere Werkzeuge öffnen sich an derselben Stelle: der [Multi-Ping](multiping.md) und der [Netzwerkscanner](scanner.md).
+
+## Netzwerkprofile
+
+Ein Profil speichert Einstellungen eines Netzwerkadapters: automatische (DHCP) oder feste Adresse, Maske, Gateway und DNS. Nur für IPv4.
+
+![Die Netzwerkprofile](../img/de/profils-reseau.png)
+
+Wähle oben den Adapter: Du siehst, was er gerade verwendet. Aufgelistet werden nur aktive Ethernet- und WLAN-Adapter. Ein VPN erscheint darin manchmal als Ethernet-Adapter: Lass ihn von seinem Programm einstellen.
+
+**Ein Profil erstellen**
+
+1. Klicke auf **Neues Profil** und gib ihm einen Namen.
+2. Wähle **Automatische Adresse (DHCP)** oder **Feste Adresse** und fülle dann die Felder aus. Die Maske wird als `255.255.255.0`, `/24` oder `24` geschrieben. **Aktuelle Konfiguration übernehmen** holt die Einstellungen des gewählten Adapters.
+3. Klicke auf **Speichern**. Der Adapter ändert sich noch nicht.
+
+Drei Profile werden mitgeliefert: **DHCP**, **DHCP + Google-DNS** und **DHCP + Cloudflare-DNS**. Sie lassen sich nicht ändern, aber duplizieren.
+
+**Ein Profil anwenden**
+
+Klicke neben dem Profil auf **Anwenden**. Hublot zeigt das Vorher und Nachher und wartet dann auf deine Bestätigung. Offene Sitzungen und das VPN können dabei abbrechen.
+
+Windows fragt dann nach der Zustimmung eines Administrators. Bei einem Konto ohne Rechte musst du ein Administratorkonto eingeben. Hublot selbst bleibt ohne Rechte. Lehnst du ab, ändert sich nichts.
+
+Hublot liest den Adapter erneut aus und meldet den Erfolg nur, wenn er wirklich die gewünschten Einstellungen hat. Schlägt es fehl, stellt Hublot die vorherige Konfiguration wieder her und sagt dir, woran es lag.
+
+**Wiederherstellen**
+
+**Vorherige Konfiguration wiederherstellen** setzt die Einstellungen zurück, die der Adapter vor dem letzten Profil hatte, mit derselben Bestätigung. Hat der Adapter Einstellungen, die Hublot nicht zurücksetzen kann, warnt es dich vor dem Anwenden.

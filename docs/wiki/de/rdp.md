@@ -1,66 +1,66 @@
-# Bureau à distance (RDP)
+# Remotedesktop (RDP)
 
-## Dans Hublot ou dans mstsc
+## In Hublot oder in mstsc
 
-Par défaut, le bureau s'affiche dans un onglet. Hublot utilise le composant Bureau à distance de Windows, le même moteur que `mstsc`. La résolution suit la taille de l'onglet, une demi-seconde après le dernier changement.
+Standardmäßig wird der Desktop in einem Tab angezeigt. Hublot verwendet die Remotedesktop-Komponente von Windows, dieselbe Technik wie `mstsc`. Die Auflösung folgt der Größe des Tabs, eine halbe Sekunde nach der letzten Änderung.
 
-Certains cas s'ouvrent toujours dans `mstsc`, parce que le composant ne les gère pas :
+Manche Fälle öffnen sich immer in `mstsc`, weil die Komponente sie nicht beherrscht:
 
-- fichier .rdp signé ;
-- RemoteApp ;
-- plusieurs écrans ;
-- hôte Azure AD / Entra ID, Remote Credential Guard ou administration restreinte ;
-- console d'une machine Hyper-V ;
-- serveur KDC.
+- signierte .rdp-Datei;
+- RemoteApp;
+- mehrere Bildschirme;
+- Azure AD-/Entra ID-Host, Remote Credential Guard oder eingeschränkter Administratormodus;
+- Konsole einer Hyper-V-Maschine;
+- KDC-Server.
 
-## Fin de session et reconnexion
+## Sitzungsende und erneutes Verbinden
 
-| Ce qui arrive | Ce que fait Hublot |
+| Was passiert | Was Hublot tut |
 |---|---|
-| Tu te déconnectes ou fermes ta session Windows | L'onglet se ferme |
-| Le réseau coupe | Cinq essais au plus, après 2, 5, 10, 20 puis 30 secondes. **Annuler** les arrête |
-| Mot de passe refusé, session reprise ailleurs ou fermée par un administrateur | L'onglet reste, avec la cause et **Reconnecter** |
-| Cause inconnue | L'onglet reste |
+| Du trennst die Verbindung oder meldest dich von deiner Windows-Sitzung ab | Der Tab schließt sich |
+| Das Netzwerk fällt aus | Höchstens fünf Versuche, nach 2, 5, 10, 20 und 30 Sekunden. **Abbrechen** stoppt sie |
+| Passwort abgelehnt, Sitzung anderswo übernommen oder von einem Administrator beendet | Der Tab bleibt, mit der Ursache und **Neu verbinden** |
+| Ursache unbekannt | Der Tab bleibt |
 
-- Hublot ne réessaie **jamais** après un refus : ton compte pourrait être bloqué.
-- La même règle vaut pour [SSH](ssh.md). Un onglet [VNC](vnc.md) reste toujours ouvert : ce protocole ne dit pas qui a coupé.
-- Si le [VPN du client](clients.md) est tombé, Hublot le rétablit avec le premier essai, pour un VPN de Windows qu'il a ouvert.
-- Pour garder l'onglet après une déconnexion, décoche **Réglages › Connexions › Fermer l'onglet quand je me déconnecte**.
-- **Reconnexion** désactivée dans la page Expérience d'une fiche coupe aussi les essais automatiques.
+- Nach einer Ablehnung versucht es Hublot **niemals** erneut: Dein Konto könnte gesperrt werden.
+- Dieselbe Regel gilt für [SSH](ssh.md). Ein [VNC](vnc.md)-Tab bleibt immer offen: Dieses Protokoll sagt nicht, wer getrennt hat.
+- Ist das [VPN des Kunden](clients.md) abgebrochen, baut Hublot es mit dem ersten Versuch wieder auf, bei einem Windows-VPN, das es selbst geöffnet hat.
+- Damit der Tab nach einer Trennung bleibt, entferne den Haken bei **Einstellungen › Verbindungen › Tab schließen, wenn ich mich abmelde**.
+- Ist **Verbindung bei Unterbrechung wiederherstellen** auf der Seite Leistung eines Eintrags deaktiviert, entfallen auch die automatischen Versuche.
 
-![Une session coupée, en attente du prochain essai](../img/de/reconnexion.png)
+![Eine getrennte Sitzung, die auf den nächsten Versuch wartet](../img/de/reconnexion.png)
 
-## Serveur derrière un autre
+## Server hinter einem anderen
 
-Pour un bureau joignable seulement depuis un serveur SSH, choisis ce serveur dans **Passer par**, voir [SSH](ssh.md). Pour une passerelle Bureau à distance de Microsoft, utilise la page **RD Gateway**.
+Für einen Desktop, der nur von einem SSH-Server aus erreichbar ist, wählst du diesen Server unter **Verbinden über**, siehe [SSH](ssh.md). Für ein Remotedesktop-Gateway von Microsoft nutzt du die Seite **RD Gateway**.
 
-## Où va le mot de passe
+## Wohin das Passwort geht
 
-- **Onglet Hublot** : transmis en mémoire au composant de Windows.
-- **mstsc** : confié au Gestionnaire d'identification de Windows, cible `TERMSRV/hôte`, pour la session Windows en cours. Il est retiré à la fermeture de `mstsc`, au plus tard après 60 secondes. S'il y en avait déjà un, il est remis.
+- **Hublot-Tab**: wird im Arbeitsspeicher an die Windows-Komponente übergeben.
+- **mstsc**: wird der Anmeldeinformationsverwaltung von Windows anvertraut, Ziel `TERMSRV/hôte`, für die laufende Windows-Sitzung. Beim Schließen von `mstsc` wird es entfernt, spätestens nach 60 Sekunden. War dort schon eines vorhanden, wird es wiederhergestellt.
 
-Le mot de passe n'est jamais dans un fichier .rdp ni dans une ligne de commande.
+Das Passwort steht nie in einer .rdp-Datei und nie in einer Befehlszeile.
 
-## Les pages d'options
+## Die Optionsseiten
 
-| Page | Contenu |
+| Seite | Inhalt |
 |---|---|
-| Général | Console (mode Admin), hôte Entra ID, machine Hyper-V |
-| Affichage | Taille du bureau, plein écran, plusieurs écrans, zoom, couleurs, barre de connexion |
-| Ressources locales | Son, micro, touches Windows, clavier, presse-papiers, imprimantes, disques, cartes à puce, caméras, USB |
-| Programmes | RemoteApp, programme de démarrage, programme local lancé après la connexion |
-| Expérience | Type de connexion, fond d'écran, polices, animations, cache, compression, reconnexion |
-| Authentification | NLA, Entra ID, Remote Credential Guard, administration restreinte, KDC |
-| RD Gateway | Serveur de passerelle, mode de connexion, exception pour les adresses locales |
-| Avancé | Agitateur de souris, UDP, espace de travail, équilibrage de charge, broker |
+| Allgemein | Konsole (Admin-Modus), Entra ID-Host, Hyper-V-Maschine |
+| Anzeige | Desktopgröße, Vollbild, mehrere Bildschirme, Zoom, Farben, Verbindungsleiste |
+| Lokale Ressourcen | Ton, Mikrofon, Windows-Tasten, Tastatur, Zwischenablage, Drucker, Laufwerke, Smartcards, Kameras, USB |
+| Programme | RemoteApp, Startprogramm, lokales Programm nach der Verbindung |
+| Leistung | Verbindungstyp, Hintergrundbild, Schriftarten, Animationen, Cache, Komprimierung, erneutes Verbinden |
+| Authentifizierung | NLA, Entra ID, Remote Credential Guard, eingeschränkter Administratormodus, KDC |
+| RD Gateway | Gatewayserver, Verbindungsmodus, Ausnahme für lokale Adressen |
+| Erweitert | Mauszappler, UDP, Arbeitsbereich, Lastenausgleich, Broker |
 
-**Par défaut** signifie que Hublot n'écrit pas l'option : Windows garde son comportement.
+**Standard** bedeutet, dass Hublot die Option nicht schreibt: Windows behält sein Verhalten.
 
-- **Hyper-V** : l'identifiant de la machine virtuelle passe la connexion sur le port 2179 de l'hôte.
-- **Agitateur de souris** : quand `mstsc` est au premier plan, il bouge la souris d'un pixel aller-retour, toutes les 60 secondes par défaut. Il ne sert qu'aux sessions ouvertes dans `mstsc`.
+- **Hyper-V**: Die Kennung der virtuellen Maschine lenkt die Verbindung auf Port 2179 des Hosts.
+- **Mauszappler**: Ist `mstsc` im Vordergrund, bewegt er die Maus um ein Pixel hin und zurück, standardmäßig alle 60 Sekunden. Er wirkt nur bei Sitzungen, die in `mstsc` geöffnet sind.
 
-## Fichiers .rdp
+## .rdp-Dateien
 
-- **Importer** : menu, **Importer des connexions…**, puis choisis le fichier. Les clés inconnues, leur ordre et l'encodage sont gardés.
-- **Exporter** : clic droit sur la fiche, **Exporter en .rdp…**. Seules les lignes que tu as changées sont réécrites.
-- **Fichier signé** : tant qu'aucun champ signé ne change, Hublot utilise le fichier d'origine, à l'octet près. Si tu en modifies un, il te prévient avant d'enregistrer, car un broker RDS peut refuser un fichier sans signature.
+- **Importieren**: Menü, **Verbindungen importieren…**, dann die Datei wählen. Unbekannte Schlüssel, ihre Reihenfolge und die Kodierung bleiben erhalten.
+- **Exportieren**: Rechtsklick auf den Eintrag, **Als .rdp exportieren…**. Nur die von dir geänderten Zeilen werden neu geschrieben.
+- **Signierte Datei**: Solange sich kein signiertes Feld ändert, verwendet Hublot die Originaldatei, Byte für Byte. Änderst du eines, warnt es dich vor dem Speichern, denn ein RDS-Broker kann eine Datei ohne Signatur ablehnen.

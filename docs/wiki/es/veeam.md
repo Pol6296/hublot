@@ -1,40 +1,40 @@
 # Veeam
 
-Une fiche Veeam montre les travaux de sauvegarde, leur dernier résultat et l'état des dépôts, sans ouvrir la console Veeam.
+Una ficha Veeam muestra los trabajos de copia de seguridad, su último resultado y el estado de los repositorios, sin abrir la consola de Veeam.
 
-![Les travaux d'un serveur Veeam](../img/es/veeam.png)
+![Los trabajos de un servidor Veeam](../img/es/veeam.png)
 
-> Cette partie a été essayée sur des serveurs simulés, pas encore sur un vrai serveur Veeam. Voir [ce qui a été essayé](fiabilite.md).
+> Esta parte se ha probado en servidores simulados, todavía no en un servidor Veeam real. Consulta [qué se ha probado](fiabilite.md).
 
-## Créer la fiche
+## Crear la ficha
 
-1. **+ Nouvelle › Veeam**.
-2. Hôte : l'adresse du serveur Veeam Backup & Replication. Le port 9419, celui de son API, est ajouté si tu n'en mets pas.
-3. Utilisateur : un compte Windows qui a un rôle dans Veeam, comme `SERVEUR\administrateur`.
-4. Mot de passe : enregistré dans le coffre ou lié à Bitwarden.
+1. **+ Nueva › Veeam**.
+2. Host: la dirección del servidor Veeam Backup & Replication. Si no indicas puerto, se añade el 9419, el de su API.
+3. Usuario: una cuenta de Windows que tenga un rol en Veeam, como `SERVEUR\administrateur`.
+4. Contraseña: guardada en la bóveda o vinculada a Bitwarden.
 
-Pour seulement regarder, le rôle **Veeam Backup Viewer** suffit. Il faut Veeam 11 ou plus récent, et le port 9419 ouvert entre ton PC et le serveur.
+Para solo mirar, basta el rol **Veeam Backup Viewer**. Hace falta Veeam 11 o posterior, y el puerto 9419 abierto entre tu PC y el servidor.
 
-## Certificat
+## Certificado
 
-Veeam a souvent un certificat auto-signé. Hublot montre son empreinte et n'envoie rien avant que tu l'acceptes. Si le certificat change, Hublot s'arrête et te prévient.
+Veeam suele tener un certificado autofirmado. Hublot muestra su huella y no envía nada antes de que lo aceptes. Si el certificado cambia, Hublot se detiene y te avisa.
 
-## Ce que tu vois
+## Qué ves
 
-- **Travaux** : état, dernier résultat, dernier et prochain passage. Les travaux en cours, puis en échec, sont en tête.
-- **Historique** : les 100 derniers passages, avec le message de Veeam.
-- **Dépôts** : espace occupé, en rouge au-delà de 90 %.
+- **Trabajos**: estado, último resultado, última y próxima ejecución. Los trabajos en curso y después los fallidos van al principio.
+- **Historial**: las 100 últimas ejecuciones, con el mensaje de Veeam.
+- **Repositorios**: espacio ocupado, en rojo a partir del 90 %.
 
-Les heures sont celles données par le serveur. La page se relit toutes les 30 secondes quand l'onglet est visible.
+Las horas son las que da el servidor. La página se vuelve a leer cada 30 segundos cuando la pestaña está visible.
 
-## Démarrer, relancer, arrêter
+## Iniciar, reintentar, detener
 
-Sélectionne un travail. Chaque action demande une confirmation.
+Selecciona un trabajo. Cada acción pide confirmación.
 
-- **Démarrer** : le travail part maintenant, avec ses réglages habituels.
-- **Relancer les échecs** : seuls les objets en échec sont repris.
-- **Arrêter** : Veeam termine l'objet en cours, puis s'arrête.
+- **Iniciar**: el trabajo arranca ahora, con sus ajustes habituales.
+- **Reintentar fallidos**: solo se repiten los objetos que han fallado.
+- **Detener**: Veeam termina el objeto en curso y después se detiene.
 
-## Si la connexion est refusée
+## Si se rechaza la conexión
 
-Le mot de passe est envoyé une seule fois, pour ne pas bloquer le compte. Corrige-le dans l'onglet, puis dans la fiche. Un compte protégé par la double authentification de Veeam peut être refusé : utilise alors un compte de service.
+La contraseña se envía una sola vez, para no bloquear la cuenta. Corrígela en la pestaña y después en la ficha. Una cuenta protegida por la autenticación en dos pasos de Veeam puede ser rechazada: usa entonces una cuenta de servicio.

@@ -1,25 +1,25 @@
 # Bitwarden
 
-Hublot peut prendre les identifiants dans ton coffre Bitwarden, avec le programme officiel `bw`.
+Hublot kann die Anmeldedaten aus deinem Bitwarden-Tresor holen, mit dem offiziellen Programm `bw`.
 
-## Mise en place
+## Einrichtung
 
-1. Installe la CLI Bitwarden (`bw.exe`).
-2. Connecte ton compte une fois, dans un terminal : `bw login`.
-3. Dans **Réglages › Mots de passe › Bitwarden**, indique `bw.exe` s'il n'est pas trouvé tout seul, puis **Déverrouiller…**.
-4. Dans une fiche, choisis l'élément à lier.
+1. Installiere die Bitwarden-CLI (`bw.exe`).
+2. Melde dein Konto einmal in einem Terminal an: `bw login`.
+3. Gib unter **Einstellungen › Passwörter › Bitwarden** den Pfad zu `bw.exe` an, falls es nicht von selbst gefunden wird, dann **Entsperren…**.
+4. Wähle in einem Eintrag den Bitwarden-Eintrag, der verknüpft werden soll.
 
-## Ce que fournit l'élément lié
+## Was der verknüpfte Eintrag liefert
 
-| Type de fiche | Effet |
+| Art des Eintrags | Wirkung |
 |---|---|
-| RDP, SSH, VNC | Utilisateur et mot de passe à la connexion, avant le coffre de Hublot |
-| Proxmox, vCenter | Utilisateur et mot de passe de l'hyperviseur |
-| Web, iLO, iDRAC | Remplissage, si l'adresse de la page correspond à une URI de l'élément |
-| PowerShell | Utilisateur ; le mot de passe est copié 30 secondes |
+| RDP, SSH, VNC | Benutzer und Passwort bei der Verbindung, vor dem Tresor von Hublot |
+| Proxmox, vCenter | Benutzer und Passwort des Hypervisors |
+| Web, iLO, iDRAC | Ausfüllen, wenn die Adresse der Seite zu einer URI des Eintrags passt |
+| PowerShell | Benutzer; das Passwort wird für 30 Sekunden kopiert |
 
-## Sécurité
+## Sicherheit
 
-- Le mot de passe maître Bitwarden et la clé de session restent en mémoire. Ils ne sont jamais sur le disque ni dans une ligne de commande.
-- Le verrouillage est automatique après le délai choisi. `0` le désactive.
-- La fiche ne garde que l'identifiant de l'élément, jamais son contenu.
+- Das Bitwarden-Masterpasswort und der Sitzungsschlüssel bleiben im Arbeitsspeicher. Sie liegen nie auf dem Datenträger und nie in einer Befehlszeile.
+- Die Sperre erfolgt automatisch nach der gewählten Zeit. `0` schaltet sie ab.
+- Der Eintrag speichert nur die Kennung des Bitwarden-Eintrags, nie seinen Inhalt.

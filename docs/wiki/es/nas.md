@@ -1,24 +1,24 @@
-# NAS Synology et QNAP
+# NAS Synology y QNAP
 
-Une fiche **Synology** ou **QNAP** ouvre l'interface du NAS dans un onglet et s'y connecte seule.
+Una ficha **Synology** o **QNAP** abre la interfaz del NAS en una pestaña e inicia sesión sola.
 
-> Cette partie a été essayée sur des pages de connexion simulées, pas encore sur un vrai NAS. Voir [ce qui a été essayé](fiabilite.md).
+> Esta parte se ha probado en páginas de inicio de sesión simuladas, todavía no en un NAS real. Consulta [qué se ha probado](fiabilite.md).
 
-## Créer la fiche
+## Crear la ficha
 
-1. **+ Nouvelle › Synology** ou **QNAP**.
-2. Hôte : l'adresse du NAS. Sans port, Hublot utilise `https` et le port 5001 pour Synology, 443 pour QNAP. Sinon, écris l'adresse entière, comme `http://nas.lan:5000` ou `http://nas.lan:8080`.
-3. Utilisateur et mot de passe : dans le coffre ou liés à Bitwarden.
+1. **+ Nueva › Synology** o **QNAP**.
+2. Host: la dirección del NAS. Sin puerto, Hublot usa `https` y el puerto 5001 para Synology, 443 para QNAP. Si no, escribe la dirección completa, como `http://nas.lan:5000` o `http://nas.lan:8080`.
+3. Usuario y contraseña: en la bóveda o vinculados a Bitwarden.
 
-## La connexion en deux pages
+## El inicio de sesión en dos páginas
 
-Le NAS demande l'identifiant, puis le mot de passe sur la page suivante. Hublot remplit l'identifiant, passe à la suite, attend le champ du mot de passe, le remplit et valide.
+El NAS pide el usuario y después la contraseña en la página siguiente. Hublot rellena el usuario, pasa a la siguiente, espera el campo de la contraseña, lo rellena y confirma.
 
-- Le mot de passe n'est envoyé qu'**une fois par onglet**. Un NAS bloque ton adresse après plusieurs refus.
-- S'il est refusé, ou après une déconnexion, corrige la fiche puis clique sur **Remplir**.
-- Un code de double authentification reste à taper toi-même.
-- Rien n'est rempli si la page n'est pas à l'adresse de la fiche.
+- La contraseña solo se envía **una vez por pestaña**. Un NAS bloquea tu dirección tras varios rechazos.
+- Si se rechaza, o después de cerrar sesión, corrige la ficha y haz clic en **Rellenar**.
+- Un código de autenticación en dos pasos lo tienes que teclear tú.
+- No se rellena nada si la página no está en la dirección de la ficha.
 
-## Votre connexion n'est pas privée
+## La conexión no es privada
 
-Un NAS a souvent un certificat auto-signé. Voir [Pages web](web.md) pour ne plus afficher cet avertissement.
+Un NAS suele tener un certificado autofirmado. Consulta [Páginas web](web.md) para no volver a ver esta advertencia.

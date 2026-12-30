@@ -1,76 +1,76 @@
-# SSH et fichiers (SFTP)
+# SSH und Dateien (SFTP)
 
-Hublot a son propre client SSH : terminal et transfert de fichiers passent par une seule connexion, sans programme externe.
+Hublot hat einen eigenen SSH-Client: Terminal und Dateiübertragung laufen über eine einzige Verbindung, ohne externes Programm.
 
-## Première connexion à un serveur
+## Erste Verbindung zu einem Server
 
-Hublot affiche l'empreinte du serveur **avant** d'envoyer le mot de passe. Compare-la si tu peux, puis **Faire confiance et continuer**. Elle est enregistrée dans `%USERPROFILE%\.ssh\known_hosts`, le fichier d'OpenSSH.
+Hublot zeigt den Fingerabdruck des Servers an, **bevor** es das Passwort sendet. Vergleiche ihn, wenn du kannst, dann **Vertrauen und fortfahren**. Er wird in `%USERPROFILE%\.ssh\known_hosts` gespeichert, der Datei von OpenSSH.
 
-Si la clé d'un serveur connu a changé, la connexion est refusée. Après une réinstallation, retire l'ancienne avec `ssh-keygen -R nom-du-serveur`.
+Hat sich der Schlüssel eines bekannten Servers geändert, wird die Verbindung abgelehnt. Entferne nach einer Neuinstallation den alten mit `ssh-keygen -R nom-du-serveur`.
 
-## Ordre d'authentification
+## Reihenfolge der Authentifizierung
 
-1. Le mot de passe de la fiche, du compte partagé ou de Bitwarden.
-2. Tes clés `id_ed25519`, `id_ecdsa` et `id_rsa`, dans `%USERPROFILE%\.ssh`. Leur phrase secrète est demandée si besoin.
-3. La saisie, trois essais au plus.
+1. Das Passwort des Eintrags, des gemeinsamen Kontos oder aus Bitwarden.
+2. Deine Schlüssel `id_ed25519`, `id_ecdsa` und `id_rsa` in `%USERPROFILE%\.ssh`. Nach ihrer Passphrase wird bei Bedarf gefragt.
+3. Die Eingabe von Hand, höchstens drei Versuche.
 
-Les questions du serveur, comme un code à usage unique, s'affichent dans l'onglet.
+Fragen des Servers, etwa nach einem Einmalcode, erscheinen im Tab.
 
 ## Terminal
 
-- Sélectionne à la souris, puis Ctrl+C copie. Sans sélection, Ctrl+C interrompt le programme distant.
-- La molette remonte l'historique. Dans `less` ou `vim`, elle envoie des flèches.
-- Ctrl+Maj+K ouvre la palette de Hublot.
+- Markiere mit der Maus, dann kopiert Strg+C. Ohne Markierung unterbricht Strg+C das Programm auf dem Server.
+- Das Mausrad blättert im Verlauf zurück. In `less` oder `vim` sendet es Pfeiltasten.
+- Strg+Umschalt+K öffnet die Palette von Hublot.
 
-- `exit` ferme l'onglet, sauf si un transfert de fichier est en cours.
-- Après une coupure réseau, Hublot se [reconnecte seul](rdp.md), cinq fois au plus. Le programme distant, lui, est perdu : utilise `tmux` ou `screen` pour le garder.
+- `exit` schließt den Tab, außer wenn gerade eine Datei übertragen wird.
+- Nach einem Netzwerkausfall [verbindet sich Hublot selbst neu](rdp.md), höchstens fünfmal. Das Programm auf dem Server ist allerdings verloren: Verwende `tmux` oder `screen`, um es zu behalten.
 
-## Commandes enregistrées
+## Gespeicherte Befehle
 
-Un bouton par commande s'affiche au-dessus du terminal. **Un clic l'exécute aussitôt.** Elles se règlent dans **Réglages › Connexions › Commandes SSH**, et valent pour tous les serveurs.
+Über dem Terminal erscheint je eine Schaltfläche pro Befehl. **Ein Klick führt ihn sofort aus.** Eingerichtet werden sie unter **Einstellungen › Verbindungen › SSH-Befehle**, und sie gelten für alle Server.
 
-> N'écris pas de mot de passe dans une commande : le carnet n'est pas chiffré.
+> Schreibe kein Passwort in einen Befehl: Das Notizbuch ist nicht verschlüsselt.
 
-## Envoyer une commande à plusieurs serveurs
+## Einen Befehl an mehrere Server senden
 
-1. Ouvre les sessions SSH, puis clique sur l'icône des couches, au-dessus d'un terminal.
-2. Tape la commande ou choisis-en une enregistrée, puis coche les serveurs.
-3. **Continuer** montre la commande et la liste. **Exécuter** l'envoie, avec Entrée.
+1. Öffne die SSH-Sitzungen und klicke dann über einem Terminal auf das Ebenen-Symbol.
+2. Tippe den Befehl ein oder wähle einen gespeicherten, dann hake die Server an.
+3. **Weiter** zeigt den Befehl und die Liste. **Ausführen** sendet ihn, mit Eingabe.
 
-![La confirmation avant l'envoi groupé](../img/de/groupee.png)
+![Die Bestätigung vor dem Senden an mehrere Server](../img/de/groupee.png)
 
-Chaque terminal doit attendre une commande : dans `vim` ou un menu, le texte y serait tapé. Une session coupée entre-temps ne reçoit rien.
+Jedes Terminal muss auf einen Befehl warten: In `vim` oder einem Menü würde der Text dort eingetippt. Eine inzwischen getrennte Sitzung empfängt nichts.
 
-## Passer par un autre serveur
+## Über einen anderen Server verbinden
 
-Pour un serveur joignable seulement depuis un autre, le bastion :
+Für einen Server, der nur von einem anderen aus erreichbar ist, dem Bastion-Host:
 
-1. Crée une fiche SSH pour le bastion et vérifie qu'elle s'ouvre.
-2. Dans la fiche du serveur caché, choisis le bastion dans **Passer par**.
+1. Erstelle einen SSH-Eintrag für den Bastion-Host und prüfe, dass er sich öffnet.
+2. Wähle im Eintrag des verborgenen Servers den Bastion-Host unter **Verbinden über**.
 
-| Type | Ce que fait Hublot |
+| Typ | Was Hublot tut |
 |---|---|
-| SSH | Il ouvre la session à l'intérieur de celle du bastion |
-| RDP | Il relie un port de ce PC au serveur, par le bastion |
-| Page web | Toute la page passe par le bastion, qui trouve aussi les noms internes |
+| SSH | Es öffnet die Sitzung innerhalb derjenigen des Bastion-Hosts |
+| RDP | Es verbindet einen Port dieses PCs über den Bastion-Host mit dem Server |
+| Webseite | Die ganze Seite läuft über den Bastion-Host, der auch die internen Namen findet |
 
-- L'adresse de la fiche est celle vue **depuis le bastion**.
-- La clé de chaque serveur est vérifiée, et chaque question dit quel serveur la pose. Le bastion peut lui-même passer par un autre.
-- Si le bastion est injoignable ou supprimé, la connexion échoue. Hublot n'essaie jamais en direct.
-- En RDP, Windows avertit que l'identité du serveur n'est pas vérifiée : son certificat ne porte pas l'adresse du tunnel.
-- La fiche s'ouvre toujours dans Hublot. VNC, PowerShell, Proxmox et vCenter ne passent pas par un rebond, ni une fiche RDP qui a sa propre passerelle ou qui exige `mstsc`.
+- Die Adresse des Eintrags ist die, die **vom Bastion-Host aus** gesehen wird.
+- Der Schlüssel jedes Servers wird geprüft, und jede Rückfrage sagt, welcher Server sie stellt. Der Bastion-Host kann selbst wieder über einen anderen laufen.
+- Ist der Bastion-Host nicht erreichbar oder gelöscht, schlägt die Verbindung fehl. Hublot versucht es nie direkt.
+- Bei RDP warnt Windows, dass die Identität des Servers nicht geprüft wird: Sein Zertifikat enthält nicht die Adresse des Tunnels.
+- Der Eintrag öffnet sich immer in Hublot. VNC, PowerShell, Proxmox und vCenter laufen nicht über einen Sprunghost, ebenso wenig ein RDP-Eintrag mit eigenem Gateway oder einer, der `mstsc` verlangt.
 
-> Tant que l'onglet est ouvert, les autres programmes de ce PC peuvent aussi utiliser le port local du tunnel, comme avec `ssh -L`. Il n'est pas visible du réseau.
+> Solange der Tab offen ist, können auch andere Programme dieses PCs den lokalen Port des Tunnels nutzen, wie bei `ssh -L`. Vom Netzwerk aus ist er nicht sichtbar.
 
-## Fichiers
+## Dateien
 
-Le bouton **Fichiers** ouvre un volet SFTP à côté du terminal.
+Die Schaltfläche **Dateien** öffnet einen SFTP-Bereich neben dem Terminal.
 
-- **Double-clic** : ouvre un dossier ou télécharge un fichier. Tu peux aussi taper un chemin.
-- **Envoyer des fichiers…** : choisis-les sur ton PC. Hublot demande avant de remplacer.
-- **Clic droit** : télécharger, renommer, copier le chemin, supprimer.
-- La suppression est définitive, et un dossier doit être vide.
+- **Doppelklick**: öffnet einen Ordner oder lädt eine Datei herunter. Du kannst auch einen Pfad eintippen.
+- **Dateien hochladen…**: wähle sie auf deinem PC aus. Hublot fragt vor dem Ersetzen.
+- **Rechtsklick**: herunterladen, umbenennen, Pfad kopieren, löschen.
+- Das Löschen ist endgültig, und ein Ordner muss leer sein.
 
-## Ouverture externe
+## Externes Öffnen
 
-**Réglages › Connexions › Terminal** choisit entre Windows Terminal, `ssh.exe` et PuTTY. Le mot de passe n'est jamais mis dans la ligne de commande : le programme le demande.
+Unter **Einstellungen › Verbindungen › Terminal** wählst du zwischen Windows Terminal, `ssh.exe` und PuTTY. Das Passwort wird nie in die Befehlszeile geschrieben: Das Programm fragt danach.

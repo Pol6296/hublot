@@ -1,41 +1,41 @@
-# Pages web, iLO et iDRAC
+# Webseiten, iLO und iDRAC
 
-## Page web
+## Webseite
 
-La page s'ouvre dans un onglet, avec WebView2, le moteur d'Edge fourni par Windows. Les boutons permettent de revenir, recharger, remplir les identifiants ou ouvrir la page dans le navigateur.
+Die Seite öffnet sich in einem Tab, mit WebView2, der von Windows mitgelieferten Edge-Engine. Mit den Schaltflächen kannst du zurückgehen, neu laden, die Anmeldedaten ausfüllen oder die Seite im Browser öffnen.
 
-Les cookies et le cache sont dans `webview/`, à côté de `hublot.exe`. Une session web reste donc ouverte d'une fois sur l'autre.
+Cookies und Cache liegen in `webview/` neben `hublot.exe`. Eine Web-Sitzung bleibt daher von einem Mal zum nächsten offen.
 
-## Remplissage automatique
+## Automatisches Ausfüllen
 
-Hublot remplit la page avec l'élément [Bitwarden](bitwarden.md) lié, sinon avec le mot de passe de la fiche. Il le fait seulement si :
+Hublot füllt die Seite mit dem verknüpften [Bitwarden](bitwarden.md)-Eintrag aus, sonst mit dem Passwort des Eintrags. Das tut es nur, wenn:
 
-- la page est à l'adresse de la fiche : même protocole, même hôte, même port. Le passage de `http` à `https` sur le même hôte est accepté ;
-- les champs sont vides ;
-- c'est une page de connexion, avec un seul champ de mot de passe.
+- die Seite die Adresse des Eintrags hat: gleiches Protokoll, gleicher Host, gleicher Port. Der Wechsel von `http` zu `https` auf demselben Host wird akzeptiert;
+- die Felder leer sind;
+- es eine Anmeldeseite ist, mit nur einem Passwortfeld.
 
-Hublot remplit, mais c'est toi qui valides, sauf pour un [NAS](nas.md), où il se connecte jusqu'au bout. Le bouton **Remplir** relance l'opération.
+Hublot füllt aus, aber du bestätigst selbst, außer bei einem [NAS](nas.md), wo es die Anmeldung bis zum Ende durchführt. Die Schaltfläche **Ausfüllen** wiederholt den Vorgang.
 
-## Votre connexion n'est pas privée
+## Dies ist keine sichere Verbindung
 
-Cet avertissement s'affiche quand Windows ne reconnaît pas le certificat du site. C'est courant sur les iLO, iDRAC, box et imprimantes, dont le certificat est auto-signé.
+Diese Warnung erscheint, wenn Windows das Zertifikat der Website nicht anerkennt. Das ist bei iLO, iDRAC, Routern und Druckern mit selbstsigniertem Zertifikat üblich.
 
-Pour ne plus le voir, ouvre la fiche avec **Modifier** et coche **Certificat › Ouvrir sans l'avertissement**. L'option est coupée au départ et se règle fiche par fiche.
+Damit du sie nicht mehr siehst, öffne den Eintrag mit **Bearbeiten** und hake **Zertifikat › Ohne die Warnung „Dies ist keine sichere Verbindung“ öffnen** an. Die Option ist anfangs ausgeschaltet und wird für jeden Eintrag einzeln festgelegt.
 
-- Hublot lit le certificat du site à chaque ouverture, puis accepte celui-là seulement. Un autre site avec un certificat invalide reste bloqué.
-- La page a son propre profil dans `webview/cert-…` : il faut s'y connecter une première fois.
-- Un navigateur externe garde son avertissement.
+- Hublot liest bei jedem Öffnen das Zertifikat der Website und akzeptiert dann nur dieses. Eine andere Website mit ungültigem Zertifikat bleibt blockiert.
+- Die Seite hat ein eigenes Profil in `webview/cert-…`: Du musst dich dort einmal neu anmelden.
+- Ein externer Browser behält seine Warnung.
 
-> L'identité du site n'est plus vérifiée : quelqu'un qui détourne le réseau pourrait recevoir le mot de passe rempli. Réserve l'option à un réseau de confiance ou à un VPN.
+> Die Identität der Website wird nicht mehr geprüft: Wer das Netzwerk umleitet, könnte das ausgefüllte Passwort empfangen. Nutze die Option nur in einem vertrauenswürdigen Netzwerk oder VPN.
 
-## Derrière un autre serveur
+## Hinter einem anderen Server
 
-Choisis un serveur SSH dans **Passer par** : la page s'ouvre comme depuis ce serveur, voir [SSH](ssh.md). Elle a son propre profil dans `webview/via-…` : il faut s'y connecter une première fois.
+Wähle unter **Verbinden über** einen SSH-Server: Die Seite öffnet sich wie von diesem Server aus, siehe [SSH](ssh.md). Sie hat ein eigenes Profil in `webview/via-…`: Du musst dich dort einmal neu anmelden.
 
-## iLO et iDRAC
+## iLO und iDRAC
 
-Ces deux types ouvrent la page d'une carte de gestion HPE ou Dell. Les formulaires affichés tard ou dans un cadre sont attendus pendant 20 secondes.
+Diese beiden Typen öffnen die Seite einer Verwaltungskarte von HPE oder Dell. Auf Formulare, die verspätet oder in einem Frame erscheinen, wird 20 Sekunden lang gewartet.
 
-## Choisir le navigateur
+## Den Browser wählen
 
-Dans la fiche, **Navigateur** propose Hublot, Par défaut de Windows, Chrome, Edge ou Firefox. Hors de Hublot, le remplissage est impossible : le mot de passe est copié 30 secondes pour que tu le colles.
+Im Eintrag bietet **Browser** die Auswahl Hublot, Windows-Standard, Chrome, Edge oder Firefox. Außerhalb von Hublot ist das Ausfüllen nicht möglich: Das Passwort wird für 30 Sekunden kopiert, damit du es einfügst.

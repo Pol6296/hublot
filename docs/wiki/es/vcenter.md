@@ -1,31 +1,31 @@
-# vCenter et ESXi
+# vCenter y ESXi
 
-Une fiche vCenter fonctionne comme une fiche [Proxmox](proxmox.md) : liste des machines, création des fiches, console, alimentation et snapshots. L'hôte peut être un vCenter ou un ESXi seul.
+Una ficha vCenter funciona como una ficha [Proxmox](proxmox.md): lista de máquinas, creación de fichas, consola, alimentación e instantáneas. El host puede ser un vCenter o un ESXi solo.
 
-## Créer la fiche
+## Crear la ficha
 
-1. **+ Nouvelle › vCenter**.
-2. Hôte : `vcenter.domaine.lan` ou l'adresse d'un ESXi.
-3. Utilisateur : `administrator@vsphere.local`, ou `root` pour un ESXi.
-4. Mot de passe : dans le coffre ou lié à Bitwarden.
+1. **+ Nueva › vCenter**.
+2. Host: `vcenter.domaine.lan` o la dirección de un ESXi.
+3. Usuario: `administrator@vsphere.local`, o `root` para un ESXi.
+4. Contraseña: en la bóveda o vinculada a Bitwarden.
 
-## Différences avec Proxmox
+## Diferencias con Proxmox
 
-- Hublot utilise l'API SOAP de vSphere (`/sdk`), présente sur vCenter et ESXi.
-- L'adresse, le nom et le système viennent de VMware Tools. **Arrêter proprement** et **Redémarrer** en ont besoin aussi.
-- Le nom d'un snapshot est libre. Les snapshots sont affichés en arbre.
-- **Console** : sur vCenter, elle s'ouvre avec un billet à usage unique. Sur un ESXi, Hublot ouvre la page de la machine dans l'interface web, où tu te connectes.
-- **Interface web** : la page de connexion de VMware s'affiche, et Hublot peut la remplir.
+- Hublot usa la API SOAP de vSphere (`/sdk`), presente en vCenter y ESXi.
+- La dirección, el nombre y el sistema vienen de VMware Tools. **Apagar correctamente** y **Reiniciar** también lo necesitan.
+- El nombre de una instantánea es libre. Las instantáneas se muestran en árbol.
+- **Consola**: en vCenter, se abre con un tique de un solo uso. En un ESXi, Hublot abre la página de la máquina en la interfaz web, donde inicias sesión.
+- **Interfaz web**: se muestra la página de inicio de sesión de VMware, y Hublot puede rellenarla.
 
-> Un ESXi avec la licence gratuite n'autorise que la lecture par l'API : la liste s'affiche, les actions sont refusées.
+> Un ESXi con la licencia gratuita solo permite la lectura por la API: la lista se muestra, las acciones se rechazan.
 
-## Droits nécessaires
+## Permisos necesarios
 
-| Pour | Droits vSphere |
+| Para | Privilegios de vSphere |
 |---|---|
-| Voir la liste | Le rôle « Lecture seule » |
-| Ouvrir une console | Machine virtuelle › Interaction › Interaction de console |
-| Démarrer et arrêter | Machine virtuelle › Interaction › Mettre sous tension, hors tension, réinitialiser |
-| Snapshots | Machine virtuelle › Gestion des snapshots |
+| Ver la lista | El rol «Solo lectura» |
+| Abrir una consola | Virtual machine › Interaction › Console interaction |
+| Arrancar y apagar | Virtual machine › Interaction › Power on, Power off, Reset |
+| Instantáneas | Virtual machine › Snapshot management |
 
-> Cette partie a été essayée sur des serveurs simulés. Fais ton premier essai sur une machine sans risque. Voir [ce qui a été essayé](fiabilite.md).
+> Esta parte se ha probado en servidores simulados. Haz tu primera prueba en una máquina sin riesgo. Consulta [qué se ha probado](fiabilite.md).

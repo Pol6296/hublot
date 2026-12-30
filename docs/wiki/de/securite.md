@@ -1,75 +1,76 @@
-# Fichiers et sécurité
+# Dateien und Sicherheit
 
-## Les fichiers de Hublot
+## Die Dateien von Hublot
 
-Tout est à côté de `hublot.exe`.
+Alles liegt neben `hublot.exe`.
 
-| Fichier | Contenu | Chiffré |
+| Datei | Inhalt | Verschlüsselt |
 |---|---|---|
-| `data.json` | Fiches, dossiers, groupes, réglages | Au choix |
-| `vault.bin` | Mots de passe | Oui |
-| `journal.jsonl` | Journal des connexions | Au choix |
-| `hublot.log`, `hublot-ancien.log` | Journal technique | Non |
-| `scans.json` | Scans réseau enregistrés | Au choix |
-| `releves.json` | Derniers états lus pour le [tableau de bord](tableau.md) | Au choix |
-| `layout.json` | Disposition de la fenêtre | Au choix |
-| `icons/` | Images importées | Non |
-| `webview/` | Cookies et cache des pages web | Par Windows, en partie |
-| `veille.json` | Réglages d'alimentation de Windows à remettre | Non |
-| `avant-restauration/` | Copies faites avant une restauration ou un chiffrement | Coffre, et carnet s'il l'était |
-| `data.json.vN.bak` | Copie faite avant une conversion de format | Non |
+| `data.json` | Einträge, Ordner, Gruppen, Einstellungen | Wahlweise |
+| `vault.bin` | Passwörter | Ja |
+| `journal.jsonl` | Verbindungsprotokoll | Wahlweise |
+| `hublot.log`, `hublot-ancien.log` | Technisches Protokoll | Nein |
+| `scans.json` | Gespeicherte Netzwerkscans | Wahlweise |
+| `releves.json` | Zuletzt gelesene Stände für das [Dashboard](tableau.md) | Wahlweise |
+| `layout.json` | Layout des Fensters | Wahlweise |
+| `langue.txt` | Gewählte Sprache | Nein |
+| `icons/` | Importierte Bilder | Nein |
+| `webview/` | Cookies und Cache der Webseiten | Durch Windows, teilweise |
+| `veille.json` | Wiederherzustellende Windows-Energieeinstellungen | Nein |
+| `avant-restauration/` | Kopien vor einer Wiederherstellung oder Verschlüsselung | Tresor, und Notizbuch, falls es verschlüsselt war |
+| `data.json.vN.bak` | Kopie vor einer Formatumwandlung | Nein |
 
-> Sans carnet chiffré, les noms de serveurs, les comptes et les commandes SSH sont lisibles par qui ouvre ce dossier. N'écris jamais de mot de passe dans une commande ou une note, et protège le disque avec BitLocker.
+> Ohne verschlüsseltes Notizbuch sind Servernamen, Konten und SSH-Befehle für jeden lesbar, der diesen Ordner öffnet. Schreibe nie ein Passwort in einen Befehl oder eine Notiz, und schütze den Datenträger mit BitLocker.
 
-## Chiffrer le carnet
+## Das Notizbuch verschlüsseln
 
-**Réglages › Mots de passe › Protection du carnet › Chiffrer le carnet…** Facultatif, et réversible.
+**Einstellungen › Passwörter › Schutz des Notizbuchs › Notizbuch verschlüsseln…** Freiwillig und umkehrbar.
 
-![La confirmation avant de chiffrer](../img/de/chiffrer.png)
+![Die Bestätigung vor dem Verschlüsseln](../img/de/chiffrer.png)
 
-- Les fichiers « Au choix » du tableau sont chiffrés avec XChaCha20-Poly1305, comme le coffre. Leur clé est tirée au hasard et rangée **dans le coffre**.
-- Hublot demande le mot de passe maître à chaque démarrage. Rien ne s'affiche avant.
-- Une copie vérifiée du carnet est faite juste avant, dans `avant-restauration/`. Elle est en clair : supprime-la depuis le même réglage une fois rassuré.
-- Hublot signale les copies encore en clair, à côté de l'exe et dans tes dossiers de sauvegarde. **Il ne supprime rien sans toi.**
+- Die in der Tabelle mit „Wahlweise“ markierten Dateien werden wie der Tresor mit XChaCha20-Poly1305 verschlüsselt. Ihr Schlüssel wird zufällig erzeugt und **im Tresor** abgelegt.
+- Hublot fragt bei jedem Start nach dem Masterpasswort. Vorher wird nichts angezeigt.
+- Unmittelbar davor wird eine geprüfte Kopie des Notizbuchs in `avant-restauration/` angelegt. Sie ist unverschlüsselt: Lösche sie über dieselbe Einstellung, sobald du sicher bist.
+- Hublot meldet noch unverschlüsselte Kopien neben der exe und in deinen Sicherungsordnern. **Ohne dich löscht es nichts.**
 
-Les limites à connaître :
+Die Grenzen, die du kennen solltest:
 
-- **Mot de passe maître oublié, ou `vault.bin` perdu : le carnet est perdu aussi.** Garde une sauvegarde planifiée, elle contient les deux.
-- Le journal technique, les profils des pages web, tes anciennes sauvegardes et les fichiers que tu exportes (.rdp, CSV) restent lisibles.
-- Supprimer une copie en clair est une suppression ordinaire : un outil de récupération peut encore en retrouver des morceaux sur le disque. BitLocker protège mieux.
-- Verrouiller le coffre ne masque pas un carnet déjà ouvert à l'écran.
-- L'optimisation « carte graphique rapide » n'est pas appliquée : ce réglage se lit avant l'ouverture du carnet.
-- Une version de Hublot plus ancienne que la 0.15 ne lit pas un carnet chiffré. **Remettre en clair…** d'abord.
+- **Masterpasswort vergessen oder `vault.bin` verloren: Auch das Notizbuch ist verloren.** Behalte eine geplante Sicherung, sie enthält beides.
+- Das technische Protokoll, die Profile der Webseiten, deine alten Sicherungen und die von dir exportierten Dateien (.rdp, CSV) bleiben lesbar.
+- Das Löschen einer unverschlüsselten Kopie ist ein gewöhnliches Löschen: Ein Wiederherstellungswerkzeug kann noch Teile davon auf dem Datenträger finden. BitLocker schützt besser.
+- Das Sperren des Tresors verbirgt ein bereits auf dem Bildschirm geöffnetes Notizbuch nicht.
+- Die Optimierung „Leistungsstärkste Grafikkarte verwenden“ wird nicht angewendet: Diese Einstellung wird vor dem Öffnen des Notizbuchs gelesen.
+- Eine Hublot-Version, die älter als 0.15 ist, kann ein verschlüsseltes Notizbuch nicht lesen. Wähle zuerst **Wieder entschlüsseln…**.
 
-## Ce que Hublot fait sur le réseau
+## Was Hublot im Netzwerk tut
 
-Il contacte seulement les machines de tes fiches, celles que tu indiques aux outils réseau, le VPN d'un dossier et, si tu l'utilises, Bitwarden par `bw`. À chaque démarrage, il demande aussi à GitHub le numéro de la dernière version, sans rien envoyer de ton carnet ni de ton PC. Il n'envoie aucune statistique et n'installe rien sans ton accord.
+Es kontaktiert nur die Maschinen deiner Einträge, die, die du in den Netzwerktools angibst, das VPN eines Ordners und, wenn du es nutzt, Bitwarden über `bw`. Bei jedem Start fragt es außerdem GitHub nach der Nummer der neuesten Version, ohne etwas aus deinem Notizbuch oder von deinem PC zu senden. Es sendet keine Statistiken und installiert nichts ohne deine Zustimmung.
 
-L'[état en direct](clients.md) est coupé au départ. Une fois activé, il teste le port des fiches du dossier toutes les 30 secondes.
+Der [Live-Status](clients.md) ist anfangs ausgeschaltet. Ist er aktiviert, prüft er alle 30 Sekunden den Port der Einträge des Ordners.
 
-## Les vérifications
+## Die Prüfungen
 
-- **SSH** : empreinte montrée avant le mot de passe ; clé changée refusée.
-- **Rebond SSH** : clé de chaque serveur vérifiée ; tunnel ouvert sur ce PC seulement, le temps de l'onglet ; jamais de connexion directe à la place.
-- **Proxmox et vCenter** : certificat inconnu montré avant tout envoi ; certificat changé signalé.
-- **Web** : identifiants remplis seulement à l'adresse de la fiche ; certificat inconnu signalé, sauf si tu l'as accepté dans la [fiche](web.md).
-- **OpenVPN** : Hublot donne à OpenVPN GUI le nom du profil, jamais un identifiant, et lit son journal pour connaître l'état. Voir [OpenVPN](openvpn.md).
-- **Programmes externes** : hôte, utilisateur et domaine sont contrôlés, puis passés sans shell. Une fiche importée ne peut pas glisser une commande.
+- **SSH**: Fingerabdruck wird vor dem Passwort gezeigt; ein geänderter Schlüssel wird abgelehnt.
+- **SSH-Sprunghost**: Schlüssel jedes Servers wird geprüft; Tunnel nur auf diesem PC offen, solange der Tab offen ist; nie ersatzweise eine direkte Verbindung.
+- **Proxmox und vCenter**: ein unbekanntes Zertifikat wird vor jedem Senden gezeigt; ein geändertes Zertifikat wird gemeldet.
+- **Web**: Anmeldedaten werden nur an der Adresse des Eintrags ausgefüllt; ein unbekanntes Zertifikat wird gemeldet, außer du hast es im [Eintrag](web.md) akzeptiert.
+- **OpenVPN**: Hublot gibt OpenVPN GUI den Namen des Profils, nie Anmeldedaten, und liest dessen Protokoll, um den Status zu kennen. Siehe [OpenVPN](openvpn.md).
+- **Externe Programme**: Host, Benutzer und Domäne werden geprüft und dann ohne Shell übergeben. Ein importierter Eintrag kann keinen Befehl einschleusen.
 
-## Mettre Hublot à jour
+## Hublot aktualisieren
 
-Quand une version plus récente est publiée, Hublot l'annonce et **Installer la version…** (« Installer la… » en fenêtre étroite) apparaît en bas à gauche, à côté du numéro de version. Clique dessus pour lire les nouveautés, puis **Installer** ou **Plus tard**. Pour chercher toi-même : l'icône au même endroit, ou « mise à jour » dans la palette Ctrl+K.
+Wird eine neuere Version veröffentlicht, meldet Hublot das, und unten links neben der Versionsnummer erscheint **Version … installieren** („… installieren“ in einem schmalen Fenster). Klicke darauf, um die Neuerungen zu lesen, dann **Installieren** oder **Später**. Selbst suchen: das Symbol an derselben Stelle oder „Update“ in der Palette mit Strg+K.
 
-![La nouvelle version, ses notes et le bouton Installer](../img/de/mise-a-jour.png)
+![Die neue Version, ihre Hinweise und die Schaltfläche Installieren](../img/de/mise-a-jour.png)
 
-1. Hublot télécharge `hublot.exe` dans son dossier, sous le nom `hublot.exe.nouveau`.
-2. Il contrôle sa taille et son empreinte SHA-256, celle que GitHub publie avec la version. Un fichier différent est effacé, jamais lancé.
-3. Il prend la place de l'ancien exe. **Redémarrer maintenant** ferme Hublot et ouvre la nouvelle version. Tu peux attendre : rien ne change avant le redémarrage.
+1. Hublot lädt `hublot.exe` unter dem Namen `hublot.exe.nouveau` in seinen Ordner herunter.
+2. Es prüft Größe und SHA-256-Prüfsumme, die GitHub mit der Version veröffentlicht. Eine abweichende Datei wird gelöscht und nie ausgeführt.
+3. Sie tritt an die Stelle der alten exe. **Jetzt neu starten** schließt Hublot und öffnet die neue Version. Du kannst auch warten: Bis zum Neustart ändert sich nichts.
 
-Si une étape échoue, la version en place reste en service. Les préversions ne sont jamais proposées.
+Schlägt ein Schritt fehl, bleibt die vorhandene Version in Betrieb. Vorabversionen werden nie angeboten.
 
-> Cette empreinte prouve que le fichier est celui publié sur GitHub, et rien de plus : l'exe n'est pas signé. Elle ne protégerait pas d'un compte GitHub volé.
+> Diese Prüfsumme beweist, dass die Datei die auf GitHub veröffentlichte ist, und nicht mehr: Die exe ist nicht signiert. Vor einem gestohlenen GitHub-Konto würde sie nicht schützen.
 
-## Revenir à une version précédente
+## Zu einer früheren Version zurückkehren
 
-Une nouvelle version peut convertir le carnet. Elle garde l'ancien en `data.json.vN.bak`. Pour revenir de la 0.18 à la 0.17 : ferme Hublot, garde `data.json` de côté, renomme `data.json.v16.bak` en `data.json`, puis remets l'exe de la 0.17, disponible dans les versions publiées sur GitHub. Tu retrouves le carnet d'avant la mise à jour ; `vault.bin` ne change pas. Une version trop ancienne refuse d'enregistrer un carnet plus récent, pour ne pas l'abîmer.
+Eine neue Version kann das Notizbuch umwandeln. Sie behält das alte als `data.json.vN.bak`. Um von 0.18.2 zu 0.18.1 zurückzukehren: Schließe Hublot, lege `data.json` beiseite, benenne `data.json.v17.bak` in `data.json` um und setze dann die exe der 0.18.1 wieder ein, die du unter den auf GitHub veröffentlichten Versionen findest. Du erhältst das Notizbuch von vor dem Update zurück; `vault.bin` ändert sich nicht. Eine zu alte Version weigert sich, ein neueres Notizbuch zu speichern, um es nicht zu beschädigen.

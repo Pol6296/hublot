@@ -1,32 +1,32 @@
 # Multi-ping
 
-Il surveille plusieurs hôtes en continu, comme PingInfoView.
+Vigila varios hosts de forma continua, como PingInfoView.
 
-![Le multi-ping](../img/es/multiping.png)
+![El multi-ping](../img/es/multiping.png)
 
-## Utilisation
+## Cómo se usa
 
-1. Écris les hôtes, un par ligne, ou ajoute la fiche sélectionnée ou tout son dossier.
-2. Règle l'intervalle et le délai d'attente.
-3. **Démarrer**. Un clic sur un en-tête trie le tableau.
+1. Escribe los hosts, uno por línea, o añade la ficha seleccionada o toda su carpeta.
+2. Ajusta el intervalo y el tiempo de espera.
+3. **Iniciar**. Un clic en un encabezado ordena la tabla.
 
-| Réglage | Départ | Limites |
+| Ajuste | Inicial | Límites |
 |---|---|---|
-| Intervalle | 5 s | 1 à 3600 s |
-| Délai d'attente | 1000 ms | 100 à 10 000 ms |
-| Nombre d'hôtes | | 256 au plus |
+| Intervalo | 5 s | 1 a 3600 s |
+| Tiempo de espera | 1000 ms | 100 a 10 000 ms |
+| Número de hosts | | 256 como máximo |
 
-## Lire le tableau
+## Leer la tabla
 
-- **État** : joignable, instable (un échec parmi les derniers pings), injoignable ou pas encore pingé.
-- Temps du dernier ping, moyenne, TTL, pourcentage d'échec, dernier succès et dernier échec.
-- La **courbe** montre les 60 dernières réponses.
-- Après trois échecs de suite, le nom est résolu à nouveau : l'adresse a pu changer.
+- **Estado**: accesible, inestable (un fallo entre los últimos pings), inaccesible o aún sin ping.
+- Tiempo del último ping, media, TTL, porcentaje de fallos, último éxito y último fallo.
+- La **gráfica** muestra las 60 últimas respuestas.
+- Tras tres fallos seguidos, el nombre se vuelve a resolver: la dirección puede haber cambiado.
 
-**Exporter (CSV)** ouvre directement dans Excel. **Réinitialiser les compteurs** garde les hôtes.
+**Exportar (CSV)** se abre directamente en Excel. **Restablecer los contadores** conserva los hosts.
 
-## Modèles
+## Plantillas
 
-**Modèles** enregistre la liste et ses réglages sous un nom, pour la relancer d'un clic.
+**Plantillas** guarda la lista y sus ajustes con un nombre, para volver a lanzarla con un clic.
 
-> Un pare-feu peut bloquer le ping d'une machine qui fonctionne. Vérifie alors un de ses ports avec les [outils réseau](outils.md).
+> Un firewall puede bloquear el ping de una máquina que funciona. Comprueba entonces uno de sus puertos con las [herramientas de red](outils.md).

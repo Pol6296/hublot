@@ -1,66 +1,99 @@
-# Venir de RDM ou de mRemoteNG
+# Venir de RDM o de mRemoteNG
 
-D'abord Remote Desktop Manager, puis [mRemoteNG](import.md) plus bas.
+Primero Remote Desktop Manager (RDM); [mRemoteNG](import.md) está más abajo.
 
-L'assistant du premier démarrage fait tout à la suite. On le retrouve dans **menu › Migrer depuis RDM…**.
+Venir de RDM se hace en tres pasos, en este orden. **Las contraseñas vienen al final, aparte.**
 
-![L'assistant de migration](../img/es/migration.png)
+1. Exportar desde RDM, sin cifrar el archivo.
+2. Importar ese archivo en Hublot.
+3. Recuperar las contraseñas.
 
-## 1. Exporter depuis RDM
+Hublot muestra estos tres pasos en el primer arranque, en **menú › Migrar desde RDM…**, en **menú › Importar conexiones…** y en **Ajustes › Contraseñas**. Puedes detenerte después del paso 2 y continuar más tarde.
 
-**Fichier › Exporter › Exporter toutes les entrées**, au format `.rdm` (XML) ou CSV.
+![Los tres pasos](../img/es/migration.png)
 
-## 2. Importer dans Hublot
+## 1. Exportar desde RDM, sin cifrar el archivo
 
-**Menu › Importer des connexions…** accepte `.rdm`, `.xml`, `.csv`, `.rdp`, le `confCons.xml` de mRemoteNG et l'export JSON de Hublot.
+1. En RDM, abre **Archivo › Exportar › Exportar bóveda (.rdm)**.
+2. Marca **Incluir credenciales**.
+3. **No marques «Cifrar con la clave maestra»**: Hublot no podría leer nada.
 
-![L'aperçu avant l'import](../img/es/import.png)
+Estos nombres pueden variar un poco según tu versión de RDM. En inglés: **File › Export › Export vault (.rdm)**, **Include credentials** y **Encrypt with the master key**. **Exportar bóveda (.xml)** da el mismo contenido y también sirve.
 
-Rien n'est enregistré avant que tu cliques sur **Importer**. L'aperçu permet de décocher des entrées, de tout ranger dans un dossier et de choisir pour les doublons : les ignorer, compléter la fiche existante ou importer quand même.
+El archivo no está cifrado: elimínalo cuando hayas terminado.
 
-| Dans RDM | Dans Hublot |
+## 2. Importar ese archivo en Hublot
+
+Haz clic en **Tengo mi archivo: elegirlo**. No se añade nada antes de que hagas clic en **Importar**.
+
+![La vista previa antes de importar](../img/es/import.png)
+
+Desde **menú › Importar conexiones…**, la vista previa permite desmarcar entradas, guardarlo todo en una carpeta y elegir qué hacer con los duplicados: omitirlos, completar la ficha existente o importarlos de todos modos. Esta pestaña también acepta un archivo `.csv` o `.rdp`, el `confCons.xml` de mRemoteNG y la exportación JSON de Hublot.
+
+| En RDM | En Hublot |
 |---|---|
 | RDP | RDP |
-| SSH, PuTTY, tunnel SSH | SSH |
+| SSH, PuTTY, túnel SSH | SSH |
 | VNC | VNC |
-| Navigateur web | Web |
-| PowerShell à distance | PowerShell |
-| Dossier | Dossier |
+| Navegador web | Web |
+| PowerShell remoto | PowerShell |
+| Carpeta | Carpeta |
 
-Les identifiants, documents et autres types n'ont pas d'équivalent. Ils sont listés, puis laissés de côté.
+Las credenciales, los documentos y otros tipos no tienen equivalente. Se muestran en una lista y se dejan aparte.
 
-## 3. Récupérer les mots de passe
+Al final, Hublot dice lo que queda por hacer: «12 fichas importadas, 9 contraseñas por recuperar».
 
-Un export `.rdm` contient des mots de passe **chiffrés par RDM**, illisibles ailleurs. Hublot les demande donc à RDM, sur le même PC :
+## 3. Recuperar las contraseñas
 
-1. Il faut PowerShell 7 et le module officiel de Devolutions : `Install-Module -Name Devolutions.PowerShell -Scope CurrentUser -Force`.
-2. **Réglages › Mots de passe › Récupérer depuis Remote Desktop Manager**.
-3. Ouvre le coffre si Hublot le demande, puis **Récupérer**.
+Es un paso aparte: la exportación no basta, porque RDM cifra en ella las contraseñas. Hublot se las pide directamente a RDM, en este PC, y las guarda en tu bóveda.
 
-Les mots de passe passent directement de RDM au coffre, sans fichier intermédiaire. Seules les fiches qui n'en ont pas sont complétées. Si plusieurs entrées du même nom ont des mots de passe différents, la fiche est laissée vide et signalée.
+Haz clic en **Recuperar las contraseñas ahora**. Hublot abre tu bóveda, comprueba después este PC y dice lo que falta:
+
+| Hace falta | Para instalarlo |
+|---|---|
+| Remote Desktop Manager | Ejecuta Hublot en el PC en el que usas RDM |
+| PowerShell 7.6 o posterior | En el Terminal: `winget install --id Microsoft.PowerShell --source winget` |
+| El módulo Devolutions | En PowerShell 7: `Install-Module -Name Devolutions.PowerShell -Scope CurrentUser -Force` |
+
+Instala lo que falte, haz clic en **Volver a comprobar** y después en **Recuperar**.
+
+Las contraseñas pasan directamente de RDM a la bóveda, sin archivo intermedio. Solo se completan las fichas que no la tienen. Si varias entradas con el mismo nombre tienen contraseñas distintas, la ficha se deja vacía y se señala.
+
+Si la lectura se detiene a medias, lo que ya está en la bóveda se queda. **Reintentar** solo pide lo que falta.
+
+## Faltan mis contraseñas
+
+Es normal justo después de importar: falta el paso 3.
+
+- **Hublot muestra «9 contraseñas por recuperar»**, en la pantalla de inicio y en la barra de estado. Haz clic ahí y sigue el paso 3. El recordatorio permanece hasta la última contraseña, aunque cierres Hublot.
+- **Prefieres escribirlas tú**: haz clic en **Las escribiré yo**. El recordatorio desaparece. Siempre puedes cambiar de opinión en **Ajustes › Contraseñas**.
+- **«Este archivo parece cifrado por completo»**: seguramente se exportó con una clave maestra, y solo RDM puede abrirlo. Repite el paso 1 dejando **Cifrar con la clave maestra** sin marcar y haz clic en **Elegir otro archivo**.
+- **«Esta exportación se hizo sin las credenciales»**: puedes continuar, el paso 3 pedirá las contraseñas a RDM.
+- **«Sin contraseña encontrada en RDM»**: ninguna entrada de RDM tiene ese nombre con una contraseña legible. Edita la ficha y escríbela.
+- **La misma cuenta sirve en todas partes**: una [cuenta compartida](clients.md) evita volver a escribirla ficha por ficha. Las fichas que cubre salen del recordatorio.
 
 ## Venir de mRemoteNG
 
-Importe directement `confCons.xml`, dans `%APPDATA%\mRemoteNG` (ou à côté du programme, en version portable). Hublot ne modifie pas ce fichier.
+Importa directamente `confCons.xml`, en `%APPDATA%\mRemoteNG` (o junto al programa, en la versión portátil). Hublot no modifica ese archivo.
 
-| Dans mRemoteNG | Dans Hublot |
+| En mRemoteNG | En Hublot |
 |---|---|
-| RDP | RDP, avec sa passerelle et ses réglages d'écran |
+| RDP | RDP, con su puerta de enlace y sus ajustes de pantalla |
 | SSH1, SSH2 | SSH |
 | VNC, ARD | VNC |
 | HTTP, HTTPS | Web |
 | PowerShell | PowerShell |
-| Telnet, Rlogin, RAW, programme externe | Non repris, listés |
+| Telnet, Rlogin, RAW, programa externo | No se incluyen, se muestran en una lista |
 
-- **Les mots de passe ne sont pas repris** : mRemoteNG les chiffre et Hublot ne sait pas les lire. L'aperçu dit combien. Un [compte partagé](clients.md) évite de les ressaisir un par un.
-- **Réglages non repris** liste ce que Hublot n'a pas, comme l'adresse MAC ou la session PuTTY, avec le nombre de connexions concernées.
-- L'héritage des dossiers est appliqué : chaque fiche reçoit la valeur héritée.
-- Un fichier chiffré **en entier** est refusé. Désactive cette option dans mRemoteNG, enregistre, importe, puis réactive-la.
+- **Las contraseñas no se incluyen**: mRemoteNG las cifra y Hublot no puede leerlas. La vista previa dice cuántas son. Una [cuenta compartida](clients.md) evita volver a escribirlas una a una.
+- **Ajustes no incluidos** muestra lo que Hublot no tiene, como la dirección MAC o la sesión de PuTTY, con el número de conexiones afectadas.
+- Se aplica la herencia de las carpetas: cada ficha recibe el valor heredado.
+- Un archivo cifrado **por completo** se rechaza. Desactiva esa opción en mRemoteNG, guarda, importa y vuelve a activarla.
 
-## Et KeePass ?
+## ¿Y KeePass?
 
-Pas pour l'instant. Lire un `.kdbx` demande un déchiffrement que Hublot n'a pas, et l'export XML de KeePass écrit tous les mots de passe en clair sur le disque.
+Por ahora no. Leer un `.kdbx` exige un descifrado que Hublot no tiene, y la exportación XML de KeePass escribe en el disco todas las contraseñas en claro.
 
-## Exporter le carnet
+## Exportar la libreta
 
-**Menu › Exporter le carnet (JSON)…** écrit toutes les fiches, sans aucun mot de passe.
+**Menú › Exportar la libreta (JSON)…** escribe todas las fichas, sin ninguna contraseña.

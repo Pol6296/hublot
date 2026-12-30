@@ -52,7 +52,7 @@ Favoriten, Ordner, Suche, Rechtsklick und Tastenkürzel sind überall gleich.
 
 Ein eingeklappter Ordner zeigt ebenfalls an, ob einer seiner Einträge offen ist. Lass die Maus auf einer Zeile ruhen, um den vollständigen Namen, den Ordner und den Status zu lesen.
 
-> „In einem Tab geöffnet“ heißt nicht „verbunden“: Der Tab kann den Eintrag zeigen oder eine getrennte Sitzung. Der Punkt und das Kreuz der [Live-Status](clients.md) betreffen den Server, nicht deine Tabs.
+> „In einem Tab geöffnet“ heißt nicht „verbunden“: Der Tab kann den Eintrag zeigen oder eine getrennte Sitzung. Der Punkt und das Kreuz des [Live-Status](clients.md) betreffen den Server, nicht deine Tabs.
 
 ## Der Baum
 

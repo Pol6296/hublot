@@ -1,66 +1,66 @@
-# Bureau à distance (RDP)
+# Escritorio remoto (RDP)
 
-## Dans Hublot ou dans mstsc
+## En Hublot o en mstsc
 
-Par défaut, le bureau s'affiche dans un onglet. Hublot utilise le composant Bureau à distance de Windows, le même moteur que `mstsc`. La résolution suit la taille de l'onglet, une demi-seconde après le dernier changement.
+De forma predeterminada, el escritorio se muestra en una pestaña. Hublot usa el componente de Escritorio remoto de Windows, el mismo motor que `mstsc`. La resolución sigue el tamaño de la pestaña, medio segundo después del último cambio.
 
-Certains cas s'ouvrent toujours dans `mstsc`, parce que le composant ne les gère pas :
+Algunos casos se abren siempre en `mstsc`, porque el componente no los gestiona:
 
-- fichier .rdp signé ;
-- RemoteApp ;
-- plusieurs écrans ;
-- hôte Azure AD / Entra ID, Remote Credential Guard ou administration restreinte ;
-- console d'une machine Hyper-V ;
-- serveur KDC.
+- archivo .rdp firmado;
+- RemoteApp;
+- varios monitores;
+- host de Azure AD / Entra ID, Remote Credential Guard o administración restringida;
+- consola de una máquina Hyper-V;
+- servidor KDC.
 
-## Fin de session et reconnexion
+## Fin de sesión y reconexión
 
-| Ce qui arrive | Ce que fait Hublot |
+| Qué ocurre | Qué hace Hublot |
 |---|---|
-| Tu te déconnectes ou fermes ta session Windows | L'onglet se ferme |
-| Le réseau coupe | Cinq essais au plus, après 2, 5, 10, 20 puis 30 secondes. **Annuler** les arrête |
-| Mot de passe refusé, session reprise ailleurs ou fermée par un administrateur | L'onglet reste, avec la cause et **Reconnecter** |
-| Cause inconnue | L'onglet reste |
+| Te desconectas o cierras tu sesión de Windows | La pestaña se cierra |
+| Se corta la red | Cinco intentos como máximo, tras 2, 5, 10, 20 y 30 segundos. **Cancelar** los detiene |
+| Contraseña rechazada, sesión retomada en otro sitio o cerrada por un administrador | La pestaña se queda, con la causa y **Reconectar** |
+| Causa desconocida | La pestaña se queda |
 
-- Hublot ne réessaie **jamais** après un refus : ton compte pourrait être bloqué.
-- La même règle vaut pour [SSH](ssh.md). Un onglet [VNC](vnc.md) reste toujours ouvert : ce protocole ne dit pas qui a coupé.
-- Si le [VPN du client](clients.md) est tombé, Hublot le rétablit avec le premier essai, pour un VPN de Windows qu'il a ouvert.
-- Pour garder l'onglet après une déconnexion, décoche **Réglages › Connexions › Fermer l'onglet quand je me déconnecte**.
-- **Reconnexion** désactivée dans la page Expérience d'une fiche coupe aussi les essais automatiques.
+- Hublot **nunca** reintenta tras un rechazo: tu cuenta podría bloquearse.
+- La misma regla vale para [SSH](ssh.md). Una pestaña [VNC](vnc.md) se queda siempre abierta: ese protocolo no dice quién ha cortado.
+- Si la [VPN del cliente](clients.md) se ha caído, Hublot la restablece con el primer intento, si es una VPN de Windows que él ha abierto.
+- Para conservar la pestaña después de una desconexión, desmarca **Ajustes › Conexiones › Cerrar la pestaña cuando me desconecte**.
+- Desactivar **Reconexión** en la página Experiencia de una ficha suprime también los intentos automáticos.
 
-![Une session coupée, en attente du prochain essai](../img/es/reconnexion.png)
+![Una sesión cortada, a la espera del siguiente intento](../img/es/reconnexion.png)
 
-## Serveur derrière un autre
+## Servidor detrás de otro
 
-Pour un bureau joignable seulement depuis un serveur SSH, choisis ce serveur dans **Passer par**, voir [SSH](ssh.md). Pour une passerelle Bureau à distance de Microsoft, utilise la page **RD Gateway**.
+Para un escritorio accesible solo desde un servidor SSH, elige ese servidor en **Pasar por**, consulta [SSH](ssh.md). Para una puerta de enlace de Escritorio remoto de Microsoft, usa la página **RD Gateway**.
 
-## Où va le mot de passe
+## Adónde va la contraseña
 
-- **Onglet Hublot** : transmis en mémoire au composant de Windows.
-- **mstsc** : confié au Gestionnaire d'identification de Windows, cible `TERMSRV/hôte`, pour la session Windows en cours. Il est retiré à la fermeture de `mstsc`, au plus tard après 60 secondes. S'il y en avait déjà un, il est remis.
+- **Pestaña de Hublot**: se transmite en memoria al componente de Windows.
+- **mstsc**: se confía al Administrador de credenciales de Windows, destino `TERMSRV/hôte`, para la sesión de Windows en curso. Se retira al cerrar `mstsc`, como muy tarde a los 60 segundos. Si ya había una, se repone.
 
-Le mot de passe n'est jamais dans un fichier .rdp ni dans une ligne de commande.
+La contraseña nunca está en un archivo .rdp ni en una línea de comandos.
 
-## Les pages d'options
+## Las páginas de opciones
 
-| Page | Contenu |
+| Página | Contenido |
 |---|---|
-| Général | Console (mode Admin), hôte Entra ID, machine Hyper-V |
-| Affichage | Taille du bureau, plein écran, plusieurs écrans, zoom, couleurs, barre de connexion |
-| Ressources locales | Son, micro, touches Windows, clavier, presse-papiers, imprimantes, disques, cartes à puce, caméras, USB |
-| Programmes | RemoteApp, programme de démarrage, programme local lancé après la connexion |
-| Expérience | Type de connexion, fond d'écran, polices, animations, cache, compression, reconnexion |
-| Authentification | NLA, Entra ID, Remote Credential Guard, administration restreinte, KDC |
-| RD Gateway | Serveur de passerelle, mode de connexion, exception pour les adresses locales |
-| Avancé | Agitateur de souris, UDP, espace de travail, équilibrage de charge, broker |
+| General | Consola (modo Administrador), host de Entra ID, máquina Hyper-V |
+| Pantalla | Tamaño del escritorio, pantalla completa, varios monitores, zoom, colores, barra de conexión |
+| Recursos locales | Sonido, micrófono, teclas de Windows, teclado, portapapeles, impresoras, discos, tarjetas inteligentes, cámaras, USB |
+| Programas | RemoteApp, programa de inicio, programa local que se lanza tras conectar |
+| Experiencia | Tipo de conexión, fondo de pantalla, fuentes, animaciones, caché, compresión, reconexión |
+| Autenticación | NLA, Entra ID, Remote Credential Guard, administración restringida, KDC |
+| RD Gateway | Servidor de puerta de enlace, modo de conexión, excepción para las direcciones locales |
+| Avanzado | Mover el ratón, UDP, área de trabajo, equilibrio de carga, broker |
 
-**Par défaut** signifie que Hublot n'écrit pas l'option : Windows garde son comportement.
+**Predeterminado** significa que Hublot no escribe la opción: Windows mantiene su comportamiento.
 
-- **Hyper-V** : l'identifiant de la machine virtuelle passe la connexion sur le port 2179 de l'hôte.
-- **Agitateur de souris** : quand `mstsc` est au premier plan, il bouge la souris d'un pixel aller-retour, toutes les 60 secondes par défaut. Il ne sert qu'aux sessions ouvertes dans `mstsc`.
+- **Hyper-V**: el identificador de la máquina virtual hace pasar la conexión por el puerto 2179 del host.
+- **Mover el ratón**: cuando `mstsc` está en primer plano, mueve el ratón un píxel de ida y vuelta, cada 60 segundos de forma predeterminada. Solo sirve para las sesiones abiertas en `mstsc`.
 
-## Fichiers .rdp
+## Archivos .rdp
 
-- **Importer** : menu, **Importer des connexions…**, puis choisis le fichier. Les clés inconnues, leur ordre et l'encodage sont gardés.
-- **Exporter** : clic droit sur la fiche, **Exporter en .rdp…**. Seules les lignes que tu as changées sont réécrites.
-- **Fichier signé** : tant qu'aucun champ signé ne change, Hublot utilise le fichier d'origine, à l'octet près. Si tu en modifies un, il te prévient avant d'enregistrer, car un broker RDS peut refuser un fichier sans signature.
+- **Importar**: menú, **Importar conexiones…**, y elige el archivo. Las claves desconocidas, su orden y la codificación se conservan.
+- **Exportar**: clic derecho en la ficha, **Exportar a .rdp…**. Solo se reescriben las líneas que has cambiado.
+- **Archivo firmado**: mientras no cambie ningún campo firmado, Hublot usa el archivo original, byte por byte. Si modificas uno, te avisa antes de guardar, porque un broker RDS puede rechazar un archivo sin firma.

@@ -1,59 +1,59 @@
-# Sauvegardes
+# Sicherungen
 
-**Réglages › Sauvegardes** copie tes données vers un ou plusieurs dossiers : autre disque, partage, OneDrive, Google Drive.
+**Einstellungen › Sicherungen** kopiert deine Daten in einen oder mehrere Ordner: ein anderes Laufwerk, eine Freigabe, OneDrive, Google Drive.
 
-![Les réglages des sauvegardes](../img/de/sauvegardes.png)
+![Die Einstellungen der Sicherungen](../img/de/sauvegardes.png)
 
-## Réglages d'une destination
+## Einstellungen eines Ziels
 
-- **Planification** : chaque jour à une heure fixe, ou à intervalle régulier.
-- **Rétention** : le nombre de copies gardées. Les plus anciennes sont supprimées, et seulement celles créées par Hublot.
-- **Sauvegarder maintenant** lance une copie tout de suite.
-- La dernière réussite ou erreur est affichée. Un échec déclenche aussi une notification.
+- **Zeitplan**: täglich zu einer festen Uhrzeit oder in regelmäßigen Abständen.
+- **Aufbewahrung**: die Zahl der behaltenen Kopien. Die ältesten werden gelöscht, und zwar nur die von Hublot erstellten.
+- **Jetzt sichern** startet sofort eine Kopie.
+- Der letzte Erfolg oder Fehler wird angezeigt. Ein Fehlschlag löst auch eine Benachrichtigung aus.
 
-Les planifications sont contrôlées toutes les 30 secondes, tant que Hublot est ouvert. Une sauvegarde manquée est faite au démarrage suivant. Une sauvegarde en échec est retentée au bout de 30 minutes.
+Die Zeitpläne werden alle 30 Sekunden geprüft, solange Hublot offen ist. Eine verpasste Sicherung wird beim nächsten Start nachgeholt. Eine fehlgeschlagene Sicherung wird nach 30 Minuten erneut versucht.
 
-## Savoir si tes sauvegardes sont bonnes
+## Wissen, ob deine Sicherungen gut sind
 
-La **barre du bas** avertit quand aucune sauvegarde n'est planifiée, ou que la dernière manque, échoue, date trop ou est abîmée. Un clic ouvre cette page.
+Die **untere Leiste** warnt, wenn keine Sicherung geplant ist oder die letzte fehlt, fehlschlägt, zu alt oder beschädigt ist. Ein Klick öffnet diese Seite.
 
-Hublot relit la dernière copie de chaque destination après l'avoir faite, au démarrage, puis toutes les 12 heures : fichiers présents, contenu identique à l'original, carnet lisible, coffre reconnu. La ligne **Contrôle** donne le résultat. **Vérifier** relance ce contrôle.
+Hublot liest die letzte Kopie jedes Ziels nach dem Erstellen, beim Start und danach alle 12 Stunden erneut: Dateien vorhanden, Inhalt identisch mit dem Original, Notizbuch lesbar, Tresor erkannt. Die Zeile **Prüfung** zeigt das Ergebnis. **Prüfen** wiederholt diese Kontrolle.
 
-Les **20 dernières tentatives** de chaque destination sont gardées, avec la raison de chaque échec.
+Die **letzten 20 Versuche** jedes Ziels werden aufbewahrt, mit dem Grund jedes Fehlschlags.
 
-| | Ce que ça prouve |
+| | Was das beweist |
 |---|---|
-| Contrôle de la copie | Les fichiers sont là, intacts et lisibles |
-| Essai de restauration | Le carnet se relit en entier et le coffre s'ouvre avec ton mot de passe maître |
+| Prüfung der Kopie | Die Dateien sind vorhanden, unversehrt und lesbar |
+| Testwiederherstellung | Das Notizbuch lässt sich vollständig lesen, und der Tresor öffnet sich mit deinem Masterpasswort |
 
-Seul l'essai prouve que tu pourras revenir en arrière. Hublot affiche la date du dernier essai complet, et te propose de le refaire au bout de 90 jours.
+Nur der Test beweist, dass du zurückkehren kannst. Hublot zeigt das Datum des letzten vollständigen Tests an und schlägt nach 90 Tagen vor, ihn zu wiederholen.
 
-> Les sauvegardes d'avant la 0.15 n'ont pas d'empreintes. Hublot vérifie qu'elles se lisent, sans pouvoir dire si un octet a changé.
+> Sicherungen von vor Version 0.15 haben keine Prüfsummen. Hublot prüft, ob sie lesbar sind, kann aber nicht sagen, ob sich ein Byte geändert hat.
 
-## Contenu
+## Inhalt
 
-Chaque copie est un dossier `hublot-AAAAMMJJ-HHMMSS` avec le carnet, le coffre toujours chiffré, le journal des connexions, les scans enregistrés, les icônes importées et l'empreinte SHA-256 de chaque fichier. Si le [carnet est chiffré](securite.md), sa copie l'est aussi. Elle est écrite sous un nom temporaire, vérifiée, puis renommée. La page des réglages rappelle ce qui est chiffré et ce qui ne l'est pas.
+Jede Kopie ist ein Ordner `hublot-AAAAMMJJ-HHMMSS` mit dem Notizbuch, dem stets verschlüsselten Tresor, dem Verbindungsprotokoll, den gespeicherten Scans, den importierten Symbolen und der SHA-256-Prüfsumme jeder Datei. Ist das [Notizbuch verschlüsselt](securite.md), ist es auch seine Kopie. Sie wird unter einem temporären Namen geschrieben, geprüft und dann umbenannt. Die Einstellungsseite zeigt an, was verschlüsselt ist und was nicht.
 
-Ne sont pas copiés : le journal technique, la disposition des volets et les connexions gardées par les pages web.
+Nicht kopiert werden: das technische Protokoll, das Layout der Bereiche und die von den Webseiten gespeicherten Anmeldungen.
 
-## Restaurer
+## Wiederherstellen
 
-**Réglages › Sauvegardes › Restaurer une sauvegarde…** remet le carnet et le coffre à une date passée.
+**Einstellungen › Sicherungen › Sicherung wiederherstellen…** setzt Notizbuch und Tresor auf ein früheres Datum zurück.
 
-![La liste des sauvegardes à restaurer](../img/de/restaurer.png)
+![Die Liste der wiederherstellbaren Sicherungen](../img/de/restaurer.png)
 
-1. Ferme tes sessions, puis choisis une date dans la liste. **Choisir un dossier…** sert pour un autre disque, ou si le carnet est illisible.
-2. **Faire un essai** lit tout, sans rien remplacer. Avec le mot de passe maître de ce jour-là, il ouvre aussi le coffre de la sauvegarde. Sans lui, il le dit.
-3. **Continuer**, lis ce qui va changer, puis **Restaurer**.
-4. Ouvre le coffre avec le mot de passe maître **du jour de la sauvegarde**.
+1. Schließe deine Sitzungen und wähle dann ein Datum aus der Liste. **Ordner wählen…** dient für ein anderes Laufwerk oder wenn das Notizbuch nicht lesbar ist.
+2. **Test starten** liest alles, ohne etwas zu ersetzen. Mit dem Masterpasswort von damals öffnet er auch den Tresor der Sicherung. Ohne dieses sagt er es.
+3. **Weiter**, lies, was sich ändern wird, dann **Wiederherstellen**.
+4. Öffne den Tresor mit dem Masterpasswort **vom Tag der Sicherung**.
 
-- L'état actuel est d'abord copié dans `avant-restauration/`, à côté de `hublot.exe`. Il apparaît dans la même liste, pour revenir en arrière. Les cinq dernières copies sont gardées.
-- Une sauvegarde abîmée ou incomplète est marquée **inutilisable** et ne peut pas être choisie.
-- Si l'écriture échoue en route, l'état d'avant est remis.
-- Une sauvegarde faite avant de chiffrer le carnet le remet en clair. Hublot te prévient.
-- Le journal des connexions et les destinations de sauvegarde restent ceux d'aujourd'hui.
-- Une sauvegarde faite par une version plus récente de Hublot est refusée.
+- Der aktuelle Stand wird zuerst nach `avant-restauration/` neben `hublot.exe` kopiert. Er erscheint in derselben Liste, damit du zurückkehren kannst. Die letzten fünf Kopien werden behalten.
+- Eine beschädigte oder unvollständige Sicherung ist als **unbrauchbar** markiert und kann nicht gewählt werden.
+- Schlägt das Schreiben unterwegs fehl, wird der vorherige Stand wiederhergestellt.
+- Eine Sicherung aus der Zeit vor dem Verschlüsseln des Notizbuchs stellt es unverschlüsselt wieder her. Hublot warnt dich.
+- Das Verbindungsprotokoll und die Sicherungsziele bleiben die von heute.
+- Eine Sicherung, die mit einer neueren Version von Hublot erstellt wurde, wird abgelehnt.
 
-## À la main
+## Von Hand
 
-Si Hublot ne démarre plus, ferme-le, garde une copie du dossier, puis copie `data.json`, `vault.bin`, `journal.jsonl`, `scans.json` et `icons/` de la sauvegarde à côté de `hublot.exe`.
+Startet Hublot nicht mehr, schließe es, behalte eine Kopie des Ordners und kopiere dann `data.json`, `vault.bin`, `journal.jsonl`, `scans.json` und `icons/` aus der Sicherung neben `hublot.exe`.

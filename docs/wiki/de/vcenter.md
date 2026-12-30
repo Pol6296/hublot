@@ -1,31 +1,31 @@
-# vCenter et ESXi
+# vCenter und ESXi
 
-Une fiche vCenter fonctionne comme une fiche [Proxmox](proxmox.md) : liste des machines, création des fiches, console, alimentation et snapshots. L'hôte peut être un vCenter ou un ESXi seul.
+Ein vCenter-Eintrag funktioniert wie ein [Proxmox](proxmox.md)-Eintrag: Liste der Maschinen, Anlegen der Einträge, Konsole, Ein- und Ausschalten und Snapshots. Der Host kann ein vCenter oder ein einzelner ESXi sein.
 
-## Créer la fiche
+## Den Eintrag anlegen
 
-1. **+ Nouvelle › vCenter**.
-2. Hôte : `vcenter.domaine.lan` ou l'adresse d'un ESXi.
-3. Utilisateur : `administrator@vsphere.local`, ou `root` pour un ESXi.
-4. Mot de passe : dans le coffre ou lié à Bitwarden.
+1. **+ Neu › vCenter**.
+2. Host: `vcenter.domaine.lan` oder die Adresse eines ESXi.
+3. Benutzer: `administrator@vsphere.local`, oder `root` bei einem ESXi.
+4. Passwort: im Tresor oder mit Bitwarden verknüpft.
 
-## Différences avec Proxmox
+## Unterschiede zu Proxmox
 
-- Hublot utilise l'API SOAP de vSphere (`/sdk`), présente sur vCenter et ESXi.
-- L'adresse, le nom et le système viennent de VMware Tools. **Arrêter proprement** et **Redémarrer** en ont besoin aussi.
-- Le nom d'un snapshot est libre. Les snapshots sont affichés en arbre.
-- **Console** : sur vCenter, elle s'ouvre avec un billet à usage unique. Sur un ESXi, Hublot ouvre la page de la machine dans l'interface web, où tu te connectes.
-- **Interface web** : la page de connexion de VMware s'affiche, et Hublot peut la remplir.
+- Hublot nutzt die SOAP-API von vSphere (`/sdk`), die auf vCenter und ESXi vorhanden ist.
+- Adresse, Name und Betriebssystem kommen von VMware Tools. **Herunterfahren** und **Neu starten** brauchen sie ebenfalls.
+- Der Name eines Snapshots ist frei wählbar. Snapshots werden als Baum angezeigt.
+- **Konsole**: Beim vCenter öffnet sie sich mit einem Einmalticket. Bei einem ESXi öffnet Hublot die Seite der Maschine in der Weboberfläche, wo du dich anmeldest.
+- **Weboberfläche**: Die Anmeldeseite von VMware erscheint, und Hublot kann sie ausfüllen.
 
-> Un ESXi avec la licence gratuite n'autorise que la lecture par l'API : la liste s'affiche, les actions sont refusées.
+> Ein ESXi mit der kostenlosen Lizenz erlaubt über die API nur das Lesen: Die Liste wird angezeigt, Aktionen werden abgelehnt.
 
-## Droits nécessaires
+## Erforderliche Rechte
 
-| Pour | Droits vSphere |
+| Für | vSphere-Rechte |
 |---|---|
-| Voir la liste | Le rôle « Lecture seule » |
-| Ouvrir une console | Machine virtuelle › Interaction › Interaction de console |
-| Démarrer et arrêter | Machine virtuelle › Interaction › Mettre sous tension, hors tension, réinitialiser |
-| Snapshots | Machine virtuelle › Gestion des snapshots |
+| Die Liste ansehen | Die Rolle „Read-only“ |
+| Eine Konsole öffnen | Virtual machine › Interaction › Console interaction |
+| Starten und stoppen | Virtual machine › Interaction › Power On, Power Off, Reset |
+| Snapshots | Virtual machine › Snapshot management |
 
-> Cette partie a été essayée sur des serveurs simulés. Fais ton premier essai sur une machine sans risque. Voir [ce qui a été essayé](fiabilite.md).
+> Dieser Teil wurde an simulierten Servern getestet. Mach deinen ersten Versuch an einer unkritischen Maschine. Siehe [was geprüft wurde](fiabilite.md).

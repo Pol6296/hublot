@@ -1,41 +1,41 @@
-# Coffre et mots de passe
+# Tresor und Passwörter
 
-Le coffre chiffre tous tes mots de passe dans `vault.bin`, avec un **mot de passe maître** que toi seul connais.
+Der Tresor verschlüsselt alle deine Passwörter in `vault.bin`, mit einem **Masterpasswort**, das nur du kennst.
 
-![Création du coffre](../img/de/coffre.png)
+![Anlegen des Tresors](../img/de/coffre.png)
 
-> Sans le mot de passe maître, les mots de passe sont irrécupérables. Il n'existe aucune porte dérobée.
+> Ohne das Masterpasswort sind die Passwörter nicht wiederherstellbar. Es gibt keine Hintertür.
 
-## Au quotidien
+## Im Alltag
 
-- Hublot demande le mot de passe maître à la première connexion qui en a besoin, ou dès le démarrage si la case « seulement au lancement » est cochée.
-- Le coffre se verrouille seul après **3 heures** sans activité, quand tu verrouilles Windows, ou tout de suite avec Ctrl+L ou le cadenas.
-- Dans **Réglages › Mots de passe**, une jauge règle ce délai, de 5 minutes à 8 heures. La case **Demander le mot de passe maître seulement au lancement** la remplace.
-- **Seulement au lancement** : cette case garde le coffre ouvert jusqu'à la fermeture de Hublot, même quand Windows est verrouillé. Verrouille-le avec Ctrl+L si tu laisses le PC à quelqu'un.
-- **Afficher** montre le mot de passe d'une fiche pendant 30 secondes, voir [Fiches](fiches.md).
-- Le verrouillage efface les mots de passe de la mémoire. Les sessions ouvertes continuent ; pour en ouvrir une autre, ou rétablir une session coupée, Hublot redemande le mot de passe maître.
-- **Menu › Changer le mot de passe maître…** rechiffre tout le coffre.
+- Hublot fragt nach dem Masterpasswort bei der ersten Verbindung, die es braucht, oder schon beim Start, wenn das Kästchen „nur beim Start“ angehakt ist.
+- Der Tresor sperrt sich selbst nach **3 Stunden** ohne Aktivität, beim Sperren von Windows, oder sofort mit Strg+L oder dem Schloss.
+- Unter **Einstellungen › Passwörter** stellst du diese Zeit mit einem Schieberegler ein, von 5 Minuten bis 8 Stunden. Das Kästchen **Masterpasswort nur beim Start abfragen** ersetzt ihn.
+- **Nur beim Start**: Mit diesem Kästchen bleibt der Tresor offen, bis Hublot geschlossen wird, auch wenn Windows gesperrt ist. Sperre ihn mit Strg+L, wenn du den PC jemand anderem überlässt.
+- **Anzeigen** zeigt das Passwort eines Eintrags 30 Sekunden lang, siehe [Einträge](fiches.md).
+- Das Sperren löscht die Passwörter aus dem Arbeitsspeicher. Offene Sitzungen laufen weiter; um eine weitere zu öffnen oder eine getrennte wiederherzustellen, fragt Hublot erneut nach dem Masterpasswort.
+- **Menü › Masterpasswort ändern…** verschlüsselt den ganzen Tresor neu.
 
-## Chiffrement
+## Verschlüsselung
 
-| Élément | Choix |
+| Element | Wahl |
 |---|---|
-| Clé | Argon2id, 64 Mio de mémoire, 3 passes, sel de 16 octets |
-| Chiffrement | XChaCha20-Poly1305, nouveau nonce de 24 octets à chaque écriture |
-| Écriture | Fichier temporaire, puis remplacement : une coupure ne laisse pas un coffre abîmé |
+| Schlüssel | Argon2id, 64 MB Speicher, 3 Durchläufe, Salt von 16 Byte |
+| Verschlüsselung | XChaCha20-Poly1305, neue Nonce von 24 Byte bei jedem Schreiben |
+| Schreiben | Temporäre Datei, dann Ersetzen: Ein Stromausfall hinterlässt keinen beschädigten Tresor |
 
-Un mauvais mot de passe et un fichier altéré donnent la même erreur : le chiffrement ne permet pas de les distinguer.
+Ein falsches Passwort und eine veränderte Datei ergeben denselben Fehler: Die Verschlüsselung erlaubt keine Unterscheidung.
 
-## Bilan des mots de passe
+## Passwortbericht
 
-**Menu › Bilan des mots de passe** examine tout le coffre sur ce PC. Chaque mot de passe reçoit un score de 0 à 4, pour lui-même : **Faible** (0 ou 1), **Moyen** (2) ou **Fort** (3 ou 4). Ceux inchangés depuis plus d'un an sont aussi signalés.
+**Menü › Passwortbericht** prüft den ganzen Tresor auf diesem PC. Jedes Passwort erhält für sich eine Bewertung von 0 bis 4: **Schwach** (0 oder 1), **Mittel** (2) oder **Stark** (3 oder 4). Auch Passwörter, die seit über einem Jahr unverändert sind, werden gemeldet.
 
-![Le bilan des mots de passe](../img/de/bilan.png)
+![Der Passwortbericht](../img/de/bilan.png)
 
-Le score estime combien d'essais il faut pour deviner le mot de passe. Il tient compte de la longueur, des mots courants, des dates, des répétitions et des suites de touches.
+Die Bewertung schätzt, wie viele Versuche nötig sind, um das Passwort zu erraten. Sie berücksichtigt die Länge, häufige Wörter, Datumsangaben, Wiederholungen und Tastenfolgen.
 
-- Il ne dépend que du mot de passe : les autres fiches ne comptent pas.
-- Tout est calculé sur ce PC. Hublot n'interroge aucun service : il ne sait pas si un mot de passe a déjà fuité.
-- Une fiche sans mot de passe dans le coffre n'a pas de score. Coffre verrouillé, rien n'est affiché.
+- Sie hängt nur vom Passwort ab: Die anderen Einträge zählen nicht.
+- Alles wird auf diesem PC berechnet. Hublot fragt keinen Dienst ab: Es weiß nicht, ob ein Passwort schon einmal geleakt wurde.
+- Ein Eintrag ohne Passwort im Tresor hat keine Bewertung. Bei gesperrtem Tresor wird nichts angezeigt.
 
-Un clic sur une ligne ouvre la fiche ou le compte à corriger.
+Ein Klick auf eine Zeile öffnet den Eintrag oder das Konto zum Korrigieren.

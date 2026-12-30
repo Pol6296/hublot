@@ -1,76 +1,76 @@
-# SSH et fichiers (SFTP)
+# SSH y archivos (SFTP)
 
-Hublot a son propre client SSH : terminal et transfert de fichiers passent par une seule connexion, sans programme externe.
+Hublot tiene su propio cliente SSH: el terminal y la transferencia de archivos pasan por una sola conexión, sin programas externos.
 
-## Première connexion à un serveur
+## Primera conexión a un servidor
 
-Hublot affiche l'empreinte du serveur **avant** d'envoyer le mot de passe. Compare-la si tu peux, puis **Faire confiance et continuer**. Elle est enregistrée dans `%USERPROFILE%\.ssh\known_hosts`, le fichier d'OpenSSH.
+Hublot muestra la huella del servidor **antes** de enviar la contraseña. Compárala si puedes y pulsa **Confiar y continuar**. Se guarda en `%USERPROFILE%\.ssh\known_hosts`, el archivo de OpenSSH.
 
-Si la clé d'un serveur connu a changé, la connexion est refusée. Après une réinstallation, retire l'ancienne avec `ssh-keygen -R nom-du-serveur`.
+Si la clave de un servidor conocido ha cambiado, la conexión se rechaza. Después de una reinstalación, elimina la antigua con `ssh-keygen -R nom-du-serveur`.
 
-## Ordre d'authentification
+## Orden de autenticación
 
-1. Le mot de passe de la fiche, du compte partagé ou de Bitwarden.
-2. Tes clés `id_ed25519`, `id_ecdsa` et `id_rsa`, dans `%USERPROFILE%\.ssh`. Leur phrase secrète est demandée si besoin.
-3. La saisie, trois essais au plus.
+1. La contraseña de la ficha, de la cuenta compartida o de Bitwarden.
+2. Tus claves `id_ed25519`, `id_ecdsa` e `id_rsa`, en `%USERPROFILE%\.ssh`. Su frase de contraseña se pide si hace falta.
+3. Escribirla a mano, tres intentos como máximo.
 
-Les questions du serveur, comme un code à usage unique, s'affichent dans l'onglet.
+Las preguntas del servidor, como un código de un solo uso, aparecen en la pestaña.
 
 ## Terminal
 
-- Sélectionne à la souris, puis Ctrl+C copie. Sans sélection, Ctrl+C interrompt le programme distant.
-- La molette remonte l'historique. Dans `less` ou `vim`, elle envoie des flèches.
-- Ctrl+Maj+K ouvre la palette de Hublot.
+- Selecciona con el ratón y Ctrl+C copia. Sin selección, Ctrl+C interrumpe el programa remoto.
+- La rueda sube por el historial. En `less` o `vim`, envía flechas.
+- Ctrl+Mayús+K abre la paleta de Hublot.
 
-- `exit` ferme l'onglet, sauf si un transfert de fichier est en cours.
-- Après une coupure réseau, Hublot se [reconnecte seul](rdp.md), cinq fois au plus. Le programme distant, lui, est perdu : utilise `tmux` ou `screen` pour le garder.
+- `exit` cierra la pestaña, salvo si hay una transferencia de archivos en curso.
+- Tras un corte de red, Hublot se [reconecta solo](rdp.md), cinco veces como máximo. El programa remoto, en cambio, se pierde: usa `tmux` o `screen` para conservarlo.
 
-## Commandes enregistrées
+## Comandos guardados
 
-Un bouton par commande s'affiche au-dessus du terminal. **Un clic l'exécute aussitôt.** Elles se règlent dans **Réglages › Connexions › Commandes SSH**, et valent pour tous les serveurs.
+Encima del terminal aparece un botón por cada comando. **Un clic lo ejecuta al momento.** Se configuran en **Ajustes › Conexiones › Comandos SSH** y valen para todos los servidores.
 
-> N'écris pas de mot de passe dans une commande : le carnet n'est pas chiffré.
+> No escribas una contraseña en un comando: la libreta no está cifrada.
 
-## Envoyer une commande à plusieurs serveurs
+## Enviar un comando a varios servidores
 
-1. Ouvre les sessions SSH, puis clique sur l'icône des couches, au-dessus d'un terminal.
-2. Tape la commande ou choisis-en une enregistrée, puis coche les serveurs.
-3. **Continuer** montre la commande et la liste. **Exécuter** l'envoie, avec Entrée.
+1. Abre las sesiones SSH y haz clic en el icono de las capas, encima de un terminal.
+2. Teclea el comando o elige uno guardado y marca los servidores.
+3. **Continuar** muestra el comando y la lista. **Ejecutar** lo envía, con Intro.
 
-![La confirmation avant l'envoi groupé](../img/es/groupee.png)
+![La confirmación antes del envío a varios](../img/es/groupee.png)
 
-Chaque terminal doit attendre une commande : dans `vim` ou un menu, le texte y serait tapé. Une session coupée entre-temps ne reçoit rien.
+Cada terminal debe estar esperando un comando: en `vim` o en un menú, el texto se escribiría ahí. Una sesión que se haya cortado entretanto no recibe nada.
 
-## Passer par un autre serveur
+## Pasar por otro servidor
 
-Pour un serveur joignable seulement depuis un autre, le bastion :
+Para un servidor accesible solo desde otro, el bastión:
 
-1. Crée une fiche SSH pour le bastion et vérifie qu'elle s'ouvre.
-2. Dans la fiche du serveur caché, choisis le bastion dans **Passer par**.
+1. Crea una ficha SSH para el bastión y comprueba que se abre.
+2. En la ficha del servidor oculto, elige el bastión en **Pasar por**.
 
-| Type | Ce que fait Hublot |
+| Tipo | Qué hace Hublot |
 |---|---|
-| SSH | Il ouvre la session à l'intérieur de celle du bastion |
-| RDP | Il relie un port de ce PC au serveur, par le bastion |
-| Page web | Toute la page passe par le bastion, qui trouve aussi les noms internes |
+| SSH | Abre la sesión dentro de la del bastión |
+| RDP | Enlaza un puerto de este PC con el servidor, a través del bastión |
+| Página web | Toda la página pasa por el bastión, que también resuelve los nombres internos |
 
-- L'adresse de la fiche est celle vue **depuis le bastion**.
-- La clé de chaque serveur est vérifiée, et chaque question dit quel serveur la pose. Le bastion peut lui-même passer par un autre.
-- Si le bastion est injoignable ou supprimé, la connexion échoue. Hublot n'essaie jamais en direct.
-- En RDP, Windows avertit que l'identité du serveur n'est pas vérifiée : son certificat ne porte pas l'adresse du tunnel.
-- La fiche s'ouvre toujours dans Hublot. VNC, PowerShell, Proxmox et vCenter ne passent pas par un rebond, ni une fiche RDP qui a sa propre passerelle ou qui exige `mstsc`.
+- La dirección de la ficha es la que se ve **desde el bastión**.
+- Se verifica la clave de cada servidor, y cada pregunta dice qué servidor la hace. El propio bastión puede pasar por otro.
+- Si el bastión es inaccesible o se ha eliminado, la conexión falla. Hublot nunca lo intenta en directo.
+- En RDP, Windows avisa de que no se ha verificado la identidad del servidor: su certificado no lleva la dirección del túnel.
+- La ficha se abre siempre en Hublot. VNC, PowerShell, Proxmox y vCenter no pasan por un host de salto, ni tampoco una ficha RDP que tenga su propia puerta de enlace o que exija `mstsc`.
 
-> Tant que l'onglet est ouvert, les autres programmes de ce PC peuvent aussi utiliser le port local du tunnel, comme avec `ssh -L`. Il n'est pas visible du réseau.
+> Mientras la pestaña está abierta, los demás programas de este PC también pueden usar el puerto local del túnel, como con `ssh -L`. No es visible desde la red.
 
-## Fichiers
+## Archivos
 
-Le bouton **Fichiers** ouvre un volet SFTP à côté du terminal.
+El botón **Archivos** abre un panel SFTP junto al terminal.
 
-- **Double-clic** : ouvre un dossier ou télécharge un fichier. Tu peux aussi taper un chemin.
-- **Envoyer des fichiers…** : choisis-les sur ton PC. Hublot demande avant de remplacer.
-- **Clic droit** : télécharger, renommer, copier le chemin, supprimer.
-- La suppression est définitive, et un dossier doit être vide.
+- **Doble clic**: abre una carpeta o descarga un archivo. También puedes teclear una ruta.
+- **Enviar archivos…**: elígelos en tu PC. Hublot pregunta antes de sustituir.
+- **Clic derecho**: descargar, cambiar el nombre, copiar la ruta, eliminar.
+- La eliminación es definitiva, y una carpeta debe estar vacía.
 
-## Ouverture externe
+## Apertura externa
 
-**Réglages › Connexions › Terminal** choisit entre Windows Terminal, `ssh.exe` et PuTTY. Le mot de passe n'est jamais mis dans la ligne de commande : le programme le demande.
+**Ajustes › Conexiones › Terminal** permite elegir entre Windows Terminal, `ssh.exe` y PuTTY. La contraseña nunca se pone en la línea de comandos: la pide el programa.

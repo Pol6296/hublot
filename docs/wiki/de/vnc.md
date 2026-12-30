@@ -1,23 +1,23 @@
-# VNC et PowerShell
+# VNC und PowerShell
 
 ## VNC
 
-L'écran distant s'affiche dans un onglet, avec la souris, le clavier et le presse-papiers.
+Der entfernte Bildschirm wird in einem Tab angezeigt, mit Maus, Tastatur und Zwischenablage.
 
-- Protocole RFB 3.3 à 3.8, encodages Raw, CopyRect et Zlib.
-- Authentification : aucune, ou mot de passe VNC. Les serveurs qui imposent une autre méthode sont refusés avec un message.
-- Port par défaut : 5900.
+- Protokoll RFB 3.3 bis 3.8, Kodierungen Raw, CopyRect und Zlib.
+- Authentifizierung: keine oder VNC-Passwort. Server, die eine andere Methode verlangen, werden mit einer Meldung abgelehnt.
+- Standardport: 5900.
 
-> VNC ne chiffre pas la session. Garde-le pour le réseau local ou un VPN.
+> VNC verschlüsselt die Sitzung nicht. Nutze es nur im lokalen Netzwerk oder über ein VPN.
 
-## PowerShell à distance
+## PowerShell aus der Ferne
 
-L'onglet ouvre une session `Enter-PSSession` vers l'hôte, dans un terminal.
+Der Tab öffnet in einem Terminal eine `Enter-PSSession`-Sitzung zum Host.
 
-- L'hôte doit accepter la gestion à distance (WinRM). Sur le serveur, `Enable-PSRemoting` l'active.
-- Hors domaine, Windows peut exiger que l'hôte figure dans `TrustedHosts` sur ton PC.
-- PowerShell demande lui-même le mot de passe : Hublot lui donne seulement l'utilisateur.
+- Der Host muss die Remoteverwaltung (WinRM) zulassen. Auf dem Server aktiviert `Enable-PSRemoting` sie.
+- Außerhalb einer Domäne kann Windows verlangen, dass der Host auf deinem PC in `TrustedHosts` steht.
+- PowerShell fragt selbst nach dem Passwort: Hublot übergibt ihm nur den Benutzer.
 
-## Ouverture externe
+## Externes Öffnen
 
-**Réglages › Connexions › Commandes d'ouverture externe** accepte un programme et ses arguments, avec `{host}`, `{port}` et `{user}`. Il est lancé sans shell. Un champ vide garde l'ouverture habituelle.
+**Einstellungen › Verbindungen › Befehle zum externen Öffnen** nimmt ein Programm mit seinen Argumenten an, mit `{host}`, `{port}` und `{user}`. Es wird ohne Shell gestartet. Bei leerem Feld bleibt es beim gewohnten Öffnen.

@@ -1,72 +1,72 @@
 # Proxmox
 
-Une fiche Proxmox ouvre la liste des machines virtuelles et des conteneurs du serveur ou du cluster, sans passer par le navigateur.
+Una ficha Proxmox abre la lista de las máquinas virtuales y los contenedores del servidor o del clúster, sin pasar por el navegador.
 
-![Les machines d'un cluster Proxmox](../img/es/proxmox.png)
+![Las máquinas de un clúster Proxmox](../img/es/proxmox.png)
 
-## Créer la fiche
+## Crear la ficha
 
-1. **+ Nouvelle › Proxmox**.
-2. Hôte : l'adresse d'un nœud. Le port 8006 est ajouté si tu n'en mets pas.
-3. Utilisateur : avec son domaine, comme `root@pam`. Sans domaine, `@pam` est utilisé.
-4. Mot de passe : enregistré dans le coffre ou lié à Bitwarden.
+1. **+ Nueva › Proxmox**.
+2. Host: la dirección de un nodo. Si no indicas puerto, se añade el 8006.
+3. Usuario: con su dominio, como `root@pam`. Sin dominio, se usa `@pam`.
+4. Contraseña: guardada en la bóveda o vinculada a Bitwarden.
 
-Pour un **jeton d'API**, l'utilisateur est `hublot@pve!nom-du-jeton` et le mot de passe est son secret. La liste et les actions fonctionnent, mais pas les consoles : Proxmox y refuse les jetons. L'interface web demandera une connexion.
+Con un **token de API**, el usuario es `hublot@pve!nom-du-jeton` y la contraseña es su secreto. La lista y las acciones funcionan, pero las consolas no: Proxmox no admite tokens en ellas. La interfaz web pedirá iniciar sesión.
 
-La **double authentification** par code (TOTP) est demandée dans l'onglet.
+La **autenticación en dos pasos** por código (TOTP) se pide en la pestaña.
 
-## Certificat
+## Certificado
 
-Proxmox a souvent un certificat auto-signé. Hublot montre alors son empreinte SHA-256 et n'envoie rien avant que tu l'acceptes. Elle est enregistrée dans la fiche. Si le certificat change, Hublot s'arrête et te prévient.
+Proxmox suele tener un certificado autofirmado. En ese caso, Hublot muestra su huella SHA-256 y no envía nada antes de que lo aceptes. La huella se guarda en la ficha. Si el certificado cambia, Hublot se detiene y te avisa.
 
-Pour comparer, sur le serveur : `openssl x509 -in /etc/pve/local/pve-ssl.pem -noout -fingerprint -sha256`.
+Para comparar, en el servidor: `openssl x509 -in /etc/pve/local/pve-ssl.pem -noout -fingerprint -sha256`.
 
-## La liste
+## La lista
 
-- Elle se relit toutes les 15 secondes quand l'onglet est visible.
-- L'adresse d'une VM vient de l'agent invité QEMU : sans lui, elle reste vide. Celle d'un conteneur est lue directement.
-- **Double-clic** : ouvre la fiche RDP ou SSH de la machine, reconnue par son adresse ou son nom dans le même dossier.
-- Une fiche qui ressemble mais se trouve dans un autre dossier est proposée au clic droit, jamais ouverte d'office : deux clients peuvent avoir la même adresse.
+- Se vuelve a leer cada 15 segundos cuando la pestaña está visible.
+- La dirección de una VM viene del agente invitado QEMU: sin él, queda vacía. La de un contenedor se lee directamente.
+- **Doble clic**: abre la ficha RDP o SSH de la máquina, reconocida por su dirección o su nombre en la misma carpeta.
+- Una ficha que se parece pero está en otra carpeta se propone en el clic derecho, nunca se abre por sí sola: dos clientes pueden tener la misma dirección.
 
-## Créer les fiches
+## Crear las fichas
 
-**Créer les fiches…** liste les machines qui n'en ont pas. Windows est proposé en RDP, le reste en SSH. Coche, choisis le dossier, puis crée.
+**Crear las fichas…** muestra las máquinas que no tienen ficha. Para Windows se propone RDP, para el resto SSH. Marca, elige la carpeta y crea.
 
-![Création des fiches manquantes](../img/es/creer-fiches.png)
+![Creación de las fichas que faltan](../img/es/creer-fiches.png)
 
-## Console
+## Consola
 
-**Console** montre l'écran de la machine, même si son réseau est en panne. Elle s'ouvre en navigation privée : rien ne reste dans l'historique.
+**Consola** muestra la pantalla de la máquina, aunque su red esté averiada. Se abre en navegación privada: no queda nada en el historial.
 
-## Interface web
+## Interfaz web
 
-Le bouton **Interface web** ouvre la page de Proxmox, déjà connectée.
+El botón **Interfaz web** abre la página de Proxmox, con la sesión ya iniciada.
 
-## Démarrer, arrêter, redémarrer
+## Arrancar, apagar, reiniciar
 
-Chaque action demande une confirmation, et Hublot suit l'opération jusqu'à sa fin.
+Cada acción pide confirmación, y Hublot sigue la operación hasta el final.
 
-- **Arrêter proprement** et **Redémarrer** passent par le système de la machine.
-- **Forcer l'arrêt** revient à débrancher la prise. Garde-le pour une machine bloquée.
+- **Apagar correctamente** y **Reiniciar** pasan por el sistema de la máquina.
+- **Forzar apagado** equivale a desenchufarla. Resérvalo para una máquina bloqueada.
 
-## Snapshots
+## Instantáneas
 
-![Les snapshots d'une machine](../img/es/snapshots.png)
+![Las instantáneas de una máquina](../img/es/snapshots.png)
 
-Tu peux en créer, y revenir ou les supprimer. Le nom commence par une lettre et n'accepte que des lettres, des chiffres, `-` et `_`.
+Puedes crearlas, volver a ellas o eliminarlas. El nombre empieza por una letra y solo admite letras, cifras, `-` y `_`.
 
-> Un snapshot n'est pas une sauvegarde. Restaurer efface définitivement tout ce qui a changé depuis.
+> Una instantánea no es una copia de seguridad. Restaurar borra definitivamente todo lo que ha cambiado desde entonces.
 
-## Droits nécessaires
+## Permisos necesarios
 
-| Pour | Droits Proxmox |
+| Para | Permisos de Proxmox |
 |---|---|
-| Voir la liste | `VM.Audit`, `Sys.Audit`, `Datastore.Audit` (le rôle `PVEAuditor` les a) |
-| Lire l'adresse d'une VM | `VM.Monitor`, ou `VM.GuestAgent.Audit` depuis Proxmox 9 |
-| Ouvrir une console | `VM.Console` |
-| Démarrer et arrêter | `VM.PowerMgmt` |
-| Snapshots | `VM.Snapshot` et `VM.Snapshot.Rollback` |
+| Ver la lista | `VM.Audit`, `Sys.Audit`, `Datastore.Audit` (el rol `PVEAuditor` los tiene) |
+| Leer la dirección de una VM | `VM.Monitor`, o `VM.GuestAgent.Audit` desde Proxmox 9 |
+| Abrir una consola | `VM.Console` |
+| Arrancar y apagar | `VM.PowerMgmt` |
+| Instantáneas | `VM.Snapshot` y `VM.Snapshot.Rollback` |
 
-Avec un compte limité à la lecture, Hublot affiche la liste et le serveur refuse le reste.
+Con una cuenta limitada a la lectura, Hublot muestra la lista y el servidor rechaza lo demás.
 
-> Cette partie a été essayée sur des serveurs simulés. Fais ton premier essai sur une machine sans risque. Voir [ce qui a été essayé](fiabilite.md).
+> Esta parte se ha probado en servidores simulados. Haz tu primera prueba en una máquina sin riesgo. Consulta [qué se ha probado](fiabilite.md).

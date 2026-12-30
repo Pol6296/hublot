@@ -1,59 +1,59 @@
-# Sauvegardes
+# Copias de seguridad
 
-**Réglages › Sauvegardes** copie tes données vers un ou plusieurs dossiers : autre disque, partage, OneDrive, Google Drive.
+**Ajustes › Copias de seguridad** copia tus datos a una o varias carpetas: otro disco, un recurso compartido, OneDrive, Google Drive.
 
-![Les réglages des sauvegardes](../img/es/sauvegardes.png)
+![Los ajustes de las copias de seguridad](../img/es/sauvegardes.png)
 
-## Réglages d'une destination
+## Ajustes de un destino
 
-- **Planification** : chaque jour à une heure fixe, ou à intervalle régulier.
-- **Rétention** : le nombre de copies gardées. Les plus anciennes sont supprimées, et seulement celles créées par Hublot.
-- **Sauvegarder maintenant** lance une copie tout de suite.
-- La dernière réussite ou erreur est affichée. Un échec déclenche aussi une notification.
+- **Programación**: cada día a una hora fija, o a intervalos regulares.
+- **Retención**: el número de copias que se conservan. Las más antiguas se eliminan, y solo las creadas por Hublot.
+- **Copiar ahora** hace una copia al momento.
+- Se muestra el último éxito o error. Un fallo además lanza una notificación.
 
-Les planifications sont contrôlées toutes les 30 secondes, tant que Hublot est ouvert. Une sauvegarde manquée est faite au démarrage suivant. Une sauvegarde en échec est retentée au bout de 30 minutes.
+Las programaciones se comprueban cada 30 segundos mientras Hublot está abierto. Una copia no realizada se hace en el siguiente arranque. Una copia fallida se reintenta al cabo de 30 minutos.
 
-## Savoir si tes sauvegardes sont bonnes
+## Saber si tus copias están bien
 
-La **barre du bas** avertit quand aucune sauvegarde n'est planifiée, ou que la dernière manque, échoue, date trop ou est abîmée. Un clic ouvre cette page.
+La **barra inferior** avisa cuando no hay ninguna copia programada, o cuando la última falta, falla, es demasiado antigua o está dañada. Un clic abre esta página.
 
-Hublot relit la dernière copie de chaque destination après l'avoir faite, au démarrage, puis toutes les 12 heures : fichiers présents, contenu identique à l'original, carnet lisible, coffre reconnu. La ligne **Contrôle** donne le résultat. **Vérifier** relance ce contrôle.
+Hublot vuelve a leer la última copia de cada destino después de hacerla, al arrancar y luego cada 12 horas: archivos presentes, contenido idéntico al original, libreta legible, bóveda reconocida. La línea **Verificación** da el resultado. **Verificar** repite esta comprobación.
 
-Les **20 dernières tentatives** de chaque destination sont gardées, avec la raison de chaque échec.
+Se conservan los **20 últimos intentos** de cada destino, con el motivo de cada fallo.
 
-| | Ce que ça prouve |
+| | Qué demuestra |
 |---|---|
-| Contrôle de la copie | Les fichiers sont là, intacts et lisibles |
-| Essai de restauration | Le carnet se relit en entier et le coffre s'ouvre avec ton mot de passe maître |
+| Verificación de la copia | Los archivos están, intactos y legibles |
+| Prueba de restauración | La libreta se lee entera y la bóveda se abre con tu contraseña maestra |
 
-Seul l'essai prouve que tu pourras revenir en arrière. Hublot affiche la date du dernier essai complet, et te propose de le refaire au bout de 90 jours.
+Solo la prueba demuestra que podrás volver atrás. Hublot muestra la fecha de la última prueba completa y te propone repetirla al cabo de 90 días.
 
-> Les sauvegardes d'avant la 0.15 n'ont pas d'empreintes. Hublot vérifie qu'elles se lisent, sans pouvoir dire si un octet a changé.
+> Las copias anteriores a la 0.15 no tienen huellas. Hublot verifica que se leen, sin poder decir si ha cambiado algún byte.
 
-## Contenu
+## Contenido
 
-Chaque copie est un dossier `hublot-AAAAMMJJ-HHMMSS` avec le carnet, le coffre toujours chiffré, le journal des connexions, les scans enregistrés, les icônes importées et l'empreinte SHA-256 de chaque fichier. Si le [carnet est chiffré](securite.md), sa copie l'est aussi. Elle est écrite sous un nom temporaire, vérifiée, puis renommée. La page des réglages rappelle ce qui est chiffré et ce qui ne l'est pas.
+Cada copia es una carpeta `hublot-AAAAMMJJ-HHMMSS` con la libreta, la bóveda siempre cifrada, el registro de conexiones, los escaneos guardados, los iconos importados y la huella SHA-256 de cada archivo. Si la [libreta está cifrada](securite.md), su copia también. Se escribe con un nombre temporal, se verifica y después se renombra. La página de ajustes recuerda qué está cifrado y qué no.
 
-Ne sont pas copiés : le journal technique, la disposition des volets et les connexions gardées par les pages web.
+No se copian: el registro técnico, la disposición de los paneles ni las sesiones que guardan las páginas web.
 
-## Restaurer
+## Restaurar
 
-**Réglages › Sauvegardes › Restaurer une sauvegarde…** remet le carnet et le coffre à une date passée.
+**Ajustes › Copias de seguridad › Restaurar una copia…** devuelve la libreta y la bóveda a una fecha anterior.
 
-![La liste des sauvegardes à restaurer](../img/es/restaurer.png)
+![La lista de las copias que se pueden restaurar](../img/es/restaurer.png)
 
-1. Ferme tes sessions, puis choisis une date dans la liste. **Choisir un dossier…** sert pour un autre disque, ou si le carnet est illisible.
-2. **Faire un essai** lit tout, sans rien remplacer. Avec le mot de passe maître de ce jour-là, il ouvre aussi le coffre de la sauvegarde. Sans lui, il le dit.
-3. **Continuer**, lis ce qui va changer, puis **Restaurer**.
-4. Ouvre le coffre avec le mot de passe maître **du jour de la sauvegarde**.
+1. Cierra tus sesiones y elige una fecha en la lista. **Elegir una carpeta…** sirve para otro disco, o si la libreta es ilegible.
+2. **Hacer una prueba** lo lee todo, sin sustituir nada. Con la contraseña maestra de aquel día, también abre la bóveda de la copia. Sin ella, lo dice.
+3. **Continuar**, lee lo que va a cambiar y después **Restaurar**.
+4. Abre la bóveda con la contraseña maestra **del día de la copia**.
 
-- L'état actuel est d'abord copié dans `avant-restauration/`, à côté de `hublot.exe`. Il apparaît dans la même liste, pour revenir en arrière. Les cinq dernières copies sont gardées.
-- Une sauvegarde abîmée ou incomplète est marquée **inutilisable** et ne peut pas être choisie.
-- Si l'écriture échoue en route, l'état d'avant est remis.
-- Une sauvegarde faite avant de chiffrer le carnet le remet en clair. Hublot te prévient.
-- Le journal des connexions et les destinations de sauvegarde restent ceux d'aujourd'hui.
-- Une sauvegarde faite par une version plus récente de Hublot est refusée.
+- El estado actual se copia primero en `avant-restauration/`, junto a `hublot.exe`. Aparece en la misma lista, para volver atrás. Se conservan las cinco últimas copias.
+- Una copia dañada o incompleta se marca como **inutilizable** y no se puede elegir.
+- Si la escritura falla a medias, se repone el estado anterior.
+- Una copia hecha antes de cifrar la libreta la deja sin cifrar. Hublot te avisa.
+- El registro de conexiones y los destinos de copia siguen siendo los de hoy.
+- Una copia hecha por una versión de Hublot más reciente se rechaza.
 
-## À la main
+## A mano
 
-Si Hublot ne démarre plus, ferme-le, garde une copie du dossier, puis copie `data.json`, `vault.bin`, `journal.jsonl`, `scans.json` et `icons/` de la sauvegarde à côté de `hublot.exe`.
+Si Hublot ya no arranca, ciérralo, guarda una copia de la carpeta y copia `data.json`, `vault.bin`, `journal.jsonl`, `scans.json` e `icons/` de la copia de seguridad junto a `hublot.exe`.
