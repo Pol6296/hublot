@@ -39,7 +39,7 @@ Les limites à connaître :
 - Le journal technique, les profils des pages web, tes anciennes sauvegardes et les fichiers que tu exportes (.rdp, CSV) restent lisibles.
 - Supprimer une copie en clair est une suppression ordinaire : un outil de récupération peut encore en retrouver des morceaux sur le disque. BitLocker protège mieux.
 - Verrouiller le coffre ne masque pas un carnet déjà ouvert à l'écran.
-- L'optimisation « carte graphique rapide » n'est pas appliquée : ce réglage se lit avant l'ouverture du carnet.
+- L'optimisation « Utiliser la carte graphique la plus puissante » n'est pas appliquée : ce réglage se lit avant l'ouverture du carnet.
 - Une version de Hublot plus ancienne que la 0.15 ne lit pas un carnet chiffré. **Remettre en clair…** d'abord.
 
 ## Ce que Hublot fait sur le réseau

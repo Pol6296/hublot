@@ -1,36 +1,36 @@
-# Ce qui a été essayé, et sur quoi
+# What was tried, and on what
 
-Cette page sépare ce qui a tourné sur du vrai matériel de ce qui n'a été essayé que sur des serveurs **simulés**. Un essai simulé vérifie les réponses décrites par la documentation du fabricant. Il ne prouve pas que ta version répond pareil.
+This page separates what has run on real hardware from what has only been tried on **simulated** servers. A simulated test checks the responses described by the vendor's documentation. It doesn't prove that your version responds the same way.
 
-| Fonction | Essais automatiques | Vrai service |
+| Feature | Automated tests | Real service |
 |---|---|---|
-| Proxmox VE | Serveur simulé | **Jamais essayé** |
-| vCenter | Serveur simulé | **Jamais essayé** |
-| ESXi seul | Serveur simulé | **Jamais essayé** |
-| Veeam Backup & Replication | Serveur simulé | **Jamais essayé** |
-| NAS Synology et QNAP | Pages de connexion imitées | **Jamais essayé** |
-| iLO et iDRAC | Pages de connexion imitées | **Jamais essayé** |
-| SSH, SFTP, rebond et tunnels | Serveur SSH de test, sur ce PC | Aucun équipement réel |
-| VNC | Serveur de test, sur ce PC | Aucun équipement réel |
-| RDP dans un onglet | Port fermé, clavier et curseur, sans bureau distant | Aucun serveur RDP dans les essais |
-| OpenVPN | Faux OpenVPN GUI, et tunnel isolé entre deux programmes de ce PC | Aucun VPN de client, aucun ordre donné au vrai OpenVPN GUI |
-| Import RDM, mRemoteNG | Fichiers fictifs | Aucun fichier mRemoteNG réel |
-| Sauvegarde, restauration, carnet chiffré | Fichiers fictifs, dans l'application | Dossiers de ce PC seulement |
+| Proxmox VE | Simulated server | **Never tried** |
+| vCenter | Simulated server | **Never tried** |
+| Standalone ESXi | Simulated server | **Never tried** |
+| Veeam Backup & Replication | Simulated server | **Never tried** |
+| Synology and QNAP NAS | Imitation sign-in pages | **Never tried** |
+| iLO and iDRAC | Imitation sign-in pages | **Never tried** |
+| SSH, SFTP, jump host and tunnels | Test SSH server, on this PC | No real equipment |
+| VNC | Test server, on this PC | No real equipment |
+| RDP in a tab | Closed port, keyboard and cursor, without a remote desktop | No RDP server in the tests |
+| OpenVPN | Fake OpenVPN GUI, and isolated tunnel between two programs on this PC | No client VPN, no command given to the real OpenVPN GUI |
+| RDM, mRemoteNG import | Fictitious files | No real mRemoteNG file |
+| Backup, restore, encrypted notebook | Fictitious files, in the application | Folders on this PC only |
 
-## Pannes simulées
+## Simulated failures
 
-Pour Proxmox, vCenter, ESXi et Veeam, les essais couvrent aussi :
+For Proxmox, vCenter, ESXi and Veeam, the tests also cover:
 
-- le serveur injoignable, trop lent, ou coupé au milieu ;
-- une page d'erreur à la place de la réponse attendue, une réponse vide ou incomplète ;
-- un mot de passe refusé, un compte sans droit, une session expirée, un code à deux facteurs ;
-- un certificat inconnu ou changé.
+- the server unreachable, too slow, or cut off midway;
+- an error page instead of the expected response, an empty or incomplete response;
+- a refused password, an account without rights, an expired session, a two-factor code;
+- an unknown or changed certificate.
 
-Après un mot de passe refusé, Hublot **ne réessaie jamais seul** : il redemande.
+After a refused password, Hublot **never retries on its own**: it asks again.
 
-## Premier essai sur un vrai serveur
+## First try on a real server
 
-1. Prends un compte en **lecture seule**.
-2. Ouvre la fiche et compare la liste avec l'interface du fabricant.
-3. Essaie les actions (démarrer, snapshot…) sur une machine sans risque.
-4. En cas d'écart, **menu › Journal technique** garde le message, sans mot de passe.
+1. Use a **read-only** account.
+2. Open the entry and compare the list with the vendor's interface.
+3. Try the actions (start, snapshot…) on a machine where there is no risk.
+4. If something differs, **menu › Technical log** keeps the message, without any password.

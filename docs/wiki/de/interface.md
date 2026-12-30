@@ -1,86 +1,86 @@
-# Interface
+# Oberfläche
 
-## La fenêtre
+## Das Fenster
 
-- **En haut** : la recherche (Ctrl+K), **+ Nouvelle**, les outils réseau, le thème, le cadenas du coffre et le menu.
-- **À gauche** : les favoris et les connexions récentes, puis l'arbre des connexions. L'onglet **Outils**, à côté, ouvre les [outils réseau](outils.md).
-- **Au centre** : les onglets, où s'ouvrent les fiches, les sessions et les outils.
-- **En bas** : un avertissement si une [sauvegarde](sauvegardes.md) pose problème, la version et la recherche de [mise à jour](securite.md), le nombre de connexions, l'état du coffre, puis le processeur, la mémoire, le disque système et le débit réseau du PC.
+- **Oben**: die Suche (Strg+K), **+ Neu**, die Netzwerktools, das Design, das Schloss des Tresors und das Menü.
+- **Links**: die Favoriten und die zuletzt verwendeten Verbindungen, darunter der Baum der Verbindungen. Der Tab **Tools** daneben öffnet die [Netzwerktools](outils.md).
+- **In der Mitte**: die Tabs, in denen sich Einträge, Sitzungen und Werkzeuge öffnen.
+- **Unten**: eine Warnung, wenn eine [Sicherung](sauvegardes.md) Probleme macht, die Version und die Suche nach [Updates](securite.md), die Zahl der Verbindungen, der Zustand des Tresors, dann Prozessor, Arbeitsspeicher, Systemlaufwerk und Netzwerkdurchsatz des PCs.
 
-## Chercher et lancer : la palette
+## Suchen und starten: die Befehlspalette
 
-Ctrl+K ouvre la palette. Tape quelques lettres dans l'ordre, sans te soucier des accents : `srvad` trouve `SRV-AD01`. La recherche porte sur le nom, l'adresse, le dossier, l'utilisateur et les étiquettes.
+Strg+K öffnet die Palette. Tippe ein paar Buchstaben in der richtigen Reihenfolge, auf Akzente kommt es nicht an: `srvad` findet `SRV-AD01`. Gesucht wird in Name, Adresse, Ordner, Benutzer und Tags.
 
-![La palette Ctrl+K](../img/de/palette.png)
+![Die Palette mit Strg+K](../img/de/palette.png)
 
-- **Entrée** connecte, **Ctrl+Entrée** ouvre la fiche.
-- **Filtres**, dans la palette et dans l'arbre :
+- **Eingabe** verbindet, **Strg+Eingabe** öffnet den Eintrag.
+- **Filter**, in der Palette und im Baum:
 
-| Filtre | Trouve |
+| Filter | Findet |
 |---|---|
-| `client:acme` | Les fiches d'un dossier |
-| `type:ssh` | Un type : rdp, ssh, web, vnc, proxmox, vcenter, veeam… |
-| `nom:srv` `hote:10.0` `compte:admin` `tag:prod` | Un champ précis |
-| `etat:injoignable` | joignable, injoignable, inconnu, favori, maintenance, hors service, verrouillé |
+| `client:acme` | Die Einträge eines Ordners |
+| `type:ssh` | Einen Typ: rdp, ssh, web, vnc, proxmox, vcenter, veeam… |
+| `name:srv` `host:10.0` `account:admin` `tag:prod` | Ein bestimmtes Feld |
+| `state:down` | up, down, unknown, favorite, maintenance, retired, locked |
 
-`client:acme type:ssh pare` combine deux filtres et une recherche. Le même filtre écrit deux fois vaut « ou ». Entre guillemets si la valeur contient un espace : `client:"acme lyon"`.
-- Les actions y sont aussi : tape « scanner », « sauvegarde », « thème » ou « wiki ».
+`client:acme type:ssh pare` kombiniert zwei Filter und eine Suche. Derselbe Filter zweimal bedeutet „oder“. Setze den Wert in Anführungszeichen, wenn er ein Leerzeichen enthält: `client:"acme lyon"`. Die französischen Namen funktionieren auch: `nom:`, `hote:`, `compte:`, `etat:injoignable`.
+- Die Aktionen findest du dort ebenfalls: Tippe „Scanner“, „Sicherung“, „Design“ oder „Wiki“.
 
-## Trois présentations de la colonne de gauche
+## Drei Darstellungen der linken Spalte
 
-**Réglages › Apparence › Colonne de gauche**. Le choix s'applique tout de suite et reste au prochain démarrage.
+**Einstellungen › Darstellung › Linke Spalte**. Die Wahl gilt sofort und bleibt beim nächsten Start erhalten.
 
-![Les trois présentations : Classique, Compact et Confort](../img/de/colonnes.png)
+![Die drei Darstellungen: Klassisch, Kompakt und Komfort](../img/de/colonnes.png)
 
-| Présentation | Pour quoi |
+| Darstellung | Wofür |
 |---|---|
-| Classique | Une ligne par fiche. Les dossiers des clients ressortent, des traits relient leurs sous-dossiers. C'est le choix de départ |
-| Compact | Le plus de fiches à l'écran : lignes serrées, nombre de fiches à côté du nom, dossiers sans icône |
-| Confort | Deux lignes par fiche, avec le type et l'adresse, et un bouton pour se connecter sur la ligne choisie ou survolée |
+| Klassisch | Eine Zeile pro Eintrag. Die Kundenordner heben sich ab, Linien verbinden ihre Unterordner. Das ist die Voreinstellung |
+| Kompakt | Möglichst viele Einträge auf dem Bildschirm: enge Zeilen, Zahl der Einträge neben dem Namen, Ordner ohne Symbol |
+| Komfort | Zwei Zeilen pro Eintrag, mit Typ und Adresse, und eine Schaltfläche zum Verbinden auf der gewählten oder überfahrenen Zeile |
 
-Favoris, dossiers, recherche, clic droit et raccourcis sont les mêmes partout.
+Favoriten, Ordner, Suche, Rechtsklick und Tastenkürzel sind überall gleich.
 
-## Repérer ce qui est ouvert
+## Erkennen, was offen ist
 
-| Repère | Sens |
+| Zeichen | Bedeutung |
 |---|---|
-| Petite fenêtre vide | La fiche est ouverte dans un onglet |
-| Petite fenêtre pleine et barre à gauche | C'est l'onglet affiché en ce moment |
-| Un nombre à côté | Le nombre d'onglets ouverts sur cette fiche |
-| Fond coloré | La fiche sélectionnée |
-| Contour | La ligne qui a le clavier |
+| Kleines leeres Fenster | Der Eintrag ist in einem Tab geöffnet |
+| Kleines gefülltes Fenster und Balken links | Das ist der gerade angezeigte Tab |
+| Eine Zahl daneben | Die Zahl der Tabs, die zu diesem Eintrag offen sind |
+| Farbiger Hintergrund | Der ausgewählte Eintrag |
+| Umrandung | Die Zeile, die den Tastaturfokus hat |
 
-Un dossier replié montre aussi si l'une de ses fiches est ouverte. Laisse la souris sur une ligne pour lire son nom complet, son dossier et son état.
+Ein eingeklappter Ordner zeigt ebenfalls an, ob einer seiner Einträge offen ist. Lass die Maus auf einer Zeile ruhen, um den vollständigen Namen, den Ordner und den Status zu lesen.
 
-> « Ouverte dans un onglet » ne veut pas dire « connectée » : l'onglet peut montrer la fiche, ou une session coupée. Le rond et la croix de l'[état en direct](clients.md) parlent du serveur, pas de tes onglets.
+> „In einem Tab geöffnet“ heißt nicht „verbunden“: Der Tab kann den Eintrag zeigen oder eine getrennte Sitzung. Der Punkt und das Kreuz der [Live-Status](clients.md) betreffen den Server, nicht deine Tabs.
 
-## L'arbre
+## Der Baum
 
-- **Un clic** montre la fiche, **un double-clic** se connecte. **Ctrl+clic** ou un clic molette ouvre un onglet de plus.
-- **Glisse une fiche, un dossier ou un groupe** : un trait montre où il se posera, au-dessus ou en dessous d'une ligne. Lâché au milieu d'un dossier, il va dedans. Lâchée sur un groupe de lancement, une fiche s'y ajoute. Près d'un bord, la liste défile.
-- **Sans la souris** : Alt+↑ et Alt+↓, ou **Monter** et **Descendre** au clic droit. **Ranger son contenu par nom**, au clic droit sur un dossier rangé à la main, rétablit l'ordre automatique.
-- **Plusieurs fiches à la fois** : clique la première, puis la dernière avec **Maj**. **Ctrl+Maj+clic** ajoute ou retire une seule fiche. Glisse-les ensemble, ou clic droit pour les ouvrir, les déplacer, les ajouter à un groupe ou les supprimer. Échap annule le choix.
-- Le champ **Filtrer** ne garde que les fiches correspondantes. Les deux flèches déplient ou replient tout.
-- **Clic droit sur une fiche** : se connecter, ouvrir en externe, modifier, renommer, dupliquer, favoris, copier l'hôte ou le mot de passe, [diagnostiquer](diagnostic.md), exporter en .rdp, ajouter à un groupe, déplacer, supprimer.
-- **Clic droit sur un dossier** : nouvelle connexion, nouveau sous-dossier, nouveau groupe de lancement, réglages du dossier, renommer, icône et couleur, monter ou descendre, supprimer.
-- **Clic droit dans le vide** : nouvelle connexion ou nouveau dossier, même quand le carnet est vide.
+- **Ein Klick** zeigt den Eintrag, **ein Doppelklick** verbindet. **Strg+Klick** oder ein Klick mit dem Mausrad öffnet einen weiteren Tab.
+- **Ziehe einen Eintrag, einen Ordner oder eine Gruppe**: Eine Linie zeigt, wo er landet, über oder unter einer Zeile. Mitten auf einem Ordner losgelassen, wandert er hinein. Ein Eintrag, der auf einer Startgruppe losgelassen wird, kommt zu ihr hinzu. In der Nähe eines Rands scrollt die Liste.
+- **Ohne Maus**: Alt+↑ und Alt+↓, oder **Nach oben** und **Nach unten** im Rechtsklickmenü. **Inhalt nach Namen sortieren**, per Rechtsklick auf einen von Hand sortierten Ordner, stellt die automatische Reihenfolge wieder her.
+- **Mehrere Einträge gleichzeitig**: Klicke den ersten an, dann den letzten mit **Umschalt**. **Strg+Umschalt+Klick** fügt einen einzelnen Eintrag hinzu oder entfernt ihn. Ziehe sie zusammen, oder öffne sie per Rechtsklick, verschiebe sie, füge sie einer Gruppe hinzu oder lösche sie. Esc hebt die Auswahl auf.
+- Das Feld **Filtern** behält nur die passenden Einträge. Die beiden Pfeile klappen alles auf oder zu.
+- **Rechtsklick auf einen Eintrag**: verbinden, extern öffnen, bearbeiten, umbenennen, duplizieren, Favoriten, Host oder Passwort kopieren, [Diagnose](diagnostic.md), als .rdp exportieren, zu einer Gruppe hinzufügen, verschieben, löschen.
+- **Rechtsklick auf einen Ordner**: neue Verbindung, neuer Unterordner, neue Startgruppe, Ordnereinstellungen, umbenennen, Symbol und Farbe, nach oben oder unten, löschen.
+- **Rechtsklick ins Leere**: neue Verbindung oder neuer Ordner, auch wenn das Notizbuch leer ist.
 
-> **Supprimer le dossier et son contenu…** efface aussi ses sous-dossiers, ses fiches et leurs mots de passe enregistrés. Hublot montre d'abord la liste, et prévient si une fiche sert de rebond SSH ou si une session est ouverte. C'est définitif : seule une [sauvegarde](sauvegardes.md) permet de revenir en arrière.
+> **Ordner samt Inhalt löschen…** entfernt auch seine Unterordner, seine Einträge und deren gespeicherte Passwörter. Hublot zeigt zuerst die Liste und warnt, wenn ein Eintrag als SSH-Sprunghost dient oder eine Sitzung offen ist. Das ist endgültig: Nur eine [Sicherung](sauvegardes.md) bringt dich zurück.
 
-Tant qu'un filtre est actif, l'ordre ne se change pas : une partie des lignes est cachée.
+Solange ein Filter aktiv ist, lässt sich die Reihenfolge nicht ändern: Ein Teil der Zeilen ist ausgeblendet.
 
-![Supprimer un dossier : la liste de ce qui sera effacé](../img/de/supprimer-dossier.png)
+![Einen Ordner löschen: die Liste dessen, was entfernt wird](../img/de/supprimer-dossier.png)
 
-## Plusieurs sessions côte à côte
+## Mehrere Sitzungen nebeneinander
 
-Glisse un onglet vers un bord de la zone centrale : une zone se crée. Les zones s'imbriquent, et leurs séparateurs se déplacent à la souris. Chaque zone garde son propre clavier.
+Ziehe einen Tab an einen Rand des mittleren Bereichs: Es entsteht eine neue Zone. Zonen lassen sich verschachteln, ihre Trennlinien verschiebst du mit der Maus. Jede Zone hat ihren eigenen Tastaturfokus.
 
-Les volets de gauche se déplacent de la même façon. Fermer un volet le masque ; **menu › Disposition** le réaffiche. La disposition est enregistrée dans `layout.json` et retrouvée au démarrage. Une session revient sous forme de fiche : rien ne se connecte tout seul.
+Die Bereiche links lassen sich genauso verschieben. Schließt du einen Bereich, wird er ausgeblendet; **Menü › Layout** blendet ihn wieder ein. Das Layout wird in `layout.json` gespeichert und beim Start wiederhergestellt. Eine Sitzung kommt als Eintrag zurück: Nichts verbindet sich von selbst.
 
-Fermer l'onglet d'une session connectée (RDP, SSH, VNC, PowerShell), ou Hublot avec des sessions ouvertes, demande une confirmation. Elle se coupe dans **Réglages › Connexions › Sessions**.
+Den Tab einer verbundenen Sitzung (RDP, SSH, VNC, PowerShell) oder Hublot mit offenen Sitzungen zu schließen, verlangt eine Bestätigung. Sie lässt sich unter **Einstellungen › Verbindungen › Sitzungen** abschalten.
 
-**Menu › Disposition › Réinitialiser la disposition** remet tout à sa place d'origine.
+**Menü › Layout › Layout zurücksetzen** bringt alles wieder an seinen ursprünglichen Platz.
 
-## Température du processeur
+## Prozessortemperatur
 
-Beaucoup de PC ne la donnent pas sans droits administrateur. Hublot affiche alors celle de la puce graphique, et le dit au survol.
+Viele PCs liefern sie ohne Administratorrechte nicht. Hublot zeigt dann die des Grafikchips an und weist beim Überfahren mit der Maus darauf hin.

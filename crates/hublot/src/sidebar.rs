@@ -318,7 +318,7 @@ fn shift_menu(ui: &mut egui::Ui, item: &Item, act: &mut Option<Act>) {
 fn move_menu(ui: &mut egui::Ui, ids: &[Uuid], current: Option<&str>, folders: &[String], act: &mut Option<Act>) {
     ui.menu_button(tr!("Déplacer vers"), |ui| {
         egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-            for (label, f) in std::iter::once(("(racine)", "")).chain(folders.iter().map(|f| (f.as_str(), f.as_str()))) {
+            for (label, f) in std::iter::once((tr!("(racine)"), "")).chain(folders.iter().map(|f| (f.as_str(), f.as_str()))) {
                 if ui.add_enabled(current != Some(f), egui::Button::new(label)).clicked() {
                     *act = Some(Act::Move(ids.to_vec(), f.to_string()));
                     ui.close();

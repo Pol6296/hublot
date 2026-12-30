@@ -1,35 +1,35 @@
-# Démarrer
+# Start
 
-Hublot range tes connexions distantes dans un arbre et les ouvre dans des onglets. C'est un seul fichier, `hublot.exe`, pour Windows 10 et 11 : rien à installer, pas de droits administrateur.
+Hublot arranges your remote connections in a tree and opens them in tabs. It's a single file, `hublot.exe`, for Windows 10 and 11: nothing to install, no administrator rights.
 
-![Hublot : l'arbre à gauche, la fiche d'un serveur à droite, l'état du PC en bas](../img/en/accueil.png)
+![Hublot: the tree on the left, a server's entry on the right, the PC status at the bottom](../img/en/accueil.png)
 
-## Première ouverture
+## First launch
 
-1. Range `hublot.exe` dans un dossier où tu as le droit d'écrire. Hublot y crée ses fichiers.
-2. Lance-le. Une page présente le logiciel, puis un assistant propose de reprendre tes connexions de Remote Desktop Manager (voir [Venir de RDM](import.md)).
-3. Crée ta première fiche avec **+ Nouvelle** ou Ctrl+N, donne-lui un nom et une adresse, puis **Enregistrer**.
-4. Double-clique sur la fiche dans l'arbre : la session s'ouvre dans un onglet.
+1. Put `hublot.exe` in a folder where you have write access. Hublot creates its files there.
+2. Run it and choose your language from the eight offered. A page then introduces the software, and a wizard offers to bring over your Remote Desktop Manager connections (see [Coming from RDM](import.md)).
+3. Create your first entry with **+ New** or Ctrl+N, give it a name and an address, then **Save**.
+4. Double-click the entry in the tree: the session opens in a tab.
 
-![La page d'accueil du premier démarrage](../img/en/bienvenue.png)
+![The welcome page on first launch](../img/en/bienvenue.png)
 
-## Les mots à connaître
+## Words to know
 
-| Mot | Ce que c'est |
+| Word | What it is |
 |---|---|
-| Fiche | Une connexion : un nom, une adresse, un type et ses réglages |
-| Carnet | Toutes tes fiches, dans `data.json` |
-| Coffre | Tes mots de passe chiffrés, dans `vault.bin` |
-| Session | Une connexion ouverte, dans un onglet |
-| Dossier | Le plus souvent un client. `Clients/Acme` crée deux niveaux |
-| Compte partagé | Un utilisateur et un mot de passe communs à plusieurs fiches |
+| Entry | A connection: a name, an address, a type and its settings |
+| Notebook | All your entries, in `data.json` |
+| Vault | Your encrypted passwords, in `vault.bin` |
+| Session | An open connection, in a tab |
+| Folder | Usually a client. `Clients/Acme` creates two levels |
+| Shared account | A user name and password common to several entries |
 
-## Rester à jour
+## Staying up to date
 
-Hublot prévient en bas à gauche quand une nouvelle version est publiée, et l'installe si tu le demandes. Le détail est dans [Fichiers et sécurité](securite.md).
+Hublot lets you know at the bottom left when a new version is published, and installs it if you ask. Details are in [Files and security](securite.md).
 
-## Emporter Hublot ailleurs
+## Taking Hublot elsewhere
 
-Copie le dossier entier sur une clé USB ou un autre PC. Le coffre s'ouvre partout avec ton mot de passe maître. Le détail de chaque fichier est dans [Fichiers et sécurité](securite.md).
+Copy the whole folder to a USB stick or another PC. The vault opens anywhere with your master password. Details of each file are in [Files and security](securite.md).
 
-> Évite d'ouvrir le même dossier depuis deux PC en même temps : le dernier qui enregistre l'emporte.
+> Avoid opening the same folder from two PCs at the same time: the last one to save wins.

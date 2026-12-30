@@ -1,66 +1,99 @@
-# Venir de RDM ou de mRemoteNG
+# Coming from RDM or mRemoteNG
 
-D'abord Remote Desktop Manager, puis [mRemoteNG](import.md) plus bas.
+First Remote Desktop Manager (RDM), then [mRemoteNG](import.md) further down.
 
-L'assistant du premier démarrage fait tout à la suite. On le retrouve dans **menu › Migrer depuis RDM…**.
+Coming from RDM takes three steps, in this order. **Passwords come last, separately.**
 
-![L'assistant de migration](../img/en/migration.png)
+1. Export from RDM, without encrypting the file.
+2. Import that file into Hublot.
+3. Retrieve the passwords.
 
-## 1. Exporter depuis RDM
+Hublot shows these three steps on first launch, in **menu › Migrate from RDM…**, in **menu › Import connections…** and in **Settings › Passwords**. You can stop after step 2 and resume later.
 
-**Fichier › Exporter › Exporter toutes les entrées**, au format `.rdm` (XML) ou CSV.
+![The three steps](../img/en/migration.png)
 
-## 2. Importer dans Hublot
+## 1. Export from RDM, without encrypting the file
 
-**Menu › Importer des connexions…** accepte `.rdm`, `.xml`, `.csv`, `.rdp`, le `confCons.xml` de mRemoteNG et l'export JSON de Hublot.
+1. In RDM, open **File › Export › Export vault (.rdm)**.
+2. Tick **Include credentials**.
+3. **Do not tick “Encrypt with the master key”**: Hublot could not read anything.
 
-![L'aperçu avant l'import](../img/en/import.png)
+These names may vary a little depending on your version of RDM. **Export vault (.xml)** gives the same content and works too.
 
-Rien n'est enregistré avant que tu cliques sur **Importer**. L'aperçu permet de décocher des entrées, de tout ranger dans un dossier et de choisir pour les doublons : les ignorer, compléter la fiche existante ou importer quand même.
+The file isn't encrypted: delete it when you're done.
 
-| Dans RDM | Dans Hublot |
+## 2. Import that file into Hublot
+
+Click **I have my file: choose it**. Nothing is added until you click **Import**.
+
+![The preview before import](../img/en/import.png)
+
+From **menu › Import connections…**, the preview lets you untick entries, put everything in one folder and choose what to do with duplicates: skip them, complete the existing entry or import anyway. This tab also accepts a `.csv` or `.rdp` file, mRemoteNG's `confCons.xml` and Hublot's JSON export.
+
+| In RDM | In Hublot |
 |---|---|
 | RDP | RDP |
-| SSH, PuTTY, tunnel SSH | SSH |
+| SSH, PuTTY, SSH tunnel | SSH |
 | VNC | VNC |
-| Navigateur web | Web |
-| PowerShell à distance | PowerShell |
-| Dossier | Dossier |
+| Web browser | Web |
+| Remote PowerShell | PowerShell |
+| Folder | Folder |
 
-Les identifiants, documents et autres types n'ont pas d'équivalent. Ils sont listés, puis laissés de côté.
+Credentials, documents and other types have no equivalent. They are listed, then left out.
 
-## 3. Récupérer les mots de passe
+At the end, Hublot says what remains to be done: “12 entries imported, 9 passwords to retrieve”.
 
-Un export `.rdm` contient des mots de passe **chiffrés par RDM**, illisibles ailleurs. Hublot les demande donc à RDM, sur le même PC :
+## 3. Retrieve the passwords
 
-1. Il faut PowerShell 7 et le module officiel de Devolutions : `Install-Module -Name Devolutions.PowerShell -Scope CurrentUser -Force`.
-2. **Réglages › Mots de passe › Récupérer depuis Remote Desktop Manager**.
-3. Ouvre le coffre si Hublot le demande, puis **Récupérer**.
+This is a separate step: the export isn't enough, because RDM encrypts the passwords in it. Hublot asks RDM for them directly, on this PC, and stores them in your vault.
 
-Les mots de passe passent directement de RDM au coffre, sans fichier intermédiaire. Seules les fiches qui n'en ont pas sont complétées. Si plusieurs entrées du même nom ont des mots de passe différents, la fiche est laissée vide et signalée.
+Click **Retrieve the passwords now**. Hublot opens your vault, then checks this PC and says what is missing:
 
-## Venir de mRemoteNG
-
-Importe directement `confCons.xml`, dans `%APPDATA%\mRemoteNG` (ou à côté du programme, en version portable). Hublot ne modifie pas ce fichier.
-
-| Dans mRemoteNG | Dans Hublot |
+| You need | To install it |
 |---|---|
-| RDP | RDP, avec sa passerelle et ses réglages d'écran |
+| Remote Desktop Manager | Run Hublot on the PC where you use RDM |
+| PowerShell 7.6 or later | In the Terminal: `winget install --id Microsoft.PowerShell --source winget` |
+| The Devolutions module | In PowerShell 7: `Install-Module -Name Devolutions.PowerShell -Scope CurrentUser -Force` |
+
+Install what is missing, click **Check again**, then **Retrieve**.
+
+The passwords go straight from RDM to the vault, with no intermediate file. Only entries that have none are completed. If several items with the same name have different passwords, the entry is left empty and flagged.
+
+If reading stops partway, what is already in the vault stays there. **Retry** only asks for what is missing.
+
+## My passwords are missing
+
+That's normal right after the import: step 3 is still to be done.
+
+- **Hublot shows “9 passwords to retrieve”**, on the home page and in the status bar. Click it and follow step 3. The reminder stays until the last password, even if you close Hublot.
+- **You'd rather type them yourself**: click **I will type them myself**. The reminder disappears. You can always change your mind in **Settings › Passwords**.
+- **“This file looks fully encrypted”**: it was probably exported with a master key, and only RDM can open it. Redo step 1, leaving **Encrypt with the master key** unticked, then click **Choose another file**.
+- **“This export was made without the credentials”**: you can carry on, step 3 will ask RDM for the passwords.
+- **“With no password found in RDM”**: no RDM item has that name with a readable password. Edit the entry and type it in.
+- **The same account is used everywhere**: a [shared account](clients.md) saves you from typing it again entry by entry. The entries it covers leave the reminder.
+
+## Coming from mRemoteNG
+
+Import `confCons.xml` directly, in `%APPDATA%\mRemoteNG` (or next to the program, in the portable version). Hublot doesn't modify this file.
+
+| In mRemoteNG | In Hublot |
+|---|---|
+| RDP | RDP, with its gateway and screen settings |
 | SSH1, SSH2 | SSH |
 | VNC, ARD | VNC |
 | HTTP, HTTPS | Web |
 | PowerShell | PowerShell |
-| Telnet, Rlogin, RAW, programme externe | Non repris, listés |
+| Telnet, Rlogin, RAW, external program | Not brought over, listed |
 
-- **Les mots de passe ne sont pas repris** : mRemoteNG les chiffre et Hublot ne sait pas les lire. L'aperçu dit combien. Un [compte partagé](clients.md) évite de les ressaisir un par un.
-- **Réglages non repris** liste ce que Hublot n'a pas, comme l'adresse MAC ou la session PuTTY, avec le nombre de connexions concernées.
-- L'héritage des dossiers est appliqué : chaque fiche reçoit la valeur héritée.
-- Un fichier chiffré **en entier** est refusé. Désactive cette option dans mRemoteNG, enregistre, importe, puis réactive-la.
+- **Passwords are not brought over**: mRemoteNG encrypts them and Hublot can't read them. The preview says how many. A [shared account](clients.md) saves you from typing them again one by one.
+- **Settings not brought over** lists what Hublot doesn't have, such as the MAC address or the PuTTY session, with the number of connections affected.
+- Folder inheritance is applied: each entry gets the inherited value.
+- A **fully** encrypted file is refused. Turn that option off in mRemoteNG, save, import, then turn it back on.
 
-## Et KeePass ?
+## What about KeePass?
 
-Pas pour l'instant. Lire un `.kdbx` demande un déchiffrement que Hublot n'a pas, et l'export XML de KeePass écrit tous les mots de passe en clair sur le disque.
+Not for now. Reading a `.kdbx` requires decryption that Hublot doesn't have, and the KeePass XML export writes all passwords to disk in plain text.
 
-## Exporter le carnet
+## Exporting the notebook
 
-**Menu › Exporter le carnet (JSON)…** écrit toutes les fiches, sans aucun mot de passe.
+**Menu › Export notebook (JSON)…** writes all entries, without any password.

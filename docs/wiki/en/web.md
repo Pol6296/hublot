@@ -1,41 +1,41 @@
-# Pages web, iLO et iDRAC
+# Web pages, iLO and iDRAC
 
-## Page web
+## Web page
 
-La page s'ouvre dans un onglet, avec WebView2, le moteur d'Edge fourni par Windows. Les boutons permettent de revenir, recharger, remplir les identifiants ou ouvrir la page dans le navigateur.
+The page opens in a tab, with WebView2, the Edge engine provided by Windows. The buttons let you go back, reload, fill in the sign-in details or open the page in the browser.
 
-Les cookies et le cache sont dans `webview/`, à côté de `hublot.exe`. Une session web reste donc ouverte d'une fois sur l'autre.
+Cookies and cache are in `webview/`, next to `hublot.exe`. A web session therefore stays open from one time to the next.
 
-## Remplissage automatique
+## Autofill
 
-Hublot remplit la page avec l'élément [Bitwarden](bitwarden.md) lié, sinon avec le mot de passe de la fiche. Il le fait seulement si :
+Hublot fills in the page with the linked [Bitwarden](bitwarden.md) item, otherwise with the entry's password. It only does so if:
 
-- la page est à l'adresse de la fiche : même protocole, même hôte, même port. Le passage de `http` à `https` sur le même hôte est accepté ;
-- les champs sont vides ;
-- c'est une page de connexion, avec un seul champ de mot de passe.
+- the page is at the entry's address: same protocol, same host, same port. Going from `http` to `https` on the same host is accepted;
+- the fields are empty;
+- it is a sign-in page, with a single password field.
 
-Hublot remplit, mais c'est toi qui valides, sauf pour un [NAS](nas.md), où il se connecte jusqu'au bout. Le bouton **Remplir** relance l'opération.
+Hublot fills in, but you submit, except for a [NAS](nas.md), where it signs in all the way. The **Fill** button runs the operation again.
 
-## Votre connexion n'est pas privée
+## Your connection isn't private
 
-Cet avertissement s'affiche quand Windows ne reconnaît pas le certificat du site. C'est courant sur les iLO, iDRAC, box et imprimantes, dont le certificat est auto-signé.
+This warning is shown when Windows doesn't recognize the site's certificate. It's common on iLO, iDRAC, home routers and printers, whose certificate is self-signed.
 
-Pour ne plus le voir, ouvre la fiche avec **Modifier** et coche **Certificat › Ouvrir sans l'avertissement**. L'option est coupée au départ et se règle fiche par fiche.
+To stop seeing it, open the entry with **Edit** and tick **Certificate › Open without the warning**. The option is off by default and is set entry by entry.
 
-- Hublot lit le certificat du site à chaque ouverture, puis accepte celui-là seulement. Un autre site avec un certificat invalide reste bloqué.
-- La page a son propre profil dans `webview/cert-…` : il faut s'y connecter une première fois.
-- Un navigateur externe garde son avertissement.
+- Hublot reads the site's certificate at each opening, then accepts that one only. Another site with an invalid certificate stays blocked.
+- The page has its own profile in `webview/cert-…`: you have to sign in to it a first time.
+- An external browser keeps its warning.
 
-> L'identité du site n'est plus vérifiée : quelqu'un qui détourne le réseau pourrait recevoir le mot de passe rempli. Réserve l'option à un réseau de confiance ou à un VPN.
+> The site's identity is no longer verified: someone who hijacks the network could receive the filled-in password. Keep the option for a trusted network or a VPN.
 
-## Derrière un autre serveur
+## Behind another server
 
-Choisis un serveur SSH dans **Passer par** : la page s'ouvre comme depuis ce serveur, voir [SSH](ssh.md). Elle a son propre profil dans `webview/via-…` : il faut s'y connecter une première fois.
+Choose an SSH server in **Connect via**: the page opens as if from that server, see [SSH](ssh.md). It has its own profile in `webview/via-…`: you have to sign in to it a first time.
 
-## iLO et iDRAC
+## iLO and iDRAC
 
-Ces deux types ouvrent la page d'une carte de gestion HPE ou Dell. Les formulaires affichés tard ou dans un cadre sont attendus pendant 20 secondes.
+These two types open the page of an HPE or Dell management card. Hublot waits 20 seconds for forms that appear late or inside a frame.
 
-## Choisir le navigateur
+## Choosing the browser
 
-Dans la fiche, **Navigateur** propose Hublot, Par défaut de Windows, Chrome, Edge ou Firefox. Hors de Hublot, le remplissage est impossible : le mot de passe est copié 30 secondes pour que tu le colles.
+In the entry, **Browser** offers Hublot, Windows default, Chrome, Edge or Firefox. Outside Hublot, autofill isn't possible: the password is copied for 30 seconds for you to paste.

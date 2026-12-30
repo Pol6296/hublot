@@ -1,41 +1,41 @@
-# Coffre et mots de passe
+# Vault and passwords
 
-Le coffre chiffre tous tes mots de passe dans `vault.bin`, avec un **mot de passe maître** que toi seul connais.
+The vault encrypts all your passwords in `vault.bin`, with a **master password** that only you know.
 
-![Création du coffre](../img/en/coffre.png)
+![Creating the vault](../img/en/coffre.png)
 
-> Sans le mot de passe maître, les mots de passe sont irrécupérables. Il n'existe aucune porte dérobée.
+> Without the master password, the passwords can't be recovered. There is no back door.
 
-## Au quotidien
+## Day to day
 
-- Hublot demande le mot de passe maître à la première connexion qui en a besoin, ou dès le démarrage si la case « seulement au lancement » est cochée.
-- Le coffre se verrouille seul après **3 heures** sans activité, quand tu verrouilles Windows, ou tout de suite avec Ctrl+L ou le cadenas.
-- Dans **Réglages › Mots de passe**, une jauge règle ce délai, de 5 minutes à 8 heures. La case **Demander le mot de passe maître seulement au lancement** la remplace.
-- **Seulement au lancement** : cette case garde le coffre ouvert jusqu'à la fermeture de Hublot, même quand Windows est verrouillé. Verrouille-le avec Ctrl+L si tu laisses le PC à quelqu'un.
-- **Afficher** montre le mot de passe d'une fiche pendant 30 secondes, voir [Fiches](fiches.md).
-- Le verrouillage efface les mots de passe de la mémoire. Les sessions ouvertes continuent ; pour en ouvrir une autre, ou rétablir une session coupée, Hublot redemande le mot de passe maître.
-- **Menu › Changer le mot de passe maître…** rechiffre tout le coffre.
+- Hublot asks for the master password at the first connection that needs it, or right at startup if the “only at launch” box is ticked.
+- The vault locks itself after **3 hours** of inactivity, when you lock Windows, or immediately with Ctrl+L or the padlock.
+- In **Settings › Passwords**, a slider sets this delay, from 5 minutes to 8 hours. The **Ask for the master password only at launch** box replaces it.
+- **Only at launch**: this box keeps the vault open until Hublot is closed, even when Windows is locked. Lock it with Ctrl+L if you leave the PC to someone else.
+- **Show** displays an entry's password for 30 seconds, see [Entries](fiches.md).
+- Locking erases the passwords from memory. Open sessions carry on; to open another one, or to restore a dropped session, Hublot asks for the master password again.
+- **Menu › Change master password…** re-encrypts the whole vault.
 
-## Chiffrement
+## Encryption
 
-| Élément | Choix |
+| Item | Choice |
 |---|---|
-| Clé | Argon2id, 64 Mio de mémoire, 3 passes, sel de 16 octets |
-| Chiffrement | XChaCha20-Poly1305, nouveau nonce de 24 octets à chaque écriture |
-| Écriture | Fichier temporaire, puis remplacement : une coupure ne laisse pas un coffre abîmé |
+| Key | Argon2id, 64 MiB of memory, 3 passes, 16-byte salt |
+| Encryption | XChaCha20-Poly1305, new 24-byte nonce on every write |
+| Writing | Temporary file, then replacement: a power cut doesn't leave a damaged vault |
 
-Un mauvais mot de passe et un fichier altéré donnent la même erreur : le chiffrement ne permet pas de les distinguer.
+A wrong password and a tampered file give the same error: the encryption can't tell them apart.
 
-## Bilan des mots de passe
+## Password health
 
-**Menu › Bilan des mots de passe** examine tout le coffre sur ce PC. Chaque mot de passe reçoit un score de 0 à 4, pour lui-même : **Faible** (0 ou 1), **Moyen** (2) ou **Fort** (3 ou 4). Ceux inchangés depuis plus d'un an sont aussi signalés.
+**Menu › Password health** examines the whole vault on this PC. Each password gets a score from 0 to 4, on its own merits: **Weak** (0 or 1), **Fair** (2) or **Strong** (3 or 4). Those unchanged for more than a year are also flagged.
 
-![Le bilan des mots de passe](../img/en/bilan.png)
+![Password health](../img/en/bilan.png)
 
-Le score estime combien d'essais il faut pour deviner le mot de passe. Il tient compte de la longueur, des mots courants, des dates, des répétitions et des suites de touches.
+The score estimates how many attempts it takes to guess the password. It takes into account length, common words, dates, repetitions and keyboard sequences.
 
-- Il ne dépend que du mot de passe : les autres fiches ne comptent pas.
-- Tout est calculé sur ce PC. Hublot n'interroge aucun service : il ne sait pas si un mot de passe a déjà fuité.
-- Une fiche sans mot de passe dans le coffre n'a pas de score. Coffre verrouillé, rien n'est affiché.
+- It depends only on the password: other entries don't count.
+- Everything is calculated on this PC. Hublot doesn't query any service: it doesn't know whether a password has already leaked.
+- An entry with no password in the vault has no score. When the vault is locked, nothing is shown.
 
-Un clic sur une ligne ouvre la fiche ou le compte à corriger.
+Click a row to open the entry or account to fix.

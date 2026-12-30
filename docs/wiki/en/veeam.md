@@ -1,40 +1,40 @@
 # Veeam
 
-Une fiche Veeam montre les travaux de sauvegarde, leur dernier résultat et l'état des dépôts, sans ouvrir la console Veeam.
+A Veeam entry shows the backup jobs, their last result and the state of the repositories, without opening the Veeam console.
 
-![Les travaux d'un serveur Veeam](../img/en/veeam.png)
+![The jobs of a Veeam server](../img/en/veeam.png)
 
-> Cette partie a été essayée sur des serveurs simulés, pas encore sur un vrai serveur Veeam. Voir [ce qui a été essayé](fiabilite.md).
+> This part has been tried on simulated servers, not yet on a real Veeam server. See [what was tried](fiabilite.md).
 
-## Créer la fiche
+## Creating the entry
 
-1. **+ Nouvelle › Veeam**.
-2. Hôte : l'adresse du serveur Veeam Backup & Replication. Le port 9419, celui de son API, est ajouté si tu n'en mets pas.
-3. Utilisateur : un compte Windows qui a un rôle dans Veeam, comme `SERVEUR\administrateur`.
-4. Mot de passe : enregistré dans le coffre ou lié à Bitwarden.
+1. **+ New › Veeam**.
+2. Host: the address of the Veeam Backup & Replication server. Port 9419, that of its API, is added if you don't give one.
+3. User name: a Windows account that has a role in Veeam, such as `SERVEUR\administrateur`.
+4. Password: saved in the vault or linked to Bitwarden.
 
-Pour seulement regarder, le rôle **Veeam Backup Viewer** suffit. Il faut Veeam 11 ou plus récent, et le port 9419 ouvert entre ton PC et le serveur.
+To only look, the **Veeam Backup Viewer** role is enough. You need Veeam 11 or later, and port 9419 open between your PC and the server.
 
-## Certificat
+## Certificate
 
-Veeam a souvent un certificat auto-signé. Hublot montre son empreinte et n'envoie rien avant que tu l'acceptes. Si le certificat change, Hublot s'arrête et te prévient.
+Veeam often has a self-signed certificate. Hublot shows its fingerprint and sends nothing before you accept it. If the certificate changes, Hublot stops and warns you.
 
-## Ce que tu vois
+## What you see
 
-- **Travaux** : état, dernier résultat, dernier et prochain passage. Les travaux en cours, puis en échec, sont en tête.
-- **Historique** : les 100 derniers passages, avec le message de Veeam.
-- **Dépôts** : espace occupé, en rouge au-delà de 90 %.
+- **Jobs**: state, last result, last and next run. Running jobs, then failed ones, are at the top.
+- **History**: the last 100 runs, with the Veeam message.
+- **Repositories**: space used, in red above 90%.
 
-Les heures sont celles données par le serveur. La page se relit toutes les 30 secondes quand l'onglet est visible.
+Times are those given by the server. The page is read again every 30 seconds while the tab is visible.
 
-## Démarrer, relancer, arrêter
+## Start, retry, stop
 
-Sélectionne un travail. Chaque action demande une confirmation.
+Select a job. Each action asks for confirmation.
 
-- **Démarrer** : le travail part maintenant, avec ses réglages habituels.
-- **Relancer les échecs** : seuls les objets en échec sont repris.
-- **Arrêter** : Veeam termine l'objet en cours, puis s'arrête.
+- **Start**: the job runs now, with its usual settings.
+- **Retry failed**: only the failed objects are processed again.
+- **Stop**: Veeam finishes the current object, then stops.
 
-## Si la connexion est refusée
+## If the connection is refused
 
-Le mot de passe est envoyé une seule fois, pour ne pas bloquer le compte. Corrige-le dans l'onglet, puis dans la fiche. Un compte protégé par la double authentification de Veeam peut être refusé : utilise alors un compte de service.
+The password is sent only once, so as not to lock the account. Correct it in the tab, then in the entry. An account protected by Veeam's two-factor authentication may be refused: in that case use a service account.

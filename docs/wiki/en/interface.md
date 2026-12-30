@@ -1,86 +1,86 @@
 # Interface
 
-## La fenêtre
+## The window
 
-- **En haut** : la recherche (Ctrl+K), **+ Nouvelle**, les outils réseau, le thème, le cadenas du coffre et le menu.
-- **À gauche** : les favoris et les connexions récentes, puis l'arbre des connexions. L'onglet **Outils**, à côté, ouvre les [outils réseau](outils.md).
-- **Au centre** : les onglets, où s'ouvrent les fiches, les sessions et les outils.
-- **En bas** : un avertissement si une [sauvegarde](sauvegardes.md) pose problème, la version et la recherche de [mise à jour](securite.md), le nombre de connexions, l'état du coffre, puis le processeur, la mémoire, le disque système et le débit réseau du PC.
+- **At the top**: the search (Ctrl+K), **+ New**, the network tools, the theme, the vault padlock and the menu.
+- **On the left**: favorites and recent connections, then the connection tree. The **Tools** tab, next to it, opens the [network tools](outils.md).
+- **In the middle**: the tabs, where entries, sessions and tools open.
+- **At the bottom**: a warning if a [backup](sauvegardes.md) has a problem, the version and the [update](securite.md) check, the number of connections, the vault state, then the PC's processor, memory, system disk and network throughput.
 
-## Chercher et lancer : la palette
+## Search and launch: the palette
 
-Ctrl+K ouvre la palette. Tape quelques lettres dans l'ordre, sans te soucier des accents : `srvad` trouve `SRV-AD01`. La recherche porte sur le nom, l'adresse, le dossier, l'utilisateur et les étiquettes.
+Ctrl+K opens the palette. Type a few letters in order, without worrying about accents: `srvad` finds `SRV-AD01`. The search covers the name, address, folder, user and tags.
 
-![La palette Ctrl+K](../img/en/palette.png)
+![The Ctrl+K palette](../img/en/palette.png)
 
-- **Entrée** connecte, **Ctrl+Entrée** ouvre la fiche.
-- **Filtres**, dans la palette et dans l'arbre :
+- **Enter** connects, **Ctrl+Enter** opens the entry.
+- **Filters**, in the palette and in the tree:
 
-| Filtre | Trouve |
+| Filter | Finds |
 |---|---|
-| `client:acme` | Les fiches d'un dossier |
-| `type:ssh` | Un type : rdp, ssh, web, vnc, proxmox, vcenter, veeam… |
-| `nom:srv` `hote:10.0` `compte:admin` `tag:prod` | Un champ précis |
-| `etat:injoignable` | joignable, injoignable, inconnu, favori, maintenance, hors service, verrouillé |
+| `client:acme` | The entries of a folder |
+| `type:ssh` | A type: rdp, ssh, web, vnc, proxmox, vcenter, veeam… |
+| `name:srv` `host:10.0` `account:admin` `tag:prod` | A specific field |
+| `state:down` | up, down, unknown, favorite, maintenance, retired, locked |
 
-`client:acme type:ssh pare` combine deux filtres et une recherche. Le même filtre écrit deux fois vaut « ou ». Entre guillemets si la valeur contient un espace : `client:"acme lyon"`.
-- Les actions y sont aussi : tape « scanner », « sauvegarde », « thème » ou « wiki ».
+`client:acme type:ssh pare` combines two filters and a search. The same filter written twice means “or”. Use quotes if the value contains a space: `client:"acme lyon"`. The French names work too: `nom:`, `hote:`, `compte:`, `etat:injoignable`.
+- Actions are there too: type “scanner”, “backup”, “theme” or “wiki”.
 
-## Trois présentations de la colonne de gauche
+## Three layouts for the left column
 
-**Réglages › Apparence › Colonne de gauche**. Le choix s'applique tout de suite et reste au prochain démarrage.
+**Settings › Appearance › Left column**. The choice applies immediately and is kept at the next startup.
 
-![Les trois présentations : Classique, Compact et Confort](../img/en/colonnes.png)
+![The three layouts: Classic, Compact and Comfortable](../img/en/colonnes.png)
 
-| Présentation | Pour quoi |
+| Layout | What for |
 |---|---|
-| Classique | Une ligne par fiche. Les dossiers des clients ressortent, des traits relient leurs sous-dossiers. C'est le choix de départ |
-| Compact | Le plus de fiches à l'écran : lignes serrées, nombre de fiches à côté du nom, dossiers sans icône |
-| Confort | Deux lignes par fiche, avec le type et l'adresse, et un bouton pour se connecter sur la ligne choisie ou survolée |
+| Classic | One line per entry. Client folders stand out, lines link their subfolders. This is the default |
+| Compact | The most entries on screen: tight lines, number of entries next to the name, folders without icon |
+| Comfortable | Two lines per entry, with the type and address, and a button to connect on the selected or hovered line |
 
-Favoris, dossiers, recherche, clic droit et raccourcis sont les mêmes partout.
+Favorites, folders, search, right-click and shortcuts are the same everywhere.
 
-## Repérer ce qui est ouvert
+## Spotting what is open
 
-| Repère | Sens |
+| Marker | Meaning |
 |---|---|
-| Petite fenêtre vide | La fiche est ouverte dans un onglet |
-| Petite fenêtre pleine et barre à gauche | C'est l'onglet affiché en ce moment |
-| Un nombre à côté | Le nombre d'onglets ouverts sur cette fiche |
-| Fond coloré | La fiche sélectionnée |
-| Contour | La ligne qui a le clavier |
+| Small empty window | The entry is open in a tab |
+| Small filled window and bar on the left | This is the tab currently displayed |
+| A number next to it | The number of tabs open on this entry |
+| Colored background | The selected entry |
+| Outline | The line that has the keyboard |
 
-Un dossier replié montre aussi si l'une de ses fiches est ouverte. Laisse la souris sur une ligne pour lire son nom complet, son dossier et son état.
+A collapsed folder also shows whether one of its entries is open. Hover over a line to read its full name, folder and state.
 
-> « Ouverte dans un onglet » ne veut pas dire « connectée » : l'onglet peut montrer la fiche, ou une session coupée. Le rond et la croix de l'[état en direct](clients.md) parlent du serveur, pas de tes onglets.
+> “Open in a tab” doesn't mean “connected”: the tab may be showing the entry, or a dropped session. The dot and the cross of the [live status](clients.md) are about the server, not your tabs.
 
-## L'arbre
+## The tree
 
-- **Un clic** montre la fiche, **un double-clic** se connecte. **Ctrl+clic** ou un clic molette ouvre un onglet de plus.
-- **Glisse une fiche, un dossier ou un groupe** : un trait montre où il se posera, au-dessus ou en dessous d'une ligne. Lâché au milieu d'un dossier, il va dedans. Lâchée sur un groupe de lancement, une fiche s'y ajoute. Près d'un bord, la liste défile.
-- **Sans la souris** : Alt+↑ et Alt+↓, ou **Monter** et **Descendre** au clic droit. **Ranger son contenu par nom**, au clic droit sur un dossier rangé à la main, rétablit l'ordre automatique.
-- **Plusieurs fiches à la fois** : clique la première, puis la dernière avec **Maj**. **Ctrl+Maj+clic** ajoute ou retire une seule fiche. Glisse-les ensemble, ou clic droit pour les ouvrir, les déplacer, les ajouter à un groupe ou les supprimer. Échap annule le choix.
-- Le champ **Filtrer** ne garde que les fiches correspondantes. Les deux flèches déplient ou replient tout.
-- **Clic droit sur une fiche** : se connecter, ouvrir en externe, modifier, renommer, dupliquer, favoris, copier l'hôte ou le mot de passe, [diagnostiquer](diagnostic.md), exporter en .rdp, ajouter à un groupe, déplacer, supprimer.
-- **Clic droit sur un dossier** : nouvelle connexion, nouveau sous-dossier, nouveau groupe de lancement, réglages du dossier, renommer, icône et couleur, monter ou descendre, supprimer.
-- **Clic droit dans le vide** : nouvelle connexion ou nouveau dossier, même quand le carnet est vide.
+- **One click** shows the entry, **a double-click** connects. **Ctrl+click** or a middle-click opens one more tab.
+- **Drag an entry, a folder or a group**: a line shows where it will land, above or below a row. Dropped in the middle of a folder, it goes inside. Dropped on a launch group, an entry is added to it. Near an edge, the list scrolls.
+- **Without the mouse**: Alt+↑ and Alt+↓, or **Move up** and **Move down** on right-click. **Sort its content by name**, on right-clicking a folder arranged by hand, restores the automatic order.
+- **Several entries at once**: click the first, then the last with **Shift**. **Ctrl+Shift+click** adds or removes a single entry. Drag them together, or right-click to open them, move them, add them to a group or delete them. Esc cancels the selection.
+- The **Filter** field keeps only the matching entries. The two arrows expand or collapse everything.
+- **Right-click an entry**: connect, open externally, edit, rename, duplicate, favorite, copy the host or password, [diagnose](diagnostic.md), export as .rdp, add to a group, move, delete.
+- **Right-click a folder**: new connection, new subfolder, new launch group, folder settings, rename, icon and color, move up or down, delete.
+- **Right-click in empty space**: new connection or new folder, even when the notebook is empty.
 
-> **Supprimer le dossier et son contenu…** efface aussi ses sous-dossiers, ses fiches et leurs mots de passe enregistrés. Hublot montre d'abord la liste, et prévient si une fiche sert de rebond SSH ou si une session est ouverte. C'est définitif : seule une [sauvegarde](sauvegardes.md) permet de revenir en arrière.
+> **Delete folder and its content…** also erases its subfolders, its entries and their saved passwords. Hublot shows the list first, and warns you if an entry is used as an SSH jump host or if a session is open. It's permanent: only a [backup](sauvegardes.md) lets you go back.
 
-Tant qu'un filtre est actif, l'ordre ne se change pas : une partie des lignes est cachée.
+While a filter is active, the order can't be changed: some of the lines are hidden.
 
-![Supprimer un dossier : la liste de ce qui sera effacé](../img/en/supprimer-dossier.png)
+![Deleting a folder: the list of what will be erased](../img/en/supprimer-dossier.png)
 
-## Plusieurs sessions côte à côte
+## Several sessions side by side
 
-Glisse un onglet vers un bord de la zone centrale : une zone se crée. Les zones s'imbriquent, et leurs séparateurs se déplacent à la souris. Chaque zone garde son propre clavier.
+Drag a tab to an edge of the central area: an area is created. Areas nest, and their dividers can be moved with the mouse. Each area keeps its own keyboard.
 
-Les volets de gauche se déplacent de la même façon. Fermer un volet le masque ; **menu › Disposition** le réaffiche. La disposition est enregistrée dans `layout.json` et retrouvée au démarrage. Une session revient sous forme de fiche : rien ne se connecte tout seul.
+The panes on the left move the same way. Closing a pane hides it; **menu › Layout** shows it again. The layout is saved in `layout.json` and restored at startup. A session comes back as an entry: nothing connects on its own.
 
-Fermer l'onglet d'une session connectée (RDP, SSH, VNC, PowerShell), ou Hublot avec des sessions ouvertes, demande une confirmation. Elle se coupe dans **Réglages › Connexions › Sessions**.
+Closing the tab of a connected session (RDP, SSH, VNC, PowerShell), or Hublot with open sessions, asks for confirmation. You can turn it off in **Settings › Connections › Sessions**.
 
-**Menu › Disposition › Réinitialiser la disposition** remet tout à sa place d'origine.
+**Menu › Layout › Reset layout** puts everything back in its original place.
 
-## Température du processeur
+## Processor temperature
 
-Beaucoup de PC ne la donnent pas sans droits administrateur. Hublot affiche alors celle de la puce graphique, et le dit au survol.
+Many PCs don't report it without administrator rights. Hublot then shows the graphics chip's temperature, and says so on hover.

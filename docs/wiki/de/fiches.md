@@ -1,61 +1,61 @@
-# Fiches
+# Einträge
 
-Une fiche décrit une connexion. **+ Nouvelle** propose treize types : RDP, SSH, VNC, PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, Veeam, Synology et QNAP.
+Ein Eintrag beschreibt eine Verbindung. **+ Neu** bietet dreizehn Typen an: RDP, SSH, VNC, PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, Veeam, Synology und QNAP.
 
-![L'éditeur d'une fiche](../img/de/editeur.png)
+![Der Editor eines Eintrags](../img/de/editeur.png)
 
-## Champs principaux
+## Die wichtigsten Felder
 
-| Champ | À savoir |
+| Feld | Gut zu wissen |
 |---|---|
-| Nom | Obligatoire. Affiché dans l'arbre et sur l'onglet |
-| Hôte | Nom DNS, adresse IPv4 ou IPv6, ou adresse web |
-| Port | Rempli selon le type : RDP 3389, SSH 22, VNC 5900, Web 443, PowerShell 5985 |
-| Dossier | `/` sépare les niveaux, par exemple `Clients/Acme` |
-| Utilisateur et domaine | Vides, ils peuvent venir du dossier ou d'un compte partagé |
-| Identifiants | Voir ci-dessous |
-| Ouverture | Intégrée (onglet de Hublot) ou Externe (programme de Windows) |
+| Name | Pflichtfeld. Wird im Baum und auf dem Tab angezeigt |
+| Host | DNS-Name, IPv4- oder IPv6-Adresse oder Webadresse |
+| Port | Je nach Typ vorbelegt: RDP 3389, SSH 22, VNC 5900, Web 443, PowerShell 5985 |
+| Ordner | `/` trennt die Ebenen, zum Beispiel `Clients/Acme` |
+| Benutzer und Domäne | Bleiben sie leer, können sie vom Ordner oder von einem gemeinsamen Konto kommen |
+| Anmeldedaten | Siehe unten |
+| Öffnen | Integriert (Tab in Hublot) oder Extern (Windows-Programm) |
 
-## Identifiants
+## Anmeldedaten
 
-- **Mot de passe enregistré** : chiffré dans le [coffre](coffre.md).
-- **Toujours demander le mot de passe** : rien n'est enregistré.
-- **Aucun** : Hublot ne fournit rien.
-- **Compte partagé** : celui choisi dans la liste, voir [Clients et dossiers](clients.md).
-- **Bitwarden** : l'élément lié passe avant le coffre, voir [Bitwarden](bitwarden.md).
+- **Gespeichertes Passwort**: verschlüsselt im [Tresor](coffre.md).
+- **Immer nach dem Passwort fragen**: Nichts wird gespeichert.
+- **Keine**: Hublot liefert nichts.
+- **Gemeinsames Konto**: das in der Liste gewählte, siehe [Kunden und Ordner](clients.md).
+- **Bitwarden**: Der verknüpfte Eintrag hat Vorrang vor dem Tresor, siehe [Bitwarden](bitwarden.md).
 
-L'éditeur donne un **score** au mot de passe, de 0 à 4 (faible, moyen ou fort), estime le temps nécessaire pour le deviner et propose des améliorations. Le score ne dépend que de ce mot de passe. Tout se passe sur ce PC, sans réseau, voir [Coffre et bilan](coffre.md).
+Der Editor gibt dem Passwort eine **Bewertung** von 0 bis 4 (schwach, mittel oder stark), schätzt, wie lange es zu erraten dauert, und schlägt Verbesserungen vor. Die Bewertung hängt nur von diesem Passwort ab. Alles geschieht auf diesem PC, ohne Netzwerk, siehe [Tresor und Bericht](coffre.md).
 
-## Organisation
+## Ordnung halten
 
-- **Étiquettes** : des mots séparés par des virgules, retrouvés par la recherche.
-- **Statut** : Normal, En maintenance, Hors service ou Verrouillé, avec un message. « Verrouillé » empêche la connexion.
-- **Date d'expiration** : `AAAA-MM-JJ`. Une fiche expirée affiche un avertissement avant la connexion.
-- **Priorité** : les plus grandes en premier, dans un dossier que tu n'as pas rangé à la main.
-- **Titre de l'onglet** : remplace le nom sur l'onglet.
+- **Tags**: durch Kommas getrennte Wörter, die die Suche findet.
+- **Status**: Normal, In Wartung, Außer Betrieb oder Gesperrt, mit einer Meldung. „Gesperrt“ verhindert die Verbindung.
+- **Ablaufdatum**: `JJJJ-MM-TT`. Ein abgelaufener Eintrag zeigt vor der Verbindung eine Warnung.
+- **Priorität**: Die höchsten zuerst, in einem Ordner, den du nicht von Hand sortiert hast.
+- **Titel des Tabs**: ersetzt den Namen auf dem Tab.
 
-## Logo, icône et couleur
+## Logo, Symbol und Farbe
 
-Chaque fiche porte le logo de son type : Windows pour le RDP, SSH, VNC, PowerShell, iLO, iDRAC, Proxmox, vCenter, ESXi, Veeam, Synology, QNAP ou OpenVPN. Un RDP vers une console **Hyper-V**, ou dont le nom contient « Hyper-V », prend le logo Hyper-V.
+Jeder Eintrag trägt das Logo seines Typs: Windows für RDP, SSH, VNC, PowerShell, iLO, iDRAC, Proxmox, vCenter, ESXi, Veeam, Synology, QNAP oder OpenVPN. Eine RDP-Verbindung zu einer **Hyper-V**-Konsole, oder deren Name „Hyper-V“ enthält, bekommt das Hyper-V-Logo.
 
-Une fiche **Web** ordinaire prend celui du constructeur nommé dans son titre : « FortiGate Lyon », « Aruba Central », « Sophos siège » ou « UniFi ». Une adresse sur le port 4444, celui de la console Sophos, prend le logo Sophos. Sinon, c'est un globe.
+Ein gewöhnlicher **Web**-Eintrag bekommt das Logo des Herstellers, der in seinem Titel genannt ist: „FortiGate Lyon“, „Aruba Central“, „Sophos siège“ oder „UniFi“. Eine Adresse auf Port 4444, dem der Sophos-Konsole, bekommt das Sophos-Logo. Sonst ist es ein Globus.
 
-Pour en changer : **Modifier**, onglet **Interface**. Les autres logos sont sous les icônes. La première case remet le logo automatique. Les dossiers peuvent prendre les mêmes logos.
+So änderst du es: **Bearbeiten**, Tab **Oberfläche**. Die weiteren Logos stehen unter den Symbolen. Das erste Feld stellt das automatische Logo wieder her. Ordner können dieselben Logos bekommen.
 
-Aruba, HPE, vCenter, ESXi, Hyper-V, SSH, VNC, iLO et Sophos ont un repère **dessiné pour Hublot**, car leur logo officiel n'est pas librement redistribuable. Les autres viennent de Simple Icons. Tous sont dans l'exe : rien n'est téléchargé.
+Aruba, HPE, vCenter, ESXi, Hyper-V, SSH, VNC, iLO und Sophos haben ein **für Hublot gezeichnetes** Zeichen, weil ihr offizielles Logo nicht frei weitergegeben werden darf. Die übrigen stammen von Simple Icons. Alle stecken in der exe: Nichts wird heruntergeladen.
 
-![Le choix d'une icône ou d'un logo](../img/de/logos.png)
+![Die Auswahl eines Symbols oder Logos](../img/de/logos.png)
 
-Choisis une icône du jeu intégré ou importe une image PNG, SVG ou ICO de 2 Mio au plus. Elle est copiée dans `icons/`, à côté de `hublot.exe`. La couleur se prend dans la palette ou au choix. Les dossiers ont les mêmes réglages, par un clic droit.
+Wähle ein Symbol aus dem eingebauten Satz oder importiere ein PNG-, SVG- oder ICO-Bild von höchstens 2 MB. Es wird nach `icons/` neben `hublot.exe` kopiert. Die Farbe wählst du aus der Palette oder frei. Ordner haben dieselben Einstellungen, per Rechtsklick.
 
-## Voir le mot de passe
+## Das Passwort ansehen
 
-**Afficher**, à côté du mot de passe, le montre en clair sur la fiche ou dans l'éditeur. Coffre verrouillé, Hublot demande d'abord le mot de passe maître.
+**Anzeigen** neben dem Passwort zeigt es im Klartext, im Eintrag oder im Editor. Ist der Tresor gesperrt, fragt Hublot zuerst nach dem Masterpasswort.
 
-- Il se masque seul au bout de 30 secondes, quand le coffre se verrouille, ou avec **Masquer**.
-- Une fiche qui utilise un compte partagé montre celui du compte.
-- Pour t'en servir ailleurs, préfère **Copier le mot de passe** : ce que tu sélectionnes à la main dans l'éditeur entre dans l'historique de Windows.
+- Es wird nach 30 Sekunden, beim Sperren des Tresors oder mit **Ausblenden** wieder verdeckt.
+- Ein Eintrag, der ein gemeinsames Konto nutzt, zeigt das Passwort des Kontos.
+- Um es anderswo zu verwenden, nimm lieber **Passwort kopieren**: Was du im Editor von Hand markierst, landet im Windows-Verlauf.
 
-## Mot de passe copié
+## Kopiertes Passwort
 
-**Copier le mot de passe** le met au presse-papiers pendant 30 secondes. Il n'entre pas dans l'historique de Windows (Win+V) ni dans sa synchronisation.
+**Passwort kopieren** legt es für 30 Sekunden in die Zwischenablage. Es gelangt weder in den Zwischenablageverlauf von Windows (Win+V) noch in dessen Synchronisierung.

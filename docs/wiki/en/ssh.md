@@ -1,76 +1,76 @@
-# SSH et fichiers (SFTP)
+# SSH and files (SFTP)
 
-Hublot a son propre client SSH : terminal et transfert de fichiers passent par une seule connexion, sans programme externe.
+Hublot has its own SSH client: terminal and file transfer go through a single connection, with no external program.
 
-## Première connexion à un serveur
+## First connection to a server
 
-Hublot affiche l'empreinte du serveur **avant** d'envoyer le mot de passe. Compare-la si tu peux, puis **Faire confiance et continuer**. Elle est enregistrée dans `%USERPROFILE%\.ssh\known_hosts`, le fichier d'OpenSSH.
+Hublot shows the server's fingerprint **before** sending the password. Compare it if you can, then **Trust and continue**. It is saved in `%USERPROFILE%\.ssh\known_hosts`, the OpenSSH file.
 
-Si la clé d'un serveur connu a changé, la connexion est refusée. Après une réinstallation, retire l'ancienne avec `ssh-keygen -R nom-du-serveur`.
+If the key of a known server has changed, the connection is refused. After a reinstall, remove the old one with `ssh-keygen -R nom-du-serveur`.
 
-## Ordre d'authentification
+## Authentication order
 
-1. Le mot de passe de la fiche, du compte partagé ou de Bitwarden.
-2. Tes clés `id_ed25519`, `id_ecdsa` et `id_rsa`, dans `%USERPROFILE%\.ssh`. Leur phrase secrète est demandée si besoin.
-3. La saisie, trois essais au plus.
+1. The password of the entry, the shared account or Bitwarden.
+2. Your `id_ed25519`, `id_ecdsa` and `id_rsa` keys, in `%USERPROFILE%\.ssh`. Their passphrase is asked for if needed.
+3. Typing it in, three tries at most.
 
-Les questions du serveur, comme un code à usage unique, s'affichent dans l'onglet.
+The server's questions, such as a one-time code, are shown in the tab.
 
 ## Terminal
 
-- Sélectionne à la souris, puis Ctrl+C copie. Sans sélection, Ctrl+C interrompt le programme distant.
-- La molette remonte l'historique. Dans `less` ou `vim`, elle envoie des flèches.
-- Ctrl+Maj+K ouvre la palette de Hublot.
+- Select with the mouse, then Ctrl+C copies. Without a selection, Ctrl+C interrupts the remote program.
+- The wheel scrolls back through history. In `less` or `vim`, it sends arrow keys.
+- Ctrl+Shift+K opens the Hublot palette.
 
-- `exit` ferme l'onglet, sauf si un transfert de fichier est en cours.
-- Après une coupure réseau, Hublot se [reconnecte seul](rdp.md), cinq fois au plus. Le programme distant, lui, est perdu : utilise `tmux` ou `screen` pour le garder.
+- `exit` closes the tab, unless a file transfer is in progress.
+- After a network drop, Hublot [reconnects on its own](rdp.md), five times at most. The remote program, however, is lost: use `tmux` or `screen` to keep it.
 
-## Commandes enregistrées
+## Saved commands
 
-Un bouton par commande s'affiche au-dessus du terminal. **Un clic l'exécute aussitôt.** Elles se règlent dans **Réglages › Connexions › Commandes SSH**, et valent pour tous les serveurs.
+One button per command is shown above the terminal. **One click runs it immediately.** They are set in **Settings › Connections › SSH commands**, and apply to all servers.
 
-> N'écris pas de mot de passe dans une commande : le carnet n'est pas chiffré.
+> Don't write a password in a command: the notebook isn't encrypted.
 
-## Envoyer une commande à plusieurs serveurs
+## Sending a command to several servers
 
-1. Ouvre les sessions SSH, puis clique sur l'icône des couches, au-dessus d'un terminal.
-2. Tape la commande ou choisis-en une enregistrée, puis coche les serveurs.
-3. **Continuer** montre la commande et la liste. **Exécuter** l'envoie, avec Entrée.
+1. Open the SSH sessions, then click the layers icon, above a terminal.
+2. Type the command or choose a saved one, then tick the servers.
+3. **Continue** shows the command and the list. **Run** sends it, with Enter.
 
-![La confirmation avant l'envoi groupé](../img/en/groupee.png)
+![The confirmation before sending to several servers](../img/en/groupee.png)
 
-Chaque terminal doit attendre une commande : dans `vim` ou un menu, le texte y serait tapé. Une session coupée entre-temps ne reçoit rien.
+Each terminal must be waiting for a command: in `vim` or a menu, the text would be typed into it. A session that has dropped in the meantime receives nothing.
 
-## Passer par un autre serveur
+## Going through another server
 
-Pour un serveur joignable seulement depuis un autre, le bastion :
+For a server reachable only from another one, the bastion:
 
-1. Crée une fiche SSH pour le bastion et vérifie qu'elle s'ouvre.
-2. Dans la fiche du serveur caché, choisis le bastion dans **Passer par**.
+1. Create an SSH entry for the bastion and check that it opens.
+2. In the hidden server's entry, choose the bastion in **Connect via**.
 
-| Type | Ce que fait Hublot |
+| Type | What Hublot does |
 |---|---|
-| SSH | Il ouvre la session à l'intérieur de celle du bastion |
-| RDP | Il relie un port de ce PC au serveur, par le bastion |
-| Page web | Toute la page passe par le bastion, qui trouve aussi les noms internes |
+| SSH | It opens the session inside the bastion's |
+| RDP | It links a port on this PC to the server, through the bastion |
+| Web page | The whole page goes through the bastion, which also resolves internal names |
 
-- L'adresse de la fiche est celle vue **depuis le bastion**.
-- La clé de chaque serveur est vérifiée, et chaque question dit quel serveur la pose. Le bastion peut lui-même passer par un autre.
-- Si le bastion est injoignable ou supprimé, la connexion échoue. Hublot n'essaie jamais en direct.
-- En RDP, Windows avertit que l'identité du serveur n'est pas vérifiée : son certificat ne porte pas l'adresse du tunnel.
-- La fiche s'ouvre toujours dans Hublot. VNC, PowerShell, Proxmox et vCenter ne passent pas par un rebond, ni une fiche RDP qui a sa propre passerelle ou qui exige `mstsc`.
+- The entry's address is the one seen **from the bastion**.
+- The key of each server is verified, and each question says which server is asking it. The bastion can itself go through another one.
+- If the bastion is unreachable or deleted, the connection fails. Hublot never tries directly.
+- With RDP, Windows warns that the server's identity isn't verified: its certificate doesn't carry the tunnel's address.
+- The entry always opens in Hublot. VNC, PowerShell, Proxmox and vCenter don't go through a jump host, nor does an RDP entry that has its own gateway or requires `mstsc`.
 
-> Tant que l'onglet est ouvert, les autres programmes de ce PC peuvent aussi utiliser le port local du tunnel, comme avec `ssh -L`. Il n'est pas visible du réseau.
+> While the tab is open, the other programs on this PC can also use the tunnel's local port, as with `ssh -L`. It isn't visible from the network.
 
-## Fichiers
+## Files
 
-Le bouton **Fichiers** ouvre un volet SFTP à côté du terminal.
+The **Files** button opens an SFTP pane next to the terminal.
 
-- **Double-clic** : ouvre un dossier ou télécharge un fichier. Tu peux aussi taper un chemin.
-- **Envoyer des fichiers…** : choisis-les sur ton PC. Hublot demande avant de remplacer.
-- **Clic droit** : télécharger, renommer, copier le chemin, supprimer.
-- La suppression est définitive, et un dossier doit être vide.
+- **Double-click**: opens a folder or downloads a file. You can also type a path.
+- **Upload files…**: choose them on your PC. Hublot asks before replacing.
+- **Right-click**: download, rename, copy the path, delete.
+- Deletion is permanent, and a folder must be empty.
 
-## Ouverture externe
+## Opening externally
 
-**Réglages › Connexions › Terminal** choisit entre Windows Terminal, `ssh.exe` et PuTTY. Le mot de passe n'est jamais mis dans la ligne de commande : le programme le demande.
+**Settings › Connections › Terminal** chooses between Windows Terminal, `ssh.exe` and PuTTY. The password is never put on the command line: the program asks for it.

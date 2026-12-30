@@ -1,72 +1,72 @@
 # Proxmox
 
-Une fiche Proxmox ouvre la liste des machines virtuelles et des conteneurs du serveur ou du cluster, sans passer par le navigateur.
+A Proxmox entry opens the list of virtual machines and containers of the server or cluster, without going through the browser.
 
-![Les machines d'un cluster Proxmox](../img/en/proxmox.png)
+![The machines of a Proxmox cluster](../img/en/proxmox.png)
 
-## Créer la fiche
+## Creating the entry
 
-1. **+ Nouvelle › Proxmox**.
-2. Hôte : l'adresse d'un nœud. Le port 8006 est ajouté si tu n'en mets pas.
-3. Utilisateur : avec son domaine, comme `root@pam`. Sans domaine, `@pam` est utilisé.
-4. Mot de passe : enregistré dans le coffre ou lié à Bitwarden.
+1. **+ New › Proxmox**.
+2. Host: the address of a node. Port 8006 is added if you don't give one.
+3. User name: with its realm, such as `root@pam`. Without a realm, `@pam` is used.
+4. Password: saved in the vault or linked to Bitwarden.
 
-Pour un **jeton d'API**, l'utilisateur est `hublot@pve!nom-du-jeton` et le mot de passe est son secret. La liste et les actions fonctionnent, mais pas les consoles : Proxmox y refuse les jetons. L'interface web demandera une connexion.
+For an **API token**, the user name is `hublot@pve!nom-du-jeton` and the password is its secret. The list and the actions work, but not the consoles: Proxmox refuses tokens there. The web interface will ask you to sign in.
 
-La **double authentification** par code (TOTP) est demandée dans l'onglet.
+**Two-factor authentication** by code (TOTP) is asked for in the tab.
 
-## Certificat
+## Certificate
 
-Proxmox a souvent un certificat auto-signé. Hublot montre alors son empreinte SHA-256 et n'envoie rien avant que tu l'acceptes. Elle est enregistrée dans la fiche. Si le certificat change, Hublot s'arrête et te prévient.
+Proxmox often has a self-signed certificate. Hublot then shows its SHA-256 fingerprint and sends nothing before you accept it. It is saved in the entry. If the certificate changes, Hublot stops and warns you.
 
-Pour comparer, sur le serveur : `openssl x509 -in /etc/pve/local/pve-ssl.pem -noout -fingerprint -sha256`.
+To compare, on the server: `openssl x509 -in /etc/pve/local/pve-ssl.pem -noout -fingerprint -sha256`.
 
-## La liste
+## The list
 
-- Elle se relit toutes les 15 secondes quand l'onglet est visible.
-- L'adresse d'une VM vient de l'agent invité QEMU : sans lui, elle reste vide. Celle d'un conteneur est lue directement.
-- **Double-clic** : ouvre la fiche RDP ou SSH de la machine, reconnue par son adresse ou son nom dans le même dossier.
-- Une fiche qui ressemble mais se trouve dans un autre dossier est proposée au clic droit, jamais ouverte d'office : deux clients peuvent avoir la même adresse.
+- It is read again every 15 seconds while the tab is visible.
+- A VM's address comes from the QEMU guest agent: without it, it stays empty. A container's address is read directly.
+- **Double-click**: opens the machine's RDP or SSH entry, recognized by its address or name in the same folder.
+- An entry that looks similar but is in another folder is offered on right-click, never opened automatically: two clients can have the same address.
 
-## Créer les fiches
+## Creating the entries
 
-**Créer les fiches…** liste les machines qui n'en ont pas. Windows est proposé en RDP, le reste en SSH. Coche, choisis le dossier, puis crée.
+**Create entries…** lists the machines that have none. Windows is offered as RDP, the rest as SSH. Tick, choose the folder, then create.
 
-![Création des fiches manquantes](../img/en/creer-fiches.png)
+![Creating the missing entries](../img/en/creer-fiches.png)
 
 ## Console
 
-**Console** montre l'écran de la machine, même si son réseau est en panne. Elle s'ouvre en navigation privée : rien ne reste dans l'historique.
+**Console** shows the machine's screen, even if its network is down. It opens in private browsing: nothing stays in the history.
 
-## Interface web
+## Web interface
 
-Le bouton **Interface web** ouvre la page de Proxmox, déjà connectée.
+The **Web interface** button opens the Proxmox page, already signed in.
 
-## Démarrer, arrêter, redémarrer
+## Start, stop, restart
 
-Chaque action demande une confirmation, et Hublot suit l'opération jusqu'à sa fin.
+Each action asks for confirmation, and Hublot follows the operation to its end.
 
-- **Arrêter proprement** et **Redémarrer** passent par le système de la machine.
-- **Forcer l'arrêt** revient à débrancher la prise. Garde-le pour une machine bloquée.
+- **Shut down** and **Restart** go through the machine's system.
+- **Force off** amounts to pulling the plug. Keep it for a frozen machine.
 
 ## Snapshots
 
-![Les snapshots d'une machine](../img/en/snapshots.png)
+![The snapshots of a machine](../img/en/snapshots.png)
 
-Tu peux en créer, y revenir ou les supprimer. Le nom commence par une lettre et n'accepte que des lettres, des chiffres, `-` et `_`.
+You can create them, roll back to them or delete them. The name starts with a letter and only accepts letters, digits, `-` and `_`.
 
-> Un snapshot n'est pas une sauvegarde. Restaurer efface définitivement tout ce qui a changé depuis.
+> A snapshot is not a backup. Restoring permanently erases everything that has changed since.
 
-## Droits nécessaires
+## Required rights
 
-| Pour | Droits Proxmox |
+| To | Proxmox privileges |
 |---|---|
-| Voir la liste | `VM.Audit`, `Sys.Audit`, `Datastore.Audit` (le rôle `PVEAuditor` les a) |
-| Lire l'adresse d'une VM | `VM.Monitor`, ou `VM.GuestAgent.Audit` depuis Proxmox 9 |
-| Ouvrir une console | `VM.Console` |
-| Démarrer et arrêter | `VM.PowerMgmt` |
-| Snapshots | `VM.Snapshot` et `VM.Snapshot.Rollback` |
+| See the list | `VM.Audit`, `Sys.Audit`, `Datastore.Audit` (the `PVEAuditor` role has them) |
+| Read a VM's address | `VM.Monitor`, or `VM.GuestAgent.Audit` since Proxmox 9 |
+| Open a console | `VM.Console` |
+| Start and stop | `VM.PowerMgmt` |
+| Snapshots | `VM.Snapshot` and `VM.Snapshot.Rollback` |
 
-Avec un compte limité à la lecture, Hublot affiche la liste et le serveur refuse le reste.
+With a read-only account, Hublot shows the list and the server refuses the rest.
 
-> Cette partie a été essayée sur des serveurs simulés. Fais ton premier essai sur une machine sans risque. Voir [ce qui a été essayé](fiabilite.md).
+> This part has been tried on simulated servers. Do your first try on a machine where there is no risk. See [what was tried](fiabilite.md).

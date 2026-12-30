@@ -1,25 +1,25 @@
 # Bitwarden
 
-Hublot peut prendre les identifiants dans ton coffre Bitwarden, avec le programme officiel `bw`.
+Hublot can take sign-in details from your Bitwarden vault, using the official `bw` program.
 
-## Mise en place
+## Setup
 
-1. Installe la CLI Bitwarden (`bw.exe`).
-2. Connecte ton compte une fois, dans un terminal : `bw login`.
-3. Dans **Réglages › Mots de passe › Bitwarden**, indique `bw.exe` s'il n'est pas trouvé tout seul, puis **Déverrouiller…**.
-4. Dans une fiche, choisis l'élément à lier.
+1. Install the Bitwarden CLI (`bw.exe`).
+2. Sign in to your account once, in a terminal: `bw login`.
+3. In **Settings › Passwords › Bitwarden**, point to `bw.exe` if it isn't found automatically, then click **Unlock…**.
+4. In an entry, choose the item to link.
 
-## Ce que fournit l'élément lié
+## What the linked item provides
 
-| Type de fiche | Effet |
+| Entry type | Effect |
 |---|---|
-| RDP, SSH, VNC | Utilisateur et mot de passe à la connexion, avant le coffre de Hublot |
-| Proxmox, vCenter | Utilisateur et mot de passe de l'hyperviseur |
-| Web, iLO, iDRAC | Remplissage, si l'adresse de la page correspond à une URI de l'élément |
-| PowerShell | Utilisateur ; le mot de passe est copié 30 secondes |
+| RDP, SSH, VNC | User name and password at connection, ahead of the Hublot vault |
+| Proxmox, vCenter | Hypervisor user name and password |
+| Web, iLO, iDRAC | Autofill, if the page address matches one of the item's URIs |
+| PowerShell | User name; the password is copied for 30 seconds |
 
-## Sécurité
+## Security
 
-- Le mot de passe maître Bitwarden et la clé de session restent en mémoire. Ils ne sont jamais sur le disque ni dans une ligne de commande.
-- Le verrouillage est automatique après le délai choisi. `0` le désactive.
-- La fiche ne garde que l'identifiant de l'élément, jamais son contenu.
+- The Bitwarden master password and the session key stay in memory. They are never on disk or on a command line.
+- Locking is automatic after the delay you choose. `0` turns it off.
+- The entry only keeps the item's identifier, never its content.

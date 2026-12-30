@@ -1,61 +1,61 @@
-# Fiches
+# Entries
 
-Une fiche décrit une connexion. **+ Nouvelle** propose treize types : RDP, SSH, VNC, PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, Veeam, Synology et QNAP.
+An entry describes a connection. **+ New** offers thirteen types: RDP, SSH, VNC, PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, Veeam, Synology and QNAP.
 
-![L'éditeur d'une fiche](../img/en/editeur.png)
+![The entry editor](../img/en/editeur.png)
 
-## Champs principaux
+## Main fields
 
-| Champ | À savoir |
+| Field | Good to know |
 |---|---|
-| Nom | Obligatoire. Affiché dans l'arbre et sur l'onglet |
-| Hôte | Nom DNS, adresse IPv4 ou IPv6, ou adresse web |
-| Port | Rempli selon le type : RDP 3389, SSH 22, VNC 5900, Web 443, PowerShell 5985 |
-| Dossier | `/` sépare les niveaux, par exemple `Clients/Acme` |
-| Utilisateur et domaine | Vides, ils peuvent venir du dossier ou d'un compte partagé |
-| Identifiants | Voir ci-dessous |
-| Ouverture | Intégrée (onglet de Hublot) ou Externe (programme de Windows) |
+| Name | Required. Shown in the tree and on the tab |
+| Host | DNS name, IPv4 or IPv6 address, or web address |
+| Port | Filled in according to the type: RDP 3389, SSH 22, VNC 5900, Web 443, PowerShell 5985 |
+| Folder | `/` separates the levels, for example `Clients/Acme` |
+| User name and domain | Left empty, they can come from the folder or a shared account |
+| Credentials | See below |
+| Open in | Built-in (Hublot tab) or External (Windows program) |
 
-## Identifiants
+## Credentials
 
-- **Mot de passe enregistré** : chiffré dans le [coffre](coffre.md).
-- **Toujours demander le mot de passe** : rien n'est enregistré.
-- **Aucun** : Hublot ne fournit rien.
-- **Compte partagé** : celui choisi dans la liste, voir [Clients et dossiers](clients.md).
-- **Bitwarden** : l'élément lié passe avant le coffre, voir [Bitwarden](bitwarden.md).
+- **Saved password**: encrypted in the [vault](coffre.md).
+- **Always ask for password**: nothing is saved.
+- **None**: Hublot provides nothing.
+- **Shared account**: the one chosen from the list, see [Clients and folders](clients.md).
+- **Bitwarden**: the linked item takes precedence over the vault, see [Bitwarden](bitwarden.md).
 
-L'éditeur donne un **score** au mot de passe, de 0 à 4 (faible, moyen ou fort), estime le temps nécessaire pour le deviner et propose des améliorations. Le score ne dépend que de ce mot de passe. Tout se passe sur ce PC, sans réseau, voir [Coffre et bilan](coffre.md).
+The editor gives the password a **score** from 0 to 4 (weak, fair or strong), estimates the time needed to guess it and suggests improvements. The score depends only on that password. Everything happens on this PC, without the network, see [Vault and health check](coffre.md).
 
-## Organisation
+## Organizing
 
-- **Étiquettes** : des mots séparés par des virgules, retrouvés par la recherche.
-- **Statut** : Normal, En maintenance, Hors service ou Verrouillé, avec un message. « Verrouillé » empêche la connexion.
-- **Date d'expiration** : `AAAA-MM-JJ`. Une fiche expirée affiche un avertissement avant la connexion.
-- **Priorité** : les plus grandes en premier, dans un dossier que tu n'as pas rangé à la main.
-- **Titre de l'onglet** : remplace le nom sur l'onglet.
+- **Tags**: comma-separated words, found by the search.
+- **Status**: Normal, Under maintenance, Retired or Locked, with a message. “Locked” prevents connecting.
+- **Expiration date**: `YYYY-MM-DD`. An expired entry shows a warning before connecting.
+- **Priority**: the highest come first, in a folder you haven't arranged by hand.
+- **Tab title**: replaces the name on the tab.
 
-## Logo, icône et couleur
+## Logo, icon and color
 
-Chaque fiche porte le logo de son type : Windows pour le RDP, SSH, VNC, PowerShell, iLO, iDRAC, Proxmox, vCenter, ESXi, Veeam, Synology, QNAP ou OpenVPN. Un RDP vers une console **Hyper-V**, ou dont le nom contient « Hyper-V », prend le logo Hyper-V.
+Each entry carries the logo of its type: Windows for RDP, SSH, VNC, PowerShell, iLO, iDRAC, Proxmox, vCenter, ESXi, Veeam, Synology, QNAP or OpenVPN. An RDP to a **Hyper-V** console, or one whose name contains “Hyper-V”, gets the Hyper-V logo.
 
-Une fiche **Web** ordinaire prend celui du constructeur nommé dans son titre : « FortiGate Lyon », « Aruba Central », « Sophos siège » ou « UniFi ». Une adresse sur le port 4444, celui de la console Sophos, prend le logo Sophos. Sinon, c'est un globe.
+An ordinary **Web** entry gets the logo of the manufacturer named in its title: “FortiGate Lyon”, “Aruba Central”, “Sophos HQ” or “UniFi”. An address on port 4444, that of the Sophos console, gets the Sophos logo. Otherwise, it's a globe.
 
-Pour en changer : **Modifier**, onglet **Interface**. Les autres logos sont sous les icônes. La première case remet le logo automatique. Les dossiers peuvent prendre les mêmes logos.
+To change it: **Edit**, **Interface** tab. The other logos are below the icons. The first box restores the automatic logo. Folders can take the same logos.
 
-Aruba, HPE, vCenter, ESXi, Hyper-V, SSH, VNC, iLO et Sophos ont un repère **dessiné pour Hublot**, car leur logo officiel n'est pas librement redistribuable. Les autres viennent de Simple Icons. Tous sont dans l'exe : rien n'est téléchargé.
+Aruba, HPE, vCenter, ESXi, Hyper-V, SSH, VNC, iLO and Sophos have a marker **drawn for Hublot**, because their official logo can't be freely redistributed. The others come from Simple Icons. All are inside the exe: nothing is downloaded.
 
-![Le choix d'une icône ou d'un logo](../img/en/logos.png)
+![Choosing an icon or a logo](../img/en/logos.png)
 
-Choisis une icône du jeu intégré ou importe une image PNG, SVG ou ICO de 2 Mio au plus. Elle est copiée dans `icons/`, à côté de `hublot.exe`. La couleur se prend dans la palette ou au choix. Les dossiers ont les mêmes réglages, par un clic droit.
+Choose an icon from the built-in set or import a PNG, SVG or ICO image of up to 2 MiB. It is copied into `icons/`, next to `hublot.exe`. The color is picked from the palette or chosen freely. Folders have the same settings, with a right-click.
 
-## Voir le mot de passe
+## Seeing the password
 
-**Afficher**, à côté du mot de passe, le montre en clair sur la fiche ou dans l'éditeur. Coffre verrouillé, Hublot demande d'abord le mot de passe maître.
+**Show**, next to the password, displays it in plain text on the entry or in the editor. When the vault is locked, Hublot asks for the master password first.
 
-- Il se masque seul au bout de 30 secondes, quand le coffre se verrouille, ou avec **Masquer**.
-- Une fiche qui utilise un compte partagé montre celui du compte.
-- Pour t'en servir ailleurs, préfère **Copier le mot de passe** : ce que tu sélectionnes à la main dans l'éditeur entre dans l'historique de Windows.
+- It hides itself after 30 seconds, when the vault locks, or with **Hide**.
+- An entry that uses a shared account shows the account's password.
+- To use it elsewhere, prefer **Copy password**: what you select by hand in the editor goes into the Windows history.
 
-## Mot de passe copié
+## Copied password
 
-**Copier le mot de passe** le met au presse-papiers pendant 30 secondes. Il n'entre pas dans l'historique de Windows (Win+V) ni dans sa synchronisation.
+**Copy password** puts it on the clipboard for 30 seconds. It doesn't go into the Windows clipboard history (Win+V) or its sync.

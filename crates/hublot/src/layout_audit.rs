@@ -273,6 +273,8 @@ fn audit(size: egui::Vec2, long: bool) -> Vec<String> {
         let mut app = HublotApp::load(&ctx, args);
         // Sans attendre les vraies mesures : la barre du bas est déjà pleine.
         app.sysmon = crate::sysmon::SysMon::fixed();
+        // Une notification à moitié apparue laisserait voir le texte dessous.
+        ctx.all_styles_mut(|s| s.animation_time = 0.0);
         if long {
             long_names(&mut app);
         }
@@ -321,6 +323,8 @@ fn french_left(l: Lang) -> Vec<String> {
         .flat_map(|e| e.folder.split('/').chain([e.name.as_str()]))
         .chain(db.settings.ssh_commands.iter().map(|c| c.name.as_str()))
         .collect();
+    // « Programme » est aussi un mot allemand : une traduction n'est pas un reste.
+    let written: std::collections::HashSet<&str> = l.table().values().copied().collect();
     let latin = !matches!(l, Lang::Ru | Lang::Ja | Lang::Zh);
     // Mots français qui existent aussi dans la langue choisie.
     let also: &[&str] = match l {
@@ -342,10 +346,12 @@ fn french_left(l: Lang) -> Vec<String> {
         frame(&mut app, size, vec![]).shapes.iter().for_each(|s| whole_texts(&s.shape, &mut shown));
         for t in shown {
             let words = || t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty() && !demo.contains(w));
-            let table = lang::tr(&t) != t && !names.contains(t.as_str());
+            let table = lang::tr(&t) != t && !names.contains(t.as_str()) && !written.contains(t.as_str());
             let accent = |w: &str| w.contains(['à', 'è', 'ê', 'ù', 'œ']) && (latin && l != Lang::Pt || !latin);
             let common = |w: &str| COMMON.contains(&w) && !also.contains(&w);
-            if table || words().any(|w| accent(w) || common(w)) {
+            // Le journal technique reste en français.
+            let log = name == "dialogue technique" && t == "Coffre ouvert";
+            if !log && table || words().any(|w| accent(w) || common(w)) {
                 found.insert(format!("{} {name} : « {t} »", l.code()));
             }
         }

@@ -1,31 +1,31 @@
-# Tableau de bord
+# Dashboard
 
-**Menu › Tableau de bord** montre une carte par client : ce que Hublot sait déjà, et depuis quand.
+**Menu › Dashboard** shows one card per client: what Hublot already knows, and since when.
 
-![Le tableau de bord](../img/en/tableau.png)
+![The dashboard](../img/en/tableau.png)
 
-> Ouvrir cette page n'envoie rien sur le réseau. Elle relit ce que Hublot a vu pour la dernière fois.
+> Opening this page sends nothing over the network. It reads back what Hublot saw last time.
 
-| Ligne | D'où vient l'information |
+| Line | Where the information comes from |
 |---|---|
-| Serveurs | L'[état en direct](clients.md), s'il est activé pour le dossier |
-| Un hyperviseur | La dernière lecture de sa fiche [Proxmox](proxmox.md) ou [vCenter](vcenter.md) |
-| Un serveur Veeam | La dernière lecture de sa fiche [Veeam](veeam.md) |
-| Dernières visites | Les trois dernières connexions chez ce client |
+| Servers | The [live status](clients.md), if it is turned on for the folder |
+| A hypervisor | The last reading of its [Proxmox](proxmox.md) or [vCenter](vcenter.md) entry |
+| A Veeam server | The last reading of its [Veeam](veeam.md) entry |
+| Recent | The last three connections at this client |
 
-## Lire les couleurs
+## Reading the colors
 
-- **Rouge** : une erreur constatée. Serveur qui ne répond pas, sauvegarde en échec, dépôt ou nœud hors ligne. La carte est alors encadrée de rouge.
-- **Orange** : un avertissement, une lecture impossible ou un relevé de plus de 24 heures.
-- **Gris** : une donnée absente. « Jamais lu » ou « État en direct non activé » ne veulent pas dire que tout va bien.
-- **Une machine éteinte** est listée sans être comptée comme une erreur : elle l'est peut-être exprès.
+- **Red**: an observed error. Server that doesn't respond, failed backup, repository or node offline. The card is then framed in red.
+- **Orange**: a warning, a reading that is impossible or one more than 24 hours old.
+- **Gray**: missing data. “Never read” or “Live status not enabled” don't mean that all is well.
+- **A powered-off machine** is listed without being counted as an error: it may be off on purpose.
 
-Quand la dernière lecture échoue, Hublot garde la précédente avec son âge et affiche la raison de l'échec.
+When the last reading fails, Hublot keeps the previous one with its age and shows the reason for the failure.
 
-## Rafraîchir
+## Refreshing
 
-Clique sur le nom de l'hyperviseur ou du serveur Veeam, puis connecte-toi. Tant que son onglet est ouvert, ses chiffres se mettent à jour. Ils sont gardés dans `releves.json`, sans mot de passe.
+Click the name of the hypervisor or the Veeam server, then connect. While its tab is open, its figures are updated. They are kept in `releves.json`, without any password.
 
-## Ce qu'est un client
+## What a client is
 
-**Un client =** choisit le niveau de dossier : principal, sous-dossier ou automatique. En automatique, un dossier unique comme « Clients » qui contient tout le reste est sauté.
+**One client =** chooses the folder level: top-level, subfolder or automatic. In automatic mode, a single folder such as “Clients” that contains everything else is skipped.

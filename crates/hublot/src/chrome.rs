@@ -272,7 +272,7 @@ impl HublotApp {
                                 None => (ic::LOCK, tr!("Pas de coffre").to_string(), p.muted),
                             };
                             let r = ui.add(egui::Label::new(theme::icon(glyph, 11.0).color(color)).sense(Sense::click()))
-                                | ui.add(egui::Label::new(RichText::new(text).size(12.0).color(color)).sense(Sense::click()));
+                                | ui.add(egui::Label::new(RichText::new(text).size(12.0).color(color)).truncate().sense(Sense::click()));
                             if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && self.vault.is_none() {
                                 self.ask_vault();
                             }

@@ -1,70 +1,72 @@
-# Réglages
+# Settings
 
-Ctrl+, ouvre les réglages, rangés en six catégories. Chaque changement est enregistré aussitôt.
+Ctrl+, opens the settings, arranged in six categories. Each change is saved immediately.
 
-## Apparence
+## Appearance
 
-Onze thèmes, appliqués immédiatement. **Comme Windows** suit le mode clair ou sombre de Windows. Le bouton soleil ou lune, en haut à droite, passe de ton dernier thème clair à ton dernier thème sombre.
+**Language**: French, English, German, Spanish, Brazilian Portuguese, Russian, Japanese or Simplified Chinese. The change is immediate, wiki included. Your entries, notes and folders keep the words you wrote. If you make no choice, a notebook already in use stays in French.
 
-![Les thèmes](../img/en/themes.png)
+Eleven themes, applied immediately. **Same as Windows** follows the Windows light or dark mode. The sun or moon button, at the top right, switches between your last light theme and your last dark theme.
 
-**Colonne de gauche** : trois présentations, Classique, Compact et Confort, voir [Interface](interface.md).
+![The themes](../img/en/themes.png)
 
-## Connexions
+**Left column**: three layouts, Classic, Compact and Comfortable, see [Interface](interface.md).
 
-- **Sessions** : fermer ou non l'onglet quand tu te déconnectes, voir [RDP](rdp.md), et demander avant de fermer une session connectée.
-- **OpenVPN** : le client utilisé par les fiches [OpenVPN](openvpn.md).
-- **Terminal** : programme utilisé pour ouvrir SSH hors de Hublot.
-- **Commandes d'ouverture externe** : pour VNC, Web et PowerShell, voir [VNC et PowerShell](vnc.md).
-- **Commandes SSH** : les boutons affichés au-dessus du [terminal](ssh.md).
+## Connections
 
-## Mots de passe
+- **Sessions**: whether or not to close the tab when you disconnect, see [RDP](rdp.md), and ask before closing a connected session.
+- **OpenVPN**: the client used by [OpenVPN](openvpn.md) entries.
+- **Terminal**: program used to open SSH outside Hublot.
+- **External launch commands**: for VNC, Web and PowerShell, see [VNC and PowerShell](vnc.md).
+- **SSH commands**: the buttons shown above the [terminal](ssh.md).
 
-Comptes partagés, [verrouillage du coffre](coffre.md), [chiffrement du carnet](securite.md), bilan, [Bitwarden](bitwarden.md) et récupération depuis [Remote Desktop Manager](import.md).
+## Passwords
 
-## Sauvegardes
+Shared accounts, [vault locking](coffre.md), [notebook encryption](securite.md), health check, [Bitwarden](bitwarden.md) and retrieval from [Remote Desktop Manager](import.md).
 
-Voir [Sauvegardes](sauvegardes.md).
+## Backups
 
-## Système
+See [Backups](sauvegardes.md).
 
-- **Veille** : empêche le PC de se mettre en veille tant que Hublot est ouvert, voir ci-dessous.
-- **Fichiers** : l'emplacement du carnet, du coffre et des deux journaux.
+## System
 
-## Empêcher la veille
+- **Sleep**: prevents the PC from going to sleep while Hublot is open, see below.
+- **Files**: the location of the notebook, the vault and the two logs.
 
-Tant que Hublot est ouvert, sur secteur comme sur batterie :
+## Preventing sleep
 
-- l'écran reste allumé, même après un verrouillage avec Windows+L ;
-- fermer le capot, le bouton d'alimentation et le bouton de veille n'endorment plus le PC. Un bouton réglé sur « Arrêter » garde son rôle.
+While Hublot is open, on mains power as well as on battery:
 
-Hublot change pour cela le mode de gestion de l'alimentation de Windows. Les valeurs d'origine sont gardées dans `veille.json` et remises à la fermeture de Hublot ou à l'arrêt de Windows. Après un plantage, elles le sont au démarrage suivant de Hublot.
+- the screen stays on, even after locking with Windows+L;
+- closing the lid, the power button and the sleep button no longer put the PC to sleep. A button set to “Shut down” keeps its role.
 
-> Ferme Hublot avant de ranger le PC dans un sac : capot fermé, il continue de tourner et chauffe.
+To do this, Hublot changes the Windows power plan settings. The original values are kept in `veille.json` and restored when Hublot is closed or Windows shuts down. After a crash, they are restored at the next Hublot startup.
 
-Windows garde la main dans trois cas : **Démarrer › Veille** choisi à la main, une batterie presque vide, et une règle imposée par ton entreprise.
+> Close Hublot before putting the PC in a bag: with the lid closed, it keeps running and heats up.
 
-## Performances
+Windows keeps control in three cases: **Start › Sleep** chosen by hand, a nearly empty battery, and a policy imposed by your company.
 
-Le **benchmark** lance six épreuves sur des données fictives. 1000 correspond au PC de référence : 2000 est deux fois plus rapide. Il mesure le processeur, pas l'affichage ni le réseau.
+## Performance
 
-![Le benchmark](../img/en/benchmark.png)
+The **benchmark** runs six tests on fictitious data. 1000 corresponds to the reference PC: 2000 is twice as fast. It measures the processor, not the display or the network.
 
-| Épreuve | Où tu le ressens |
+![The benchmark](../img/en/benchmark.png)
+
+| Test | Where you feel it |
 |---|---|
-| Recherche floue | Ctrl+K et le filtre de l'arbre |
-| Écriture et relecture JSON | Démarrage et chaque modification |
-| Arbre des dossiers | Quand l'arbre change |
-| Génération de fichiers .rdp | Imperceptible pour une connexion |
-| Coffre chiffré | Déverrouillage, lent exprès |
-| Analyse d'un export RDM | Pendant une migration |
+| Fuzzy search | Ctrl+K and the tree filter |
+| JSON write and read back | Startup and every change |
+| Folder tree | When the tree changes |
+| .rdp file generation | Imperceptible for one connection |
+| Encrypted vault | Unlocking, slow on purpose |
+| RDM export parsing | During a migration |
 
-Cinq **optimisations** sont coupées au départ. Aucune ne modifie Windows.
+Five **optimizations** are off by default. None of them modifies Windows.
 
-| Optimisation | Ce qu'elle coûte |
+| Optimization | What it costs |
 |---|---|
-| Passer Hublot devant les autres programmes | Les autres peuvent ralentir un peu |
-| Garder la pleine vitesse en arrière-plan | Un peu plus de batterie |
-| Utiliser la carte graphique la plus puissante | Batterie, chaleur et mémoire ; actif au prochain démarrage |
-| Couper les animations | Ouvertures plus sèches à l'œil. Elles sont aussi coupées si Windows les coupe |
-| Mesurer le PC moins souvent | Barre du bas mise à jour toutes les 10 secondes au lieu de 2 |
+| Give Hublot priority over other programs | Others may slow down a little |
+| Keep full speed in the background | A bit more battery |
+| Use the most powerful graphics card | Battery, heat and memory; active at the next startup |
+| Turn off animations | Screens open more abruptly. Animations are also off if Windows turns them off |
+| Measure the PC less often | Bottom bar updated every 10 seconds instead of 2 |

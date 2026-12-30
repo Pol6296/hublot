@@ -1,21 +1,50 @@
-# Outils réseau
+# Network tools
 
-L'onglet **Outils**, à côté de **Connexions** dans la barre de gauche, donne tous les outils en un clic. Le bouton à droite de **+ Nouvelle** ouvre leur page. Ils sont intégrés à Hublot et ne demandent pas de droits administrateur.
+The **Tools** tab, next to **Connections** in the left bar, gives all the tools in one click. The button to the right of **+ New** opens their page. They are built into Hublot and don't need administrator rights, except to apply a network profile.
 
-![Le volet Outils](../img/en/volet-outils.png)
+![The Tools pane](../img/en/volet-outils.png)
 
-![Les outils réseau](../img/en/outils.png)
+![The network tools](../img/en/outils.png)
 
-| Outil | Ce qu'il fait |
+| Tool | What it does |
 |---|---|
-| Ping | Envoie quatre pings et affiche les temps de réponse |
-| Ports | Teste des ports TCP. Écris `22, 80, 443-445` |
-| DNS | Donne les adresses IP derrière un nom |
-| Wake-on-LAN | Allume une machine à partir de son adresse MAC |
-| Sous-réseau | Calcule le masque, la plage, la diffusion et le nombre d'hôtes |
-| Mot de passe | Génère un mot de passe aléatoire, sans l'enregistrer |
+| Ping | Sends four pings and shows the response times |
+| Ports | Tests TCP ports. Write `22, 80, 443-445` |
+| DNS | Gives the IP addresses behind a name |
+| Wake-on-LAN | Turns on a machine from its MAC address |
+| Subnet | Calculates the mask, range, broadcast and number of hosts |
+| Network profiles | Changes the address, gateway and DNS of an adapter in one click |
+| Password | Generates a random password, without saving it |
 
-- **Port gris** : fermé ou filtré par un pare-feu. Hublot ne peut pas les distinguer.
-- **Wake-on-LAN** : la machine doit l'autoriser dans son BIOS et sa carte réseau. L'adresse de diffusion `255.255.255.255` ne sort pas du réseau local.
+- **Gray port**: closed or filtered by a firewall. Hublot can't tell them apart.
+- **Wake-on-LAN**: the machine must allow it in its BIOS and network adapter. The broadcast address `255.255.255.255` doesn't leave the local network.
 
-Deux outils plus complets s'ouvrent au même endroit : le [multi-ping](multiping.md) et le [scanner réseau](scanner.md).
+Two more complete tools open in the same place: [multi-ping](multiping.md) and the [network scanner](scanner.md).
+
+## Network profiles
+
+A profile keeps network adapter settings: automatic (DHCP) or fixed address, mask, gateway and DNS. IPv4 only.
+
+![The network profiles](../img/en/profils-reseau.png)
+
+Choose the adapter at the top: you see what it is currently using. Only active Ethernet and Wi-Fi adapters are listed. A VPN sometimes appears there as an Ethernet adapter: let its program configure it.
+
+**Creating a profile**
+
+1. Click **New profile** and give it a name.
+2. Choose **Automatic address (DHCP)** or **Fixed address**, then fill in the fields. The mask is written `255.255.255.0`, `/24` or `24`. **Start from the current configuration** takes over the settings of the chosen adapter.
+3. Click **Save**. The adapter doesn't change yet.
+
+Three profiles are provided: **DHCP**, **DHCP + Google DNS** and **DHCP + Cloudflare DNS**. They can't be edited, but you can duplicate them.
+
+**Applying a profile**
+
+Click **Apply** next to the profile. Hublot shows the before and after, then waits for your confirmation. Open sessions and the VPN may drop.
+
+Windows then asks for an administrator's permission. On an account without rights, you need to enter an administrator account. Hublot itself stays without rights. If you refuse, nothing changes.
+
+Hublot reads the adapter again and only reports success if it really has the requested settings. On failure, it puts back the previous configuration and tells you what got in the way.
+
+**Restoring**
+
+**Restore previous configuration** puts back the settings the adapter had before the last profile, with the same confirmation. If the adapter has settings that Hublot won't be able to put back, it warns you before applying.

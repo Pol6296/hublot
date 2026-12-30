@@ -1,24 +1,24 @@
-# Diagnostic d'une connexion
+# Connection diagnostics
 
-Quand une fiche ne se connecte pas, **Diagnostiquer** cherche où ça bloque. Le bouton est sur la fiche, au clic droit dans l'arbre, et au-dessus d'une session en échec (**Chercher la cause**).
+When an entry won't connect, **Diagnose** looks for where it gets stuck. The button is on the entry, in the right-click menu in the tree, and above a failed session (**Find the cause**).
 
-![Le diagnostic d'une fiche](../img/en/diagnostic.png)
+![The diagnostics for an entry](../img/en/diagnostic.png)
 
-| Étape | Ce qui est vérifié |
+| Step | What is checked |
 |---|---|
-| Nom (DNS) | Le nom donne une adresse |
-| Réseau | La machine répond au ping |
-| Port | Le port accepte une connexion, la refuse ou ne répond pas |
-| Service | RDP, SSH et VNC : c'est bien le bon service qui répond |
-| Certificat | Pages web et hyperviseurs : reconnu par Windows, accepté, ou changé |
-| Clé du serveur | SSH : connue, inconnue ou changée |
-| Authentification | Un mot de passe est prêt, manquant, ou dans un coffre fermé |
+| Name (DNS) | The name resolves to an address |
+| Network | The machine responds to ping |
+| Port | The port accepts a connection, refuses it or doesn't respond |
+| Service | RDP, SSH and VNC: it's the right service that responds |
+| Certificate | Web pages and hypervisors: recognized by Windows, accepted, or changed |
+| Server key | SSH: known, unknown or changed |
+| Authentication | A password is ready, missing, or in a closed vault |
 
-Chaque étape dit ce qui a été **constaté**. Quand Hublot suppose une cause, il écrit « probablement » et propose quoi vérifier.
+Each step says what was **observed**. When Hublot assumes a cause, it writes “probably” and suggests what to check.
 
-- **Arrêter** interrompt la recherche. Ce qui a déjà été constaté reste affiché.
-- Pour une fiche [OpenVPN](openvpn.md), les étapes sont le client, le profil, puis l'état lu dans le journal.
-- **Aucun mot de passe n'est envoyé.** Un essai de plus pourrait bloquer le compte. Un refus d'identifiants vient donc du dernier essai de connexion, pas du diagnostic.
-- Derrière un rebond SSH ou une passerelle RDP, seul ce premier serveur est testé. La machine finale n'est pas visible d'ici.
-- Un ping sans réponse ne prouve rien : beaucoup de pare-feu le bloquent.
-- **Copier le résultat** donne un texte sans mot de passe, avec les actions proposées, à coller dans un ticket. Il contient le nom et l'adresse du serveur.
+- **Stop** interrupts the search. What has already been observed stays on screen.
+- For an [OpenVPN](openvpn.md) entry, the steps are the client, the profile, then the state read from the log.
+- **No password is sent.** One more attempt could lock the account. A rejection of the credentials therefore comes from the last connection attempt, not from the diagnostics.
+- Behind an SSH jump host or an RDP gateway, only that first server is tested. The final machine isn't visible from here.
+- A ping with no reply proves nothing: many firewalls block it.
+- **Copy result** gives a text without any password, with the suggested actions, to paste into a ticket. It contains the server's name and address.

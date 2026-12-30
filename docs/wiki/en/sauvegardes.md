@@ -1,59 +1,59 @@
-# Sauvegardes
+# Backups
 
-**Réglages › Sauvegardes** copie tes données vers un ou plusieurs dossiers : autre disque, partage, OneDrive, Google Drive.
+**Settings › Backups** copies your data to one or more folders: another disk, a share, OneDrive, Google Drive.
 
-![Les réglages des sauvegardes](../img/en/sauvegardes.png)
+![The backup settings](../img/en/sauvegardes.png)
 
-## Réglages d'une destination
+## Destination settings
 
-- **Planification** : chaque jour à une heure fixe, ou à intervalle régulier.
-- **Rétention** : le nombre de copies gardées. Les plus anciennes sont supprimées, et seulement celles créées par Hublot.
-- **Sauvegarder maintenant** lance une copie tout de suite.
-- La dernière réussite ou erreur est affichée. Un échec déclenche aussi une notification.
+- **Schedule**: every day at a fixed time, or at a regular interval.
+- **Retention**: the number of copies kept. The oldest are deleted, and only those created by Hublot.
+- **Back up now** starts a copy right away.
+- The last success or error is shown. A failure also triggers a notification.
 
-Les planifications sont contrôlées toutes les 30 secondes, tant que Hublot est ouvert. Une sauvegarde manquée est faite au démarrage suivant. Une sauvegarde en échec est retentée au bout de 30 minutes.
+Schedules are checked every 30 seconds, while Hublot is open. A missed backup is done at the next startup. A failed backup is retried after 30 minutes.
 
-## Savoir si tes sauvegardes sont bonnes
+## Knowing whether your backups are good
 
-La **barre du bas** avertit quand aucune sauvegarde n'est planifiée, ou que la dernière manque, échoue, date trop ou est abîmée. Un clic ouvre cette page.
+The **bottom bar** warns when no backup is scheduled, or when the last one is missing, fails, is too old or is damaged. Click it to open this page.
 
-Hublot relit la dernière copie de chaque destination après l'avoir faite, au démarrage, puis toutes les 12 heures : fichiers présents, contenu identique à l'original, carnet lisible, coffre reconnu. La ligne **Contrôle** donne le résultat. **Vérifier** relance ce contrôle.
+Hublot reads back the latest copy of each destination after making it, at startup, then every 12 hours: files present, content identical to the original, notebook readable, vault recognized. The **Check** line gives the result. **Verify** runs this check again.
 
-Les **20 dernières tentatives** de chaque destination sont gardées, avec la raison de chaque échec.
+The **last 20 attempts** of each destination are kept, with the reason for each failure.
 
-| | Ce que ça prouve |
+| | What it proves |
 |---|---|
-| Contrôle de la copie | Les fichiers sont là, intacts et lisibles |
-| Essai de restauration | Le carnet se relit en entier et le coffre s'ouvre avec ton mot de passe maître |
+| Copy check | The files are there, intact and readable |
+| Restore test | The notebook reads back entirely and the vault opens with your master password |
 
-Seul l'essai prouve que tu pourras revenir en arrière. Hublot affiche la date du dernier essai complet, et te propose de le refaire au bout de 90 jours.
+Only the test proves that you will be able to go back. Hublot shows the date of the last full test, and offers to redo it after 90 days.
 
-> Les sauvegardes d'avant la 0.15 n'ont pas d'empreintes. Hublot vérifie qu'elles se lisent, sans pouvoir dire si un octet a changé.
+> Backups from before 0.15 have no fingerprints. Hublot checks that they can be read, without being able to say whether a byte has changed.
 
-## Contenu
+## Content
 
-Chaque copie est un dossier `hublot-AAAAMMJJ-HHMMSS` avec le carnet, le coffre toujours chiffré, le journal des connexions, les scans enregistrés, les icônes importées et l'empreinte SHA-256 de chaque fichier. Si le [carnet est chiffré](securite.md), sa copie l'est aussi. Elle est écrite sous un nom temporaire, vérifiée, puis renommée. La page des réglages rappelle ce qui est chiffré et ce qui ne l'est pas.
+Each copy is a `hublot-AAAAMMJJ-HHMMSS` folder with the notebook, the vault still encrypted, the connection log, the saved scans, the imported icons and the SHA-256 fingerprint of each file. If the [notebook is encrypted](securite.md), its copy is too. It is written under a temporary name, verified, then renamed. The settings page reminds you what is encrypted and what isn't.
 
-Ne sont pas copiés : le journal technique, la disposition des volets et les connexions gardées par les pages web.
+Not copied: the technical log, the pane layout and the sign-ins kept by web pages.
 
-## Restaurer
+## Restoring
 
-**Réglages › Sauvegardes › Restaurer une sauvegarde…** remet le carnet et le coffre à une date passée.
+**Settings › Backups › Restore a backup…** puts the notebook and the vault back to a past date.
 
-![La liste des sauvegardes à restaurer](../img/en/restaurer.png)
+![The list of backups to restore](../img/en/restaurer.png)
 
-1. Ferme tes sessions, puis choisis une date dans la liste. **Choisir un dossier…** sert pour un autre disque, ou si le carnet est illisible.
-2. **Faire un essai** lit tout, sans rien remplacer. Avec le mot de passe maître de ce jour-là, il ouvre aussi le coffre de la sauvegarde. Sans lui, il le dit.
-3. **Continuer**, lis ce qui va changer, puis **Restaurer**.
-4. Ouvre le coffre avec le mot de passe maître **du jour de la sauvegarde**.
+1. Close your sessions, then choose a date in the list. **Choose a folder…** is for another disk, or if the notebook is unreadable.
+2. **Run a test** reads everything, without replacing anything. With the master password of that day, it also opens the backup's vault. Without it, it says so.
+3. **Continue**, read what is going to change, then **Restore**.
+4. Open the vault with the master password **from the day of the backup**.
 
-- L'état actuel est d'abord copié dans `avant-restauration/`, à côté de `hublot.exe`. Il apparaît dans la même liste, pour revenir en arrière. Les cinq dernières copies sont gardées.
-- Une sauvegarde abîmée ou incomplète est marquée **inutilisable** et ne peut pas être choisie.
-- Si l'écriture échoue en route, l'état d'avant est remis.
-- Une sauvegarde faite avant de chiffrer le carnet le remet en clair. Hublot te prévient.
-- Le journal des connexions et les destinations de sauvegarde restent ceux d'aujourd'hui.
-- Une sauvegarde faite par une version plus récente de Hublot est refusée.
+- The current state is first copied into `avant-restauration/`, next to `hublot.exe`. It appears in the same list, so you can go back. The last five copies are kept.
+- A damaged or incomplete backup is marked **unusable** and can't be chosen.
+- If writing fails partway, the previous state is put back.
+- A backup made before the notebook was encrypted puts it back in plain text. Hublot warns you.
+- The connection log and the backup destinations remain today's.
+- A backup made by a newer version of Hublot is refused.
 
-## À la main
+## By hand
 
-Si Hublot ne démarre plus, ferme-le, garde une copie du dossier, puis copie `data.json`, `vault.bin`, `journal.jsonl`, `scans.json` et `icons/` de la sauvegarde à côté de `hublot.exe`.
+If Hublot no longer starts, close it, keep a copy of the folder, then copy `data.json`, `vault.bin`, `journal.jsonl`, `scans.json` and `icons/` from the backup next to `hublot.exe`.

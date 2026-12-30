@@ -308,7 +308,7 @@ impl HublotApp {
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut e.folder).desired_width(260.0).hint_text(tr!("Clients/Exemple")));
                 egui::ComboBox::from_id_salt("folders").selected_text(tr!("Choisir")).width(90.0).show_ui(ui, |ui| {
-                    if ui.selectable_label(false, "(racine)").clicked() {
+                    if ui.selectable_label(false, tr!("(racine)")).clicked() {
                         e.folder.clear();
                     }
                     for f in &folders {

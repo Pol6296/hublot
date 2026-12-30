@@ -170,7 +170,7 @@ impl HublotApp {
                 ui.add(egui::TextEdit::singleline(&mut ed.group.name).desired_width(360.0));
                 ui.end_row();
                 ui.label(tr!("Dossier"));
-                ui.add(egui::TextEdit::singleline(&mut ed.group.folder).hint_text("(racine)").desired_width(360.0));
+                ui.add(egui::TextEdit::singleline(&mut ed.group.folder).hint_text(tr!("(racine)")).desired_width(360.0));
                 ui.end_row();
                 ui.label(tr!("Chercher"));
                 ui.add(egui::TextEdit::singleline(&mut ed.filter).hint_text(tr!("nom, adresse, dossier")).desired_width(360.0));

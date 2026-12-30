@@ -1,78 +1,78 @@
-# Clients et dossiers
+# Clients and folders
 
-Trois fonctions évitent de répéter les mêmes réglages pour chaque serveur d'un client.
+Three features save you from repeating the same settings for each of a client's servers.
 
-## Comptes partagés
+## Shared accounts
 
-Un compte partagé contient un utilisateur, un domaine et un mot de passe. Toutes les fiches qui l'utilisent suivent : tu changes le mot de passe à un seul endroit.
+A shared account holds a user name, a domain and a password. Every entry that uses it follows: you change the password in one place only.
 
-- Crée-le dans **Réglages › Mots de passe › Comptes partagés**, ou depuis une fiche avec **Nouveau compte partagé…**.
-- Le supprimer efface aussi son mot de passe. Ses fiches reprennent le leur, ou le redemandent.
+- Create it in **Settings › Passwords › Shared accounts**, or from an entry with **New shared account…**.
+- Deleting it also erases its password. Its entries go back to their own, or ask for it again.
 
-## Regrouper les comptes répétés
+## Grouping duplicate accounts
 
-**Réglages › Mots de passe › Regrouper les comptes répétés…** cherche, chez un même client, les fiches qui se connectent avec le même compte. Un client est un dossier de premier niveau.
+**Settings › Passwords › Group duplicate accounts…** looks, within a single client, for entries that connect with the same account. A client is a top-level folder.
 
-![Les comptes répétés à regrouper](../img/en/regrouper.png)
+![The duplicate accounts to group](../img/en/regrouper.png)
 
-- Rien n'est coché d'avance : tu choisis chaque regroupement et le nom du compte.
-- Une fiche sans mot de passe enregistré n'est pas comparée. Celles liées à Bitwarden ou importées d'un fichier .rdp sont laissées de côté.
-- Chaque fiche garde son ancien utilisateur et son ancien mot de passe. Supprime le compte partagé pour revenir en arrière.
+- Nothing is ticked in advance: you choose each grouping and the account name.
+- An entry with no saved password isn't compared. Entries linked to Bitwarden or imported from an .rdp file are left out.
+- Each entry keeps its old user name and old password. Delete the shared account to go back.
 
-## Réglages du dossier
+## Folder settings
 
-Clic droit sur un dossier, **Réglages du dossier…**. Le compte, le domaine et les options RDP choisis valent pour ses fiches et ses sous-dossiers.
+Right-click a folder, **Folder settings…**. The account, domain and RDP options chosen there apply to its entries and subfolders.
 
-![Les réglages d'un dossier client](../img/en/dossier.png)
+![The settings of a client folder](../img/en/dossier.png)
 
-Hublot complète une fiche dans cet ordre :
+Hublot fills in an entry in this order:
 
-1. Ce que la fiche précise elle-même.
-2. Le dossier le plus proche.
-3. Les dossiers au-dessus, jusqu'à la racine.
+1. What the entry itself specifies.
+2. The nearest folder.
+3. The folders above, up to the root.
 
-- Le **compte** du dossier sert aux fiches RDP, SSH et PowerShell qui n'ont ni utilisateur ni mot de passe.
-- Une **option RDP** suit le dossier tant qu'elle reste à sa valeur de départ dans la fiche.
-- Décoche **Compléter avec les réglages du dossier** dans une fiche pour l'en exclure.
+- The folder's **account** is used for RDP, SSH and PowerShell entries that have neither a user name nor a password.
+- An **RDP option** follows the folder as long as it keeps its default value in the entry.
+- Clear **Fill in from the folder settings** in an entry to exclude it.
 
-## VPN du client
+## Client VPN
 
-Dans **Réglages du dossier…**, choisis le VPN du client. Hublot l'établit avant d'ouvrir une fiche du dossier, puis attend 45 secondes au plus. **Annuler** arrête tout.
+In **Folder settings…**, choose the client's VPN. Hublot connects it before opening an entry from the folder, then waits up to 45 seconds. **Cancel** stops everything.
 
-| Choix | Ce qu'il faut renseigner |
+| Choice | What to fill in |
 |---|---|
-| VPN de Windows | La connexion, choisie dans la liste. Connecte-la une fois depuis Windows en gardant le mot de passe |
-| Autre programme | La commande de connexion et celle de déconnexion de Sophos, FortiClient, OpenVPN… |
+| Windows VPN | The connection, chosen from the list. Connect it once from Windows and save the password |
+| Other program | The connect command and the disconnect command for Sophos, FortiClient, OpenVPN… |
 
-- Hublot coupe le VPN 5 secondes après la fermeture du dernier onglet du client, **seulement s'il l'a ouvert lui-même**.
-- Avec un autre programme, le VPN est considéré établi quand le serveur de la fiche répond. Derrière une passerelle RDP, c'est quand la commande se termine sans erreur.
-- Si le serveur répond déjà avant le lancement, Hublot ne lance pas l'autre programme et te le dit. Vérifie alors que tu es sur le bon réseau : deux clients peuvent avoir les mêmes adresses.
-- En RDP dans un onglet, Windows t'avertit s'il ne peut pas vérifier l'identité du serveur. Le niveau se change dans la fiche.
-- Une commande qui contient un mot de passe du coffre est refusée : les autres programmes pourraient la lire.
-- Un programme externe dont Hublot ne voit pas la fin, comme PuTTY, garde le VPN ouvert jusqu'à la fermeture du PC ou du VPN lui-même.
+- Hublot disconnects the VPN 5 seconds after the client's last tab is closed, **only if it opened it itself**.
+- With another program, the VPN is considered connected when the entry's server responds. Behind an RDP gateway, it's when the command finishes without error.
+- If the server already responds before launch, Hublot doesn't run the other program and tells you so. In that case, check that you're on the right network: two clients can use the same addresses.
+- With RDP in a tab, Windows warns you if it can't verify the server's identity. You can change the level in the entry.
+- A command that contains a password from the vault is refused: other programs could read it.
+- An external program whose end Hublot can't see, such as PuTTY, keeps the VPN open until the PC shuts down or the VPN itself is closed.
 
-## État en direct
+## Live status
 
-Coche **Montrer si les serveurs répondent** dans les réglages du dossier. Hublot teste alors le port de chaque fiche toutes les 30 secondes.
+Tick **Show whether servers respond** in the folder settings. Hublot then tests each entry's port every 30 seconds.
 
-| Repère | Sens |
+| Marker | Meaning |
 |---|---|
-| Point plein | Le port répond |
-| Croix | Le port ne répond pas |
-| Anneau vide | Inconnu : pas encore testé, résultat trop ancien, ou serveur derrière une passerelle RDP ou un rebond SSH |
+| Solid dot | The port responds |
+| Cross | The port doesn't respond |
+| Empty ring | Unknown: not tested yet, result too old, or server behind an RDP gateway or an SSH jump host |
 
-- Rien n'est testé quand la fenêtre est réduite. Au plus 16 tests partent ensemble.
-- Chaque test ouvre puis referme une connexion : certains serveurs l'inscrivent dans leur journal.
-- Un port qui répond ne prouve pas que le service fonctionne.
+- Nothing is tested while the window is minimized. At most 16 tests run at once.
+- Each test opens then closes a connection: some servers record it in their log.
+- A port that responds doesn't prove the service works.
 
-## Groupes de lancement
+## Launch groups
 
-Un groupe ouvre plusieurs connexions d'un coup : les bureaux, la page web et le terminal d'une régie, par exemple.
+A group opens several connections in one go: the desktops, the web page and the terminal for a site visit, for example.
 
-1. Clic droit sur le dossier du client, **Nouveau groupe de lancement…**.
-2. Coche les fiches. Elles s'ouvriront dans l'ordre où tu les coches.
-3. Double-clique sur le groupe pour tout lancer. La palette le propose aussi.
+1. Right-click the client folder, **New launch group…**.
+2. Tick the entries. They will open in the order you tick them.
+3. Double-click the group to launch everything. The palette offers it too.
 
-![L'éditeur d'un groupe de lancement](../img/en/groupe.png)
+![The launch group editor](../img/en/groupe.png)
 
-Le coffre n'est demandé qu'une fois. Supprimer un groupe garde ses fiches.
+The vault is only asked for once. Deleting a group keeps its entries.

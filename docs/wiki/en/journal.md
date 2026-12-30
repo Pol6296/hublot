@@ -1,47 +1,49 @@
-# Journaux
+# Logs
 
-Hublot tient deux journaux : un pour les connexions, un pour comprendre un problème.
+Hublot keeps two logs: one for connections, one for understanding a problem.
 
-## Journal des connexions
+## Connection log
 
-**Menu › Journal des connexions** montre qui s'est connecté, quand et combien de temps.
+**Menu › Connection log** shows who connected, when and for how long.
 
-![Le journal des connexions](../img/en/journal.png)
+![The connection log](../img/en/journal.png)
 
-- Chaque ligne donne le début, la durée, la fiche, le dossier, le compte utilisé et l'utilisateur Windows.
-- Filtre par dossier ou par texte. Le total des durées affichées est calculé.
-- **Exporter (CSV)** enregistre les lignes affichées : pratique pour justifier une intervention.
-- Un clic sur une ligne ouvre la fiche, si elle existe encore.
+- Each line gives the start, the duration, the entry, the folder, the account used and the Windows user.
+- Filter by folder or by text. The total of the durations shown is calculated.
+- **Export (CSV)** saves the lines shown: handy to account for a job.
+- Click a line to open the entry, if it still exists.
 
-À savoir :
+Good to know:
 
-- Une session est notée quand elle est réellement connectée, pas quand elle échoue.
-- Une connexion ouverte hors de Hublot est notée aussi, mais seule la durée de `mstsc` peut être suivie. Les autres indiquent « inconnue ».
-- Le journal est dans `journal.jsonl`. Il ne contient aucun mot de passe, mais il n'est pas chiffré.
+- A session is recorded when it actually connects, not when it fails.
+- A connection opened outside Hublot is recorded too, but only the duration of `mstsc` can be tracked. The others show “unknown”.
+- The log is in `journal.jsonl`. It contains no password, but it isn't encrypted.
 
-## Journal technique
+## Technical log
 
-**Menu › Journal technique** garde ce qui se passe dans Hublot : tes actions, les connexions, les erreurs et les plantages. C'est l'endroit où regarder quand quelque chose ne marche pas.
+**Menu › Technical log** keeps what happens in Hublot: your actions, connections, errors and crashes. This is the place to look when something doesn't work.
 
-![Le journal technique](../img/en/technique.png)
+![The technical log](../img/en/technique.png)
 
-- Le filtre **Erreurs et plantages** va droit au problème. **Sans les clics** montre ce que Hublot a fait.
-- La recherche porte sur le message, la date et l'heure.
-- Un clic sur une ligne la copie. **Enregistrer une copie…** crée un fichier texte avec les lignes affichées.
-- Si Hublot s'est fermé brutalement, il te le dit au démarrage suivant, et le journal garde la cause quand elle est connue.
+- The **Errors and crashes** filter goes straight to the problem. **Without clicks** shows what Hublot did.
+- The search covers the message, date and time.
+- Click a line to copy it. **Save a copy…** creates a text file with the lines shown.
+- Its lines stay in French whatever language is chosen, except for the messages displayed on screen: a log sent in for help always reads the same way.
+- When you close Hublot, each step is recorded: “Fermeture : enregistrement”, “Fermeture : onglets”… If Windows announces that Hublot has stopped working, the last line says where.
+- If Hublot closed abruptly, it tells you at the next startup, and the log keeps the cause when it is known.
 
-| Type | Ce qui est noté |
+| Type | What is recorded |
 |---|---|
-| Action | Clic sur un bouton, un menu ou une case, commande de la palette Ctrl+K |
-| Info | Onglet ouvert ou fermé, connexion, enregistrement du carnet, coffre ouvert ou verrouillé, sauvegarde |
-| Attention | Coupure suivie d'un nouvel essai, coffre refusé, arrêt brutal |
-| Erreur | Tout message d'erreur affiché à l'écran |
-| Plantage | Erreur interne de Hublot ou d'un composant Windows, avec son emplacement |
+| Action | Click on a button, menu or box, Ctrl+K palette command |
+| Info | Tab opened or closed, connection, notebook saved, vault opened or locked, backup |
+| Warning | Drop followed by a new attempt, vault refused, abrupt stop |
+| Error | Any error message displayed on screen |
+| Crash | Internal error in Hublot or a Windows component, with its location |
 
-À savoir :
+Good to know:
 
-- Le fichier est `hublot.log`, à côté de `hublot.exe`. À 2 Mo, il devient `hublot-ancien.log` et un nouveau commence : 4 Mo au plus en tout.
-- Ce que tu tapes n'y entre jamais. Ce qui ressemble à un mot de passe ou à un jeton dans un message est remplacé par `***`.
-- Il contient des noms et des adresses de serveurs, et il n'est pas chiffré. Relis une copie avant de la transmettre.
-- Ce qui se passe dans une session (commandes SSH, clics dans le bureau distant) n'est pas noté.
-- Une coupure de courant ou un programme tué par Windows ne laisse pas de cause : seul l'arrêt brutal est signalé.
+- The file is `hublot.log`, next to `hublot.exe`. At 2 MB, it becomes `hublot-ancien.log` and a new one starts: 4 MB at most in total.
+- What you type never goes into it. Anything that looks like a password or token in a message is replaced with `***`.
+- It contains server names and addresses, and it isn't encrypted. Reread a copy before passing it on.
+- What happens inside a session (SSH commands, clicks in the remote desktop) isn't recorded.
+- A power cut or a program killed by Windows leaves no cause: only the abrupt stop is reported.

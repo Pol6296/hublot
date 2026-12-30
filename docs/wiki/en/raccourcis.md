@@ -1,26 +1,26 @@
-# Raccourcis
+# Shortcuts
 
-| Touches | Action |
+| Keys | Action |
 |---|---|
-| F1 | Ouvrir ce wiki |
-| Ctrl+K ou Ctrl+P | Palette : chercher et lancer |
-| Entrée | Se connecter à la fiche sélectionnée |
-| Ctrl+Entrée | Dans la palette : ouvrir la fiche |
-| Ctrl+N | Nouvelle connexion |
-| Ctrl+E | Modifier la fiche sélectionnée |
-| F2 | Renommer |
-| Ctrl+D | Dupliquer |
-| Suppr | Supprimer la fiche ou les fiches choisies, après confirmation |
-| Maj+clic | Choisir toutes les fiches jusqu'à celle-ci |
-| Ctrl+Maj+clic | Ajouter ou retirer une fiche du choix |
-| Alt+↑ / Alt+↓ | Monter ou descendre la fiche sélectionnée |
-| Échap | Oublier le choix |
-| Ctrl+F | Filtrer l'arbre |
-| Ctrl+Tab | Onglet suivant |
-| Ctrl+W | Fermer l'onglet, sauf un éditeur en cours. Une session connectée demande confirmation |
-| Ctrl+S | Enregistrer dans l'éditeur |
-| Ctrl+L | Verrouiller le coffre |
-| Ctrl+, | Réglages |
-| Ctrl+Maj+K | Palette depuis un terminal ou un bureau VNC |
+| F1 | Open this wiki |
+| Ctrl+K or Ctrl+P | Palette: search and launch |
+| Enter | Connect to the selected entry |
+| Ctrl+Enter | In the palette: open the entry |
+| Ctrl+N | New connection |
+| Ctrl+E | Edit the selected entry |
+| F2 | Rename |
+| Ctrl+D | Duplicate |
+| Del | Delete the chosen entry or entries, after confirmation |
+| Shift+click | Select all entries up to this one |
+| Ctrl+Shift+click | Add or remove an entry from the selection |
+| Alt+↑ / Alt+↓ | Move the selected entry up or down |
+| Esc | Clear the selection |
+| Ctrl+F | Filter the tree |
+| Ctrl+Tab | Next tab |
+| Ctrl+W | Close the tab, except an editor in progress. A connected session asks for confirmation |
+| Ctrl+S | Save in the editor |
+| Ctrl+L | Lock the vault |
+| Ctrl+, | Settings |
+| Ctrl+Shift+K | Palette from a terminal or a VNC desktop |
 
-> Dans un terminal ou un bureau VNC, le clavier appartient au serveur : Ctrl+L, Ctrl+K ou F1 lui sont envoyés. Seul Ctrl+Maj+K reste à Hublot.
+> In a terminal or a VNC desktop, the keyboard belongs to the server: Ctrl+L, Ctrl+K or F1 are sent to it. Only Ctrl+Shift+K stays with Hublot.

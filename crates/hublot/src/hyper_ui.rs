@@ -1030,7 +1030,7 @@ impl HyperHost {
                 ui.add_space(theme::SPACE_M);
                 ui.horizontal(|ui| {
                     ui.label(tr!("Dossier"));
-                    ui.add(egui::TextEdit::singleline(&mut d.folder).hint_text("(racine)").desired_width(320.0));
+                    ui.add(egui::TextEdit::singleline(&mut d.folder).hint_text(tr!("(racine)")).desired_width(320.0));
                     let all = d.rows.iter().all(|r| r.1);
                     if ui.button(if all { tr!("Tout décocher") } else { tr!("Tout cocher") }).clicked() {
                         d.rows.iter_mut().for_each(|r| r.1 = !all);

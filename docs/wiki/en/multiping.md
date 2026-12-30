@@ -1,32 +1,32 @@
 # Multi-ping
 
-Il surveille plusieurs hôtes en continu, comme PingInfoView.
+It monitors several hosts continuously, like PingInfoView.
 
-![Le multi-ping](../img/en/multiping.png)
+![Multi-ping](../img/en/multiping.png)
 
-## Utilisation
+## Usage
 
-1. Écris les hôtes, un par ligne, ou ajoute la fiche sélectionnée ou tout son dossier.
-2. Règle l'intervalle et le délai d'attente.
-3. **Démarrer**. Un clic sur un en-tête trie le tableau.
+1. Write the hosts, one per line, or add the selected entry or its whole folder.
+2. Set the interval and the timeout.
+3. **Start**. Click a column header to sort the table.
 
-| Réglage | Départ | Limites |
+| Setting | Default | Limits |
 |---|---|---|
-| Intervalle | 5 s | 1 à 3600 s |
-| Délai d'attente | 1000 ms | 100 à 10 000 ms |
-| Nombre d'hôtes | | 256 au plus |
+| Interval | 5 s | 1 to 3600 s |
+| Timeout | 1000 ms | 100 to 10,000 ms |
+| Number of hosts | | 256 at most |
 
-## Lire le tableau
+## Reading the table
 
-- **État** : joignable, instable (un échec parmi les derniers pings), injoignable ou pas encore pingé.
-- Temps du dernier ping, moyenne, TTL, pourcentage d'échec, dernier succès et dernier échec.
-- La **courbe** montre les 60 dernières réponses.
-- Après trois échecs de suite, le nom est résolu à nouveau : l'adresse a pu changer.
+- **State**: reachable, unstable (a failure among the latest pings), unreachable or not pinged yet.
+- Time of the last ping, average, TTL, failure percentage, last success and last failure.
+- The **graph** shows the last 60 replies.
+- After three failures in a row, the name is resolved again: the address may have changed.
 
-**Exporter (CSV)** ouvre directement dans Excel. **Réinitialiser les compteurs** garde les hôtes.
+**Export (CSV)** opens directly in Excel. **Reset counters** keeps the hosts.
 
-## Modèles
+## Templates
 
-**Modèles** enregistre la liste et ses réglages sous un nom, pour la relancer d'un clic.
+**Templates** saves the list and its settings under a name, to run it again with one click.
 
-> Un pare-feu peut bloquer le ping d'une machine qui fonctionne. Vérifie alors un de ses ports avec les [outils réseau](outils.md).
+> A firewall may block ping to a machine that works. In that case, check one of its ports with the [network tools](outils.md).
