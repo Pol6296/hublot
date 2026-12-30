@@ -2,7 +2,7 @@
 
 | Teclas | Acción |
 |---|---|
-| F1 | Abrir este wiki |
+| F1 | Abrir esta wiki |
 | Ctrl+K o Ctrl+P | Paleta: buscar y lanzar |
 | Intro | Conectar con la ficha seleccionada |
 | Ctrl+Intro | En la paleta: abrir la ficha |

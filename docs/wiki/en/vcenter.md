@@ -13,7 +13,7 @@ A vCenter entry works like a [Proxmox](proxmox.md) entry: list of machines, entr
 
 - Hublot uses the vSphere SOAP API (`/sdk`), present on vCenter and ESXi.
 - The address, name and system come from VMware Tools. **Shut down** and **Restart** need it too.
-- A snapshot's name is free. Snapshots are shown as a tree.
+- Snapshot names are free-form. Snapshots are shown as a tree.
 - **Console**: on vCenter, it opens with a one-time ticket. On an ESXi, Hublot opens the machine's page in the web interface, where you sign in.
 - **Web interface**: the VMware sign-in page is shown, and Hublot can fill it in.
 

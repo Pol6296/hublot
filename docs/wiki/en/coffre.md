@@ -8,7 +8,7 @@ The vault encrypts all your passwords in `vault.bin`, with a **master password**
 
 ## Day to day
 
-- Hublot asks for the master password at the first connection that needs it, or right at startup if the “only at launch” box is ticked.
+- Hublot asks for the master password at the first connection that needs it, or right at startup if the “only at launch” box is checked.
 - The vault locks itself after **3 hours** of inactivity, when you lock Windows, or immediately with Ctrl+L or the padlock.
 - In **Settings › Passwords**, a slider sets this delay, from 5 minutes to 8 hours. The **Ask for the master password only at launch** box replaces it.
 - **Only at launch**: this box keeps the vault open until Hublot is closed, even when Windows is locked. Lock it with Ctrl+L if you leave the PC to someone else.

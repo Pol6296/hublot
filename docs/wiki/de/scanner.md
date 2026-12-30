@@ -10,7 +10,7 @@ Er findet die Geräte eines oder mehrerer Adressbereiche und ihre offenen Ports.
 
 Schreib so viele Bereiche, wie du willst, einen pro Zeile, in IPv4: `192.168.1.0/24`, `10.0.0.1-10.0.0.50`, `10.0.0.1-50` oder eine einzelne Adresse. Sie werden in einem Durchgang gescannt. Ein Scan nimmt höchstens 65.536 Adressen an.
 
-| Voreinstellung | Ports |
+| Vorgabe | Ports |
 |---|---|
 | Schnell | 21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443 |
 | Web | 80, 443, 8000, 8008, 8080, 8443, 8888, 9443 |

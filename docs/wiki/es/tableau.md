@@ -15,7 +15,7 @@
 
 ## Leer los colores
 
-- **Rojo**: un error constatado. Un servidor que no responde, una copia de seguridad fallida, un repositorio o un nodo fuera de línea. La tarjeta se enmarca entonces en rojo.
+- **Rojo**: un error constatado. Un servidor que no responde, una copia de seguridad fallida, un repositorio o un nodo sin conexión. La tarjeta se enmarca entonces en rojo.
 - **Naranja**: una advertencia, una lectura imposible o un dato de hace más de 24 horas.
 - **Gris**: un dato ausente. «Sin lectura» o «Estado en directo no activado» no quieren decir que todo vaya bien.
 - **Una máquina apagada** aparece en la lista sin contar como error: quizá esté apagada a propósito.

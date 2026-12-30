@@ -51,7 +51,7 @@ The password is never in an .rdp file or on a command line.
 | Programs | RemoteApp, startup program, local program run after connecting |
 | Experience | Connection type, desktop background, fonts, animations, cache, compression, reconnection |
 | Authentication | NLA, Entra ID, Remote Credential Guard, Restricted Admin, KDC |
-| RD Gateway | Gateway server, connection mode, bypass for local addresses |
+| RD Gateway | Gateway server, connection method, bypass for local addresses |
 | Advanced | Mouse jiggler, UDP, workspace, load balancing, broker |
 
 **Default** means that Hublot doesn't write the option: Windows keeps its own behavior.

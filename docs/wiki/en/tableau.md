@@ -16,7 +16,7 @@
 ## Reading the colors
 
 - **Red**: an observed error. Server that doesn't respond, failed backup, repository or node offline. The card is then framed in red.
-- **Orange**: a warning, a reading that is impossible or one more than 24 hours old.
+- **Orange**: a warning, a failed reading or one more than 24 hours old.
 - **Gray**: missing data. “Never read” or “Live status not enabled” don't mean that all is well.
 - **A powered-off machine** is listed without being counted as an error: it may be off on purpose.
 

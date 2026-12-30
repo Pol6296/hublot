@@ -15,7 +15,7 @@ A shared account holds a user name, a domain and a password. Every entry that us
 
 ![The duplicate accounts to group](../img/en/regrouper.png)
 
-- Nothing is ticked in advance: you choose each grouping and the account name.
+- Nothing is checked in advance: you choose each grouping and the account name.
 - An entry with no saved password isn't compared. Entries linked to Bitwarden or imported from an .rdp file are left out.
 - Each entry keeps its old user name and old password. Delete the shared account to go back.
 
@@ -53,7 +53,7 @@ In **Folder settings…**, choose the client's VPN. Hublot connects it before op
 
 ## Live status
 
-Tick **Show whether servers respond** in the folder settings. Hublot then tests each entry's port every 30 seconds.
+Check **Show whether servers respond** in the folder settings. Hublot then tests each entry's port every 30 seconds.
 
 | Marker | Meaning |
 |---|---|
@@ -70,7 +70,7 @@ Tick **Show whether servers respond** in the folder settings. Hublot then tests 
 A group opens several connections in one go: the desktops, the web page and the terminal for a site visit, for example.
 
 1. Right-click the client folder, **New launch group…**.
-2. Tick the entries. They will open in the order you tick them.
+2. Check the entries. They will open in the order you check them.
 3. Double-click the group to launch everything. The palette offers it too.
 
 ![The launch group editor](../img/en/groupe.png)

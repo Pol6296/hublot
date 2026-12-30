@@ -15,7 +15,7 @@ Schedules are checked every 30 seconds, while Hublot is open. A missed backup is
 
 ## Knowing whether your backups are good
 
-The **bottom bar** warns when no backup is scheduled, or when the last one is missing, fails, is too old or is damaged. Click it to open this page.
+The **bottom bar** warns when no backup is scheduled, or when the last one is missing, has failed, is too old or is damaged. Click it to open this page.
 
 Hublot reads back the latest copy of each destination after making it, at startup, then every 12 hours: files present, content identical to the original, notebook readable, vault recognized. The **Check** line gives the result. **Verify** runs this check again.
 

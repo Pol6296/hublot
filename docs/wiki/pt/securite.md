@@ -17,7 +17,7 @@ Tudo fica ao lado do `hublot.exe`.
 | `icons/` | Imagens importadas | Não |
 | `webview/` | Cookies e cache das páginas web | Pelo Windows, em parte |
 | `veille.json` | Configurações de energia do Windows a repor | Não |
-| `avant-restauration/` | Cópias feitas antes de uma restauração ou criptografia | Cofre, e o caderno se já estava |
+| `avant-restauration/` | Cópias feitas antes de uma restauração ou criptografia | Cofre, e o caderno se estava criptografado |
 | `data.json.vN.bak` | Cópia feita antes de uma conversão de formato | Não |
 
 > Sem o caderno criptografado, os nomes dos servidores, as contas e os comandos SSH podem ser lidos por quem abrir essa pasta. Nunca escreva uma senha em um comando ou uma nota, e proteja o disco com o BitLocker.

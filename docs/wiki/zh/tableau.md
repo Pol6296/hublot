@@ -1,31 +1,31 @@
-# Tableau de bord
+# 仪表板
 
-**Menu › Tableau de bord** montre une carte par client : ce que Hublot sait déjà, et depuis quand.
+**菜单 › 仪表板** 为每个客户显示一张卡片：Hublot 已经掌握的信息，以及这些信息的时间。
 
-![Le tableau de bord](../img/zh/tableau.png)
+![仪表板](../img/zh/tableau.png)
 
-> Ouvrir cette page n'envoie rien sur le réseau. Elle relit ce que Hublot a vu pour la dernière fois.
+> 打开此页面不会向网络发送任何内容。它只是重新读取 Hublot 上次看到的情况。
 
-| Ligne | D'où vient l'information |
+| 行 | 信息来源 |
 |---|---|
-| Serveurs | L'[état en direct](clients.md), s'il est activé pour le dossier |
-| Un hyperviseur | La dernière lecture de sa fiche [Proxmox](proxmox.md) ou [vCenter](vcenter.md) |
-| Un serveur Veeam | La dernière lecture de sa fiche [Veeam](veeam.md) |
-| Dernières visites | Les trois dernières connexions chez ce client |
+| 服务器 | [实时状态](clients.md)（如果已为该文件夹启用） |
+| 虚拟化管理程序 | 其 [Proxmox](proxmox.md) 或 [vCenter](vcenter.md) 条目的最近一次读取 |
+| Veeam 服务器 | 其 [Veeam](veeam.md) 条目的最近一次读取 |
+| 最近访问 | 在该客户处最近的三次连接 |
 
-## Lire les couleurs
+## 颜色含义
 
-- **Rouge** : une erreur constatée. Serveur qui ne répond pas, sauvegarde en échec, dépôt ou nœud hors ligne. La carte est alors encadrée de rouge.
-- **Orange** : un avertissement, une lecture impossible ou un relevé de plus de 24 heures.
-- **Gris** : une donnée absente. « Jamais lu » ou « État en direct non activé » ne veulent pas dire que tout va bien.
-- **Une machine éteinte** est listée sans être comptée comme une erreur : elle l'est peut-être exprès.
+- **红色**：发现了错误。服务器无响应、备份失败、存储库或节点离线。此时卡片带红色边框。
+- **橙色**：警告、无法读取，或读取结果已超过 24 小时。
+- **灰色**：缺少数据。“从未读取”或“实时状态未启用”并不表示一切正常。
+- **已关机的机器** 会列出，但不算作错误：它可能是有意关闭的。
 
-Quand la dernière lecture échoue, Hublot garde la précédente avec son âge et affiche la raison de l'échec.
+当最近一次读取失败时，Hublot 保留上一次的结果并标明其时间，同时显示失败原因。
 
-## Rafraîchir
+## 刷新
 
-Clique sur le nom de l'hyperviseur ou du serveur Veeam, puis connecte-toi. Tant que son onglet est ouvert, ses chiffres se mettent à jour. Ils sont gardés dans `releves.json`, sans mot de passe.
+点击虚拟化管理程序或 Veeam 服务器的名称，然后连接。只要其标签页打开着，数据就会更新。这些数据保存在 `releves.json` 中，不含密码。
 
-## Ce qu'est un client
+## 什么算一个客户
 
-**Un client =** choisit le niveau de dossier : principal, sous-dossier ou automatique. En automatique, un dossier unique comme « Clients » qui contient tout le reste est sauté.
+**一个客户 =** 用于选择文件夹层级：顶层、子文件夹或自动。在自动模式下，像“Clients”这样包含其余全部内容的唯一文件夹会被跳过。

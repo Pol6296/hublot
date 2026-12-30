@@ -4,7 +4,7 @@ Ctrl+, abre los ajustes, organizados en seis categorías. Cada cambio se guarda 
 
 ## Apariencia
 
-**Idioma**: francés, inglés, alemán, español, portugués de Brasil, ruso, japonés o chino simplificado. El cambio es inmediato, wiki incluido. Tus fichas, tus notas y tus carpetas conservan las palabras que escribiste. Si no eliges nada, una libreta ya usada sigue en francés.
+**Idioma**: francés, inglés, alemán, español, portugués de Brasil, ruso, japonés o chino simplificado. El cambio es inmediato, wiki incluida. Tus fichas, tus notas y tus carpetas conservan las palabras que escribiste. Si no eliges nada, una libreta ya usada sigue en francés.
 
 Once temas, que se aplican al instante. **Como Windows** sigue el modo claro u oscuro de Windows. El botón del sol o la luna, arriba a la derecha, cambia entre tu último tema claro y tu último tema oscuro.
 

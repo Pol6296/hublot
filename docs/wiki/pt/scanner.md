@@ -18,7 +18,7 @@ Escreva quantas faixas quiser, uma por linha, em IPv4: `192.168.1.0/24`, `10.0.0
 | Portas mais usadas | Cerca de cem: sistemas, servidores, bancos de dados, NAS, backups, hipervisores, impressoras, câmeras |
 | Todas as portas | 1 a 65535, em todas as faixas |
 
-Com mais de 1025 portas, o Hublot trabalha em duas fases: primeiro procura os dispositivos presentes, depois testa todas as portas de cada um, quatro dispositivos por vez. Um firewall que não responde deixa a varredura mais longa: conte até alguns minutos por dispositivo. Um dispositivo que não responde ao ping nem em uma porta comum não é encontrado.
+Com mais de 1025 portas, o Hublot trabalha em duas fases: primeiro procura os dispositivos presentes, depois testa todas as portas de cada um, quatro dispositivos por vez. Um firewall que não responde deixa a varredura mais longa: pode levar até alguns minutos por dispositivo. Um dispositivo que não responde ao ping nem em uma porta comum não é encontrado.
 
 ## O que é medido
 

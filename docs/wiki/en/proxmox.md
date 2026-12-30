@@ -30,7 +30,7 @@ To compare, on the server: `openssl x509 -in /etc/pve/local/pve-ssl.pem -noout -
 
 ## Creating the entries
 
-**Create entries…** lists the machines that have none. Windows is offered as RDP, the rest as SSH. Tick, choose the folder, then create.
+**Create entries…** lists the machines that have none. Windows is offered as RDP, the rest as SSH. Check them, choose the folder, then create.
 
 ![Creating the missing entries](../img/en/creer-fiches.png)
 
@@ -53,7 +53,7 @@ Each action asks for confirmation, and Hublot follows the operation to its end.
 
 ![The snapshots of a machine](../img/en/snapshots.png)
 
-You can create them, roll back to them or delete them. The name starts with a letter and only accepts letters, digits, `-` and `_`.
+You can create them, revert to them or delete them. The name starts with a letter and only accepts letters, digits, `-` and `_`.
 
 > A snapshot is not a backup. Restoring permanently erases everything that has changed since.
 

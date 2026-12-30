@@ -9,8 +9,8 @@
 | Zeile | Woher die Information stammt |
 |---|---|
 | Server | Der [Live-Status](clients.md), falls für den Ordner aktiviert |
-| Ein Hypervisor | Die letzte Ablesung seines Eintrags vom Typ [Proxmox](proxmox.md) oder [vCenter](vcenter.md) |
-| Ein Veeam-Server | Die letzte Ablesung seines [Veeam](veeam.md)-Eintrags |
+| Ein Hypervisor | Das letzte Auslesen seines Eintrags vom Typ [Proxmox](proxmox.md) oder [vCenter](vcenter.md) |
+| Ein Veeam-Server | Das letzte Auslesen seines [Veeam](veeam.md)-Eintrags |
 | Letzte Besuche | Die drei letzten Verbindungen bei diesem Kunden |
 
 ## Die Farben lesen

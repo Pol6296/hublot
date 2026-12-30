@@ -6,7 +6,7 @@ For a connection that fails, start with **[Diagnose](diagnostic.md)** on the ent
 |---|---|
 | Hublot asks for a password at every connection | The entry has no password in the vault. After an RDM import, you need to [retrieve them](import.md) |
 | The vault keeps locking | Set the delay in **Settings › Passwords** |
-| The tab closes when I sign out | That's intentional. Turn it off in **Settings › Connections** |
+| The tab closes when I disconnect | That's intentional. Turn it off in **Settings › Connections** |
 | Hublot doesn't reconnect on its own | It only does so after a network drop, never after a refusal, see [RDP](rdp.md) |
 | The VPN doesn't open | Connect it once from Windows and save the password, see [Clients](clients.md) |
 | OpenVPN entry: “isn't installed”, or profile not found | You need OpenVPN GUI, with the profile already imported, see [OpenVPN](openvpn.md) |
@@ -14,7 +14,7 @@ For a connection that fails, start with **[Diagnose](diagnostic.md)** on the ent
 | An RDP entry opens in mstsc | It uses an option the tab doesn't handle, see [RDP](rdp.md) |
 | SSH: the server key has changed | Check that the server was reinstalled, then `ssh-keygen -R nom-du-serveur` |
 | Jump host: “forbids jumps” | The bastion has `AllowTcpForwarding no` in its SSH configuration |
-| Tunnel impossible | Open the bastion's entry on its own first, see [SSH](ssh.md) |
+| Tunnel failed | Open the bastion's entry on its own first, see [SSH](ssh.md) |
 | SSH: no method accepted | The server refuses the password and your keys. Check its configuration |
 | The web page stays blank | Open it with the browser button. On Windows 10, WebView2 may be missing |
 | “Your connection isn't private” | Self-signed certificate. You can accept it in the entry, see [Web pages](web.md) |
@@ -25,7 +25,7 @@ For a connection that fails, start with **[Diagnose](diagnostic.md)** on the ent
 | A host is unreachable by ping | Its firewall may be blocking ping. Test a port |
 | The scanner gives no MAC address | The device is behind a router |
 | The window icons are misplaced | Menu › Layout › Reset layout |
-| The PC still goes to sleep | Tick **Settings › System › Sleep**, then see [Settings](reglages.md) for the cases Windows keeps for itself |
+| The PC still goes to sleep | Check **Settings › System › Sleep**, then see [Settings](reglages.md) for the cases Windows keeps for itself |
 | Windows says Hublot has stopped working on closing | Nothing is lost: everything is saved beforehand. Open the [technical log](journal.md), its last “Fermeture” lines tell at which step |
 | Hublot says it did not close normally | The [technical log](journal.md) shows what came before, and the cause if it is known |
 | The notebook is unreadable or lost | **Settings › Backups › Restore a backup…** |

@@ -26,7 +26,7 @@ Manche Fälle öffnen sich immer in `mstsc`, weil die Komponente sie nicht beher
 - Dieselbe Regel gilt für [SSH](ssh.md). Ein [VNC](vnc.md)-Tab bleibt immer offen: Dieses Protokoll sagt nicht, wer getrennt hat.
 - Ist das [VPN des Kunden](clients.md) abgebrochen, baut Hublot es mit dem ersten Versuch wieder auf, bei einem Windows-VPN, das es selbst geöffnet hat.
 - Damit der Tab nach einer Trennung bleibt, entferne den Haken bei **Einstellungen › Verbindungen › Tab schließen, wenn ich mich abmelde**.
-- Ist **Verbindung bei Unterbrechung wiederherstellen** auf der Seite Leistung eines Eintrags deaktiviert, entfallen auch die automatischen Versuche.
+- Steht **Verbindung bei Unterbrechung wiederherstellen** auf der Seite **Leistung** eines Eintrags auf **Nein**, entfallen auch die automatischen Versuche.
 
 ![Eine getrennte Sitzung, die auf den nächsten Versuch wartet](../img/de/reconnexion.png)
 

@@ -61,7 +61,7 @@ Marca **Mostrar si los servidores responden** en los ajustes de la carpeta. Hubl
 | Cruz | El puerto no responde |
 | Anillo vacío | Desconocido: aún sin comprobar, resultado demasiado antiguo, o servidor detrás de una puerta de enlace RDP o de un host de salto SSH |
 
-- No se comprueba nada cuando la ventana está minimizada. Como máximo salen 16 pruebas a la vez.
+- No se comprueba nada cuando la ventana está minimizada. Como máximo se lanzan 16 pruebas a la vez.
 - Cada prueba abre y cierra una conexión: algunos servidores la anotan en su registro.
 - Que un puerto responda no demuestra que el servicio funcione.
 

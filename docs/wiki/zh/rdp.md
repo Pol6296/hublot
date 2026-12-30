@@ -1,66 +1,66 @@
-# Bureau à distance (RDP)
+# 远程桌面（RDP）
 
-## Dans Hublot ou dans mstsc
+## 在 Hublot 中还是在 mstsc 中
 
-Par défaut, le bureau s'affiche dans un onglet. Hublot utilise le composant Bureau à distance de Windows, le même moteur que `mstsc`. La résolution suit la taille de l'onglet, une demi-seconde après le dernier changement.
+默认情况下，桌面显示在标签页中。Hublot 使用 Windows 的远程桌面组件，与 `mstsc` 是同一引擎。分辨率跟随标签页大小，在最后一次变化半秒后调整。
 
-Certains cas s'ouvrent toujours dans `mstsc`, parce que le composant ne les gère pas :
+有些情况总是在 `mstsc` 中打开，因为该组件无法处理：
 
-- fichier .rdp signé ;
-- RemoteApp ;
-- plusieurs écrans ;
-- hôte Azure AD / Entra ID, Remote Credential Guard ou administration restreinte ;
-- console d'une machine Hyper-V ;
-- serveur KDC.
+- 已签名的 .rdp 文件；
+- RemoteApp；
+- 多个监视器；
+- Azure AD / Entra ID 主机、远程凭据保护（Remote Credential Guard）或受限管理员模式；
+- Hyper-V 虚拟机的控制台；
+- KDC 服务器。
 
-## Fin de session et reconnexion
+## 会话结束和重新连接
 
-| Ce qui arrive | Ce que fait Hublot |
+| 发生的情况 | Hublot 的处理 |
 |---|---|
-| Tu te déconnectes ou fermes ta session Windows | L'onglet se ferme |
-| Le réseau coupe | Cinq essais au plus, après 2, 5, 10, 20 puis 30 secondes. **Annuler** les arrête |
-| Mot de passe refusé, session reprise ailleurs ou fermée par un administrateur | L'onglet reste, avec la cause et **Reconnecter** |
-| Cause inconnue | L'onglet reste |
+| 你断开连接或注销 Windows 会话 | 标签页关闭 |
+| 网络中断 | 最多尝试五次，分别在 2、5、10、20 和 30 秒后。**取消** 可停止尝试 |
+| 密码被拒绝、会话在别处被接管或被管理员关闭 | 标签页保留，显示原因和 **重新连接** |
+| 原因未知 | 标签页保留 |
 
-- Hublot ne réessaie **jamais** après un refus : ton compte pourrait être bloqué.
-- La même règle vaut pour [SSH](ssh.md). Un onglet [VNC](vnc.md) reste toujours ouvert : ce protocole ne dit pas qui a coupé.
-- Si le [VPN du client](clients.md) est tombé, Hublot le rétablit avec le premier essai, pour un VPN de Windows qu'il a ouvert.
-- Pour garder l'onglet après une déconnexion, décoche **Réglages › Connexions › Fermer l'onglet quand je me déconnecte**.
-- **Reconnexion** désactivée dans la page Expérience d'une fiche coupe aussi les essais automatiques.
+- 被拒绝后，Hublot **绝不** 重试：否则你的账户可能被锁定。
+- [SSH](ssh.md) 适用同样的规则。[VNC](vnc.md) 标签页始终保持打开：该协议不会说明是哪一方断开的。
+- 如果[客户 VPN](clients.md) 已掉线，对于由 Hublot 打开的 Windows VPN，它会在第一次尝试时重新建立。
+- 要在断开连接后保留标签页，请取消勾选 **设置 › 连接 › 当我断开连接时关闭标签页**。
+- 在条目的 **体验** 页中将 **连接中断时重新连接** 设为 **否**，也会停止自动重试。
 
-![Une session coupée, en attente du prochain essai](../img/zh/reconnexion.png)
+![已中断的会话，正在等待下一次尝试](../img/zh/reconnexion.png)
 
-## Serveur derrière un autre
+## 位于另一台服务器之后
 
-Pour un bureau joignable seulement depuis un serveur SSH, choisis ce serveur dans **Passer par**, voir [SSH](ssh.md). Pour une passerelle Bureau à distance de Microsoft, utilise la page **RD Gateway**.
+如果某个桌面只能从一台 SSH 服务器访问，请在 **经由** 中选择该服务器，见 [SSH](ssh.md)。如果使用 Microsoft 远程桌面网关，请用 **RD Gateway** 页。
 
-## Où va le mot de passe
+## 密码的去向
 
-- **Onglet Hublot** : transmis en mémoire au composant de Windows.
-- **mstsc** : confié au Gestionnaire d'identification de Windows, cible `TERMSRV/hôte`, pour la session Windows en cours. Il est retiré à la fermeture de `mstsc`, au plus tard après 60 secondes. S'il y en avait déjà un, il est remis.
+- **Hublot 标签页**：在内存中传给 Windows 组件。
+- **mstsc**：交给 Windows 凭据管理器，目标为 `TERMSRV/hôte`，仅限当前 Windows 会话。它在 `mstsc` 关闭时移除，最迟 60 秒后移除。如果原来已有一个，会还原回去。
 
-Le mot de passe n'est jamais dans un fichier .rdp ni dans une ligne de commande.
+密码绝不会出现在 .rdp 文件或命令行中。
 
-## Les pages d'options
+## 选项页
 
-| Page | Contenu |
+| 页面 | 内容 |
 |---|---|
-| Général | Console (mode Admin), hôte Entra ID, machine Hyper-V |
-| Affichage | Taille du bureau, plein écran, plusieurs écrans, zoom, couleurs, barre de connexion |
-| Ressources locales | Son, micro, touches Windows, clavier, presse-papiers, imprimantes, disques, cartes à puce, caméras, USB |
-| Programmes | RemoteApp, programme de démarrage, programme local lancé après la connexion |
-| Expérience | Type de connexion, fond d'écran, polices, animations, cache, compression, reconnexion |
-| Authentification | NLA, Entra ID, Remote Credential Guard, administration restreinte, KDC |
-| RD Gateway | Serveur de passerelle, mode de connexion, exception pour les adresses locales |
-| Avancé | Agitateur de souris, UDP, espace de travail, équilibrage de charge, broker |
+| 常规 | 控制台（管理模式）、Entra ID 主机、Hyper-V 虚拟机 |
+| 显示 | 桌面大小、全屏、多个监视器、缩放、颜色、连接栏 |
+| 本地资源 | 声音、麦克风、Windows 键、键盘、剪贴板、打印机、磁盘、智能卡、相机、USB |
+| 程序 | RemoteApp、启动程序、连接后运行的本地程序 |
+| 体验 | 连接类型、桌面背景、字体、动画、缓存、压缩、重新连接 |
+| 身份验证 | NLA、Entra ID、远程凭据保护、受限管理员模式、KDC |
+| RD Gateway | 网关服务器、连接方式、本地地址例外 |
+| 高级 | 鼠标抖动器、UDP、工作区、负载均衡、broker |
 
-**Par défaut** signifie que Hublot n'écrit pas l'option : Windows garde son comportement.
+**默认** 表示 Hublot 不写入该选项：Windows 保持其自身行为。
 
-- **Hyper-V** : l'identifiant de la machine virtuelle passe la connexion sur le port 2179 de l'hôte.
-- **Agitateur de souris** : quand `mstsc` est au premier plan, il bouge la souris d'un pixel aller-retour, toutes les 60 secondes par défaut. Il ne sert qu'aux sessions ouvertes dans `mstsc`.
+- **Hyper-V**：填入虚拟机标识符后，连接走主机的 2179 端口。
+- **鼠标抖动器**：当 `mstsc` 处于前台时，它将鼠标移动一个像素再移回，默认每 60 秒一次。仅用于在 `mstsc` 中打开的会话。
 
-## Fichiers .rdp
+## .rdp 文件
 
-- **Importer** : menu, **Importer des connexions…**, puis choisis le fichier. Les clés inconnues, leur ordre et l'encodage sont gardés.
-- **Exporter** : clic droit sur la fiche, **Exporter en .rdp…**. Seules les lignes que tu as changées sont réécrites.
-- **Fichier signé** : tant qu'aucun champ signé ne change, Hublot utilise le fichier d'origine, à l'octet près. Si tu en modifies un, il te prévient avant d'enregistrer, car un broker RDS peut refuser un fichier sans signature.
+- **导入**：打开菜单，选择 **导入连接…**，然后选择文件。未知的键、其顺序和编码都会保留。
+- **导出**：右键单击条目，选择 **导出为 .rdp…**。只重写你更改过的行。
+- **已签名文件**：只要没有任何已签名字段发生变化，Hublot 就逐字节使用原始文件。如果你修改了其中某个字段，它会在保存前提醒你，因为 RDS broker 可能拒绝没有签名的文件。

@@ -20,7 +20,7 @@ Hublot fills in, but you submit, except for a [NAS](nas.md), where it signs in a
 
 This warning is shown when Windows doesn't recognize the site's certificate. It's common on iLO, iDRAC, home routers and printers, whose certificate is self-signed.
 
-To stop seeing it, open the entry with **Edit** and tick **Certificate › Open without the warning**. The option is off by default and is set entry by entry.
+To stop seeing it, open the entry with **Edit** and check **Certificate › Open without the warning**. The option is off by default and is set entry by entry.
 
 - Hublot reads the site's certificate at each opening, then accepts that one only. Another site with an invalid certificate stays blocked.
 - The page has its own profile in `webview/cert-…`: you have to sign in to it a first time.

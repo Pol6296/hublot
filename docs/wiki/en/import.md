@@ -15,8 +15,8 @@ Hublot shows these three steps on first launch, in **menu › Migrate from RDM�
 ## 1. Export from RDM, without encrypting the file
 
 1. In RDM, open **File › Export › Export vault (.rdm)**.
-2. Tick **Include credentials**.
-3. **Do not tick “Encrypt with the master key”**: Hublot could not read anything.
+2. Check **Include credentials**.
+3. **Do not check “Encrypt with the master key”**: Hublot could not read anything.
 
 These names may vary a little depending on your version of RDM. **Export vault (.xml)** gives the same content and works too.
 
@@ -28,7 +28,7 @@ Click **I have my file: choose it**. Nothing is added until you click **Import**
 
 ![The preview before import](../img/en/import.png)
 
-From **menu › Import connections…**, the preview lets you untick entries, put everything in one folder and choose what to do with duplicates: skip them, complete the existing entry or import anyway. This tab also accepts a `.csv` or `.rdp` file, mRemoteNG's `confCons.xml` and Hublot's JSON export.
+From **menu › Import connections…**, the preview lets you uncheck entries, put everything in one folder and choose what to do with duplicates: skip them, complete the existing entry or import anyway. This tab also accepts a `.csv` or `.rdp` file, mRemoteNG's `confCons.xml` and Hublot's JSON export.
 
 | In RDM | In Hublot |
 |---|---|
@@ -67,7 +67,7 @@ That's normal right after the import: step 3 is still to be done.
 
 - **Hublot shows “9 passwords to retrieve”**, on the home page and in the status bar. Click it and follow step 3. The reminder stays until the last password, even if you close Hublot.
 - **You'd rather type them yourself**: click **I will type them myself**. The reminder disappears. You can always change your mind in **Settings › Passwords**.
-- **“This file looks fully encrypted”**: it was probably exported with a master key, and only RDM can open it. Redo step 1, leaving **Encrypt with the master key** unticked, then click **Choose another file**.
+- **“This file looks fully encrypted”**: it was probably exported with a master key, and only RDM can open it. Redo step 1, leaving **Encrypt with the master key** unchecked, then click **Choose another file**.
 - **“This export was made without the credentials”**: you can carry on, step 3 will ask RDM for the passwords.
 - **“With no password found in RDM”**: no RDM item has that name with a readable password. Edit the entry and type it in.
 - **The same account is used everywhere**: a [shared account](clients.md) saves you from typing it again entry by entry. The entries it covers leave the reminder.

@@ -38,7 +38,7 @@ Siehe [Sicherungen](sauvegardes.md).
 Solange Hublot offen ist, im Netzbetrieb wie im Akkubetrieb:
 
 - der Bildschirm bleibt an, auch nach dem Sperren mit Windows+L;
-- Zuklappen, Netzschalter und Energiespartaste versetzen den PC nicht mehr in den Ruhezustand. Eine auf „Herunterfahren“ eingestellte Taste behält ihre Funktion.
+- Zuklappen, Netzschalter und Energiespartaste versetzen den PC nicht mehr in den Standby. Eine auf „Herunterfahren“ eingestellte Taste behält ihre Funktion.
 
 Dafür ändert Hublot die Energieoptionen von Windows. Die ursprünglichen Werte werden in `veille.json` gespeichert und beim Schließen von Hublot oder beim Herunterfahren von Windows wiederhergestellt. Nach einem Absturz geschieht das beim nächsten Start von Hublot.
 

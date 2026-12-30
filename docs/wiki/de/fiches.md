@@ -22,7 +22,7 @@ Ein Eintrag beschreibt eine Verbindung. **+ Neu** bietet dreizehn Typen an: RDP,
 - **Immer nach dem Passwort fragen**: Nichts wird gespeichert.
 - **Keine**: Hublot liefert nichts.
 - **Gemeinsames Konto**: das in der Liste gewählte, siehe [Kunden und Ordner](clients.md).
-- **Bitwarden**: Der verknüpfte Eintrag hat Vorrang vor dem Tresor, siehe [Bitwarden](bitwarden.md).
+- **Bitwarden**: Das verknüpfte Element hat Vorrang vor dem Tresor, siehe [Bitwarden](bitwarden.md).
 
 Der Editor gibt dem Passwort eine **Bewertung** von 0 bis 4 (schwach, mittel oder stark), schätzt, wie lange es zu erraten dauert, und schlägt Verbesserungen vor. Die Bewertung hängt nur von diesem Passwort ab. Alles geschieht auf diesem PC, ohne Netzwerk, siehe [Tresor und Bericht](coffre.md).
 

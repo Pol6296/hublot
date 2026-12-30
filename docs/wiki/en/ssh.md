@@ -33,7 +33,7 @@ One button per command is shown above the terminal. **One click runs it immediat
 ## Sending a command to several servers
 
 1. Open the SSH sessions, then click the layers icon, above a terminal.
-2. Type the command or choose a saved one, then tick the servers.
+2. Type the command or choose a saved one, then check the servers.
 3. **Continue** shows the command and the list. **Run** sends it, with Enter.
 
 ![The confirmation before sending to several servers](../img/en/groupee.png)

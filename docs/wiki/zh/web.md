@@ -1,41 +1,41 @@
-# Pages web, iLO et iDRAC
+# 网页、iLO 和 iDRAC
 
-## Page web
+## 网页
 
-La page s'ouvre dans un onglet, avec WebView2, le moteur d'Edge fourni par Windows. Les boutons permettent de revenir, recharger, remplir les identifiants ou ouvrir la page dans le navigateur.
+页面在标签页中打开，使用 WebView2，即 Windows 提供的 Edge 引擎。按钮可用于后退、重新加载、填写凭据或在浏览器中打开页面。
 
-Les cookies et le cache sont dans `webview/`, à côté de `hublot.exe`. Une session web reste donc ouverte d'une fois sur l'autre.
+Cookie 和缓存位于 `hublot.exe` 旁的 `webview/` 中。因此网页登录状态在下次打开时仍然保留。
 
-## Remplissage automatique
+## 自动填写
 
-Hublot remplit la page avec l'élément [Bitwarden](bitwarden.md) lié, sinon avec le mot de passe de la fiche. Il le fait seulement si :
+Hublot 使用关联的 [Bitwarden](bitwarden.md) 项目填写页面，否则使用条目的密码。仅在以下条件下填写：
 
-- la page est à l'adresse de la fiche : même protocole, même hôte, même port. Le passage de `http` à `https` sur le même hôte est accepté ;
-- les champs sont vides ;
-- c'est une page de connexion, avec un seul champ de mot de passe.
+- 页面位于条目的地址：协议、主机、端口都相同。同一主机上从 `http` 跳到 `https` 可以接受；
+- 输入框为空；
+- 是一个登录页，只有一个密码框。
 
-Hublot remplit, mais c'est toi qui valides, sauf pour un [NAS](nas.md), où il se connecte jusqu'au bout. Le bouton **Remplir** relance l'opération.
+Hublot 负责填写，提交由你来点，[NAS](nas.md) 除外，它会一直登录完成。**填写** 按钮可重新执行。
 
-## Votre connexion n'est pas privée
+## 你的连接不是专用连接
 
-Cet avertissement s'affiche quand Windows ne reconnaît pas le certificat du site. C'est courant sur les iLO, iDRAC, box et imprimantes, dont le certificat est auto-signé.
+当 Windows 不认可网站证书时，会显示此警告。这在 iLO、iDRAC、家用路由器和打印机上很常见，因为它们用的是自签名证书。
 
-Pour ne plus le voir, ouvre la fiche avec **Modifier** et coche **Certificat › Ouvrir sans l'avertissement**. L'option est coupée au départ et se règle fiche par fiche.
+要不再显示它，请用 **编辑** 打开条目，勾选 **证书 › 打开时不显示“你的连接不是专用连接”警告**。该选项默认关闭，需逐个条目设置。
 
-- Hublot lit le certificat du site à chaque ouverture, puis accepte celui-là seulement. Un autre site avec un certificat invalide reste bloqué.
-- La page a son propre profil dans `webview/cert-…` : il faut s'y connecter une première fois.
-- Un navigateur externe garde son avertissement.
+- Hublot 每次打开时读取网站证书，然后只接受这一个证书。其他证书无效的网站仍会被拦截。
+- 该页面在 `webview/cert-…` 中有自己的配置文件：需要先在其中登录一次。
+- 外部浏览器仍会显示它自己的警告。
 
-> L'identité du site n'est plus vérifiée : quelqu'un qui détourne le réseau pourrait recevoir le mot de passe rempli. Réserve l'option à un réseau de confiance ou à un VPN.
+> 网站身份不再受验证：劫持网络的人可能获得自动填写的密码。仅在可信网络或 VPN 中启用此选项。
 
-## Derrière un autre serveur
+## 位于另一台服务器之后
 
-Choisis un serveur SSH dans **Passer par** : la page s'ouvre comme depuis ce serveur, voir [SSH](ssh.md). Elle a son propre profil dans `webview/via-…` : il faut s'y connecter une première fois.
+在 **经由** 中选择一台 SSH 服务器：页面就像从该服务器打开一样，见 [SSH](ssh.md)。它在 `webview/via-…` 中有自己的配置文件：需要先在其中登录一次。
 
-## iLO et iDRAC
+## iLO 和 iDRAC
 
-Ces deux types ouvrent la page d'une carte de gestion HPE ou Dell. Les formulaires affichés tard ou dans un cadre sont attendus pendant 20 secondes.
+这两种类型打开 HPE 或 Dell 管理卡的页面。对于延迟出现或位于框架中的表单，会等待 20 秒。
 
-## Choisir le navigateur
+## 选择浏览器
 
-Dans la fiche, **Navigateur** propose Hublot, Par défaut de Windows, Chrome, Edge ou Firefox. Hors de Hublot, le remplissage est impossible : le mot de passe est copié 30 secondes pour que tu le colles.
+在条目中，**浏览器** 可选 Hublot、Windows 默认、Chrome、Edge 或 Firefox。在 Hublot 之外无法自动填写：密码会复制 30 秒，供你粘贴。

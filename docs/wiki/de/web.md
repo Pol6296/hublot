@@ -8,7 +8,7 @@ Cookies und Cache liegen in `webview/` neben `hublot.exe`. Eine Web-Sitzung blei
 
 ## Automatisches Ausfüllen
 
-Hublot füllt die Seite mit dem verknüpften [Bitwarden](bitwarden.md)-Eintrag aus, sonst mit dem Passwort des Eintrags. Das tut es nur, wenn:
+Hublot füllt die Seite mit dem verknüpften [Bitwarden](bitwarden.md)-Element aus, sonst mit dem Passwort des Eintrags. Das tut es nur, wenn:
 
 - die Seite die Adresse des Eintrags hat: gleiches Protokoll, gleicher Host, gleicher Port. Der Wechsel von `http` zu `https` auf demselben Host wird akzeptiert;
 - die Felder leer sind;

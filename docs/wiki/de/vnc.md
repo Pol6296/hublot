@@ -10,7 +10,7 @@ Der entfernte Bildschirm wird in einem Tab angezeigt, mit Maus, Tastatur und Zwi
 
 > VNC verschlüsselt die Sitzung nicht. Nutze es nur im lokalen Netzwerk oder über ein VPN.
 
-## PowerShell aus der Ferne
+## PowerShell-Remoting
 
 Der Tab öffnet in einem Terminal eine `Enter-PSSession`-Sitzung zum Host.
 
