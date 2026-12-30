@@ -11,6 +11,7 @@ Le coffre chiffre tous tes mots de passe dans `vault.bin`, avec un **mot de pass
 - Hublot demande le mot de passe maître à la première connexion qui en a besoin.
 - Le coffre se verrouille seul après **15 minutes** sans activité, quand tu verrouilles Windows, ou tout de suite avec Ctrl+L ou le cadenas.
 - Le délai, de 1 à 480 minutes, et le verrouillage avec Windows se règlent dans **Réglages › Mots de passe**.
+- **Afficher** montre le mot de passe d'une fiche pendant 30 secondes, voir [Fiches](fiches.md).
 - Le verrouillage efface les mots de passe de la mémoire. Les sessions ouvertes continuent ; pour en ouvrir une autre, ou rétablir une session coupée, Hublot redemande le mot de passe maître.
 - **Menu › Changer le mot de passe maître…** rechiffre tout le coffre.
 

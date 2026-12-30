@@ -48,6 +48,14 @@ Aruba, HPE, vCenter, ESXi, Hyper-V, SSH, VNC, iLO et Sophos ont un repère **des
 
 Choisis une icône du jeu intégré ou importe une image PNG, SVG ou ICO de 2 Mio au plus. Elle est copiée dans `icons/`, à côté de `hublot.exe`. La couleur se prend dans la palette ou au choix. Les dossiers ont les mêmes réglages, par un clic droit.
 
+## Voir le mot de passe
+
+**Afficher**, à côté du mot de passe, le montre en clair sur la fiche ou dans l'éditeur. Coffre verrouillé, Hublot demande d'abord le mot de passe maître.
+
+- Il se masque seul au bout de 30 secondes, quand le coffre se verrouille, ou avec **Masquer**.
+- Une fiche qui utilise un compte partagé montre celui du compte.
+- Pour t'en servir ailleurs, préfère **Copier le mot de passe** : ce que tu sélectionnes à la main dans l'éditeur entre dans l'historique de Windows.
+
 ## Mot de passe copié
 
 **Copier le mot de passe** le met au presse-papiers pendant 30 secondes. Il n'entre pas dans l'historique de Windows (Win+V) ni dans sa synchronisation.

@@ -81,6 +81,22 @@ enum Done {
 }
 
 impl HublotApp {
+    /// « Afficher » dans l'éditeur ; pendant la saisie, le délai repart.
+    fn editor_secret(&mut self, tab_index: usize, toggle: bool) {
+        let Some(Tab::Editor(ed)) = self.tabs.get(tab_index) else { return };
+        let (id, free) = (ed.entry.id, ed.is_new || ed.password_touched);
+        let shown = self.shows_secret(id);
+        if !toggle || (free && !shown) {
+            if toggle || shown {
+                self.shown_secret = Some((id, std::time::Instant::now()));
+            }
+        } else if !shown && self.vault.as_ref().is_some_and(|v| v.get(id).is_none()) {
+            self.toasts.info("Cette fiche n'a pas de mot de passe à elle dans le coffre");
+        } else {
+            self.toggle_secret(id);
+        }
+    }
+
     pub fn editor_ui(&mut self, ui: &mut egui::Ui, tab_index: usize) {
         let folders = self.db.folder_tree();
         let p = theme::palette(ui.ctx());
@@ -104,6 +120,19 @@ impl HublotApp {
             jumps = self.db.entries.iter().filter(free).map(|j| (j.id, label(j))).collect();
             jumps.sort_by_cached_key(|(_, n)| n.to_lowercase());
         }
+        // Affiché : le champ porte le mot de passe du coffre, sans le croire modifié.
+        let clear = match self.tabs.get(tab_index) {
+            Some(Tab::Editor(ed)) => self.shows_secret(ed.entry.id),
+            _ => return,
+        };
+        let Some(Tab::Editor(ed)) = self.tabs.get_mut(tab_index) else { return };
+        let (mut toggle_secret, mut typing) = (false, false);
+        if !ed.password_touched {
+            let stored = self.vault.as_ref().and_then(|v| v.get(ed.entry.id)).filter(|_| clear).unwrap_or_default();
+            if ed.password.as_str() != stored {
+                ed.password = Zeroizing::new(stored.to_string());
+            }
+        }
         // Mot de passe à analyser : celui saisi, sinon celui du coffre (s'il est ouvert).
         let current: Option<Zeroizing<String>> = if ed.password_touched {
             Some(ed.password.clone())
@@ -125,6 +154,7 @@ impl HublotApp {
         }
         ui.label(RichText::new(if ed.is_new { "Nouvelle connexion" } else { "Modifier la connexion" }).heading());
         ui.add_space(theme::SPACE_L);
+        let card = ui.available_width();
         egui::Grid::new("editor").num_columns(2).spacing([16.0, 8.0]).min_col_width(110.0).show(ui, |ui| {
             let e = &mut ed.entry;
             ui.label("Nom");
@@ -350,17 +380,27 @@ impl HublotApp {
 
             if !linked {
                 ui.label("Mot de passe");
+                // Champ, bouton et cadenas gardent leur place en fenêtre étroite.
+                let wide = card >= 640.0;
                 ui.add_enabled_ui(e.credentials == CredentialMode::Stored, |ui| {
                     ui.horizontal(|ui| {
                         let hint = if ed.is_new { "" } else { "inchangé" };
                         if ui
-                            .add(egui::TextEdit::singleline(&mut *ed.password).password(true).hint_text(hint).desired_width(260.0))
+                            .add(egui::TextEdit::singleline(&mut *ed.password).password(!clear).hint_text(hint).desired_width(260.0))
                             .changed()
                         {
                             ed.password_touched = true;
+                            typing = true;
                         }
-                        ui.label(theme::icon(ic::LOCK, 12.0).color(p.muted));
-                        ui.label(RichText::new("chiffré dans le coffre").small().color(p.muted));
+                        let (text, tip) = match clear {
+                            true => ("Masquer", "Masquer le mot de passe"),
+                            false => ("Afficher", "Afficher le mot de passe pendant 30 secondes"),
+                        };
+                        toggle_secret = ui.button(text).on_hover_text(tip).clicked();
+                        ui.label(theme::icon(ic::LOCK, 12.0).color(p.muted)).on_hover_text("Chiffré dans le coffre");
+                        if wide {
+                            ui.label(RichText::new("chiffré dans le coffre").small().color(p.muted));
+                        }
                     })
                 });
                 ui.end_row();
@@ -499,6 +539,9 @@ impl HublotApp {
             ui.label(RichText::new("Ctrl+S pour enregistrer").small().color(p.muted));
         });
 
+        if toggle_secret || typing {
+            self.editor_secret(tab_index, toggle_secret);
+        }
         if unlock_bw {
             self.ask_bitwarden(crate::bw_ui::BwPending::Nothing);
         }

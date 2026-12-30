@@ -20,6 +20,9 @@ use crate::vault_ui::{Mode, Outcome, VaultDialog};
 use crate::welcome::{Page, Welcome};
 use crate::{capture, demo, theme};
 
+/// Durée d'affichage d'un mot de passe en clair, comme pour sa copie.
+pub const SECRET_SHOWN: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// Un onglet de la zone centrale.
 pub enum Tab {
     Entry(Uuid),
@@ -92,6 +95,9 @@ pub struct HublotApp {
     pub rdm: Option<crate::rdm_ui::RdmDialog>,
     /// Mot de passe à copier une fois le coffre ouvert.
     pub pending_copy: Option<Uuid>,
+    pub pending_show: Option<Uuid>,
+    /// Fiche dont le mot de passe est affiché en clair, et depuis quand.
+    pub shown_secret: Option<(Uuid, std::time::Instant)>,
     pub last_activity: Instant,
     /// Mode démo : rien n'est écrit sur disque ni lancé.
     pub demo: bool,
@@ -406,6 +412,8 @@ impl HublotApp {
             pending_rdm: false,
             rdm: None,
             pending_copy: None,
+            pending_show: None,
+            shown_secret: None,
             last_activity: Instant::now(),
             demo: false,
             capture: None,
@@ -535,6 +543,7 @@ impl HublotApp {
     }
 
     pub fn lock(&mut self) {
+        self.shown_secret = None;
         if self.vault.take().is_some() {
             self.toasts.info("Coffre verrouillé");
         }
@@ -1072,6 +1081,30 @@ impl HublotApp {
         }
     }
 
+    /// Montre le mot de passe d'une fiche, ou le remasque. Le coffre doit être ouvert.
+    pub fn toggle_secret(&mut self, id: Uuid) {
+        if self.shows_secret(id) {
+            self.shown_secret = None;
+            return;
+        }
+        let secret = self.db.get(id).map_or(id, |e| self.effective(e).secret_id());
+        match &self.vault {
+            Some(v) if v.get(secret).is_some() => self.shown_secret = Some((id, std::time::Instant::now())),
+            None if self.vault_exists() => {
+                self.pending_show = Some(id);
+                self.ask_vault();
+            }
+            _ => self.toasts.info("Aucun mot de passe enregistré pour cette connexion"),
+        }
+    }
+
+    /// Le mot de passe de cette fiche est-il affiché ? Il se remasque seul.
+    pub fn shows_secret(&self, id: Uuid) -> bool {
+        let Some((_, at)) = self.shown_secret.filter(|(s, at)| *s == id && at.elapsed() < SECRET_SHOWN) else { return false };
+        self.ctx.request_repaint_after(SECRET_SHOWN.saturating_sub(at.elapsed()));
+        true
+    }
+
     pub fn edit(&mut self, id: Uuid) {
         if let Some(e) = self.db.get(id).cloned() {
             self.open_tab(Tab::Editor(Box::new(Editor::new(e, false))));
@@ -1297,7 +1330,7 @@ impl HublotApp {
                 self.vault_dialog = None;
                 self.protection.after_unlock = false;
                 self.pending_connect = None;
-                self.pending_copy = None;
+                (self.pending_copy, self.pending_show) = (None, None);
                 self.pending_rdm = false;
                 self.pending_regroup = false;
                 self.cancel_launch();
@@ -1334,6 +1367,9 @@ impl HublotApp {
                 }
                 if let Some(id) = self.pending_copy.take() {
                     self.copy_password(id);
+                }
+                if let Some(id) = self.pending_show.take() {
+                    self.toggle_secret(id);
                 }
             }
         }
@@ -3087,5 +3123,52 @@ pub(crate) mod tests {
         assert!(shown.contains("rebond SSH à « Portail »") && shown.contains("« Régie »"), "{shown}");
         step(&mut app, vec![key(egui::Key::Escape, egui::Modifiers::NONE)]);
         assert!(app.confirm_delete.is_none() && app.db.get(a).is_some(), "Échap annule");
+    }
+
+    /// Le mot de passe ne se voit que sur demande, 30 secondes au plus, coffre ouvert.
+    #[test]
+    fn mot_de_passe_affiche_sur_demande() {
+        const SECRET: &str = "Mouette-de-test-7";
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        let (id, other) = (app.db.entries[0].id, app.db.entries[1].id);
+        let mut vault = Vault::create(&app.vault_path, "maitre-fictif").unwrap();
+        vault.set(id, SECRET).unwrap();
+        app.vault = Some(vault);
+        app.show_entry(id);
+        let seen = |app: &mut HublotApp| {
+            step(app, vec![]);
+            texts(&step(app, vec![])).contains(SECRET)
+        };
+        assert!(!seen(&mut app), "masqué au départ");
+        app.toggle_secret(id);
+        assert!(seen(&mut app));
+        app.toggle_secret(id);
+        assert!(!seen(&mut app), "remasqué à la demande");
+
+        app.toggle_secret(id);
+        app.shown_secret = Some((id, std::time::Instant::now() - SECRET_SHOWN));
+        assert!(!seen(&mut app), "remasqué tout seul");
+
+        // Dans l'éditeur, regarder n'est pas modifier.
+        app.edit(id);
+        assert!(!seen(&mut app));
+        app.toggle_secret(id);
+        assert!(seen(&mut app));
+        assert!(matches!(&app.tabs[app.active], Tab::Editor(ed) if !ed.unsaved()));
+        app.lock();
+        assert!(!seen(&mut app), "coffre verrouillé");
+        assert!(app.tabs.iter().all(|t| !matches!(t, Tab::Editor(ed) if !ed.password.is_empty())), "rien ne reste dans le champ");
+
+        // Coffre fermé : le mot de passe maître d'abord, puis l'affichage.
+        app.toggle_secret(id);
+        assert_eq!((app.pending_show, app.shown_secret), (Some(id), None));
+        app.vault_dialog = None;
+        app.vault = Some(Vault::open(&app.vault_path, "maitre-fictif").unwrap());
+        app.toggle_secret(other);
+        assert_eq!(app.shown_secret, None, "rien à montrer");
+        let log = std::fs::read_to_string(dir.path().join("data.json")).unwrap_or_default();
+        assert!(!log.contains(SECRET));
     }
 }

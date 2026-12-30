@@ -225,6 +225,8 @@ impl HublotApp {
         }
         ui.add_space(theme::SPACE_L + 4.0);
         // Détails.
+        let shown = self.shows_secret(id);
+        let mut toggle = false;
         egui::Frame::new()
             .fill(p.surface)
             .stroke(Stroke::new(1.0, p.border))
@@ -256,6 +258,7 @@ impl HublotApp {
                         let from = eff.account_folder.as_ref().map(|f| format!(", défini par le dossier {}", f.replace('/', " › ")));
                         line(ui, "Compte partagé", format!("{}{}", c.name, from.unwrap_or_default()), false);
                     }
+                    let clear = self.vault.as_ref().and_then(|v| v.get(secret)).filter(|_| shown);
                     let pw = match &self.vault {
                         Some(v) if v.get(secret).is_some() => "••••••••  (dans le coffre)".to_string(),
                         Some(_) if e.credentials == CredentialMode::Stored => "aucun dans le coffre : demandé à la connexion".to_string(),
@@ -264,7 +267,25 @@ impl HublotApp {
                         None => String::new(),
                     };
                     if !vpn {
-                        line(ui, "Mot de passe", pw, false);
+                        let stored = match &self.vault {
+                            Some(v) => v.get(secret).is_some(),
+                            None => self.vault_exists(),
+                        };
+                        ui.label(RichText::new("Mot de passe").color(p.muted));
+                        ui.horizontal_wrapped(|ui| {
+                            match clear {
+                                // Non sélectionnable : une copie à la main irait dans l'historique de Windows.
+                                Some(s) => ui.add(egui::Label::new(RichText::new(s).monospace()).wrap().selectable(false)),
+                                None if pw.is_empty() => ui.label(RichText::new("—").color(p.muted)),
+                                None => ui.label(pw),
+                            };
+                            let (text, tip) = match shown {
+                                true => ("Masquer", "Masquer le mot de passe"),
+                                false => ("Afficher", "Afficher le mot de passe pendant 30 secondes"),
+                            };
+                            toggle = stored && ui.small_button(text).on_hover_text(tip).clicked();
+                        });
+                        ui.end_row();
                     }
                     if e.protocol == hublot_core::Protocol::Web {
                         let nav = if e.open_mode == hublot_core::OpenMode::Integrated { "Hublot (onglet)" } else { e.browser.label() };
@@ -329,6 +350,10 @@ impl HublotApp {
                     }
                 });
             });
+
+        if toggle {
+            self.toggle_secret(id);
+        }
 
         if !e.notes.is_empty() {
             ui.add_space(theme::SPACE_L);

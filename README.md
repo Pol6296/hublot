@@ -222,6 +222,7 @@ Journal technique, filtre « Erreurs et plantages ».
 - **Coffre** chiffré par un mot de passe maître, verrouillé seul après le
   délai de ton choix et quand tu verrouilles Windows.
 - **Bitwarden** : identifiants fournis par la CLI officielle `bw`, gardés en mémoire.
+- **Mot de passe affiché** : sur demande, 30 secondes au plus, coffre ouvert.
 - **Mot de passe copié** : absent de l'historique Windows (Win+V), effacé après 30 s.
 - **Sauvegardes planifiées** vers un ou plusieurs dossiers, chacun avec sa fréquence
   et son nombre de copies.
