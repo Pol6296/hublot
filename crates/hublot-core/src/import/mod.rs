@@ -2,7 +2,7 @@
 //! `confCons.xml` de mRemoteNG, CSV, ou export JSON de Hublot. L'analyse ne touche jamais la base : seul
 //! [`apply`] la modifie, une fois l'aperçu validé.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 use std::path::Path;
 
@@ -13,10 +13,12 @@ use crate::model::{Entry, Protocol};
 use crate::store::Database;
 use crate::vault::Vault;
 
+mod bad_file;
 mod csv;
 mod mremoteng;
 mod rdm_xml;
 
+pub use self::bad_file::BadFile;
 pub use self::csv::parse_csv;
 pub use rdm_xml::parse_rdm_xml;
 
@@ -29,6 +31,8 @@ pub struct Imported {
     /// Le fichier contenait un mot de passe chiffré (RDM `SafePassword`),
     /// impossible à importer.
     pub encrypted_password: bool,
+    /// RDM connaît le mot de passe de cette fiche : à lui demander si l'import ne le range pas.
+    pub in_rdm: bool,
 }
 
 impl fmt::Debug for Imported {
@@ -37,6 +41,7 @@ impl fmt::Debug for Imported {
             .field("entry", &self.entry)
             .field("password", &self.password.as_ref().map(|_| "***"))
             .field("encrypted_password", &self.encrypted_password)
+            .field("in_rdm", &self.in_rdm)
             .finish()
     }
 }
@@ -52,6 +57,10 @@ pub struct ImportResult {
     pub dropped: BTreeMap<&'static str, usize>,
     /// Le fichier vient de mRemoteNG, et non de RDM.
     pub mremoteng: bool,
+    /// Le fichier est un export XML de RDM…
+    pub rdm: bool,
+    /// … fait sans inclure les identifiants : rien ne dit quelles fiches ont un mot de passe.
+    pub without_credentials: bool,
 }
 
 /// Que faire d'une entrée déjà présente dans la base.
@@ -77,33 +86,49 @@ pub struct Report {
     /// Mots de passe en clair présents mais non écrits (pas de coffre,
     /// doublon ignoré, ou fiche fusionnée qui en avait déjà un).
     pub passwords_skipped: usize,
+    /// Fiches dont le mot de passe reste à demander à RDM, notées dans `rdm_pending`.
+    pub to_recover: usize,
 }
 
 /// Lit un fichier d'import selon son extension.
 pub fn parse_file(path: &Path) -> Result<ImportResult> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
     if !matches!(ext.as_str(), "rdm" | "xml" | "csv" | "json" | "rdp") {
-        bail!("format non reconnu pour {} (attendu : .rdm, .xml, .csv, .json ou .rdp)", path.display());
+        bail!(tr!("format non reconnu pour {} (attendu : .rdm, .xml, .csv, .json ou .rdp)", path.display()));
     }
     const MAX: u64 = 50 * 1024 * 1024;
-    let size = std::fs::metadata(path).with_context(|| format!("lecture de {}", path.display()))?.len();
+    let size = std::fs::metadata(path).with_context(|| tr!("lecture de {}", path.display()))?.len();
     if size > MAX {
-        bail!("fichier trop volumineux ({} Mo, maximum 50 Mo)", size / (1024 * 1024));
+        bail!(tr!("fichier trop volumineux ({} Mo, maximum 50 Mo)", size / (1024 * 1024)));
     }
-    let bytes = std::fs::read(path).with_context(|| format!("lecture de {}", path.display()))?;
+    let bytes = std::fs::read(path).with_context(|| tr!("lecture de {}", path.display()))?;
     if ext == "rdp" {
         // Le fichier entier est gardé dans la fiche : ordre, clés inconnues et signature compris.
-        let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "Connexion RDP".into());
-        let entry = crate::rdpfile::import(&name, &bytes).with_context(|| format!("fichier .rdp invalide : {}", path.display()))?;
-        return Ok(ImportResult { items: vec![Imported { entry, password: None, encrypted_password: false }], ..Default::default() });
+        let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| tr!("Connexion RDP").into());
+        let entry = crate::rdpfile::import(&name, &bytes).with_context(|| tr!("fichier .rdp invalide : {}", path.display()))?;
+        return Ok(ImportResult {
+            items: vec![Imported { entry, password: None, encrypted_password: false, in_rdm: false }],
+            ..Default::default()
+        });
     }
-    let text = decode(&bytes).with_context(|| format!("encodage illisible dans {}", path.display()))?;
+    let text = match decode(&bytes) {
+        Ok(text) => text,
+        Err(_) if matches!(ext.as_str(), "rdm" | "xml") && !starts_like_xml(&bytes) => bail!(bad_file::binary(&bytes)),
+        // Coupé au milieu d'une lettre accentuée.
+        Err(e) if e.downcast_ref::<std::str::Utf8Error>().is_some_and(|e| e.error_len().is_none()) => bail!(BadFile::Damaged),
+        Err(e) => return Err(e.context(tr!("encodage illisible dans {}", path.display()))),
+    };
     match ext.as_str() {
         "csv" => parse_csv(&text),
-        "json" => parse_json(&text).with_context(|| format!("export Hublot invalide dans {}", path.display())),
+        "json" => parse_json(&text).with_context(|| tr!("export Hublot invalide dans {}", path.display())),
         _ if mremoteng::is_mremoteng(&text) => mremoteng::parse(&text),
         _ => parse_rdm_xml(&text),
     }
+}
+
+fn starts_like_xml(bytes: &[u8]) -> bool {
+    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    matches!(bytes, [0xFF, 0xFE, b'<', 0, ..] | [0xFE, 0xFF, 0, b'<', ..]) || bytes.trim_ascii_start().starts_with(b"<")
 }
 
 /// Texte UTF-8 (BOM toléré) ou UTF-16 avec BOM.
@@ -175,12 +200,32 @@ pub fn duplicates(db: &Database, items: &[Imported]) -> Vec<bool> {
 }
 
 /// Ajoute les entrées à la base ; les mots de passe vont uniquement dans le
-/// coffre (écrit par [`Vault::set`]). La base n'est pas enregistrée ici.
+/// coffre (écrit par [`Vault::set`]). Ceux qui restent à demander à RDM sont
+/// notés dans `rdm_pending`. La base n'est pas enregistrée ici.
 pub fn apply(db: &mut Database, mut vault: Option<&mut Vault>, items: Vec<Imported>, policy: DupPolicy) -> Result<Report> {
+    let mut left = BTreeSet::new();
+    let done = add_items(db, vault.as_deref_mut(), items, policy, &mut left);
+    // Même après une erreur : les fiches déjà ajoutées attendent leur mot de passe.
+    let left: Vec<Uuid> = crate::rdm::wanted(db, vault.as_deref()).into_iter().filter(|id| left.contains(id)).collect();
+    let to_recover = left.len();
+    let pending = &mut db.settings.rdm_pending;
+    let old: BTreeSet<Uuid> = pending.iter().copied().collect();
+    pending.extend(left.into_iter().filter(|id| !old.contains(id)));
+    Ok(Report { to_recover, ..done? })
+}
+
+fn add_items(
+    db: &mut Database,
+    mut vault: Option<&mut Vault>,
+    items: Vec<Imported>,
+    policy: DupPolicy,
+    left: &mut BTreeSet<Uuid>,
+) -> Result<Report> {
     let mut report = Report::default();
     let mut known = Known::new(db);
-    for Imported { mut entry, password, .. } in items {
-        let target = match (known.find(&entry), policy) {
+    for Imported { mut entry, password, in_rdm, .. } in items {
+        let found = known.find(&entry);
+        let target = match (found, policy) {
             (Some(_), DupPolicy::Skip) => {
                 report.skipped += 1;
                 None
@@ -201,6 +246,10 @@ pub fn apply(db: &mut Database, mut vault: Option<&mut Vault>, items: Vec<Import
                 Some(id)
             }
         };
+        // Fiche déjà là et coffre fermé : elle a peut-être son mot de passe, on ne l'annonce pas manquant.
+        if let Some(id) = target.or(found).filter(|_| in_rdm && (found.is_none() || policy == DupPolicy::Duplicate || vault.is_some())) {
+            left.insert(id);
+        }
         let Some(password) = password.filter(|p| !p.is_empty()) else { continue };
         match (target, vault.as_deref_mut()) {
             (Some(id), Some(v)) if v.get(id).is_none() => {
@@ -259,7 +308,7 @@ pub fn parse_json(text: &str) -> Result<ImportResult> {
                 entry.port = entry.protocol.default_port();
             }
             entry.last_used = None;
-            Imported { entry, password: None, encrypted_password: false }
+            Imported { entry, password: None, encrypted_password: false, in_rdm: false }
         })
         .collect();
     Ok(ImportResult { items, ..Default::default() })
@@ -302,6 +351,7 @@ pub(crate) struct Raw {
     pub favorite: bool,
     pub password: Option<String>,
     pub encrypted_password: bool,
+    pub in_rdm: bool,
     /// Options RDP lues dans le fichier (RDM XML) ; `None` = options d'une fiche neuve.
     pub rdp: Option<crate::model::RdpOptions>,
 }
@@ -329,7 +379,12 @@ impl Raw {
         if let (Protocol::Rdp, Some(rdp)) = (protocol, self.rdp) {
             entry.rdp = rdp;
         }
-        out.items.push(Imported { entry, password: self.password.filter(|p| !p.is_empty()), encrypted_password: self.encrypted_password });
+        out.items.push(Imported {
+            entry,
+            password: self.password.filter(|p| !p.is_empty()),
+            encrypted_password: self.encrypted_password,
+            in_rdm: self.in_rdm,
+        });
     }
 }
 

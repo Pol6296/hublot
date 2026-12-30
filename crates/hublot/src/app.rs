@@ -93,6 +93,7 @@ pub struct HublotApp {
     /// Récupération des mots de passe RDM demandée avant l'ouverture du coffre.
     pub pending_rdm: bool,
     pub rdm: Option<crate::rdm_ui::RdmDialog>,
+    pub rdm_access: crate::rdm_ui::RdmAccess,
     /// Mot de passe à copier une fois le coffre ouvert.
     pub pending_copy: Option<Uuid>,
     pub pending_show: Option<Uuid>,
@@ -284,6 +285,7 @@ impl HublotApp {
             Some("langue") => app.ask_language = true,
             Some("accueil") => app.welcome = Some(Welcome::new(Page::Intro)),
             Some("migration") => app.open_migration(),
+            Some(d) if d.starts_with("rdm-") => app.demo_rdm(&d["rdm-".len()..]),
             Some("compte") => {
                 if let Some(id) = app.db.credentials.first().map(|c| c.id) {
                     app.edit_account(id);
@@ -391,7 +393,7 @@ impl HublotApp {
             let first = app.db.entries.first().map(|e| e.id);
             if let Some(id) = first {
                 app.selected = Some(id);
-                if app.tabs.is_empty() {
+                if app.tabs.is_empty() && args.dialog.as_deref() != Some("rdm-rappel") {
                     app.open_tab(Tab::Entry(id));
                 }
             }
@@ -421,6 +423,7 @@ impl HublotApp {
             pending_connect: None,
             pending_rdm: false,
             rdm: None,
+            rdm_access: Default::default(),
             pending_copy: None,
             pending_show: None,
             shown_secret: None,
@@ -539,6 +542,7 @@ impl HublotApp {
     // ---------- Données ----------
 
     pub fn save(&mut self) {
+        hublot_core::rdm::prune_pending(&mut self.db, self.vault.as_ref());
         if self.demo {
             return;
         }
@@ -931,7 +935,7 @@ impl HublotApp {
             (force_external, entry.open_mode) = (false, OpenMode::Integrated);
             self.toasts.info(tr!("{} passe par un rebond SSH : ouverte dans Hublot", entry.name));
         }
-        let how = if force_external { ", en externe" } else { "" };
+        let how = if force_external { tr!(", en externe") } else { "" };
         applog::info(&format!("{} ({}, {}) : connexion demandée{how}", entry.name, entry.type_label(), entry.host));
         if entry.status == EntryStatus::Locked {
             self.toasts.error(match entry.status_message.trim() {
@@ -1390,6 +1394,10 @@ impl HublotApp {
                 let db = &self.db;
                 // Base illisible ou absente : ne surtout pas purger les mots de passe « orphelins ».
                 let purged = if self.read_only || db.entries.is_empty() { 0 } else { vault.retain(|id| db.owns_secret(id)).unwrap_or(0) };
+                // Des mots de passe attendus ont pu être saisis entre-temps.
+                if hublot_core::rdm::prune_pending(&mut self.db, Some(&vault)) {
+                    self.save();
+                }
                 self.vault = Some(vault);
                 match purged {
                     0 => self.toasts.ok(tr!("Coffre ouvert")),
@@ -1752,7 +1760,7 @@ pub(crate) mod tests {
     }
 
     /// Milieu du texte affiché, pour cliquer dessus.
-    fn text_at(out: &egui::FullOutput, text: &str) -> egui::Pos2 {
+    pub(crate) fn text_at(out: &egui::FullOutput, text: &str) -> egui::Pos2 {
         out.shapes
             .iter()
             .find_map(|s| match &s.shape {
@@ -2080,7 +2088,7 @@ pub(crate) mod tests {
         assert_eq!((e.favorite, e.folder.as_str(), e.host.as_str()), (true, "Clients", "192.0.2.9"));
     }
 
-    fn click(app: &mut HublotApp, text: &str) {
+    pub(crate) fn click(app: &mut HublotApp, text: &str) {
         let out = step(app, vec![]);
         let pos = text_at(&out, text);
         step(app, vec![egui::Event::PointerMoved(pos)]);
@@ -2115,7 +2123,7 @@ pub(crate) mod tests {
         app.welcome = Some(Welcome::new(Page::Intro));
         click(&mut app, "Continuer");
         assert_eq!(app.welcome.as_ref().map(|w| w.page), Some(Page::Rdm));
-        click(&mut app, "Passer cette étape");
+        click(&mut app, "Plus tard");
         assert!(app.welcome.is_none());
         // Le carnet est écrit : l'accueil ne revient pas au démarrage suivant.
         app.demo = false;
@@ -2149,9 +2157,10 @@ pub(crate) mod tests {
         assert_eq!(app.db.entries.len(), 2);
         let v = app.vault.as_ref().unwrap();
         assert_eq!(v.get(app.db.entries[0].id), Some("fictif-1"));
-        assert_eq!(hublot_core::rdm::wanted(&app.db, v), [app.db.entries[1].id]);
+        assert_eq!(hublot_core::rdm::wanted(&app.db, Some(v)), [app.db.entries[1].id]);
         // L'étape 3 devient disponible pour la fiche restante.
-        text_at(&step(&mut app, vec![]), "Récupérer dans RDM");
+        assert!(texts(&step(&mut app, vec![])).contains("2 fiches importées, 1 mot de passe à récupérer"));
+        text_at(&step(&mut app, vec![]), "Récupérer les mots de passe maintenant");
     }
 
     #[test]
@@ -2347,7 +2356,7 @@ pub(crate) mod tests {
         step(&mut app, vec![]);
         for (page, inside) in [
             ("Connexions", "Commandes d'ouverture externe"),
-            ("Mots de passe", "Comptes partagés"),
+            ("Mots de passe", "Verrouillage du coffre"),
             ("Sauvegardes", "Ajouter une destination"),
             ("Système", "Veille"),
             ("Performances", "Lancer le benchmark"),
@@ -2485,7 +2494,7 @@ pub(crate) mod tests {
         }
     }
 
-    fn vault(dir: &std::path::Path) -> Vault {
+    pub(crate) fn vault(dir: &std::path::Path) -> Vault {
         let params = hublot_core::vault::KdfParams { m_cost: 64, t_cost: 1, p_cost: 1 };
         Vault::create_with(&dir.join("vault.bin"), "maître-fictif", params).unwrap()
     }
@@ -2994,7 +3003,7 @@ pub(crate) mod tests {
     }
 
     /// Tout ce que l'écran montre comme texte.
-    fn texts(out: &egui::FullOutput) -> String {
+    pub(crate) fn texts(out: &egui::FullOutput) -> String {
         let text = |s: &egui::epaint::ClippedShape| match &s.shape {
             egui::Shape::Text(t) => Some(t.galley.text().to_string()),
             _ => None,

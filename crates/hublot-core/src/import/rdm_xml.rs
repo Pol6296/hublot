@@ -5,25 +5,30 @@
 use anyhow::{bail, Result};
 use roxmltree::{Document, Node};
 
-use super::{ImportResult, Raw};
+use super::{bad_file, BadFile, ImportResult, Raw};
 use crate::model::{Entry, Protocol};
 use crate::rdp_options::{AudioMode, ColorDepth, DesktopSize, GatewayUsage, KeyboardHook, RdpOptions, Tri};
 
 pub fn parse_rdm_xml(text: &str) -> Result<ImportResult> {
-    let doc = match Document::parse(text.trim_start_matches('\u{feff}')) {
-        Ok(d) => d,
-        Err(e) => bail!("XML invalide : ce fichier est vide, incomplet ou abîmé (vers la ligne {})", e.pos().row),
-    };
+    if let Some(bad) = bad_file::text(text) {
+        bail!(bad);
+    }
+    let Ok(doc) = Document::parse(text.trim_start_matches('\u{feff}')) else { bail!(BadFile::Damaged) };
     let connections: Vec<Node> =
         doc.descendants().filter(|n| n.is_element() && n.tag_name().name().eq_ignore_ascii_case("Connection")).collect();
-    if connections.is_empty() {
-        bail!("aucune connexion trouvée : ce fichier XML n'est pas un export Remote Desktop Manager ni mRemoteNG");
+    // D'autres logiciels ont aussi des balises `Connection` : celles de RDM ont un nom ou un type.
+    if !connections.iter().any(|c| c.children().any(|n| is_named(&n, &["Name", "ConnectionType"]))) {
+        bail!(bad_file::xml(&doc));
     }
-    let mut out = ImportResult::default();
+    let without_credentials = !doc.descendants().any(|n| is_named(&n, &["Password", "SafePassword"]) && n.text().is_some());
+    let mut out = ImportResult { rdm: true, without_credentials, ..Default::default() };
     for c in connections {
         let f = |names: &[&str]| field(c, names).unwrap_or_default();
         let password = field_with(c, &["Password"], false);
         let encrypted_password = password.is_none() && field(c, &["SafePassword"]).is_some();
+        // Mot de passe rangé dans une autre entrée de RDM, qui n'est pas reprise.
+        let linked = field(c, &["CredentialConnectionID"]).is_some_and(|id| id.chars().any(|c| c.is_ascii_hexdigit() && c != '0'));
+        let in_rdm = without_credentials || password.is_some() || encrypted_password || linked;
         // Sans `ConnectionType`, RDM considère l'entrée comme du RDP (valeur
         // par défaut omise à l'export).
         let kind = field(c, &["ConnectionType"]).unwrap_or_else(|| "RDPConfigured".into());
@@ -39,6 +44,7 @@ pub fn parse_rdm_xml(text: &str) -> Result<ImportResult> {
             favorite: ["IsFavorite", "Favorite"].iter().any(|n| field(c, &[n]).is_some_and(|v| v.eq_ignore_ascii_case("true"))),
             password,
             encrypted_password,
+            in_rdm,
             rdp: Some(rdp_options(c)),
         }
         .push_into(&mut out);
@@ -111,6 +117,10 @@ fn rdp_options(c: Node) -> RdpOptions {
     o
 }
 
+fn is_named(n: &Node, names: &[&str]) -> bool {
+    n.is_element() && names.iter().any(|w| n.tag_name().name().eq_ignore_ascii_case(w))
+}
+
 /// Première valeur non vide parmi `names` : d'abord dans les enfants directs
 /// de la connexion, puis dans ses sous-éléments (`RDP`, `Terminal`, `VNC`…),
 /// sans jamais descendre dans une autre `Connection`.
@@ -121,7 +131,6 @@ fn field(conn: Node, names: &[&str]) -> Option<String> {
 /// Recherche d'un champ ; `trim = false` pour les mots de passe, dont les
 /// espaces en bordure comptent.
 fn field_with(conn: Node, names: &[&str], trim: bool) -> Option<String> {
-    let is_named = |n: &Node| n.is_element() && names.iter().any(|w| n.tag_name().name().eq_ignore_ascii_case(w));
     let text = |n: Node| n.text().map(|t| if trim { t.trim() } else { t }).filter(|t| !t.is_empty()).map(str::to_owned);
     for name in names {
         if let Some(v) = conn.children().filter(|n| n.is_element() && n.tag_name().name().eq_ignore_ascii_case(name)).find_map(text) {
@@ -134,7 +143,7 @@ fn field_with(conn: Node, names: &[&str], trim: bool) -> Option<String> {
         if n.tag_name().name().eq_ignore_ascii_case("Connection") {
             continue;
         }
-        if is_named(&n) {
+        if is_named(&n, names) {
             if let Some(v) = text(n) {
                 return Some(v);
             }

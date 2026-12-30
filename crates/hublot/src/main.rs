@@ -41,6 +41,7 @@ mod notebook_ui;
 mod openvpn_ui;
 mod palette;
 mod perf_ui;
+mod rdm_steps;
 mod rdm_ui;
 mod rdp_embed;
 mod regroup_ui;
@@ -114,7 +115,8 @@ fn main() -> eframe::Result<()> {
             }
             let mut app = app::HublotApp::load(&cc.egui_ctx, args);
             if abrupt {
-                app.toasts.warn("Hublot ne s'est pas fermé normalement la dernière fois : détails dans le menu, « Journal technique »");
+                app.toasts
+                    .warn(tr!("Hublot ne s'est pas fermé normalement la dernière fois : détails dans le menu, « Journal technique »"));
             }
             Ok(Box::new(app))
         }),

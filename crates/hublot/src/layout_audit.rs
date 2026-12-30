@@ -9,7 +9,7 @@ use crate::capture::Args;
 use crate::settings_ui::SettingsPage;
 use crate::theme::ic;
 
-const DIALOGS: [&str; 43] = [
+const DIALOGS: [&str; 62] = [
     "colonne",
     "openvpn",
     "maj",
@@ -31,6 +31,25 @@ const DIALOGS: [&str; 43] = [
     "bitwarden",
     "accueil",
     "migration",
+    "rdm-chiffre",
+    "rdm-etranger",
+    "rdm-coupe",
+    "rdm-fichier",
+    "rdm-sans",
+    "rdm-clair",
+    "rdm-etape3",
+    "rdm-rappel",
+    "rdm-import",
+    "rdm-apercu",
+    "rdm-bilan",
+    "rdm-refus",
+    "rdm-pret",
+    "rdm-sans-rdm",
+    "rdm-sans-powershell",
+    "rdm-vieux-powershell",
+    "rdm-sans-module",
+    "rdm-arret",
+    "rdm-fini",
     "compte",
     "regrouper",
     "restaurer",

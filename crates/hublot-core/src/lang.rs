@@ -113,9 +113,18 @@ pub fn tr(text: &str) -> &str {
 /// Les « (un|plusieurs) » s'accordent au nombre le plus proche avant eux, ou à défaut après ;
 /// les « (s) » aussi, si `count` : sinon, ce sont des parenthèses ordinaires.
 pub fn fill(text: &str, args: &[(&str, &dyn Display)], count: bool) -> String {
+    fill_from(text, args, count, None)
+}
+
+/// Libellé accordé à un nombre affiché à part : `agree(msg!("doublon(s)"), 3)`.
+pub fn agree(text: &str, n: usize) -> String {
+    fill_from(text, &[], true, Some(n as u64))
+}
+
+fn fill_from(text: &str, args: &[(&str, &dyn Display)], count: bool, mut number: Option<u64>) -> String {
     let (lang, template) = (current(), tr(text));
     let mut out = String::with_capacity(template.len() + 16);
-    let (mut next, mut number, mut rest) = (0, None, template);
+    let (mut next, mut rest) = (0, template);
     // Une traduction absente reste en français : ses « (s) » suivent alors la règle française.
     let rule = if std::ptr::eq(template, text) { Lang::Fr } else { lang };
     while let Some(c) = rest.chars().next() {
@@ -283,6 +292,7 @@ mod tests {
         assert_eq!(tr!("{1} avant {0}", "a", "b"), "b avant a");
         assert_eq!(tr!("{{x}} {}", "{y}"), "{x} {y}");
         assert_eq!(tr!("Fermer"), "Fermer");
+        assert_eq!((agree("doublon(s)", 1), agree("doublon(s)", 3)), ("doublon".into(), "doublons".into()));
         // Une valeur n'est jamais relue comme un modèle.
         assert_eq!(trn!("{} : {} fiche(s)", "a(b|c)", 2), "a(b|c) : 2 fiches");
     }
