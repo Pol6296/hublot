@@ -17,8 +17,9 @@ use crate::theme::{self, ic, Palette};
 /// Relecture des journaux, plus rapprochée pendant une connexion.
 const REFRESH: Duration = Duration::from_secs(3);
 const REFRESH_FAST: Duration = Duration::from_millis(500);
-/// Sans refus dans ce délai, OpenVPN GUI vient de s'ouvrir et reste en marche.
-const SETTLE: Duration = Duration::from_secs(3);
+/// Sans refus dans ce délai, OpenVPN GUI vient de s'ouvrir et reste en marche. Aussi long
+/// que l'attente du journal : un PC chargé peut répondre tard.
+const SETTLE: Duration = Duration::from_secs(20);
 
 /// Fiche, profil, ordre donné et réponse d'OpenVPN GUI.
 type Answer = (String, String, Order, Result<(), String>);
@@ -118,9 +119,13 @@ impl HublotApp {
             if let Err(why) = result {
                 applog::error(&format!("{name} : ordre OpenVPN refusé, {why}"));
                 self.toasts.error(format!("{name} : {why}"));
-                self.openvpn.asked.remove(&key(&profile));
-                if order == Order::Connect {
-                    self.openvpn.refused.insert(key(&profile), why);
+                // Un ordre plus récent a pu partir entre-temps : lui seul compte.
+                let k = key(&profile);
+                if self.openvpn.asked.get(&k).is_some_and(|(o, _)| *o == order) {
+                    self.openvpn.asked.remove(&k);
+                    if order == Order::Connect {
+                        self.openvpn.refused.insert(k, why);
+                    }
                 }
             }
             self.openvpn.last = None;
@@ -522,6 +527,18 @@ mod tests {
         app.openvpn.finder = Arc::new(Setup::default);
         app.connect(id);
         until(&mut app, id, |s| s.why().is_some_and(|w| w.contains("n'est pas installé")));
+    }
+
+    /// PC chargé : la réponse met plus de trois secondes, le refus ne doit pas se perdre.
+    #[test]
+    fn un_refus_tardif_se_voit() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut app, id) = app(dir.path(), "Client", 1);
+        let slow = "@echo off\r\nping -n 6 127.0.0.1 >nul\r\nexit /b 1\r\n";
+        fs::write(dir.path().join("faux client.cmd"), slow).unwrap();
+        until(&mut app, id, |s| *s == State::Disconnected);
+        app.connect(id);
+        until(&mut app, id, |s| s.why().is_some_and(|w| w.contains("refusé d'ouvrir")));
     }
 
     #[test]
