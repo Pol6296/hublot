@@ -126,6 +126,7 @@ images!(
     "tableau",
     "diagnostic",
     "chiffrer",
+    "profils-reseau",
 );
 
 /// Largeur de lecture du texte ; les images peuvent aller au-delà.
