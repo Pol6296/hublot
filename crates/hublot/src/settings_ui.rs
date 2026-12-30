@@ -104,6 +104,17 @@ pub fn rail_item(ui: &mut egui::Ui, p: &Palette, glyph: &str, label: &str, selec
     resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
+/// Délais proposés avant de redemander le mot de passe maître ; 0 : seulement au lancement.
+const LOCK_MINUTES: [u32; 8] = [0, 5, 15, 30, 60, 120, 240, 480];
+
+fn lock_label(minutes: u32) -> String {
+    match minutes {
+        0 => "Seulement au lancement".into(),
+        m if m % 60 == 0 => format!("Après {} h sans activité", m / 60),
+        m => format!("Après {m} min sans activité"),
+    }
+}
+
 impl HublotApp {
     pub fn settings_ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
         ui.label(RichText::new("Réglages").heading());
@@ -281,12 +292,20 @@ impl HublotApp {
         let s = &mut self.db.settings;
         block(ui, p, "Verrouillage du coffre", "Une session ouverte continue quand le coffre se verrouille. Hublot redemande le mot de passe maître pour en ouvrir une autre, ou la rétablir.", |ui| {
             ui.horizontal(|ui| {
-                ui.label("Verrouiller après");
-                let field = egui::DragValue::new(&mut s.vault_lock_minutes).range(1..=480).suffix(" min");
-                changed |= ui.add(field).changed();
-                ui.label("sans activité");
+                ui.label("Demander le mot de passe maître");
+                egui::ComboBox::from_id_salt("vault_lock").selected_text(lock_label(s.vault_lock_minutes)).width(230.0).show_ui(ui, |ui| {
+                    for m in LOCK_MINUTES {
+                        changed |= ui.selectable_value(&mut s.vault_lock_minutes, m, lock_label(m)).changed();
+                    }
+                });
             });
-            changed |= ui.checkbox(&mut s.lock_with_windows, "Verrouiller aussi quand je verrouille Windows").changed();
+            if s.vault_lock_minutes == 0 {
+                let risk = "Le coffre reste ouvert tant que Hublot l'est, même quand Windows est verrouillé. \
+                            Qui utilise ce PC peut se servir de tes mots de passe : verrouille-le avec Ctrl+L si tu le laisses.";
+                ui.label(RichText::new(risk).small().color(p.muted));
+            } else {
+                changed |= ui.checkbox(&mut s.lock_with_windows, "Verrouiller aussi quand je verrouille Windows").changed();
+            }
         });
         block(ui, p, "Bilan", "Le score de chaque mot de passe, et ceux inchangés depuis plus d'un an.", |ui| {
             if theme::icon_button(ui, ic::KEY, "Faire le bilan").clicked() {
