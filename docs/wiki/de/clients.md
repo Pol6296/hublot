@@ -13,7 +13,7 @@ Un compte partagé contient un utilisateur, un domaine et un mot de passe. Toute
 
 **Réglages › Mots de passe › Regrouper les comptes répétés…** cherche, chez un même client, les fiches qui se connectent avec le même compte. Un client est un dossier de premier niveau.
 
-![Les comptes répétés à regrouper](img/regrouper.png)
+![Les comptes répétés à regrouper](../img/de/regrouper.png)
 
 - Rien n'est coché d'avance : tu choisis chaque regroupement et le nom du compte.
 - Une fiche sans mot de passe enregistré n'est pas comparée. Celles liées à Bitwarden ou importées d'un fichier .rdp sont laissées de côté.
@@ -23,7 +23,7 @@ Un compte partagé contient un utilisateur, un domaine et un mot de passe. Toute
 
 Clic droit sur un dossier, **Réglages du dossier…**. Le compte, le domaine et les options RDP choisis valent pour ses fiches et ses sous-dossiers.
 
-![Les réglages d'un dossier client](img/dossier.png)
+![Les réglages d'un dossier client](../img/de/dossier.png)
 
 Hublot complète une fiche dans cet ordre :
 
@@ -73,6 +73,6 @@ Un groupe ouvre plusieurs connexions d'un coup : les bureaux, la page web et le 
 2. Coche les fiches. Elles s'ouvriront dans l'ordre où tu les coches.
 3. Double-clique sur le groupe pour tout lancer. La palette le propose aussi.
 
-![L'éditeur d'un groupe de lancement](img/groupe.png)
+![L'éditeur d'un groupe de lancement](../img/de/groupe.png)
 
 Le coffre n'est demandé qu'une fois. Supprimer un groupe garde ses fiches.

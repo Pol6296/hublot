@@ -2,7 +2,7 @@
 
 Une fiche Veeam montre les travaux de sauvegarde, leur dernier résultat et l'état des dépôts, sans ouvrir la console Veeam.
 
-![Les travaux d'un serveur Veeam](img/veeam.png)
+![Les travaux d'un serveur Veeam](../img/ru/veeam.png)
 
 > Cette partie a été essayée sur des serveurs simulés, pas encore sur un vrai serveur Veeam. Voir [ce qui a été essayé](fiabilite.md).
 

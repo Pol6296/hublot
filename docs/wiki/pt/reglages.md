@@ -6,7 +6,7 @@ Ctrl+, ouvre les réglages, rangés en six catégories. Chaque changement est en
 
 Onze thèmes, appliqués immédiatement. **Comme Windows** suit le mode clair ou sombre de Windows. Le bouton soleil ou lune, en haut à droite, passe de ton dernier thème clair à ton dernier thème sombre.
 
-![Les thèmes](img/themes.png)
+![Les thèmes](../img/pt/themes.png)
 
 **Colonne de gauche** : trois présentations, Classique, Compact et Confort, voir [Interface](interface.md).
 
@@ -48,7 +48,7 @@ Windows garde la main dans trois cas : **Démarrer › Veille** choisi à la mai
 
 Le **benchmark** lance six épreuves sur des données fictives. 1000 correspond au PC de référence : 2000 est deux fois plus rapide. Il mesure le processeur, pas l'affichage ni le réseau.
 
-![Le benchmark](img/benchmark.png)
+![Le benchmark](../img/pt/benchmark.png)
 
 | Épreuve | Où tu le ressens |
 |---|---|

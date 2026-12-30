@@ -2,7 +2,7 @@
 
 Le coffre chiffre tous tes mots de passe dans `vault.bin`, avec un **mot de passe maître** que toi seul connais.
 
-![Création du coffre](img/coffre.png)
+![Création du coffre](../img/ja/coffre.png)
 
 > Sans le mot de passe maître, les mots de passe sont irrécupérables. Il n'existe aucune porte dérobée.
 
@@ -30,7 +30,7 @@ Un mauvais mot de passe et un fichier altéré donnent la même erreur : le chif
 
 **Menu › Bilan des mots de passe** examine tout le coffre sur ce PC. Chaque mot de passe reçoit un score de 0 à 4, pour lui-même : **Faible** (0 ou 1), **Moyen** (2) ou **Fort** (3 ou 4). Ceux inchangés depuis plus d'un an sont aussi signalés.
 
-![Le bilan des mots de passe](img/bilan.png)
+![Le bilan des mots de passe](../img/ja/bilan.png)
 
 Le score estime combien d'essais il faut pour deviner le mot de passe. Il tient compte de la longueur, des mots courants, des dates, des répétitions et des suites de touches.
 

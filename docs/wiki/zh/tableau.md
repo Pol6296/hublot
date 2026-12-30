@@ -2,7 +2,7 @@
 
 **Menu › Tableau de bord** montre une carte par client : ce que Hublot sait déjà, et depuis quand.
 
-![Le tableau de bord](img/tableau.png)
+![Le tableau de bord](../img/zh/tableau.png)
 
 > Ouvrir cette page n'envoie rien sur le réseau. Elle relit ce que Hublot a vu pour la dernière fois.
 

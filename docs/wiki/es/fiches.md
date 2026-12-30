@@ -2,7 +2,7 @@
 
 Une fiche décrit une connexion. **+ Nouvelle** propose treize types : RDP, SSH, VNC, PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, Veeam, Synology et QNAP.
 
-![L'éditeur d'une fiche](img/editeur.png)
+![L'éditeur d'une fiche](../img/es/editeur.png)
 
 ## Champs principaux
 
@@ -44,7 +44,7 @@ Pour en changer : **Modifier**, onglet **Interface**. Les autres logos sont sous
 
 Aruba, HPE, vCenter, ESXi, Hyper-V, SSH, VNC, iLO et Sophos ont un repère **dessiné pour Hublot**, car leur logo officiel n'est pas librement redistribuable. Les autres viennent de Simple Icons. Tous sont dans l'exe : rien n'est téléchargé.
 
-![Le choix d'une icône ou d'un logo](img/logos.png)
+![Le choix d'une icône ou d'un logo](../img/es/logos.png)
 
 Choisis une icône du jeu intégré ou importe une image PNG, SVG ou ICO de 2 Mio au plus. Elle est copiée dans `icons/`, à côté de `hublot.exe`. La couleur se prend dans la palette ou au choix. Les dossiers ont les mêmes réglages, par un clic droit.
 

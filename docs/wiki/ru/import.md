@@ -4,7 +4,7 @@ D'abord Remote Desktop Manager, puis [mRemoteNG](import.md) plus bas.
 
 L'assistant du premier démarrage fait tout à la suite. On le retrouve dans **menu › Migrer depuis RDM…**.
 
-![L'assistant de migration](img/migration.png)
+![L'assistant de migration](../img/ru/migration.png)
 
 ## 1. Exporter depuis RDM
 
@@ -14,7 +14,7 @@ L'assistant du premier démarrage fait tout à la suite. On le retrouve dans **m
 
 **Menu › Importer des connexions…** accepte `.rdm`, `.xml`, `.csv`, `.rdp`, le `confCons.xml` de mRemoteNG et l'export JSON de Hublot.
 
-![L'aperçu avant l'import](img/import.png)
+![L'aperçu avant l'import](../img/ru/import.png)
 
 Rien n'est enregistré avant que tu cliques sur **Importer**. L'aperçu permet de décocher des entrées, de tout ranger dans un dossier et de choisir pour les doublons : les ignorer, compléter la fiche existante ou importer quand même.
 

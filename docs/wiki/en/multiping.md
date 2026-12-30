@@ -2,7 +2,7 @@
 
 Il surveille plusieurs hôtes en continu, comme PingInfoView.
 
-![Le multi-ping](img/multiping.png)
+![Le multi-ping](../img/en/multiping.png)
 
 ## Utilisation
 

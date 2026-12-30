@@ -2,7 +2,7 @@
 
 Il trouve les équipements d'une ou plusieurs plages d'adresses et leurs ports ouverts.
 
-![Le scanner réseau](img/scanner.png)
+![Le scanner réseau](../img/de/scanner.png)
 
 > Scanne seulement les réseaux dont tu as la charge. Un scan peut déclencher une alerte de sécurité.
 
@@ -40,7 +40,7 @@ Chaque ligne permet de créer une fiche, d'ajouter l'équipement au [multi-ping]
 2. Au scan suivant, enregistre-le aussi, puis clique sur **Comparer…**.
 3. Choisis le scan **avant** et le scan **après**.
 
-![La comparaison de deux scans](img/scans.png)
+![La comparaison de deux scans](../img/de/scans.png)
 
 - Hublot liste les équipements apparus et disparus, les ports ouverts et fermés, et les adresses qui ont changé.
 - Un équipement est reconnu par son adresse MAC, sinon par son IP. La dernière colonne dit laquelle a servi.

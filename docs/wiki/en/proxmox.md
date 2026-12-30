@@ -2,7 +2,7 @@
 
 Une fiche Proxmox ouvre la liste des machines virtuelles et des conteneurs du serveur ou du cluster, sans passer par le navigateur.
 
-![Les machines d'un cluster Proxmox](img/proxmox.png)
+![Les machines d'un cluster Proxmox](../img/en/proxmox.png)
 
 ## Créer la fiche
 
@@ -32,7 +32,7 @@ Pour comparer, sur le serveur : `openssl x509 -in /etc/pve/local/pve-ssl.pem -no
 
 **Créer les fiches…** liste les machines qui n'en ont pas. Windows est proposé en RDP, le reste en SSH. Coche, choisis le dossier, puis crée.
 
-![Création des fiches manquantes](img/creer-fiches.png)
+![Création des fiches manquantes](../img/en/creer-fiches.png)
 
 ## Console
 
@@ -51,7 +51,7 @@ Chaque action demande une confirmation, et Hublot suit l'opération jusqu'à sa 
 
 ## Snapshots
 
-![Les snapshots d'une machine](img/snapshots.png)
+![Les snapshots d'une machine](../img/en/snapshots.png)
 
 Tu peux en créer, y revenir ou les supprimer. Le nom commence par une lettre et n'accepte que des lettres, des chiffres, `-` et `_`.
 

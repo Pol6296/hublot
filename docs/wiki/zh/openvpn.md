@@ -2,7 +2,7 @@
 
 Une fiche **OpenVPN** ouvre le profil d'un client, par exemple « VPN Armateur », depuis Hublot. C'est **OpenVPN GUI** qui établit la connexion et demande l'identifiant.
 
-![Une fiche OpenVPN : état du VPN et bouton pour se déconnecter](img/openvpn.png)
+![Une fiche OpenVPN : état du VPN et bouton pour se déconnecter](../img/zh/openvpn.png)
 
 ## Ce qu'il faut
 

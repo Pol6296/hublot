@@ -11,7 +11,7 @@
 
 Ctrl+K ouvre la palette. Tape quelques lettres dans l'ordre, sans te soucier des accents : `srvad` trouve `SRV-AD01`. La recherche porte sur le nom, l'adresse, le dossier, l'utilisateur et les étiquettes.
 
-![La palette Ctrl+K](img/palette.png)
+![La palette Ctrl+K](../img/ja/palette.png)
 
 - **Entrée** connecte, **Ctrl+Entrée** ouvre la fiche.
 - **Filtres**, dans la palette et dans l'arbre :
@@ -30,7 +30,7 @@ Ctrl+K ouvre la palette. Tape quelques lettres dans l'ordre, sans te soucier des
 
 **Réglages › Apparence › Colonne de gauche**. Le choix s'applique tout de suite et reste au prochain démarrage.
 
-![Les trois présentations : Classique, Compact et Confort](img/colonnes.png)
+![Les trois présentations : Classique, Compact et Confort](../img/ja/colonnes.png)
 
 | Présentation | Pour quoi |
 |---|---|
@@ -69,7 +69,7 @@ Un dossier replié montre aussi si l'une de ses fiches est ouverte. Laisse la so
 
 Tant qu'un filtre est actif, l'ordre ne se change pas : une partie des lignes est cachée.
 
-![Supprimer un dossier : la liste de ce qui sera effacé](img/supprimer-dossier.png)
+![Supprimer un dossier : la liste de ce qui sera effacé](../img/ja/supprimer-dossier.png)
 
 ## Plusieurs sessions côte à côte
 

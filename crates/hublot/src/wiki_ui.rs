@@ -113,8 +113,8 @@ const SECTIONS: [(&str, &[Page]); 6] = [
 
 macro_rules! images {
     ($($name:literal),* $(,)?) => {
-        /// Captures du mode démo, au format PNG.
-        const IMAGES: &[(&str, &[u8])] = &[$((concat!("img/", $name, ".png"), include_bytes!(concat!("../../../docs/wiki/img/", $name, ".png")))),*];
+        /// Captures du mode démo, au format PNG : une par langue, dans l'ordre de `Lang::ALL`.
+        const IMAGES: &[(&str, [&[u8]; 8])] = &[$((concat!($name, ".png"), in_each_language!(include_bytes, "img/", concat!($name, ".png")))),*];
     };
 }
 images!(
@@ -172,6 +172,8 @@ pub struct WikiState {
     /// La page vient de changer : revenir en haut.
     top: bool,
     images: HashMap<&'static str, egui::TextureHandle>,
+    /// Langue des images déjà chargées.
+    images_lang: usize,
 }
 
 impl WikiState {
@@ -183,11 +185,17 @@ impl WikiState {
     }
 
     fn image(&mut self, ctx: &egui::Context, name: &str) -> Option<egui::TextureHandle> {
+        // « img/coffre.png » en français, « ../img/de/coffre.png » dans les autres langues.
+        let name = name.rsplit('/').next()?;
+        let lang = lang::current() as usize;
+        if self.images_lang != lang {
+            (self.images_lang, _) = (lang, self.images.clear());
+        }
         let (key, bytes) = IMAGES.iter().find(|(n, _)| *n == name)?;
         if let Some(t) = self.images.get(key) {
             return Some(t.clone());
         }
-        let img = image::load_from_memory(bytes).ok()?.to_rgba8();
+        let img = image::load_from_memory(bytes[lang]).ok()?.to_rgba8();
         let size = [img.width() as usize, img.height() as usize];
         let color = egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw());
         // Réduite à l'affichage : les mipmaps gardent le texte net.
@@ -575,54 +583,109 @@ mod tests {
         assert_eq!(s[6..], [Span::Plain(" 2"), Span::Plain("*"), Span::Plain("3 é")]);
     }
 
-    /// Un lien mort, une image manquante ou une syntaxe non gérée se voit ici.
+    /// Un lien mort, une image manquante ou une syntaxe non gérée se voit ici, dans chaque langue.
     #[test]
     fn pages_completes() {
-        let mut used = std::collections::HashSet::new();
-        for p in pages() {
-            assert!(matches!(blocks(p.text()).first(), Some(Block::Title(_))), "{} : sans titre", p.id);
-            for b in blocks(p.text()) {
-                let texts: Vec<&str> = match &b {
-                    Block::Image(alt, src) => {
-                        assert!(!alt.is_empty() && IMAGES.iter().any(|(n, _)| n == src), "{} : image {src}", p.id);
-                        used.insert(src.to_string());
-                        vec![]
+        for l in lang::Lang::ALL {
+            lang::with(l, || {
+                let dir = if l == lang::Lang::Fr { "img/".to_string() } else { format!("../img/{}/", l.code()) };
+                let mut used = std::collections::HashSet::new();
+                for p in pages() {
+                    let id = format!("{} ({})", p.id, l.code());
+                    assert!(matches!(blocks(p.text()).first(), Some(Block::Title(_))), "{id} : sans titre");
+                    for b in blocks(p.text()) {
+                        let texts: Vec<&str> = match &b {
+                            Block::Image(alt, src) => {
+                                let name = src.strip_prefix(dir.as_str()).unwrap_or_else(|| panic!("{id} : image {src}"));
+                                assert!(!alt.is_empty() && IMAGES.iter().any(|(n, _)| *n == name), "{id} : image {src}");
+                                used.insert(name.to_string());
+                                vec![]
+                            }
+                            Block::Table(rows) => {
+                                assert!(rows.iter().all(|r| r.len() == rows[0].len()), "{id} : tableau inégal {rows:?}");
+                                rows.concat()
+                            }
+                            Block::Text(t) | Block::Note(t) => vec![t],
+                            Block::Title(t) | Block::Heading(t) | Block::Item(_, t) => vec![t],
+                        };
+                        for s in texts.into_iter().flat_map(spans) {
+                            match s {
+                                Span::Link(_, to) => assert!(pages().any(|q| q.id == to), "{id} : lien vers {to}"),
+                                Span::Plain(t) => assert!(!t.contains(['*', '`', '#']), "{id} : « {t} »"),
+                                _ => {}
+                            }
+                        }
                     }
-                    Block::Table(rows) => {
-                        assert!(rows.iter().all(|r| r.len() == rows[0].len()), "{} : tableau inégal {rows:?}", p.id);
-                        rows.concat()
-                    }
-                    Block::Text(t) | Block::Note(t) => vec![t],
-                    Block::Title(t) | Block::Heading(t) | Block::Item(_, t) => vec![t],
-                };
-                for s in texts.into_iter().flat_map(spans) {
+                }
+                assert_eq!(used.len(), IMAGES.len(), "une image embarquée ne sert à aucune page");
+                let good = |b: &[u8]| image::load_from_memory(b).is_ok_and(|i| i.width() > 600);
+                assert!(IMAGES.iter().all(|(n, b)| good(b[l as usize]) || panic!("{n}")));
+                let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/wiki");
+                let dir = if l == lang::Lang::Fr { dir } else { dir.join(l.code()) };
+                let files = std::fs::read_dir(dir).unwrap().flatten().map(|f| f.path());
+                let md = files.filter(|f| f.extension().is_some_and(|e| e == "md") && !f.ends_with("README.md"));
+                assert_eq!(md.count(), pages().count(), "une page écrite manque au sommaire");
+            });
+        }
+    }
+
+    /// Une page traduite garde le plan, les liens et les commandes de la page française.
+    #[test]
+    fn pages_fideles() {
+        type Shape = (Vec<(usize, usize)>, Vec<String>, Vec<String>);
+        let shape = |text: &str| -> Shape {
+            let list = blocks(text);
+            let kind = |b: &Block| match b {
+                Block::Title(_) => (0, 0),
+                Block::Heading(_) => (1, 0),
+                Block::Text(_) => (2, 0),
+                Block::Note(_) => (3, 0),
+                Block::Item(..) => (4, 0),
+                Block::Table(r) => (5, r.len() * 100 + r[0].len()),
+                Block::Image(..) => (6, 0),
+            };
+            let (mut links, mut code) = (vec![], vec![]);
+            for line in text.lines() {
+                for s in spans(line) {
                     match s {
-                        Span::Link(_, to) => assert!(pages().any(|q| q.id == to), "{} : lien vers {to}", p.id),
-                        Span::Plain(t) => assert!(!t.contains(['*', '`', '#']), "{} : « {t} »", p.id),
+                        Span::Link(_, to) => links.push(to.rsplit('/').next().unwrap().to_string()),
+                        // Chemins, fichiers et options : jamais traduits.
+                        Span::Code(c) if c.contains(['.', '/', '\\', '-', '_']) => code.push(c.to_string()),
                         _ => {}
                     }
                 }
             }
+            (links.sort(), code.sort());
+            (list.iter().map(kind).collect(), links, code)
+        };
+        for p in pages() {
+            let want = shape(p.texts[0]);
+            for l in lang::Lang::ALL {
+                let got = shape(p.texts[l as usize]);
+                assert_eq!(got.0, want.0, "{} ({}) : plan", p.id, l.code());
+                assert_eq!(got.1, want.1, "{} ({}) : liens", p.id, l.code());
+                assert_eq!(got.2, want.2, "{} ({}) : commandes", p.id, l.code());
+            }
         }
-        assert_eq!(used.len(), IMAGES.len(), "une image embarquée ne sert à aucune page");
-        assert!(IMAGES.iter().all(|(n, b)| image::load_from_memory(b).is_ok_and(|i| i.width() > 600) || panic!("{n}")));
-        let files = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/wiki")).unwrap();
-        let md =
-            files.filter(|f| f.as_ref().is_ok_and(|f| f.path().extension().is_some_and(|e| e == "md") && f.file_name() != "README.md"));
-        assert_eq!(md.count(), pages().count(), "une page écrite manque au sommaire");
     }
 
     /// Une fonction ajoutée à Hublot doit entrer au wiki.
     #[test]
     fn tout_est_explique() {
+        for l in lang::Lang::ALL {
+            lang::with(l, || explained(l));
+        }
+    }
+
+    fn explained(l: lang::Lang) {
         let all: String = pages().map(|p| p.text()).collect();
         let types = hublot_core::model::ENTRY_TYPES.iter().map(|&(p, k)| hublot_core::model::type_label(p, k));
         let settings = SettingsPage::ALL.iter().map(|s| s.label());
         let status = hublot_core::EntryStatus::ALL.iter().map(|s| s.label());
-        let bench = hublot_core::bench::STAGES.iter().map(|s| s.1);
+        let bench = hublot_core::bench::STAGES.iter().map(|s| lang::tr(s.1));
         for label in types.chain(settings).chain(status).chain(bench).chain(crate::perf_ui::titles()) {
-            let label = label.split(" (").next().unwrap();
-            assert!(all.contains(label), "« {label} » n'est pas dans le wiki");
+            let label = label.split(['(', '（']).next().unwrap().trim_end();
+            assert!(all.contains(label), "« {label} » n'est pas dans le wiki ({})", l.code());
         }
     }
 

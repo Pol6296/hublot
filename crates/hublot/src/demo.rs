@@ -58,24 +58,41 @@ pub fn backups() -> hublot_core::veeam::Overview {
         server: "srv-veeam.chantier.lan".into(),
         version: "12.1.0.2131".into(),
         jobs: vec![
-            job("1", "Postes de l'atelier", "Agent Windows", "running", Outcome::Success, "24/12 09:00", "NAS sauvegarde", 12, Some(64)),
-            job("2", "Copie hors site", "Copie de sauvegarde", "inactive", Outcome::Failed, "24/12 03:00", "Dépôt distant", 6, None),
-            job("3", "Serveurs critiques", "Sauvegarde", "inactive", Outcome::Warning, "24/12 01:00", "NAS sauvegarde", 4, None),
-            job("4", "Serveurs quotidiens", "Sauvegarde", "inactive", Outcome::Success, "23/12 22:00", "NAS sauvegarde", 9, None),
-            job("5", "Archive 2025", "Sauvegarde", "disabled", Outcome::None, "", "Dépôt distant", 3, None),
+            job(
+                "1",
+                "Postes de l'atelier",
+                tr!("Agent Windows"),
+                "running",
+                Outcome::Success,
+                "24/12 09:00",
+                "NAS sauvegarde",
+                12,
+                Some(64),
+            ),
+            job("2", "Copie hors site", tr!("Copie de sauvegarde"), "inactive", Outcome::Failed, "24/12 03:00", "Dépôt distant", 6, None),
+            job("3", "Serveurs critiques", tr!("Sauvegarde"), "inactive", Outcome::Warning, "24/12 01:00", "NAS sauvegarde", 4, None),
+            job("4", "Serveurs quotidiens", tr!("Sauvegarde"), "inactive", Outcome::Success, "23/12 22:00", "NAS sauvegarde", 9, None),
+            job("5", "Archive 2025", tr!("Sauvegarde"), "disabled", Outcome::None, "", "Dépôt distant", 3, None),
         ],
         sessions: vec![
-            session("Postes de l'atelier", "Agent Windows", Outcome::None, "24/12 09:00", "", ""),
+            session("Postes de l'atelier", tr!("Agent Windows"), Outcome::None, "24/12 09:00", "", ""),
             session(
                 "Copie hors site",
-                "Copie de sauvegarde",
+                tr!("Copie de sauvegarde"),
                 Outcome::Failed,
                 "24/12 03:00",
                 "24/12 03:02",
                 "Le dépôt distant ne répond pas",
             ),
-            session("Serveurs critiques", "Sauvegarde", Outcome::Warning, "24/12 01:00", "24/12 01:48", "Peu d'espace libre sur le dépôt"),
-            session("Serveurs quotidiens", "Sauvegarde", Outcome::Success, "23/12 22:00", "23/12 22:37", ""),
+            session(
+                "Serveurs critiques",
+                tr!("Sauvegarde"),
+                Outcome::Warning,
+                "24/12 01:00",
+                "24/12 01:48",
+                "Peu d'espace libre sur le dépôt",
+            ),
+            session("Serveurs quotidiens", tr!("Sauvegarde"), Outcome::Success, "23/12 22:00", "23/12 22:37", ""),
         ],
         repositories: vec![
             repo("NAS sauvegarde", "srv-veeam", "\\\\nas\\veeam", 8000.0, 640.0, true),
@@ -206,7 +223,7 @@ signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server 
     for (i, day) in [(0, 2), (1, 2), (0, 1), (1, 1), (0, 0), (1, 0)] {
         let at = now - day * 86_400 - if i == 0 { 3 * 3600 } else { 600 };
         let ok = i == 0 || day > 0;
-        let message = if ok { hublot_core::backup::folder_name(at) } else { "dossier de destination inaccessible : E:\\Hublot".into() };
+        let message = if ok { hublot_core::backup::folder_name(at) } else { tr!("dossier de destination inaccessible : {}", "E:\\Hublot") };
         db.settings.backups[i].record(BackupStatus { at, ok, message });
     }
     // Icônes et couleurs, pour montrer l'apparence personnalisée.
@@ -282,7 +299,7 @@ pub fn readings(db: &Database) -> hublot_core::overview::Readings {
     let now = crate::backup_ui::now_unix();
     let of = |keep: fn(&Entry) -> bool| db.entries.iter().filter(move |e| keep(e)).map(|e| e.id);
     let vms = of(Entry::is_hypervisor).enumerate().map(|(i, id)| {
-        let failed = (i == 1).then(|| (now - 1800, "Le serveur ne répond pas".to_string()));
+        let failed = (i == 1).then(|| (now - 1800, tr!("Le serveur ne répond pas").to_string()));
         (id, Reading { ok: Some((now - 2400 - i as u64 * 200_000, (&machines()).into())), failed })
     });
     let jobs = of(Entry::is_veeam).map(|id| (id, Reading { ok: Some((now - 5400, (&backups()).into())), failed: None }));
@@ -299,13 +316,16 @@ pub fn diagnosis() -> Vec<hublot_core::diag::Step> {
         advice: advice.iter().map(|a| a.to_string()).collect(),
     };
     vec![
-        step("Nom (DNS)", Verdict::Ok, "10.20.0.1 est une adresse : aucun nom à chercher.", &[]),
-        step("Réseau", Verdict::Ok, "Le serveur répond au ping.", &[]),
+        step(tr!("Nom (DNS)"), Verdict::Ok, &tr!("{ip} est une adresse : aucun nom à chercher.", ip = "10.20.0.1"), &[]),
+        step(tr!("Réseau"), Verdict::Ok, tr!("Le serveur répond au ping."), &[]),
         step(
-            "Port",
+            tr!("Port"),
             Verdict::Failed,
-            "La machine est en ligne, mais le port 4444 ne répond pas : probablement un pare-feu, ou un service arrêté.",
-            &["Vérifie que le pare-feu autorise ce PC sur ce port.", "Vérifie le numéro de port de la fiche."],
+            &tr!(
+                "La machine est en ligne, mais le port {port} ne répond pas : probablement un pare-feu, ou un service arrêté.",
+                port = 4444
+            ),
+            &[tr!("Vérifie que le pare-feu autorise ce PC sur ce port."), tr!("Vérifie le numéro de port de la fiche.")],
         ),
     ]
 }

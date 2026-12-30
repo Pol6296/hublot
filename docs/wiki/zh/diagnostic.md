@@ -2,7 +2,7 @@
 
 Quand une fiche ne se connecte pas, **Diagnostiquer** cherche où ça bloque. Le bouton est sur la fiche, au clic droit dans l'arbre, et au-dessus d'une session en échec (**Chercher la cause**).
 
-![Le diagnostic d'une fiche](img/diagnostic.png)
+![Le diagnostic d'une fiche](../img/zh/diagnostic.png)
 
 | Étape | Ce qui est vérifié |
 |---|---|

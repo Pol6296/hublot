@@ -6,7 +6,7 @@ Hublot tient deux journaux : un pour les connexions, un pour comprendre un probl
 
 **Menu › Journal des connexions** montre qui s'est connecté, quand et combien de temps.
 
-![Le journal des connexions](img/journal.png)
+![Le journal des connexions](../img/pt/journal.png)
 
 - Chaque ligne donne le début, la durée, la fiche, le dossier, le compte utilisé et l'utilisateur Windows.
 - Filtre par dossier ou par texte. Le total des durées affichées est calculé.
@@ -23,7 +23,7 @@ Hublot tient deux journaux : un pour les connexions, un pour comprendre un probl
 
 **Menu › Journal technique** garde ce qui se passe dans Hublot : tes actions, les connexions, les erreurs et les plantages. C'est l'endroit où regarder quand quelque chose ne marche pas.
 
-![Le journal technique](img/technique.png)
+![Le journal technique](../img/pt/technique.png)
 
 - Le filtre **Erreurs et plantages** va droit au problème. **Sans les clics** montre ce que Hublot a fait.
 - La recherche porte sur le message, la date et l'heure.

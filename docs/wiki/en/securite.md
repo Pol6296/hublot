@@ -25,7 +25,7 @@ Tout est à côté de `hublot.exe`.
 
 **Réglages › Mots de passe › Protection du carnet › Chiffrer le carnet…** Facultatif, et réversible.
 
-![La confirmation avant de chiffrer](img/chiffrer.png)
+![La confirmation avant de chiffrer](../img/en/chiffrer.png)
 
 - Les fichiers « Au choix » du tableau sont chiffrés avec XChaCha20-Poly1305, comme le coffre. Leur clé est tirée au hasard et rangée **dans le coffre**.
 - Hublot demande le mot de passe maître à chaque démarrage. Rien ne s'affiche avant.
@@ -60,7 +60,7 @@ L'[état en direct](clients.md) est coupé au départ. Une fois activé, il test
 
 Quand une version plus récente est publiée, Hublot l'annonce et **Installer la version…** (« Installer la… » en fenêtre étroite) apparaît en bas à gauche, à côté du numéro de version. Clique dessus pour lire les nouveautés, puis **Installer** ou **Plus tard**. Pour chercher toi-même : l'icône au même endroit, ou « mise à jour » dans la palette Ctrl+K.
 
-![La nouvelle version, ses notes et le bouton Installer](img/mise-a-jour.png)
+![La nouvelle version, ses notes et le bouton Installer](../img/en/mise-a-jour.png)
 
 1. Hublot télécharge `hublot.exe` dans son dossier, sous le nom `hublot.exe.nouveau`.
 2. Il contrôle sa taille et son empreinte SHA-256, celle que GitHub publie avec la version. Un fichier différent est effacé, jamais lancé.

@@ -28,7 +28,7 @@ Certains cas s'ouvrent toujours dans `mstsc`, parce que le composant ne les gèr
 - Pour garder l'onglet après une déconnexion, décoche **Réglages › Connexions › Fermer l'onglet quand je me déconnecte**.
 - **Reconnexion** désactivée dans la page Expérience d'une fiche coupe aussi les essais automatiques.
 
-![Une session coupée, en attente du prochain essai](img/reconnexion.png)
+![Une session coupée, en attente du prochain essai](../img/zh/reconnexion.png)
 
 ## Serveur derrière un autre
 

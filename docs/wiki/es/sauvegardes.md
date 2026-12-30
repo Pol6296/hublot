@@ -2,7 +2,7 @@
 
 **Réglages › Sauvegardes** copie tes données vers un ou plusieurs dossiers : autre disque, partage, OneDrive, Google Drive.
 
-![Les réglages des sauvegardes](img/sauvegardes.png)
+![Les réglages des sauvegardes](../img/es/sauvegardes.png)
 
 ## Réglages d'une destination
 
@@ -40,7 +40,7 @@ Ne sont pas copiés : le journal technique, la disposition des volets et les con
 
 **Réglages › Sauvegardes › Restaurer une sauvegarde…** remet le carnet et le coffre à une date passée.
 
-![La liste des sauvegardes à restaurer](img/restaurer.png)
+![La liste des sauvegardes à restaurer](../img/es/restaurer.png)
 
 1. Ferme tes sessions, puis choisis une date dans la liste. **Choisir un dossier…** sert pour un autre disque, ou si le carnet est illisible.
 2. **Faire un essai** lit tout, sans rien remplacer. Avec le mot de passe maître de ce jour-là, il ouvre aussi le coffre de la sauvegarde. Sans lui, il le dit.

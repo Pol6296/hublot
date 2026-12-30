@@ -2,7 +2,7 @@
 
 Hublot range tes connexions distantes dans un arbre et les ouvre dans des onglets. C'est un seul fichier, `hublot.exe`, pour Windows 10 et 11 : rien à installer, pas de droits administrateur.
 
-![Hublot : l'arbre à gauche, la fiche d'un serveur à droite, l'état du PC en bas](img/accueil.png)
+![Hublot : l'arbre à gauche, la fiche d'un serveur à droite, l'état du PC en bas](../img/ru/accueil.png)
 
 ## Première ouverture
 
@@ -11,7 +11,7 @@ Hublot range tes connexions distantes dans un arbre et les ouvre dans des onglet
 3. Crée ta première fiche avec **+ Nouvelle** ou Ctrl+N, donne-lui un nom et une adresse, puis **Enregistrer**.
 4. Double-clique sur la fiche dans l'arbre : la session s'ouvre dans un onglet.
 
-![La page d'accueil du premier démarrage](img/bienvenue.png)
+![La page d'accueil du premier démarrage](../img/ru/bienvenue.png)
 
 ## Les mots à connaître
 

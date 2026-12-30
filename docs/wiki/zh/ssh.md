@@ -37,7 +37,7 @@ Un bouton par commande s'affiche au-dessus du terminal. **Un clic l'exécute aus
 2. Tape la commande ou choisis-en une enregistrée, puis coche les serveurs.
 3. **Continuer** montre la commande et la liste. **Exécuter** l'envoie, avec Entrée.
 
-![La confirmation avant l'envoi groupé](img/groupee.png)
+![La confirmation avant l'envoi groupé](../img/zh/groupee.png)
 
 Chaque terminal doit attendre une commande : dans `vim` ou un menu, le texte y serait tapé. Une session coupée entre-temps ne reçoit rien.
 
