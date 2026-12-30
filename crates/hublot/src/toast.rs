@@ -92,6 +92,11 @@ impl Toasts {
         self.push(Kind::Error, text);
     }
 
+    #[cfg(test)]
+    pub fn last(&self) -> Option<&str> {
+        self.items.last().map(|t| t.text.as_str())
+    }
+
     pub fn show(&mut self, ctx: &egui::Context) {
         self.unsaved = false;
         let now = Instant::now();

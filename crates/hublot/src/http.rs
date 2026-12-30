@@ -1,6 +1,7 @@
 //! Envoi HTTPS vers un hyperviseur, par WinHTTP. Un certificat que Windows ne
 //! reconnaît pas n'est accepté que si son empreinte est celle de la fiche ; la
 //! vérification a lieu avant l'envoi des en-têtes, donc du mot de passe.
+//! Aussi : lecture d'un fichier public, pour la mise à jour.
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use std::sync::{Arc, Mutex};
@@ -178,6 +179,47 @@ impl WinHttp {
     }
 }
 
+/// Fichier public en HTTPS, lu morceau par morceau. Redirections suivies, jamais vers
+/// du HTTP ; un certificat que Windows ne reconnaît pas est refusé. Ni compte ni cookie.
+/// `sink` renvoie `false` pour arrêter. Renvoie le code HTTP ; `sink` ne voit qu'un 200.
+pub fn read_public(url: &str, timeout_ms: i32, mut sink: impl FnMut(&[u8]) -> bool) -> Result<u32, Error> {
+    let http = WinHttp::new(url, None, timeout_ms, Default::default())?;
+    let path = url.splitn(4, '/').nth(3).unwrap_or_default();
+    // SAFETY : tampons et chaînes vivants pendant les appels synchrones, poignées vérifiées.
+    unsafe {
+        let flags = if http.tls { WINHTTP_FLAG_SECURE } else { WINHTTP_OPEN_REQUEST_FLAGS(0) };
+        let req = Handle::new(WinHttpOpenRequest(
+            http.connect.0,
+            w!("GET"),
+            &HSTRING::from(format!("/{path}")),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            std::ptr::null(),
+            flags,
+        ))?;
+        let fail = |e: windows::core::Error| match last(e) {
+            ERROR_WINHTTP_SECURE_FAILURE => Error::Other("son certificat n'est pas reconnu par Windows".into()),
+            c => net_error(c),
+        };
+        let off = WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_AUTHENTICATION;
+        WinHttpSetOption(Some(req.0), WINHTTP_OPTION_DISABLE_FEATURE, Some(&off.to_ne_bytes())).map_err(fail)?;
+        WinHttpSendRequest(req.0, None, None, 0, 0, 0).map_err(fail)?;
+        WinHttpReceiveResponse(req.0, std::ptr::null_mut()).map_err(fail)?;
+        let status = header(&req, WINHTTP_QUERY_STATUS_CODE, None).and_then(|s| s.parse().ok()).unwrap_or(0);
+        if status != 200 {
+            return Ok(status);
+        }
+        let mut chunk = vec![0u8; 1 << 16];
+        loop {
+            let mut read = 0;
+            WinHttpReadData(req.0, chunk.as_mut_ptr().cast(), chunk.len() as u32, &mut read).map_err(fail)?;
+            if read == 0 || !sink(&chunk[..read as usize]) {
+                return Ok(status);
+            }
+        }
+    }
+}
+
 /// En-tête de la réponse ; `index` avance d'un `Set-Cookie` à l'autre.
 fn header(req: &Handle, what: u32, index: Option<&mut u32>) -> Option<String> {
     let index = index.map_or(std::ptr::null_mut(), |i| i as *mut u32);
@@ -348,6 +390,32 @@ mod tests {
         let (url, t) = serve("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
         assert_eq!(http(&url, None, 3000).send(&get("/")).unwrap().status, 302);
         t.join().unwrap();
+    }
+
+    #[test]
+    fn fichier_public_lu_par_morceaux() {
+        let (url, t) = serve("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nabcde");
+        let mut got = Vec::new();
+        let status = read_public(&format!("{url}/a/b.exe"), 3000, |c| {
+            got.extend_from_slice(c);
+            true
+        });
+        assert_eq!((status, got.as_slice()), (Ok(200), &b"abcde"[..]));
+        assert!(t.join().unwrap().starts_with("GET /a/b.exe HTTP/1.1\r\n"));
+        // Une page d'erreur n'est jamais prise pour le fichier.
+        let (url, t) = serve("HTTP/1.1 404 Not Found\r\nContent-Length: 3\r\nConnection: close\r\n\r\nnon");
+        assert_eq!(read_public(&url, 3000, |_| panic!("corps d'erreur transmis")), Ok(404));
+        t.join().unwrap();
+        // Coupé avant la fin : une erreur, ou un fichier que sa taille trahira.
+        let (url, t) = serve("HTTP/1.1 200 OK\r\nContent-Length: 9\r\nConnection: close\r\n\r\nabc");
+        let mut n = 0;
+        let cut = read_public(&url, 3000, |c| {
+            n += c.len();
+            true
+        });
+        assert!(cut.is_err() || n == 3, "{cut:?}");
+        t.join().unwrap();
+        assert!(matches!(read_public("http://127.0.0.1:1", 3000, |_| true), Err(Error::Unreachable(_))));
     }
 
     #[test]

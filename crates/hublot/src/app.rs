@@ -145,6 +145,7 @@ pub struct HublotApp {
     pub signature_prompt: Option<(Uuid, Vec<String>)>,
     /// Éditeur à fermer malgré une saisie en cours.
     pub unsaved_prompt: Option<Uuid>,
+    pub updates: crate::update_ui::UpdateState,
     /// Sauvegardes planifiées en cours et dernier contrôle.
     pub backups: crate::backup_ui::BackupState,
     /// Images d'icônes importées, chargées en textures.
@@ -286,6 +287,7 @@ impl HublotApp {
             }
             Some("bilan") => app.open_report(),
             Some("tableau") => app.open_dashboard(),
+            Some(stage @ ("maj" | "maj-cours" | "maj-echec" | "maj-installee")) => app.demo_update(stage),
             Some("chiffrer") => app.protection.demo(),
             Some("verrouille") => app.locked_notebook = Some(Default::default()),
             Some("diagnostic") => {
@@ -416,6 +418,7 @@ impl HublotApp {
             folder_look: None,
             signature_prompt: None,
             unsaved_prompt: None,
+            updates: Default::default(),
             backups: Default::default(),
             icon_cache: Default::default(),
             confirm_delete: None,
@@ -608,6 +611,7 @@ impl HublotApp {
             || self.broadcast.is_some()
             || self.signature_prompt.is_some()
             || self.unsaved_prompt.is_some()
+            || self.updates.open
             || self.bw.prompt.is_some()
             || self.rdm.is_some()
             || self.vpn.busy()
@@ -1464,6 +1468,7 @@ impl HublotApp {
     fn background(&mut self, ctx: &egui::Context) {
         self.poll_launches();
         self.poll_backups(ctx);
+        self.poll_updates(ctx);
         self.poll_journal(ctx);
         self.poll_sessions(ctx);
         self.poll_vpn();
@@ -1512,6 +1517,7 @@ impl HublotApp {
         self.rdm_window(&ctx);
         self.poll_bitwarden(&ctx);
         self.confirm_delete_modal(&ctx);
+        self.update_modal(&ctx);
         // Menu ouvert ou fermé après le dessin des sessions : elles s'y adaptent à l'image suivante.
         let overlay = self.overlay_open();
         if std::mem::replace(&mut self.overlay_seen, overlay) != overlay {

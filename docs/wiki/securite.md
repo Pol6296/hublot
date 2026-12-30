@@ -41,7 +41,7 @@ Les limites à connaître :
 
 ## Ce que Hublot fait sur le réseau
 
-Il contacte seulement les machines de tes fiches, celles que tu indiques aux outils réseau, le VPN d'un dossier et, si tu l'utilises, Bitwarden par `bw`. Il n'envoie aucune statistique et ne cherche pas de mise à jour tout seul.
+Il contacte seulement les machines de tes fiches, celles que tu indiques aux outils réseau, le VPN d'un dossier et, si tu l'utilises, Bitwarden par `bw`. À chaque démarrage, il demande aussi à GitHub le numéro de la dernière version, sans rien envoyer de ton carnet ni de ton PC. Il n'envoie aucune statistique et n'installe rien sans ton accord.
 
 L'[état en direct](clients.md) est coupé au départ. Une fois activé, il teste le port des fiches du dossier toutes les 30 secondes.
 
@@ -53,6 +53,20 @@ L'[état en direct](clients.md) est coupé au départ. Une fois activé, il test
 - **Web** : identifiants remplis seulement à l'adresse de la fiche ; certificat inconnu signalé, sauf si tu l'as accepté dans la [fiche](web.md).
 - **Programmes externes** : hôte, utilisateur et domaine sont contrôlés, puis passés sans shell. Une fiche importée ne peut pas glisser une commande.
 
-## Changer de version
+## Mettre Hublot à jour
+
+Quand une version plus récente est publiée, Hublot l'annonce et **Installer la version…** apparaît en bas à gauche, à côté du numéro de version. Clique dessus pour lire les nouveautés, puis **Installer** ou **Plus tard**. Pour chercher toi-même : l'icône au même endroit, ou « mise à jour » dans la palette Ctrl+K.
+
+![La nouvelle version, ses notes et le bouton Installer](img/mise-a-jour.png)
+
+1. Hublot télécharge `hublot.exe` dans son dossier, sous le nom `hublot.exe.nouveau`.
+2. Il contrôle sa taille et son empreinte SHA-256, celle que GitHub publie avec la version. Un fichier différent est effacé, jamais lancé.
+3. Il prend la place de l'ancien exe. **Redémarrer maintenant** ferme Hublot et ouvre la nouvelle version. Tu peux attendre : rien ne change avant le redémarrage.
+
+Si une étape échoue, la version en place reste en service. Les préversions ne sont jamais proposées.
+
+> Cette empreinte prouve que le fichier est celui publié sur GitHub, et rien de plus : l'exe n'est pas signé. Elle ne protégerait pas d'un compte GitHub volé.
+
+## Revenir à une version précédente
 
 Une nouvelle version peut convertir le carnet. Elle garde l'ancien en `data.json.vN.bak`. Pour revenir en arrière, remets cette copie sous le nom `data.json` avec l'ancien `hublot.exe`. Une version trop ancienne refuse d'enregistrer un carnet plus récent, pour ne pas l'abîmer.

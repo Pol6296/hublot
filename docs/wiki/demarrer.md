@@ -24,6 +24,10 @@ Hublot range tes connexions distantes dans un arbre et les ouvre dans des onglet
 | Dossier | Le plus souvent un client. `Clients/Acme` crée deux niveaux |
 | Compte partagé | Un utilisateur et un mot de passe communs à plusieurs fiches |
 
+## Rester à jour
+
+Hublot prévient en bas à gauche quand une nouvelle version est publiée, et l'installe si tu le demandes. Le détail est dans [Fichiers et sécurité](securite.md).
+
 ## Emporter Hublot ailleurs
 
 Copie le dossier entier sur une clé USB ou un autre PC. Le coffre s'ouvre partout avec ton mot de passe maître. Le détail de chaque fichier est dans [Fichiers et sécurité](securite.md).

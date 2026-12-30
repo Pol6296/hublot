@@ -38,6 +38,7 @@ pub mod store;
 pub mod tools;
 pub mod tree;
 pub mod tunnel;
+pub mod update;
 pub mod vault;
 pub mod veeam;
 pub mod vnc;

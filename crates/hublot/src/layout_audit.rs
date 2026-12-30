@@ -7,7 +7,11 @@ use crate::capture::Args;
 use crate::settings_ui::SettingsPage;
 use crate::theme::ic;
 
-const DIALOGS: [&str; 37] = [
+const DIALOGS: [&str; 41] = [
+    "maj",
+    "maj-cours",
+    "maj-echec",
+    "maj-installee",
     "tableau",
     "diagnostic",
     "chiffrer",

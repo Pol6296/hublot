@@ -33,6 +33,7 @@ enum Cmd {
     RdmPasswords,
     Journal,
     Log,
+    Update,
     Wiki,
     Report,
     Dashboard,
@@ -75,6 +76,7 @@ impl HublotApp {
         v.push((Cmd::RdmPasswords, "Récupérer les mots de passe depuis Remote Desktop Manager".into(), ic::KEY));
         v.push((Cmd::Journal, "Journal des connexions : qui, quand, combien de temps".into(), ic::RECENT));
         v.push((Cmd::Log, "Journal technique : actions, erreurs, plantages".into(), ic::WARNING));
+        v.push((Cmd::Update, "Mises à jour : chercher une nouvelle version de Hublot".into(), ic::REFRESH));
         v.push((Cmd::Wiki, "Wiki : aide et mode d'emploi de chaque fonction".into(), ic::HELP));
         v.push((Cmd::Report, "Bilan des mots de passe : faibles, réutilisés, anciens".into(), ic::KEY));
         v.push((Cmd::Dashboard, "Tableau de bord : état de chaque client".into(), ic::BOARD));
@@ -300,6 +302,7 @@ impl HublotApp {
             Cmd::RdmPasswords => self.ask_rdm(),
             Cmd::Journal => self.open_journal(),
             Cmd::Log => self.open_log(),
+            Cmd::Update => self.ask_update(ctx),
             Cmd::Wiki => self.open_wiki(""),
             Cmd::Report => self.open_report(),
             Cmd::Dashboard => self.open_dashboard(),

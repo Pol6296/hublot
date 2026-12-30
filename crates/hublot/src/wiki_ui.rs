@@ -104,6 +104,7 @@ images!(
     "restaurer",
     "journal",
     "migration",
+    "mise-a-jour",
     "multiping",
     "outils",
     "palette",

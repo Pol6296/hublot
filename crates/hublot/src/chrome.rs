@@ -247,7 +247,8 @@ impl HublotApp {
                         |ui| {
                             ui.set_clip_rect(left.intersect(ui.clip_rect()));
                             ui.spacing_mut().item_spacing.x = theme::SPACE_M;
-                            ui.label(small(format!("v{}", env!("CARGO_PKG_VERSION")))).on_hover_text("Version de Hublot");
+                            ui.label(small(format!("v{}", crate::update_ui::CURRENT))).on_hover_text("Version de Hublot");
+                            self.update_badge(ui, &p, full.width() >= 1300.0);
                             sep(ui, &p);
                             ui.label(small(hublot_core::accord!("{} connexion(s)", self.db.entries.len())));
                             sep(ui, &p);
@@ -293,7 +294,8 @@ impl HublotApp {
             || self.signature_prompt.is_some()
             || self.unsaved_prompt.is_some()
             || self.bw.prompt.is_some()
-            || self.rdm.is_some();
+            || self.rdm.is_some()
+            || self.updates.open;
         // Dans un terminal ou un bureau VNC, le clavier est au serveur (Ctrl+L, Ctrl+K,
         // Ctrl+F… y servent) : seule Ctrl+Maj+K reste à Hublot.
         if !dialog && self.palette.is_none() && crate::session::keyboard_taken(ctx) {
