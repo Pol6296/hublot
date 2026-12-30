@@ -255,7 +255,8 @@ mod native {
                 GetModuleFileNameW(module, name.as_mut_ptr(), name.len() as u32)
             };
             let file = String::from_utf16_lossy(&name[..n as usize]);
-            let file = file.rsplit('\\').next().unwrap_or_default();
+            // Sans module, Windows donnerait à tort le nom de l'exe.
+            let file = if module.is_null() { "une zone sans DLL (déchargée ?)" } else { file.rsplit('\\').next().unwrap_or_default() };
             let offset = (r.address as usize).wrapping_sub(module as usize);
             hublot_core::applog::crash(&format!("erreur Windows 0x{:08X} dans {file}+0x{offset:X}", r.code));
         }
@@ -288,7 +289,29 @@ mod tests {
         let Ok(dir) = std::env::var("HUBLOT_TEST_CRASH") else { return };
         start(&std::path::Path::new(&dir).join("data.json"));
         let _ = std::thread::Builder::new().name("essai".into()).spawn(|| panic!("panique token=S3cret!")).unwrap().join();
+        if std::env::var_os("HUBLOT_TEST_UNLOADED").is_some() {
+            // SAFETY : aucune, le plantage est voulu : rien n'est jamais chargé à cette adresse.
+            unsafe { std::mem::transmute::<usize, extern "C" fn()>(0x1000)() };
+        }
         unsafe { std::ptr::null_mut::<u8>().write_volatile(1) };
+    }
+
+    /// Le fil d'un pilote retiré de la mémoire ne doit pas passer pour une faute de `hublot.exe`.
+    #[test]
+    fn plantage_hors_de_toute_dll() {
+        let dir = tempfile::tempdir().unwrap();
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--ignored", "--exact", "log_ui::tests::enfant_qui_plante"])
+            .env("HUBLOT_TEST_CRASH", dir.path())
+            .env("HUBLOT_TEST_UNLOADED", "1")
+            .output()
+            .unwrap();
+        assert!(!child.status.success());
+        let last = applog::load(&applog::path_for(&dir.path().join("data.json"))).unwrap().pop().unwrap();
+        assert_eq!(
+            (last.level, last.text.as_str()),
+            (Level::Crash, "erreur Windows 0xC0000005 dans une zone sans DLL (déchargée ?)+0x1000")
+        );
     }
 
     #[test]
