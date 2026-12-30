@@ -2088,6 +2088,26 @@ pub(crate) mod tests {
         step(app, vec![button(pos, false)]);
     }
 
+    /// La langue se choisit avant tout le reste, et reste choisie.
+    #[test]
+    fn langue_demandee_avant_l_accueil() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        app.db_path = dir.path().join("neuf.json");
+        app.ask_language = true;
+        app.welcome = Some(Welcome::new(Page::Intro));
+        let shown = texts(&step(&mut app, vec![]));
+        for l in hublot_core::lang::Lang::ALL {
+            assert!(shown.contains(l.name()), "{shown}");
+        }
+        assert!(!shown.contains("Bienvenue"));
+        click(&mut app, "Continuer");
+        assert!(!app.ask_language);
+        assert_eq!(hublot_core::lang::load(&app.db_path), Some(hublot_core::lang::current()));
+        assert!(texts(&step(&mut app, vec![])).contains("Bienvenue"));
+    }
+
     #[test]
     fn accueil_puis_hublot() {
         let dir = tempfile::tempdir().unwrap();

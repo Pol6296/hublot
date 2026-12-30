@@ -173,10 +173,10 @@ pub fn picker(
     let brands: Vec<_> = logos::ALL.iter().map(|l| (Some(EntryIcon::Builtin(l.key.into())), l.label.to_string())).collect();
     for (title, row) in std::iter::empty()
         .chain(cells.chunks(per_row).enumerate().map(|(i, r)| ((i == 0).then_some(tr!("Icône")), r)))
-        .chain(brands.chunks(per_row).enumerate().map(|(i, r)| ((i == 0).then_some("Logo"), r)))
+        .chain(brands.chunks(per_row).enumerate().map(|(i, r)| ((i == 0).then_some(tr!("Logo")), r)))
     {
         if let Some(title) = title {
-            if title == "Logo" {
+            if title == tr!("Logo") {
                 ui.add_space(theme::SPACE_M);
             }
             ui.label(RichText::new(title).strong());

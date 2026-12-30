@@ -145,7 +145,8 @@ pub fn fmt_duration(t: CrackTimeSeconds) -> String {
         CrackTimeSeconds::Integer(i) => i as f64,
         CrackTimeSeconds::Float(f) => f,
     };
-    let units: [(f64, fn(u64) -> String); 6] = [
+    type Unit = (f64, fn(u64) -> String);
+    let units: [Unit; 6] = [
         (60.0, |n| trn!("{} seconde(s)", n)),
         (3600.0, |n| trn!("{} minute(s)", n)),
         (86_400.0, |n| trn!("{} heure(s)", n)),

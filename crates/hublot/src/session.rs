@@ -188,7 +188,7 @@ impl Session {
         crate::ssh_ui::centered(ui, rect, |ui| {
             ui.label(egui::RichText::new(tr!("Connexion coupée")).heading());
             ui.add_space(crate::theme::SPACE_M);
-            if !why.is_empty() && why != "Connexion coupée" {
+            if !why.is_empty() && why != tr!("Connexion coupée") {
                 ui.label(egui::RichText::new(why).color(p.muted));
                 ui.add_space(crate::theme::SPACE_S);
             }

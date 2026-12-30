@@ -309,10 +309,10 @@ mod sys {
     use std::net::Ipv6Addr;
 
     pub fn ping4(_: Ipv4Addr, _: u32) -> Result<Option<Echo>> {
-        bail!("ping ICMP disponible uniquement sous Windows")
+        bail!(tr!("ping ICMP disponible uniquement sous Windows"))
     }
     pub fn ping6(_: Ipv6Addr, _: u32) -> Result<Option<Echo>> {
-        bail!("ping ICMP disponible uniquement sous Windows")
+        bail!(tr!("ping ICMP disponible uniquement sous Windows"))
     }
     pub fn send_arp(_: Ipv4Addr) -> Option<[u8; 6]> {
         None

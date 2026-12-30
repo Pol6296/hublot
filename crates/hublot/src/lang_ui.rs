@@ -75,15 +75,17 @@ impl HublotApp {
         theme::need_every_script(ui.ctx());
         let p = theme::palette(ui.ctx());
         let mut next = false;
-        crate::ssh_ui::centered(ui, ui.available_rect_before_wrap(), |ui| {
-            ui.label(RichText::new(tr!("Choisis ta langue")).size(24.0).family(theme::semibold()));
-            ui.label(RichText::new(tr!("Tu pourras en changer dans les Réglages, page Apparence.")).color(p.muted));
-            ui.add_space(theme::SPACE_L);
-            if let Some(l) = list(ui) {
-                apply(ui.ctx(), l);
-            }
-            ui.add_space(theme::SPACE_L);
-            next = theme::primary_button(ui, ic::FORWARD, tr!("Continuer")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter));
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(p.bg)).show(ui, |ui| {
+            crate::ssh_ui::centered(ui, ui.available_rect_before_wrap(), |ui| {
+                ui.label(RichText::new(tr!("Choisis ta langue")).size(24.0).family(theme::semibold()));
+                ui.label(RichText::new(tr!("Tu pourras en changer dans les Réglages, page Apparence.")).color(p.muted));
+                ui.add_space(theme::SPACE_L);
+                if let Some(l) = list(ui) {
+                    apply(ui.ctx(), l);
+                }
+                ui.add_space(theme::SPACE_L);
+                next = theme::primary_button(ui, ic::FORWARD, tr!("Continuer")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter));
+            });
         });
         if next {
             self.ask_language = false;

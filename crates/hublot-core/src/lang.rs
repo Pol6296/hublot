@@ -102,7 +102,7 @@ pub fn set(lang: Lang) {
 }
 
 /// Traduction d'un texte entier ; à défaut, le texte lui-même.
-pub fn tr<'a>(text: &'a str) -> &'a str {
+pub fn tr(text: &str) -> &str {
     match current() {
         Lang::Fr => text,
         l => l.table().get(text).copied().unwrap_or(text),

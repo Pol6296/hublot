@@ -443,7 +443,7 @@ impl VeeamHost {
             for r in &rows[range] {
                 let used = r.used();
                 let text = used.map_or("—".into(), |u| {
-                    tr!("{} de {}", percent(u as f64 * 100.0), decimal(format!("{:.1} {}", r.capacity_gb / 1024.0, tr!("To"))))
+                    tr!("{} de {}", percent(u * 100.0), decimal(format!("{:.1} {}", r.capacity_gb / 1024.0, tr!("To"))))
                 });
                 let full = used.is_some_and(|u| u > 0.9);
                 let (state, c) = match r.online {

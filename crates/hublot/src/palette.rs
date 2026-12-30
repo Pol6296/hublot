@@ -165,7 +165,7 @@ impl HublotApp {
                     ui.add_space(theme::SPACE_ML);
                     ui.vertical_centered(|ui| {
                         ui.label(RichText::new(tr!("Rien ne correspond. Essaie le nom, l'IP ou le dossier.")).color(p.muted));
-                        ui.label(RichText::new(query::HELP).small().color(p.muted));
+                        ui.label(RichText::new(hublot_core::lang::tr(query::HELP)).small().color(p.muted));
                     });
                     ui.add_space(theme::SPACE_ML);
                 }

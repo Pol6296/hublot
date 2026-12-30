@@ -800,14 +800,14 @@ impl HyperHost {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_L, theme::SPACE_S);
             for n in &self.inv.nodes {
-                let cpu = n.cpu.map_or("—".into(), |c| percent(c as f64 * 100.0));
+                let cpu = n.cpu.map_or("—".into(), |c| percent(c * 100.0));
                 let mem = if n.mem_max > 0 { percent(n.mem as f64 / n.mem_max as f64 * 100.0) } else { "—".into() };
                 let text = if n.online { format!("{}  CPU {cpu}  RAM {mem}", n.name) } else { format!("{}  hors ligne", n.name) };
                 ui.label(RichText::new(text).small().color(if n.online { p.muted } else { p.danger }));
             }
             for s in &self.inv.storages {
                 let r = if s.total > 0 { s.used as f64 / s.total as f64 } else { 0.0 };
-                let text = tr!("{}  {} de {}", s.name, percent(r as f64 * 100.0), fmt_bytes(s.total));
+                let text = tr!("{}  {} de {}", s.name, percent(r * 100.0), fmt_bytes(s.total));
                 ui.label(RichText::new(text).small().color(if r > 0.9 { p.danger } else { p.muted }));
             }
         });
@@ -854,7 +854,7 @@ impl HyperHost {
                 let state = busy.or(lock).unwrap_or_else(|| vm.power.label().into());
                 let state_color = if vm.power == Power::On { p.ok } else { p.muted };
                 let name = format!("{}  {}", vm.name, vm.number());
-                let cpu = vm.cpu.map_or("—".into(), |c| percent(c as f64 * 100.0));
+                let cpu = vm.cpu.map_or("—".into(), |c| percent(c * 100.0));
                 let mem = vm.mem.map_or(fmt_bytes(vm.mem_max), |m| format!("{} / {}", fmt_bytes(m), fmt_bytes(vm.mem_max)));
                 let addr = vm.ips.first().cloned().unwrap_or_else(|| "—".into());
                 let m = self.matches.get(&vm.id).cloned().unwrap_or_default();

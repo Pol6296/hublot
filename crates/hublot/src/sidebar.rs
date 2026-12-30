@@ -238,7 +238,7 @@ pub enum SidePane {
 
 impl SidePane {
     pub const ALL: [(SidePane, &'static str); 3] =
-        [(SidePane::Tree, "Volet Connexions"), (SidePane::Tools, "Volet Outils"), (SidePane::Favorites, "Volet Favoris")];
+        [(SidePane::Tree, msg!("Volet Connexions")), (SidePane::Tools, msg!("Volet Outils")), (SidePane::Favorites, msg!("Volet Favoris"))];
 }
 
 fn favs_empty_hint(db: &hublot_core::Database) -> bool {
@@ -622,7 +622,7 @@ impl HublotApp {
                             ui.add(
                                 egui::TextEdit::singleline(&mut self.filter).hint_text(tr!("Filtrer")).desired_width(ui.available_width()),
                             )
-                            .on_hover_text(query::HELP),
+                            .on_hover_text(hublot_core::lang::tr(query::HELP)),
                         );
                     });
                     let Some(r) = r else { return };
@@ -745,7 +745,7 @@ impl HublotApp {
                     ui.add_space(theme::SPACE_L);
                     ui.vertical_centered(|ui| {
                         ui.label(RichText::new(tr!("Aucune connexion ne correspond.")).color(p.muted));
-                        ui.label(RichText::new(query::HELP).small().color(p.muted));
+                        ui.label(RichText::new(hublot_core::lang::tr(query::HELP)).small().color(p.muted));
                     });
                 }
             }

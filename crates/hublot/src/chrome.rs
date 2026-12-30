@@ -108,7 +108,7 @@ impl HublotApp {
                                 use crate::sidebar::SidePane;
                                 for (pane, label) in SidePane::ALL {
                                     let mut on = self.side_visible(pane);
-                                    if ui.checkbox(&mut on, label).clicked() {
+                                    if ui.checkbox(&mut on, hublot_core::lang::tr(label)).clicked() {
                                         self.toggle_side(pane);
                                     }
                                 }

@@ -331,21 +331,52 @@ fn printable(s: &str) -> String {
     s.chars().filter(|c| !c.is_control()).take(80).collect()
 }
 
+/// Refus que seul l'annuaire ou le serveur peut lever, tels que la session les annonce.
+const ACCOUNT_REFUSALS: [&str; 6] = [
+    msg!("Ce compte est désactivé"),
+    msg!("Ce compte n'a pas le droit de se connecter"),
+    msg!("Ce compte n'a pas le droit de faire cette action"),
+    msg!("Ce compte est verrouillé"),
+    msg!("Ce compte a expiré"),
+    msg!("Le mot de passe doit être changé"),
+];
+
+/// Refus de l'utilisateur ou du mot de passe envoyés.
+const LOGIN_REFUSALS: [&str; 10] = [
+    msg!("Identifiants refusés"),
+    msg!("Utilisateur ou mot de passe refusé"),
+    msg!("Le serveur refuse ces identifiants enregistrés"),
+    msg!("authentification refusée après {MAX_PROMPTS} essais"),
+    msg!("authentification refusée : le serveur n'accepte ni mot de passe ni aucune de tes clés"),
+    msg!("connexion refusée par le serveur"),
+    msg!("Connexion refusée : {m}"),
+    msg!("jeton refusé"),
+    msg!("code refusé"),
+    msg!("La session a expiré"),
+];
+
+/// L'erreur contient-elle un de ces messages ? Comparés dans la langue affichée, jusqu'à leur première valeur.
+fn says(error: &str, messages: &[&'static str]) -> bool {
+    let error = error.to_lowercase();
+    messages.iter().any(|m| {
+        let known = crate::lang::tr(m);
+        let known = known.split('{').next().unwrap_or(known).trim().to_lowercase();
+        !known.is_empty() && error.contains(&known)
+    })
+}
+
 /// Lit le dernier refus et l'état des identifiants. Rien n'est envoyé.
 fn authentication(s: &Subject) -> Step {
-    const NAME: &str = "Authentification";
+    let name = tr!("Authentification");
     let e = &s.entry;
-    let said = s.last_error.as_deref().unwrap_or_default().to_lowercase();
-    let has = |words: &[&str]| words.iter().any(|w| said.contains(w));
+    let said = s.last_error.as_deref().unwrap_or_default();
     let quoted = || tr!("Au dernier essai : « {} ».", s.last_error.as_deref().unwrap_or_default().trim_end_matches('.'));
-    if has(&[tr!("verrouillé"), tr!("désactivé"), tr!("a expiré"), tr!("doit être changé"), tr!("pas le droit")])
-        && has(&["compte", tr!("mot de passe")])
-    {
-        return step(NAME, Verdict::Failed, quoted(), &[tr!("Le réglage est à faire sur le serveur ou dans l'annuaire, pas dans Hublot.")]);
+    if says(said, &ACCOUNT_REFUSALS) {
+        return step(name, Verdict::Failed, quoted(), &[tr!("Le réglage est à faire sur le serveur ou dans l'annuaire, pas dans Hublot.")]);
     }
-    if has(&[tr!("refusé"), "authentification", "identifiants"]) && !has(&[tr!("refuse la connexion")]) {
+    if says(said, &LOGIN_REFUSALS) {
         let mut st = step(
-            NAME,
+            name,
             Verdict::Failed,
             quoted(),
             &[
@@ -369,7 +400,7 @@ fn authentication(s: &Subject) -> Step {
             &[],
         ),
     };
-    step(NAME, verdict, text, advice)
+    step(name, verdict, text, advice)
 }
 
 /// Phrase de fin : jusqu'où on est arrivé, sans rien affirmer de plus.

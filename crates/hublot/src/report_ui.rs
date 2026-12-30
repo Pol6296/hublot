@@ -98,7 +98,7 @@ impl HublotApp {
             };
             ui.label(theme::icon(glyph, 12.0).color(color));
             ui.label(RichText::new(text).color(p.muted));
-            if !sealed && ui.link("Protection du carnet").clicked() {
+            if !sealed && ui.link(tr!("Protection du carnet")).clicked() {
                 protect = true;
             }
         });
