@@ -1,32 +1,32 @@
-# Multi-ping
+# マルチPing
 
-Il surveille plusieurs hôtes en continu, comme PingInfoView.
+PingInfoView のように、複数のホストを継続的に監視します。
 
-![Le multi-ping](../img/ja/multiping.png)
+![マルチPing](../img/ja/multiping.png)
 
-## Utilisation
+## 使い方
 
-1. Écris les hôtes, un par ligne, ou ajoute la fiche sélectionnée ou tout son dossier.
-2. Règle l'intervalle et le délai d'attente.
-3. **Démarrer**. Un clic sur un en-tête trie le tableau.
+1. ホストを1行に1つ入力するか、選択中のエントリやそのフォルダー全体を追加します。
+2. 間隔とタイムアウトを設定します。
+3. **開始** します。見出しをクリックすると表を並べ替えます。
 
-| Réglage | Départ | Limites |
+| 設定 | 初期値 | 範囲 |
 |---|---|---|
-| Intervalle | 5 s | 1 à 3600 s |
-| Délai d'attente | 1000 ms | 100 à 10 000 ms |
-| Nombre d'hôtes | | 256 au plus |
+| 間隔 | 5秒 | 1～3600秒 |
+| タイムアウト | 1000 ms | 100～10,000 ms |
+| ホスト数 | | 最大256 |
 
-## Lire le tableau
+## 表の見方
 
-- **État** : joignable, instable (un échec parmi les derniers pings), injoignable ou pas encore pingé.
-- Temps du dernier ping, moyenne, TTL, pourcentage d'échec, dernier succès et dernier échec.
-- La **courbe** montre les 60 dernières réponses.
-- Après trois échecs de suite, le nom est résolu à nouveau : l'adresse a pu changer.
+- **状態**：到達可能、不安定（直近の ping で失敗が1回）、到達不能、ping 未実行。
+- 直近の ping の時間、平均、TTL、失敗率、最後の成功と最後の失敗。
+- **グラフ** は直近60回の応答を表示します。
+- 3回続けて失敗すると、名前を解決し直します。アドレスが変わった可能性があるためです。
 
-**Exporter (CSV)** ouvre directement dans Excel. **Réinitialiser les compteurs** garde les hôtes.
+**エクスポート（CSV）** したファイルは Excel でそのまま開けます。**カウンターをリセット** してもホストは残ります。
 
-## Modèles
+## テンプレート
 
-**Modèles** enregistre la liste et ses réglages sous un nom, pour la relancer d'un clic.
+**テンプレート** は、一覧と設定に名前を付けて保存し、ワンクリックで再開できます。
 
-> Un pare-feu peut bloquer le ping d'une machine qui fonctionne. Vérifie alors un de ses ports avec les [outils réseau](outils.md).
+> ファイアウォールが、正常に動いているマシンの ping を遮断することがあります。その場合は、[ネットワークツール](outils.md)でポートを確認してください。

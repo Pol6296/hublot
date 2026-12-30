@@ -1,31 +1,31 @@
-# vCenter et ESXi
+# vCenter и ESXi
 
-Une fiche vCenter fonctionne comme une fiche [Proxmox](proxmox.md) : liste des machines, création des fiches, console, alimentation et snapshots. L'hôte peut être un vCenter ou un ESXi seul.
+Запись vCenter работает как запись [Proxmox](proxmox.md): список машин, создание записей, консоль, питание и снимки. Хостом может быть vCenter или отдельный ESXi.
 
-## Créer la fiche
+## Создать запись
 
-1. **+ Nouvelle › vCenter**.
-2. Hôte : `vcenter.domaine.lan` ou l'adresse d'un ESXi.
-3. Utilisateur : `administrator@vsphere.local`, ou `root` pour un ESXi.
-4. Mot de passe : dans le coffre ou lié à Bitwarden.
+1. **+ Создать › vCenter**.
+2. Хост: `vcenter.domaine.lan` или адрес ESXi.
+3. Пользователь: `administrator@vsphere.local` или `root` для ESXi.
+4. Пароль: в хранилище или из Bitwarden.
 
-## Différences avec Proxmox
+## Отличия от Proxmox
 
-- Hublot utilise l'API SOAP de vSphere (`/sdk`), présente sur vCenter et ESXi.
-- L'adresse, le nom et le système viennent de VMware Tools. **Arrêter proprement** et **Redémarrer** en ont besoin aussi.
-- Le nom d'un snapshot est libre. Les snapshots sont affichés en arbre.
-- **Console** : sur vCenter, elle s'ouvre avec un billet à usage unique. Sur un ESXi, Hublot ouvre la page de la machine dans l'interface web, où tu te connectes.
-- **Interface web** : la page de connexion de VMware s'affiche, et Hublot peut la remplir.
+- Hublot использует API SOAP vSphere (`/sdk`), есть и в vCenter, и в ESXi.
+- Адрес, имя и система берутся из VMware Tools. Они нужны и для **Завершить работу** и **Перезагрузить**.
+- Имя снимка любое. Снимки показаны деревом.
+- **Консоль**: на vCenter открывается по одноразовому билету. На ESXi Hublot открывает страницу машины в веб-интерфейсе, где вы входите сами.
+- **Веб-интерфейс**: отображается страница входа VMware, и Hublot может её заполнить.
 
-> Un ESXi avec la licence gratuite n'autorise que la lecture par l'API : la liste s'affiche, les actions sont refusées.
+> ESXi с бесплатной лицензией разрешает через API только чтение: список показывается, действия отклоняются.
 
-## Droits nécessaires
+## Нужные права
 
-| Pour | Droits vSphere |
+| Для чего | Права vSphere |
 |---|---|
-| Voir la liste | Le rôle « Lecture seule » |
-| Ouvrir une console | Machine virtuelle › Interaction › Interaction de console |
-| Démarrer et arrêter | Machine virtuelle › Interaction › Mettre sous tension, hors tension, réinitialiser |
-| Snapshots | Machine virtuelle › Gestion des snapshots |
+| Видеть список | Роль «Read-only» |
+| Открыть консоль | Virtual machine › Interaction › Console interaction |
+| Запускать и останавливать | Virtual machine › Interaction › Power on, Power off, Reset |
+| Снимки | Virtual machine › Snapshot management |
 
-> Cette partie a été essayée sur des serveurs simulés. Fais ton premier essai sur une machine sans risque. Voir [ce qui a été essayé](fiabilite.md).
+> Эта часть проверялась на имитации серверов. Первый раз пробуйте на машине, которой не жалко. См. [что уже пробовали](fiabilite.md).

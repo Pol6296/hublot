@@ -1,66 +1,99 @@
-# Venir de RDM ou de mRemoteNG
+# RDM・mRemoteNG からの移行
 
-D'abord Remote Desktop Manager, puis [mRemoteNG](import.md) plus bas.
+最初に Remote Desktop Manager（RDM）、後半で [mRemoteNG](import.md) を説明します。
 
-L'assistant du premier démarrage fait tout à la suite. On le retrouve dans **menu › Migrer depuis RDM…**.
+RDM からの移行は、次の順に3つの手順で行います。**パスワードは最後に、別の手順で取り込みます。**
 
-![L'assistant de migration](../img/ja/migration.png)
+1. ファイルを暗号化せずに RDM からエクスポートする。
+2. そのファイルを Hublot にインポートする。
+3. パスワードを取り込む。
 
-## 1. Exporter depuis RDM
+この3つの手順は、初回起動時、**メニュー › RDM から移行…**、**メニュー › 接続をインポート…**、**設定 › パスワード** に表示されます。手順2で中断して、後から再開することもできます。
 
-**Fichier › Exporter › Exporter toutes les entrées**, au format `.rdm` (XML) ou CSV.
+![3つの手順](../img/ja/migration.png)
 
-## 2. Importer dans Hublot
+## 1. ファイルを暗号化せずに RDM からエクスポートする
 
-**Menu › Importer des connexions…** accepte `.rdm`, `.xml`, `.csv`, `.rdp`, le `confCons.xml` de mRemoteNG et l'export JSON de Hublot.
+1. RDM で **ファイル › エクスポート › 保管庫をエクスポート（.rdm）** を開きます。
+2. **資格情報を含める** にチェックを入れます。
+3. **「マスターキーで暗号化」にはチェックを入れないでください**。Hublot が読み取れなくなります。
 
-![L'aperçu avant l'import](../img/ja/import.png)
+これらの名称は、RDM のバージョンによって多少異なることがあります。英語では **File › Export › Export vault (.rdm)**、**Include credentials**、**Encrypt with the master key** です。**保管庫をエクスポート（.xml）** も内容は同じで、使えます。
 
-Rien n'est enregistré avant que tu cliques sur **Importer**. L'aperçu permet de décocher des entrées, de tout ranger dans un dossier et de choisir pour les doublons : les ignorer, compléter la fiche existante ou importer quand même.
+ファイルは暗号化されていません。作業が終わったら削除してください。
 
-| Dans RDM | Dans Hublot |
+## 2. そのファイルを Hublot にインポートする
+
+**ファイルがあるので選択する** をクリックします。**インポート** をクリックするまで、何も追加されません。
+
+![インポート前のプレビュー](../img/ja/import.png)
+
+**メニュー › 接続をインポート…** から開くと、プレビューで項目のチェックを外したり、すべてを1つのフォルダーにまとめたり、重複の扱い（無視する、既存のエントリを補完する、そのままインポートする）を選んだりできます。このタブは、`.csv` や `.rdp` ファイル、mRemoteNG の `confCons.xml`、Hublot の JSON エクスポートも受け付けます。
+
+| RDM | Hublot |
 |---|---|
 | RDP | RDP |
-| SSH, PuTTY, tunnel SSH | SSH |
+| SSH、PuTTY、SSH トンネル | SSH |
 | VNC | VNC |
-| Navigateur web | Web |
-| PowerShell à distance | PowerShell |
-| Dossier | Dossier |
+| Web ブラウザー | Web |
+| PowerShell リモート | PowerShell |
+| フォルダー | フォルダー |
 
-Les identifiants, documents et autres types n'ont pas d'équivalent. Ils sont listés, puis laissés de côté.
+資格情報、ドキュメント、その他の種類には対応するものがありません。一覧に表示したうえで、対象外にします。
 
-## 3. Récupérer les mots de passe
+最後に、Hublot は残りの作業を示します：「エントリ12件をインポートしました。取り込むパスワードは9件です」。
 
-Un export `.rdm` contient des mots de passe **chiffrés par RDM**, illisibles ailleurs. Hublot les demande donc à RDM, sur le même PC :
+## 3. パスワードを取り込む
 
-1. Il faut PowerShell 7 et le module officiel de Devolutions : `Install-Module -Name Devolutions.PowerShell -Scope CurrentUser -Force`.
-2. **Réglages › Mots de passe › Récupérer depuis Remote Desktop Manager**.
-3. Ouvre le coffre si Hublot le demande, puis **Récupérer**.
+これは別の手順です。RDM はエクスポート内のパスワードを暗号化するため、エクスポートだけでは足りません。Hublot はこの PC の RDM に直接問い合わせ、保管庫に保存します。
 
-Les mots de passe passent directement de RDM au coffre, sans fichier intermédiaire. Seules les fiches qui n'en ont pas sont complétées. Si plusieurs entrées du même nom ont des mots de passe différents, la fiche est laissée vide et signalée.
+**今すぐパスワードを取り込む** をクリックします。Hublot は保管庫を開き、この PC を確認して、足りないものを示します。
 
-## Venir de mRemoteNG
-
-Importe directement `confCons.xml`, dans `%APPDATA%\mRemoteNG` (ou à côté du programme, en version portable). Hublot ne modifie pas ce fichier.
-
-| Dans mRemoteNG | Dans Hublot |
+| 必要なもの | インストール方法 |
 |---|---|
-| RDP | RDP, avec sa passerelle et ses réglages d'écran |
-| SSH1, SSH2 | SSH |
-| VNC, ARD | VNC |
-| HTTP, HTTPS | Web |
+| Remote Desktop Manager | RDM を使っている PC で Hublot を起動します |
+| PowerShell 7.6 以降 | ターミナルで：`winget install --id Microsoft.PowerShell --source winget` |
+| Devolutions モジュール | PowerShell 7 で：`Install-Module -Name Devolutions.PowerShell -Scope CurrentUser -Force` |
+
+足りないものをインストールして、**もう一度確認**、続いて **取り込む** をクリックします。
+
+パスワードは中間ファイルを作らず、RDM から保管庫に直接入ります。パスワードがないエントリだけを補完します。同じ名前の項目が複数あってパスワードが異なる場合、エントリは空欄のままにして知らせます。
+
+読み取りが途中で止まっても、保管庫に入ったものは残ります。**再試行** では不足分だけを取得します。
+
+## パスワードがない場合
+
+インポート直後は正常です。手順3が残っています。
+
+- **ホームとステータス バーに「取り込むパスワード9件」と表示される**：クリックして手順3を行います。Hublot を終了しても、最後のパスワードを取り込むまで表示は残ります。
+- **自分で入力したい**：**自分で入力する** をクリックします。通知は消えます。**設定 › パスワード** でいつでも変更できます。
+- **「このファイルは全体が暗号化されているようです」**：マスターキーを使ってエクスポートされたと考えられます。開けるのは RDM だけです。**「マスターキーで暗号化」** のチェックを外したまま手順1をやり直し、**別のファイルを選択** をクリックします。
+- **「このエクスポートには資格情報が含まれていないため」**：そのまま続けられます。手順3で RDM にパスワードを問い合わせます。
+- **「RDM でパスワードが見つからなかったエントリ」**：その名前で、読み取れるパスワードを持つ項目が RDM にありません。エントリを編集して入力してください。
+- **同じアカウントをあちこちで使っている**：[共有アカウント](clients.md)を使えば、エントリごとに入力し直さずに済みます。対象のエントリは通知から外れます。
+
+## mRemoteNG からの移行
+
+`%APPDATA%\mRemoteNG`（ポータブル版ではプログラムの隣）にある `confCons.xml` をそのままインポートします。Hublot はこのファイルを変更しません。
+
+| mRemoteNG | Hublot |
+|---|---|
+| RDP | RDP（ゲートウェイと画面の設定を含む） |
+| SSH1、SSH2 | SSH |
+| VNC、ARD | VNC |
+| HTTP、HTTPS | Web |
 | PowerShell | PowerShell |
-| Telnet, Rlogin, RAW, programme externe | Non repris, listés |
+| Telnet、Rlogin、RAW、外部プログラム | 引き継がず、一覧に表示 |
 
-- **Les mots de passe ne sont pas repris** : mRemoteNG les chiffre et Hublot ne sait pas les lire. L'aperçu dit combien. Un [compte partagé](clients.md) évite de les ressaisir un par un.
-- **Réglages non repris** liste ce que Hublot n'a pas, comme l'adresse MAC ou la session PuTTY, avec le nombre de connexions concernées.
-- L'héritage des dossiers est appliqué : chaque fiche reçoit la valeur héritée.
-- Un fichier chiffré **en entier** est refusé. Désactive cette option dans mRemoteNG, enregistre, importe, puis réactive-la.
+- **パスワードは引き継がれません**：mRemoteNG が暗号化しており、Hublot は読み取れません。件数はプレビューに表示されます。[共有アカウント](clients.md)を使えば、1つずつ入力し直さずに済みます。
+- **引き継がれない設定** には、MAC アドレスや PuTTY セッションなど、Hublot にないものと、該当する接続の件数が表示されます。
+- フォルダーの継承は適用され、各エントリに継承された値が入ります。
+- **全体** が暗号化されたファイルは拒否されます。mRemoteNG でこのオプションを無効にして保存し、インポートしてから、再び有効にしてください。
 
-## Et KeePass ?
+## KeePass は？
 
-Pas pour l'instant. Lire un `.kdbx` demande un déchiffrement que Hublot n'a pas, et l'export XML de KeePass écrit tous les mots de passe en clair sur le disque.
+現在は対応していません。`.kdbx` を読み取るには Hublot にない復号が必要で、KeePass の XML エクスポートは、すべてのパスワードを平文でディスクに書き出すためです。
 
-## Exporter le carnet
+## 接続帳をエクスポートする
 
-**Menu › Exporter le carnet (JSON)…** écrit toutes les fiches, sans aucun mot de passe.
+**メニュー › 接続帳をエクスポート（JSON）…** は、すべてのエントリを書き出します。パスワードは含まれません。

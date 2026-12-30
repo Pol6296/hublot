@@ -1,47 +1,49 @@
-# Journaux
+# ログ
 
-Hublot tient deux journaux : un pour les connexions, un pour comprendre un problème.
+Hublot は2つのログを記録します。接続のログと、問題を調べるためのログです。
 
-## Journal des connexions
+## 接続ログ
 
-**Menu › Journal des connexions** montre qui s'est connecté, quand et combien de temps.
+**メニュー › 接続ログ** には、誰が、いつ、どのくらいの時間接続したかが表示されます。
 
-![Le journal des connexions](../img/ja/journal.png)
+![接続ログ](../img/ja/journal.png)
 
-- Chaque ligne donne le début, la durée, la fiche, le dossier, le compte utilisé et l'utilisateur Windows.
-- Filtre par dossier ou par texte. Le total des durées affichées est calculé.
-- **Exporter (CSV)** enregistre les lignes affichées : pratique pour justifier une intervention.
-- Un clic sur une ligne ouvre la fiche, si elle existe encore.
+- 各行には、開始時刻、時間、エントリ、フォルダー、使用したアカウント、Windows ユーザーが表示されます。
+- フォルダーやテキストで絞り込めます。表示中の時間の合計も計算します。
+- **エクスポート（CSV）** は表示中の行を保存します。作業の証明に便利です。
+- 行をクリックすると、エントリがまだあれば開きます。
 
-À savoir :
+注意点：
 
-- Une session est notée quand elle est réellement connectée, pas quand elle échoue.
-- Une connexion ouverte hors de Hublot est notée aussi, mais seule la durée de `mstsc` peut être suivie. Les autres indiquent « inconnue ».
-- Le journal est dans `journal.jsonl`. Il ne contient aucun mot de passe, mais il n'est pas chiffré.
+- セッションは、実際に接続できた場合に記録します。失敗した場合は記録しません。
+- Hublot の外で開いた接続も記録しますが、時間を追跡できるのは `mstsc` だけです。ほかは「不明」と表示します。
+- ログは `journal.jsonl` にあります。パスワードは含みませんが、暗号化もされません。
 
-## Journal technique
+## 技術ログ
 
-**Menu › Journal technique** garde ce qui se passe dans Hublot : tes actions, les connexions, les erreurs et les plantages. C'est l'endroit où regarder quand quelque chose ne marche pas.
+**メニュー › 技術ログ** は、Hublot 内の出来事を記録します：操作、接続、エラー、クラッシュ。うまく動かないときは、まずここを確認します。
 
-![Le journal technique](../img/ja/technique.png)
+![技術ログ](../img/ja/technique.png)
 
-- Le filtre **Erreurs et plantages** va droit au problème. **Sans les clics** montre ce que Hublot a fait.
-- La recherche porte sur le message, la date et l'heure.
-- Un clic sur une ligne la copie. **Enregistrer une copie…** crée un fichier texte avec les lignes affichées.
-- Si Hublot s'est fermé brutalement, il te le dit au démarrage suivant, et le journal garde la cause quand elle est connue.
+- **エラーとクラッシュ** フィルターで、問題にすぐたどり着けます。**クリックを除く** は、Hublot が行ったことを表示します。
+- 検索はメッセージ、日付、時刻が対象です。
+- 行をクリックするとコピーします。**コピーを保存…** は、表示中の行をテキスト ファイルにします。
+- 画面に表示されたメッセージを除き、ログの行は選んだ言語に関係なくフランス語です。サポートに送るログを、いつも同じように読めるようにするためです。
+- Hublot を閉じるときは、各段階を記録します：「Fermeture : enregistrement」「Fermeture : onglets」など。Windows が Hublot の動作停止を通知した場合は、最後の行でどこで止まったかがわかります。
+- Hublot が異常終了した場合は、次回の起動時に知らせます。原因がわかる場合はログに残ります。
 
-| Type | Ce qui est noté |
+| 種類 | 記録される内容 |
 |---|---|
-| Action | Clic sur un bouton, un menu ou une case, commande de la palette Ctrl+K |
-| Info | Onglet ouvert ou fermé, connexion, enregistrement du carnet, coffre ouvert ou verrouillé, sauvegarde |
-| Attention | Coupure suivie d'un nouvel essai, coffre refusé, arrêt brutal |
-| Erreur | Tout message d'erreur affiché à l'écran |
-| Plantage | Erreur interne de Hublot ou d'un composant Windows, avec son emplacement |
+| 操作 | ボタン、メニュー、チェックボックスのクリック、Ctrl+K パレットのコマンド |
+| 情報 | タブの開閉、接続、接続帳の保存、保管庫を開いた、ロックした、バックアップ |
+| 注意 | 切断後の再試行、保管庫の拒否、異常終了 |
+| エラー | 画面に表示されたすべてのエラー メッセージ |
+| クラッシュ | Hublot や Windows コンポーネントの内部エラーと、その発生箇所 |
 
-À savoir :
+注意点：
 
-- Le fichier est `hublot.log`, à côté de `hublot.exe`. À 2 Mo, il devient `hublot-ancien.log` et un nouveau commence : 4 Mo au plus en tout.
-- Ce que tu tapes n'y entre jamais. Ce qui ressemble à un mot de passe ou à un jeton dans un message est remplacé par `***`.
-- Il contient des noms et des adresses de serveurs, et il n'est pas chiffré. Relis une copie avant de la transmettre.
-- Ce qui se passe dans une session (commandes SSH, clics dans le bureau distant) n'est pas noté.
-- Une coupure de courant ou un programme tué par Windows ne laisse pas de cause : seul l'arrêt brutal est signalé.
+- ファイルは `hublot.exe` の隣の `hublot.log` です。2 MB になると `hublot-ancien.log` になり、新しいファイルを作ります。合計で最大 4 MB です。
+- 入力した内容は記録しません。メッセージ内のパスワードやトークンらしきものは `***` に置き換えます。
+- サーバーの名前とアドレスが含まれ、暗号化もされません。渡す前にコピーを読み直してください。
+- セッション内の操作（SSH コマンド、リモート デスクトップ内のクリック）は記録しません。
+- 停電や、Windows によるプログラムの強制終了では原因が残りません。異常終了だけを通知します。

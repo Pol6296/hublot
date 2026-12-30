@@ -1,36 +1,36 @@
-# Ce qui a été essayé, et sur quoi
+# 試したこと
 
-Cette page sépare ce qui a tourné sur du vrai matériel de ce qui n'a été essayé que sur des serveurs **simulés**. Un essai simulé vérifie les réponses décrites par la documentation du fabricant. Il ne prouve pas que ta version répond pareil.
+このページでは、実機で動かしたものと、**模擬** サーバーだけで試したものを分けて示します。模擬テストは、メーカーのドキュメントに記載された応答を確認するものです。お使いのバージョンが同じように応答する証拠にはなりません。
 
-| Fonction | Essais automatiques | Vrai service |
+| 機能 | 自動テスト | 実際のサービス |
 |---|---|---|
-| Proxmox VE | Serveur simulé | **Jamais essayé** |
-| vCenter | Serveur simulé | **Jamais essayé** |
-| ESXi seul | Serveur simulé | **Jamais essayé** |
-| Veeam Backup & Replication | Serveur simulé | **Jamais essayé** |
-| NAS Synology et QNAP | Pages de connexion imitées | **Jamais essayé** |
-| iLO et iDRAC | Pages de connexion imitées | **Jamais essayé** |
-| SSH, SFTP, rebond et tunnels | Serveur SSH de test, sur ce PC | Aucun équipement réel |
-| VNC | Serveur de test, sur ce PC | Aucun équipement réel |
-| RDP dans un onglet | Port fermé, clavier et curseur, sans bureau distant | Aucun serveur RDP dans les essais |
-| OpenVPN | Faux OpenVPN GUI, et tunnel isolé entre deux programmes de ce PC | Aucun VPN de client, aucun ordre donné au vrai OpenVPN GUI |
-| Import RDM, mRemoteNG | Fichiers fictifs | Aucun fichier mRemoteNG réel |
-| Sauvegarde, restauration, carnet chiffré | Fichiers fictifs, dans l'application | Dossiers de ce PC seulement |
+| Proxmox VE | 模擬サーバー | **未実施** |
+| vCenter | 模擬サーバー | **未実施** |
+| 単体の ESXi | 模擬サーバー | **未実施** |
+| Veeam Backup & Replication | 模擬サーバー | **未実施** |
+| Synology と QNAP の NAS | 模倣したログイン ページ | **未実施** |
+| iLO と iDRAC | 模倣したログイン ページ | **未実施** |
+| SSH、SFTP、踏み台、トンネル | この PC 上のテスト用 SSH サーバー | 実機なし |
+| VNC | この PC 上のテスト用サーバー | 実機なし |
+| タブ内の RDP | 閉じたポート、キーボードとカーソル。リモート デスクトップなし | テストで RDP サーバーは未使用 |
+| OpenVPN | 偽の OpenVPN GUI と、この PC の2つのプログラム間の隔離したトンネル | 顧客の VPN なし。実際の OpenVPN GUI への指示なし |
+| RDM、mRemoteNG からのインポート | 架空のファイル | 実際の mRemoteNG ファイルなし |
+| バックアップ、復元、暗号化した接続帳 | 架空のファイル、アプリ内 | この PC のフォルダーのみ |
 
-## Pannes simulées
+## 模擬した障害
 
-Pour Proxmox, vCenter, ESXi et Veeam, les essais couvrent aussi :
+Proxmox、vCenter、ESXi、Veeam については、次の場合もテストしています。
 
-- le serveur injoignable, trop lent, ou coupé au milieu ;
-- une page d'erreur à la place de la réponse attendue, une réponse vide ou incomplète ;
-- un mot de passe refusé, un compte sans droit, une session expirée, un code à deux facteurs ;
-- un certificat inconnu ou changé.
+- サーバーに到達できない、遅すぎる、途中で切断される。
+- 期待した応答の代わりにエラー ページが返る、応答が空または不完全。
+- パスワードの拒否、権限のないアカウント、セッション切れ、2要素コード。
+- 未知の証明書や、変わった証明書。
 
-Après un mot de passe refusé, Hublot **ne réessaie jamais seul** : il redemande.
+パスワードが拒否された後、Hublot は **自動で再試行しません**。改めて入力を求めます。
 
-## Premier essai sur un vrai serveur
+## 実際のサーバーで初めて試すとき
 
-1. Prends un compte en **lecture seule**.
-2. Ouvre la fiche et compare la liste avec l'interface du fabricant.
-3. Essaie les actions (démarrer, snapshot…) sur une machine sans risque.
-4. En cas d'écart, **menu › Journal technique** garde le message, sans mot de passe.
+1. **読み取り専用** のアカウントを使います。
+2. エントリを開き、一覧をメーカーの画面と比べます。
+3. 影響のないマシンで、操作（起動、スナップショットなど）を試します。
+4. 違いがある場合は、**メニュー › 技術ログ** にメッセージが残ります。パスワードは含まれません。

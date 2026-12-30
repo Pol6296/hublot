@@ -26,7 +26,7 @@ Some cases always open in `mstsc`, because the component doesn't handle them:
 - The same rule applies to [SSH](ssh.md). A [VNC](vnc.md) tab always stays open: that protocol doesn't say who cut the connection.
 - If the [client VPN](clients.md) has dropped, Hublot restores it with the first attempt, for a Windows VPN that it opened.
 - To keep the tab after disconnecting, clear **Settings › Connections › Close the tab when I disconnect**.
-- **Reconnection** turned off on the Experience page of an entry also stops the automatic attempts.
+- **Reconnect if the connection is dropped**, set to **No** on the **Experience** page of an entry, also stops the automatic attempts.
 
 ![A dropped session, waiting for the next attempt](../img/en/reconnexion.png)
 

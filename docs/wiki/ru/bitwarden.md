@@ -1,25 +1,25 @@
 # Bitwarden
 
-Hublot peut prendre les identifiants dans ton coffre Bitwarden, avec le programme officiel `bw`.
+Hublot может брать учётные данные из вашего хранилища Bitwarden через официальную программу `bw`.
 
-## Mise en place
+## Настройка
 
-1. Installe la CLI Bitwarden (`bw.exe`).
-2. Connecte ton compte une fois, dans un terminal : `bw login`.
-3. Dans **Réglages › Mots de passe › Bitwarden**, indique `bw.exe` s'il n'est pas trouvé tout seul, puis **Déverrouiller…**.
-4. Dans une fiche, choisis l'élément à lier.
+1. Установите Bitwarden CLI (`bw.exe`).
+2. Один раз войдите в учётную запись из терминала: `bw login`.
+3. В **Настройки › Пароли › Bitwarden** укажите `bw.exe`, если он не нашёлся сам, затем нажмите **Разблокировать…**.
+4. В записи выберите элемент для привязки.
 
-## Ce que fournit l'élément lié
+## Что даёт привязанный элемент
 
-| Type de fiche | Effet |
+| Тип записи | Действие |
 |---|---|
-| RDP, SSH, VNC | Utilisateur et mot de passe à la connexion, avant le coffre de Hublot |
-| Proxmox, vCenter | Utilisateur et mot de passe de l'hyperviseur |
-| Web, iLO, iDRAC | Remplissage, si l'adresse de la page correspond à une URI de l'élément |
-| PowerShell | Utilisateur ; le mot de passe est copié 30 secondes |
+| RDP, SSH, VNC | Пользователь и пароль при подключении, раньше хранилища Hublot |
+| Proxmox, vCenter | Пользователь и пароль гипервизора |
+| Web, iLO, iDRAC | Заполнение, если адрес страницы соответствует URI элемента |
+| PowerShell | Пользователь; пароль копируется на 30 секунд |
 
-## Sécurité
+## Безопасность
 
-- Le mot de passe maître Bitwarden et la clé de session restent en mémoire. Ils ne sont jamais sur le disque ni dans une ligne de commande.
-- Le verrouillage est automatique après le délai choisi. `0` le désactive.
-- La fiche ne garde que l'identifiant de l'élément, jamais son contenu.
+- Мастер-пароль Bitwarden и ключ сеанса остаются в памяти. Их никогда нет на диске или в командной строке.
+- Блокировка происходит автоматически по истечении выбранного срока. `0` отключает её.
+- Запись хранит только идентификатор элемента, но не его содержимое.

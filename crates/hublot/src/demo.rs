@@ -318,6 +318,7 @@ pub fn cards() -> Vec<Card> {
         connected: live.is_some(),
         config: NetConfig::default(),
         exact: true,
+        metric: false,
         live: live.unwrap_or_default(),
     };
     let live = Live {

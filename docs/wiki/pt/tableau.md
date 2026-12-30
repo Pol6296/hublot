@@ -1,31 +1,31 @@
-# Tableau de bord
+# Visão geral
 
-**Menu › Tableau de bord** montre une carte par client : ce que Hublot sait déjà, et depuis quand.
+**Menu › Visão geral** mostra um cartão por cliente: o que o Hublot já sabe, e desde quando.
 
-![Le tableau de bord](../img/pt/tableau.png)
+![A visão geral](../img/pt/tableau.png)
 
-> Ouvrir cette page n'envoie rien sur le réseau. Elle relit ce que Hublot a vu pour la dernière fois.
+> Abrir esta página não envia nada pela rede. Ela relê o que o Hublot viu pela última vez.
 
-| Ligne | D'où vient l'information |
+| Linha | De onde vem a informação |
 |---|---|
-| Serveurs | L'[état en direct](clients.md), s'il est activé pour le dossier |
-| Un hyperviseur | La dernière lecture de sa fiche [Proxmox](proxmox.md) ou [vCenter](vcenter.md) |
-| Un serveur Veeam | La dernière lecture de sa fiche [Veeam](veeam.md) |
-| Dernières visites | Les trois dernières connexions chez ce client |
+| Servidores | O [status em tempo real](clients.md), se estiver ativado para a pasta |
+| Um hipervisor | A última leitura da entrada [Proxmox](proxmox.md) ou [vCenter](vcenter.md) dele |
+| Um servidor Veeam | A última leitura da entrada [Veeam](veeam.md) dele |
+| Últimas visitas | As três últimas conexões nesse cliente |
 
-## Lire les couleurs
+## Ler as cores
 
-- **Rouge** : une erreur constatée. Serveur qui ne répond pas, sauvegarde en échec, dépôt ou nœud hors ligne. La carte est alors encadrée de rouge.
-- **Orange** : un avertissement, une lecture impossible ou un relevé de plus de 24 heures.
-- **Gris** : une donnée absente. « Jamais lu » ou « État en direct non activé » ne veulent pas dire que tout va bien.
-- **Une machine éteinte** est listée sans être comptée comme une erreur : elle l'est peut-être exprès.
+- **Vermelho**: um erro constatado. Servidor que não responde, backup com falha, repositório ou nó offline. O cartão fica então com a borda vermelha.
+- **Laranja**: um aviso, uma leitura impossível ou um dado com mais de 24 horas.
+- **Cinza**: um dado ausente. “Nunca lido” ou “Status em tempo real não ativado” não significam que está tudo bem.
+- **Uma máquina desligada** é listada sem contar como erro: talvez esteja assim de propósito.
 
-Quand la dernière lecture échoue, Hublot garde la précédente avec son âge et affiche la raison de l'échec.
+Quando a última leitura falha, o Hublot mantém a anterior, com a idade dela, e mostra o motivo da falha.
 
-## Rafraîchir
+## Atualizar
 
-Clique sur le nom de l'hyperviseur ou du serveur Veeam, puis connecte-toi. Tant que son onglet est ouvert, ses chiffres se mettent à jour. Ils sont gardés dans `releves.json`, sans mot de passe.
+Clique no nome do hipervisor ou do servidor Veeam e conecte-se. Enquanto a aba estiver aberta, os números são atualizados. Eles ficam guardados em `releves.json`, sem senha.
 
-## Ce qu'est un client
+## O que é um cliente
 
-**Un client =** choisit le niveau de dossier : principal, sous-dossier ou automatique. En automatique, un dossier unique comme « Clients » qui contient tout le reste est sauté.
+**Um cliente =** escolhe o nível de pasta: principal, subpasta ou automático. No automático, uma pasta única como “Clients”, que contém todo o resto, é pulada.

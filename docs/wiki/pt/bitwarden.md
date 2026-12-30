@@ -1,25 +1,25 @@
 # Bitwarden
 
-Hublot peut prendre les identifiants dans ton coffre Bitwarden, avec le programme officiel `bw`.
+O Hublot pode pegar as credenciais no seu cofre do Bitwarden, com o programa oficial `bw`.
 
-## Mise en place
+## Preparação
 
-1. Installe la CLI Bitwarden (`bw.exe`).
-2. Connecte ton compte une fois, dans un terminal : `bw login`.
-3. Dans **Réglages › Mots de passe › Bitwarden**, indique `bw.exe` s'il n'est pas trouvé tout seul, puis **Déverrouiller…**.
-4. Dans une fiche, choisis l'élément à lier.
+1. Instale a CLI do Bitwarden (`bw.exe`).
+2. Conecte sua conta uma vez, em um terminal: `bw login`.
+3. Em **Configurações › Senhas › Bitwarden**, indique o `bw.exe` se ele não for encontrado sozinho e depois use **Desbloquear…**.
+4. Em uma entrada, escolha o item a vincular.
 
-## Ce que fournit l'élément lié
+## O que o item vinculado fornece
 
-| Type de fiche | Effet |
+| Tipo de entrada | Efeito |
 |---|---|
-| RDP, SSH, VNC | Utilisateur et mot de passe à la connexion, avant le coffre de Hublot |
-| Proxmox, vCenter | Utilisateur et mot de passe de l'hyperviseur |
-| Web, iLO, iDRAC | Remplissage, si l'adresse de la page correspond à une URI de l'élément |
-| PowerShell | Utilisateur ; le mot de passe est copié 30 secondes |
+| RDP, SSH, VNC | Usuário e senha na conexão, antes do cofre do Hublot |
+| Proxmox, vCenter | Usuário e senha do hipervisor |
+| Web, iLO, iDRAC | Preenchimento, se o endereço da página corresponder a um URI do item |
+| PowerShell | Usuário; a senha é copiada por 30 segundos |
 
-## Sécurité
+## Segurança
 
-- Le mot de passe maître Bitwarden et la clé de session restent en mémoire. Ils ne sont jamais sur le disque ni dans une ligne de commande.
-- Le verrouillage est automatique après le délai choisi. `0` le désactive.
-- La fiche ne garde que l'identifiant de l'élément, jamais son contenu.
+- A senha mestra do Bitwarden e a chave de sessão ficam na memória. Nunca vão para o disco nem para uma linha de comando.
+- O bloqueio é automático após o tempo escolhido. `0` o desativa.
+- A entrada guarda apenas o identificador do item, nunca o conteúdo.

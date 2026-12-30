@@ -1,48 +1,48 @@
-# Scanner réseau
+# Scanner de rede
 
-Il trouve les équipements d'une ou plusieurs plages d'adresses et leurs ports ouverts.
+Ele encontra os dispositivos de uma ou várias faixas de endereços e as portas abertas deles.
 
-![Le scanner réseau](../img/pt/scanner.png)
+![O scanner de rede](../img/pt/scanner.png)
 
-> Scanne seulement les réseaux dont tu as la charge. Un scan peut déclencher une alerte de sécurité.
+> Faça varreduras somente nas redes sob sua responsabilidade. Uma varredura pode disparar um alerta de segurança.
 
-## Plages et ports
+## Faixas e portas
 
-Écris autant de plages que tu veux, une par ligne, en IPv4 : `192.168.1.0/24`, `10.0.0.1-10.0.0.50`, `10.0.0.1-50` ou une adresse seule. Elles sont scannées en une fois. Un scan accepte 65 536 adresses au plus.
+Escreva quantas faixas quiser, uma por linha, em IPv4: `192.168.1.0/24`, `10.0.0.1-10.0.0.50`, `10.0.0.1-50` ou um único endereço. Elas são varridas de uma só vez. Uma varredura aceita no máximo 65.536 endereços.
 
-| Préréglage | Ports |
+| Predefinição | Portas |
 |---|---|
-| Rapide | 21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443 |
+| Rápido | 21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443 |
 | Web | 80, 443, 8000, 8008, 8080, 8443, 8888, 9443 |
 | Windows | 135, 139, 445, 3389, 5985, 5986 |
-| Ports les plus utilisés | Une centaine : systèmes, serveurs, bases de données, NAS, sauvegardes, hyperviseurs, imprimantes, caméras |
-| Tous les ports | 1 à 65535, sur toutes les plages |
+| Portas mais usadas | Cerca de cem: sistemas, servidores, bancos de dados, NAS, backups, hipervisores, impressoras, câmeras |
+| Todas as portas | 1 a 65535, em todas as faixas |
 
-Avec plus de 1025 ports, Hublot travaille en deux temps : il cherche d'abord les équipements présents, puis teste tous les ports de chacun, quatre équipements à la fois. Un pare-feu qui ne répond pas rallonge le scan : compte jusqu'à quelques minutes par équipement. Un équipement qui ne répond ni au ping ni sur un port courant n'est pas trouvé.
+Com mais de 1025 portas, o Hublot trabalha em duas fases: primeiro procura os dispositivos presentes, depois testa todas as portas de cada um, quatro dispositivos por vez. Um firewall que não responde deixa a varredura mais longa: conte até alguns minutos por dispositivo. Um dispositivo que não responde ao ping nem em uma porta comum não é encontrado.
 
-## Ce qui est mesuré
+## O que é medido
 
-- Un équipement est trouvé s'il répond au ping **ou** sur un des ports.
-- Le nom vient du DNS inverse.
-- L'adresse MAC n'est visible que sur ton réseau local. Le fabricant en est déduit, s'il figure dans la petite table intégrée.
-- **Services** : version SSH, titre de la page web… Hublot n'écrit que sur les ports web et écoute seulement les autres.
-- 64 adresses sont sondées en parallèle. Le délai par port est de 300 ms au départ.
+- Um dispositivo é encontrado se responder ao ping **ou** em uma das portas.
+- O nome vem do DNS reverso.
+- O endereço MAC só é visível na sua rede local. O fabricante é deduzido dele, se constar na pequena tabela integrada.
+- **Serviços**: versão do SSH, título da página web… O Hublot só envia dados nas portas web; nas outras, apenas escuta.
+- 64 endereços são sondados em paralelo. O tempo limite por porta começa em 300 ms.
 
-## Avec le résultat
+## Com o resultado
 
-Chaque ligne permet de créer une fiche, d'ajouter l'équipement au [multi-ping](multiping.md), de tester ses 65 535 ports ou de préparer un Wake-on-LAN. Le type de la fiche est choisi selon les ports : 3389 donne RDP, 22 donne SSH, 443 ou 80 donne Web.
+Cada linha permite criar uma entrada, adicionar o dispositivo ao [multi-ping](multiping.md), testar as 65.535 portas dele ou preparar um Wake-on-LAN. O tipo da entrada é escolhido conforme as portas: 3389 dá RDP, 22 dá SSH, 443 ou 80 dá Web.
 
-**Exporter (CSV)** enregistre le tableau, et **Modèles** garde les plages et les ports pour la prochaine fois.
+**Exportar (CSV)** salva a tabela, e **Modelos** guarda as faixas e as portas para a próxima vez.
 
-## Comparer deux scans
+## Comparar duas varreduras
 
-1. À la fin d'un scan, clique sur **Enregistrer ce scan** et choisis le client.
-2. Au scan suivant, enregistre-le aussi, puis clique sur **Comparer…**.
-3. Choisis le scan **avant** et le scan **après**.
+1. No fim de uma varredura, clique em **Salvar esta varredura** e escolha o cliente.
+2. Na varredura seguinte, salve-a também e clique em **Comparar…**.
+3. Escolha a varredura **antes** e a varredura **depois**.
 
-![La comparaison de deux scans](../img/pt/scans.png)
+![A comparação de duas varreduras](../img/pt/scans.png)
 
-- Hublot liste les équipements apparus et disparus, les ports ouverts et fermés, et les adresses qui ont changé.
-- Un équipement est reconnu par son adresse MAC, sinon par son IP. La dernière colonne dit laquelle a servi.
-- Seules les adresses et les ports couverts par **les deux** scans sont comparés. Un message t'avertit s'ils diffèrent.
-- Les scans sont gardés dans `scans.json`, à côté du carnet, et suivent les [sauvegardes](sauvegardes.md).
+- O Hublot lista os dispositivos que apareceram e sumiram, as portas abertas e fechadas, e os endereços que mudaram.
+- Um dispositivo é reconhecido pelo endereço MAC ou, na falta dele, pelo IP. A última coluna diz qual foi usado.
+- Só são comparados os endereços e as portas cobertos pelas **duas** varreduras. Uma mensagem avisa se elas forem diferentes.
+- As varreduras ficam guardadas em `scans.json`, ao lado do caderno, e entram nos [backups](sauvegardes.md).

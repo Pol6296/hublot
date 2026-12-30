@@ -1,26 +1,26 @@
-# Raccourcis
+# ショートカット
 
-| Touches | Action |
+| キー | 操作 |
 |---|---|
-| F1 | Ouvrir ce wiki |
-| Ctrl+K ou Ctrl+P | Palette : chercher et lancer |
-| Entrée | Se connecter à la fiche sélectionnée |
-| Ctrl+Entrée | Dans la palette : ouvrir la fiche |
-| Ctrl+N | Nouvelle connexion |
-| Ctrl+E | Modifier la fiche sélectionnée |
-| F2 | Renommer |
-| Ctrl+D | Dupliquer |
-| Suppr | Supprimer la fiche ou les fiches choisies, après confirmation |
-| Maj+clic | Choisir toutes les fiches jusqu'à celle-ci |
-| Ctrl+Maj+clic | Ajouter ou retirer une fiche du choix |
-| Alt+↑ / Alt+↓ | Monter ou descendre la fiche sélectionnée |
-| Échap | Oublier le choix |
-| Ctrl+F | Filtrer l'arbre |
-| Ctrl+Tab | Onglet suivant |
-| Ctrl+W | Fermer l'onglet, sauf un éditeur en cours. Une session connectée demande confirmation |
-| Ctrl+S | Enregistrer dans l'éditeur |
-| Ctrl+L | Verrouiller le coffre |
-| Ctrl+, | Réglages |
-| Ctrl+Maj+K | Palette depuis un terminal ou un bureau VNC |
+| F1 | この Wiki を開く |
+| Ctrl+K または Ctrl+P | パレット：検索して起動 |
+| Enter | 選択中のエントリに接続 |
+| Ctrl+Enter | パレット内：エントリを開く |
+| Ctrl+N | 新しい接続 |
+| Ctrl+E | 選択中のエントリを編集 |
+| F2 | 名前を変更 |
+| Ctrl+D | 複製 |
+| Del | 選択したエントリを確認後に削除 |
+| Shift+クリック | そのエントリまでをすべて選択 |
+| Ctrl+Shift+クリック | エントリを選択に追加、または解除 |
+| Alt+↑ / Alt+↓ | 選択中のエントリを上下に移動 |
+| Esc | 選択を解除 |
+| Ctrl+F | ツリーを絞り込む |
+| Ctrl+Tab | 次のタブ |
+| Ctrl+W | タブを閉じる（編集中のエディターを除く）。接続中のセッションは確認が表示されます |
+| Ctrl+S | エディターで保存 |
+| Ctrl+L | 保管庫をロック |
+| Ctrl+, | 設定 |
+| Ctrl+Shift+K | ターミナルや VNC デスクトップからパレットを開く |
 
-> Dans un terminal ou un bureau VNC, le clavier appartient au serveur : Ctrl+L, Ctrl+K ou F1 lui sont envoyés. Seul Ctrl+Maj+K reste à Hublot.
+> ターミナルや VNC デスクトップでは、キーボードはサーバーのものです。Ctrl+L、Ctrl+K、F1 もサーバーに送られます。Hublot が受け取るのは Ctrl+Shift+K だけです。

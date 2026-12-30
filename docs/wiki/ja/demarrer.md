@@ -1,35 +1,35 @@
-# Démarrer
+# 使い始める
 
-Hublot range tes connexions distantes dans un arbre et les ouvre dans des onglets. C'est un seul fichier, `hublot.exe`, pour Windows 10 et 11 : rien à installer, pas de droits administrateur.
+Hublot はリモート接続をツリーに整理し、タブで開きます。Windows 10 と 11 用の単一ファイル `hublot.exe` です。インストールも管理者権限も必要ありません。
 
-![Hublot : l'arbre à gauche, la fiche d'un serveur à droite, l'état du PC en bas](../img/ja/accueil.png)
+![Hublot：左にツリー、右にサーバーのエントリ、下に PC の状態](../img/ja/accueil.png)
 
-## Première ouverture
+## 初回起動
 
-1. Range `hublot.exe` dans un dossier où tu as le droit d'écrire. Hublot y crée ses fichiers.
-2. Lance-le. Une page présente le logiciel, puis un assistant propose de reprendre tes connexions de Remote Desktop Manager (voir [Venir de RDM](import.md)).
-3. Crée ta première fiche avec **+ Nouvelle** ou Ctrl+N, donne-lui un nom et une adresse, puis **Enregistrer**.
-4. Double-clique sur la fiche dans l'arbre : la session s'ouvre dans un onglet.
+1. 書き込み権限のあるフォルダーに `hublot.exe` を置きます。Hublot はそこにファイルを作成します。
+2. 起動して、8つの言語から使う言語を選びます。続いてソフトウェアを紹介するページが表示され、ウィザードが Remote Desktop Manager の接続を引き継ぐか確認します（[RDM からの移行](import.md)を参照）。
+3. **+ 新規** または Ctrl+N で最初のエントリを作成し、名前とアドレスを入力して **保存** します。
+4. ツリーでエントリをダブルクリックすると、セッションがタブで開きます。
 
-![La page d'accueil du premier démarrage](../img/ja/bienvenue.png)
+![初回起動時のようこそページ](../img/ja/bienvenue.png)
 
-## Les mots à connaître
+## 覚えておきたい用語
 
-| Mot | Ce que c'est |
+| 用語 | 意味 |
 |---|---|
-| Fiche | Une connexion : un nom, une adresse, un type et ses réglages |
-| Carnet | Toutes tes fiches, dans `data.json` |
-| Coffre | Tes mots de passe chiffrés, dans `vault.bin` |
-| Session | Une connexion ouverte, dans un onglet |
-| Dossier | Le plus souvent un client. `Clients/Acme` crée deux niveaux |
-| Compte partagé | Un utilisateur et un mot de passe communs à plusieurs fiches |
+| エントリ | 1つの接続です。名前、アドレス、種類、その設定を持ちます |
+| 接続帳 | すべてのエントリです。`data.json` に保存されます |
+| 保管庫 | 暗号化されたパスワードです。`vault.bin` に保存されます |
+| セッション | タブで開いている接続です |
+| フォルダー | 多くの場合は顧客です。`Clients/Acme` は2階層になります |
+| 共有アカウント | 複数のエントリで共通のユーザーとパスワードです |
 
-## Rester à jour
+## 最新の状態に保つ
 
-Hublot prévient en bas à gauche quand une nouvelle version est publiée, et l'installe si tu le demandes. Le détail est dans [Fichiers et sécurité](securite.md).
+新しいバージョンが公開されると、Hublot は左下で知らせ、指示すればインストールします。詳しくは[ファイルとセキュリティ](securite.md)を参照してください。
 
-## Emporter Hublot ailleurs
+## Hublot を持ち運ぶ
 
-Copie le dossier entier sur une clé USB ou un autre PC. Le coffre s'ouvre partout avec ton mot de passe maître. Le détail de chaque fichier est dans [Fichiers et sécurité](securite.md).
+フォルダー全体を USB メモリや別の PC にコピーします。保管庫は、マスターパスワードがあればどこでも開けます。各ファイルの詳細は[ファイルとセキュリティ](securite.md)を参照してください。
 
-> Évite d'ouvrir le même dossier depuis deux PC en même temps : le dernier qui enregistre l'emporte.
+> 同じフォルダーを2台の PC から同時に開くのは避けてください。最後に保存した側の内容が残ります。

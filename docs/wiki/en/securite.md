@@ -39,7 +39,7 @@ Limits to know:
 - The technical log, the web page profiles, your old backups and the files you export (.rdp, CSV) remain readable.
 - Deleting a plain-text copy is an ordinary deletion: a recovery tool may still find pieces of it on the disk. BitLocker protects better.
 - Locking the vault doesn't hide a notebook already open on screen.
-- The “most powerful graphics card” optimization isn't applied: this setting is read before the notebook is opened.
+- The “Use the most powerful graphics card” optimization isn't applied: this setting is read before the notebook is opened.
 - A version of Hublot older than 0.15 can't read an encrypted notebook. Use **Decrypt…** first.
 
 ## What Hublot does on the network

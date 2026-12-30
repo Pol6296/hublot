@@ -321,9 +321,11 @@ impl HublotApp {
         ui.add_space(theme::SPACE_L);
 
         // Options.
+        let narrow = ui.available_width() < 640.0;
         egui::Grid::new("import-opts").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
             ui.label(tr!("Doublons"));
-            ui.horizontal(|ui| {
+            let across = if narrow { egui::Layout::top_down(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Center) };
+            ui.with_layout(across, |ui| {
                 ui.selectable_value(&mut st.policy, DupPolicy::Skip, tr!("Ignorer"));
                 ui.selectable_value(&mut st.policy, DupPolicy::Merge, tr!("Compléter la fiche existante"));
                 ui.selectable_value(&mut st.policy, DupPolicy::Duplicate, tr!("Importer quand même"));

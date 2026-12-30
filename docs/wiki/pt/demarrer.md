@@ -1,4 +1,4 @@
-# Iniciar
+# Para começar
 
 O Hublot organiza suas conexões remotas em uma árvore e as abre em abas. É um único arquivo, `hublot.exe`, para Windows 10 e 11: nada para instalar, sem direitos de administrador.
 

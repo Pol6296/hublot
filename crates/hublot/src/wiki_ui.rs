@@ -58,7 +58,7 @@ const SECTIONS: [(&str, &[Page]); 6] = [
     (
         msg!("Prise en main"),
         &[
-            page!("demarrer", "Démarrer", ic::PLAY),
+            page!("demarrer", "Premiers pas", ic::PLAY),
             page!("interface", "Interface", ic::DESKTOP),
             page!("raccourcis", "Raccourcis", ic::STAR),
             page!("fiches", "Fiches", ic::EDIT),
@@ -651,8 +651,14 @@ mod tests {
                     match s {
                         Span::Link(_, to) => links.push(to.rsplit('/').next().unwrap().to_string()),
                         // Chemins, fichiers et options : jamais traduits.
-                        // Sauf un filtre de recherche, « hote:10.0 » : son nom suit la langue.
-                        Span::Code(c) if !c.contains(":10.") && c.contains(['.', '/', '\\', '-', '_']) => code.push(c.to_string()),
+                        // Sauf un filtre de recherche, « hote:10.0 », et la forme d'une date, « AAAA-MM-JJ »
+                        Span::Code(c)
+                            if !c.contains(":10.")
+                                && !(c.chars().count() == 10 && c.chars().nth(4) == Some('-'))
+                                && c.contains(['.', '/', '\\', '-', '_']) =>
+                        {
+                            code.push(c.to_string())
+                        }
                         _ => {}
                     }
                 }

@@ -1,47 +1,49 @@
-# Journaux
+# Журналы
 
-Hublot tient deux journaux : un pour les connexions, un pour comprendre un problème.
+Hublot ведёт два журнала: один для подключений, другой для разбора проблем.
 
-## Journal des connexions
+## Журнал подключений
 
-**Menu › Journal des connexions** montre qui s'est connecté, quand et combien de temps.
+**Меню › Журнал подключений** показывает, кто подключался, когда и как долго.
 
-![Le journal des connexions](../img/ru/journal.png)
+![Журнал подключений](../img/ru/journal.png)
 
-- Chaque ligne donne le début, la durée, la fiche, le dossier, le compte utilisé et l'utilisateur Windows.
-- Filtre par dossier ou par texte. Le total des durées affichées est calculé.
-- **Exporter (CSV)** enregistre les lignes affichées : pratique pour justifier une intervention.
-- Un clic sur une ligne ouvre la fiche, si elle existe encore.
+- В каждой строке начало, длительность, запись, папка, использованная учётная запись и пользователь Windows.
+- Фильтруйте по папке или тексту. Сумма показанных длительностей подсчитывается.
+- **Экспорт (CSV)** сохраняет показанные строки: удобно, чтобы отчитаться о работе.
+- Щелчок по строке открывает запись, если она ещё существует.
 
-À savoir :
+Что знать:
 
-- Une session est notée quand elle est réellement connectée, pas quand elle échoue.
-- Une connexion ouverte hors de Hublot est notée aussi, mais seule la durée de `mstsc` peut être suivie. Les autres indiquent « inconnue ».
-- Le journal est dans `journal.jsonl`. Il ne contient aucun mot de passe, mais il n'est pas chiffré.
+- Сеанс отмечается, когда он действительно установлен, а не когда попытка не удалась.
+- Подключение, открытое вне Hublot, тоже отмечается, но длительность можно отследить только у `mstsc`. У остальных указано «неизвестно».
+- Журнал лежит в `journal.jsonl`. Паролей в нём нет, но он не зашифрован.
 
-## Journal technique
+## Технический журнал
 
-**Menu › Journal technique** garde ce qui se passe dans Hublot : tes actions, les connexions, les erreurs et les plantages. C'est l'endroit où regarder quand quelque chose ne marche pas.
+**Меню › Технический журнал** хранит то, что происходит в Hublot: ваши действия, подключения, ошибки и сбои. Сюда смотрят, когда что-то не работает.
 
-![Le journal technique](../img/ru/technique.png)
+![Технический журнал](../img/ru/technique.png)
 
-- Le filtre **Erreurs et plantages** va droit au problème. **Sans les clics** montre ce que Hublot a fait.
-- La recherche porte sur le message, la date et l'heure.
-- Un clic sur une ligne la copie. **Enregistrer une copie…** crée un fichier texte avec les lignes affichées.
-- Si Hublot s'est fermé brutalement, il te le dit au démarrage suivant, et le journal garde la cause quand elle est connue.
+- Фильтр **Ошибки и сбои** сразу ведёт к проблеме. **Без щелчков** показывает, что делал Hublot.
+- Поиск идёт по сообщению, дате и времени.
+- Щелчок по строке копирует её. **Сохранить копию…** создаёт текстовый файл с показанными строками.
+- Строки остаются на французском, какой бы язык ни был выбран, кроме сообщений, выведенных на экран: присланный для помощи журнал всегда читается одинаково.
+- При закрытии Hublot отмечается каждый шаг: «Fermeture : enregistrement», «Fermeture : onglets»… Если Windows сообщает, что Hublot перестал работать, последняя строка подскажет где.
+- Если Hublot закрылся аварийно, он сообщит об этом при следующем запуске, а журнал сохранит причину, когда она известна.
 
-| Type | Ce qui est noté |
+| Тип | Что отмечается |
 |---|---|
-| Action | Clic sur un bouton, un menu ou une case, commande de la palette Ctrl+K |
-| Info | Onglet ouvert ou fermé, connexion, enregistrement du carnet, coffre ouvert ou verrouillé, sauvegarde |
-| Attention | Coupure suivie d'un nouvel essai, coffre refusé, arrêt brutal |
-| Erreur | Tout message d'erreur affiché à l'écran |
-| Plantage | Erreur interne de Hublot ou d'un composant Windows, avec son emplacement |
+| Действие | Щелчок по кнопке, меню или флажку, команда из палитры Ctrl+K |
+| Инфо | Открытие и закрытие вкладки, подключение, сохранение книги, открытие и блокировка хранилища, резервная копия |
+| Внимание | Обрыв с повторной попыткой, отказ хранилища, аварийное завершение |
+| Ошибка | Любое сообщение об ошибке на экране |
+| Сбой | Внутренняя ошибка Hublot или компонента Windows, с местом возникновения |
 
-À savoir :
+Что знать:
 
-- Le fichier est `hublot.log`, à côté de `hublot.exe`. À 2 Mo, il devient `hublot-ancien.log` et un nouveau commence : 4 Mo au plus en tout.
-- Ce que tu tapes n'y entre jamais. Ce qui ressemble à un mot de passe ou à un jeton dans un message est remplacé par `***`.
-- Il contient des noms et des adresses de serveurs, et il n'est pas chiffré. Relis une copie avant de la transmettre.
-- Ce qui se passe dans une session (commandes SSH, clics dans le bureau distant) n'est pas noté.
-- Une coupure de courant ou un programme tué par Windows ne laisse pas de cause : seul l'arrêt brutal est signalé.
+- Это файл `hublot.log` рядом с `hublot.exe`. При 2 МБ он становится `hublot-ancien.log`, и начинается новый: всего не более 4 МБ.
+- То, что вы набираете, туда не попадает. Всё в сообщении, что похоже на пароль или токен, заменяется на `***`.
+- В нём есть имена и адреса серверов, и он не зашифрован. Перед отправкой перечитайте копию.
+- Происходящее в сеансе (команды SSH, щелчки на удалённом рабочем столе) не отмечается.
+- Отключение питания или программа, убитая Windows, не оставляют причины: отмечается только аварийное завершение.

@@ -1,41 +1,41 @@
-# Pages web, iLO et iDRAC
+# Веб-страницы, iLO, iDRAC
 
-## Page web
+## Веб-страница
 
-La page s'ouvre dans un onglet, avec WebView2, le moteur d'Edge fourni par Windows. Les boutons permettent de revenir, recharger, remplir les identifiants ou ouvrir la page dans le navigateur.
+Страница открывается во вкладке, в WebView2, движке Edge из состава Windows. Кнопки позволяют вернуться, перезагрузить, заполнить учётные данные или открыть страницу в браузере.
 
-Les cookies et le cache sont dans `webview/`, à côté de `hublot.exe`. Une session web reste donc ouverte d'une fois sur l'autre.
+Cookie и кэш лежат в `webview/`, рядом с `hublot.exe`. Поэтому веб-сеанс сохраняется между запусками.
 
-## Remplissage automatique
+## Автозаполнение
 
-Hublot remplit la page avec l'élément [Bitwarden](bitwarden.md) lié, sinon avec le mot de passe de la fiche. Il le fait seulement si :
+Hublot заполняет страницу из привязанного элемента [Bitwarden](bitwarden.md), а если его нет, паролем из записи. Только если:
 
-- la page est à l'adresse de la fiche : même protocole, même hôte, même port. Le passage de `http` à `https` sur le même hôte est accepté ;
-- les champs sont vides ;
-- c'est une page de connexion, avec un seul champ de mot de passe.
+- страница находится по адресу записи: тот же протокол, тот же хост, тот же порт. Переход с `http` на `https` на том же хосте допускается;
+- поля пусты;
+- это страница входа с одним полем пароля.
 
-Hublot remplit, mais c'est toi qui valides, sauf pour un [NAS](nas.md), où il se connecte jusqu'au bout. Le bouton **Remplir** relance l'opération.
+Hublot заполняет, но подтверждаете вы, кроме [NAS](nas.md), где он выполняет вход до конца. Кнопка **Заполнить** повторяет операцию.
 
-## Votre connexion n'est pas privée
+## Ваше подключение не защищено
 
-Cet avertissement s'affiche quand Windows ne reconnaît pas le certificat du site. C'est courant sur les iLO, iDRAC, box et imprimantes, dont le certificat est auto-signé.
+Это предупреждение появляется, когда Windows не признаёт сертификат сайта. Так часто бывает на iLO, iDRAC, роутерах и принтерах с самоподписанным сертификатом.
 
-Pour ne plus le voir, ouvre la fiche avec **Modifier** et coche **Certificat › Ouvrir sans l'avertissement**. L'option est coupée au départ et se règle fiche par fiche.
+Чтобы больше его не видеть, откройте запись кнопкой **Изменить** и отметьте **Сертификат › Открывать без предупреждения**. По умолчанию параметр выключен и задаётся для каждой записи отдельно.
 
-- Hublot lit le certificat du site à chaque ouverture, puis accepte celui-là seulement. Un autre site avec un certificat invalide reste bloqué.
-- La page a son propre profil dans `webview/cert-…` : il faut s'y connecter une première fois.
-- Un navigateur externe garde son avertissement.
+- Hublot читает сертификат сайта при каждом открытии и принимает только его. Другой сайт с недействительным сертификатом по-прежнему блокируется.
+- У страницы свой профиль в `webview/cert-…`: один раз придётся войти заново.
+- Внешний браузер предупреждение сохраняет.
 
-> L'identité du site n'est plus vérifiée : quelqu'un qui détourne le réseau pourrait recevoir le mot de passe rempli. Réserve l'option à un réseau de confiance ou à un VPN.
+> Подлинность сайта больше не проверяется: перехвативший сеть мог бы получить заполненный пароль. Включайте параметр только в доверенной сети или через VPN.
 
-## Derrière un autre serveur
+## За другим сервером
 
-Choisis un serveur SSH dans **Passer par** : la page s'ouvre comme depuis ce serveur, voir [SSH](ssh.md). Elle a son propre profil dans `webview/via-…` : il faut s'y connecter une première fois.
+Выберите сервер SSH в поле **Через**: страница откроется как с этого сервера, см. [SSH](ssh.md). У неё свой профиль в `webview/via-…`: один раз придётся войти заново.
 
-## iLO et iDRAC
+## iLO и iDRAC
 
-Ces deux types ouvrent la page d'une carte de gestion HPE ou Dell. Les formulaires affichés tard ou dans un cadre sont attendus pendant 20 secondes.
+Эти два типа открывают страницу платы управления HPE или Dell. Формы, появляющиеся с задержкой или во фрейме, ожидаются 20 секунд.
 
-## Choisir le navigateur
+## Выбор браузера
 
-Dans la fiche, **Navigateur** propose Hublot, Par défaut de Windows, Chrome, Edge ou Firefox. Hors de Hublot, le remplissage est impossible : le mot de passe est copié 30 secondes pour que tu le colles.
+В записи поле **Браузер** предлагает Hublot, Как в Windows по умолчанию, Chrome, Edge или Firefox. Вне Hublot заполнение невозможно: пароль копируется на 30 секунд, чтобы вы его вставили.

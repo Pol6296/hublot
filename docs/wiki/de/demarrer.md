@@ -1,4 +1,4 @@
-# Starten
+# Hublot starten
 
 Hublot ordnet deine Remoteverbindungen in einem Baum und öffnet sie in Tabs. Es ist eine einzige Datei, `hublot.exe`, für Windows 10 und 11: nichts zu installieren, keine Administratorrechte.
 

@@ -67,7 +67,7 @@ Marque **Mostrar se os servidores respondem** nas configurações da pasta. O Hu
 
 ## Grupos de abertura
 
-Um grupo abre várias conexões de uma vez: as estações, a página web e o terminal de um atendimento no cliente, por exemplo.
+Um grupo abre várias conexões de uma vez: as áreas de trabalho remotas, a página web e o terminal de um atendimento no cliente, por exemplo.
 
 1. Clique direito na pasta do cliente, **Novo grupo de abertura…**.
 2. Marque as entradas. Elas serão abertas na ordem em que você as marcar.

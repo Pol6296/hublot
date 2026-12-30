@@ -1,40 +1,40 @@
 # Veeam
 
-Une fiche Veeam montre les travaux de sauvegarde, leur dernier résultat et l'état des dépôts, sans ouvrir la console Veeam.
+Запись Veeam показывает задания резервного копирования, их последний результат и состояние репозиториев, без открытия консоли Veeam.
 
-![Les travaux d'un serveur Veeam](../img/ru/veeam.png)
+![Задания сервера Veeam](../img/ru/veeam.png)
 
-> Cette partie a été essayée sur des serveurs simulés, pas encore sur un vrai serveur Veeam. Voir [ce qui a été essayé](fiabilite.md).
+> Эта часть проверялась на имитации серверов, ещё не на настоящем сервере Veeam. См. [что уже пробовали](fiabilite.md).
 
-## Créer la fiche
+## Создать запись
 
-1. **+ Nouvelle › Veeam**.
-2. Hôte : l'adresse du serveur Veeam Backup & Replication. Le port 9419, celui de son API, est ajouté si tu n'en mets pas.
-3. Utilisateur : un compte Windows qui a un rôle dans Veeam, comme `SERVEUR\administrateur`.
-4. Mot de passe : enregistré dans le coffre ou lié à Bitwarden.
+1. **+ Создать › Veeam**.
+2. Хост: адрес сервера Veeam Backup & Replication. Порт 9419, порт его API, добавляется, если вы его не указали.
+3. Пользователь: учётная запись Windows с ролью в Veeam, например `SERVEUR\administrateur`.
+4. Пароль: сохранён в хранилище или взят из Bitwarden.
 
-Pour seulement regarder, le rôle **Veeam Backup Viewer** suffit. Il faut Veeam 11 ou plus récent, et le port 9419 ouvert entre ton PC et le serveur.
+Чтобы только смотреть, достаточно роли **Veeam Backup Viewer**. Нужен Veeam 11 или новее и открытый порт 9419 между вашим ПК и сервером.
 
-## Certificat
+## Сертификат
 
-Veeam a souvent un certificat auto-signé. Hublot montre son empreinte et n'envoie rien avant que tu l'acceptes. Si le certificat change, Hublot s'arrête et te prévient.
+У Veeam часто самоподписанный сертификат. Hublot показывает его отпечаток и ничего не отправляет, пока вы его не примете. Если сертификат меняется, Hublot останавливается и предупреждает.
 
-## Ce que tu vois
+## Что вы видите
 
-- **Travaux** : état, dernier résultat, dernier et prochain passage. Les travaux en cours, puis en échec, sont en tête.
-- **Historique** : les 100 derniers passages, avec le message de Veeam.
-- **Dépôts** : espace occupé, en rouge au-delà de 90 %.
+- **Задания**: состояние, последний результат, прошлый и следующий запуск. Выполняющиеся, затем сбойные задания идут первыми.
+- **История**: 100 последних запусков с сообщением Veeam.
+- **Репозитории**: занятое место, красным при более 90 %.
 
-Les heures sont celles données par le serveur. La page se relit toutes les 30 secondes quand l'onglet est visible.
+Время указано так, как его отдаёт сервер. Страница перечитывается каждые 30 секунд, пока вкладка видна.
 
-## Démarrer, relancer, arrêter
+## Запуск, повтор, остановка
 
-Sélectionne un travail. Chaque action demande une confirmation.
+Выберите задание. Каждое действие требует подтверждения.
 
-- **Démarrer** : le travail part maintenant, avec ses réglages habituels.
-- **Relancer les échecs** : seuls les objets en échec sont repris.
-- **Arrêter** : Veeam termine l'objet en cours, puis s'arrête.
+- **Запустить**: задание стартует сейчас, с обычными настройками.
+- **Повторить сбойные**: берутся только объекты со сбоем.
+- **Остановить**: Veeam заканчивает текущий объект и останавливается.
 
-## Si la connexion est refusée
+## Если вход отклонён
 
-Le mot de passe est envoyé une seule fois, pour ne pas bloquer le compte. Corrige-le dans l'onglet, puis dans la fiche. Un compte protégé par la double authentification de Veeam peut être refusé : utilise alors un compte de service.
+Пароль отправляется только один раз, чтобы не заблокировать учётную запись. Исправьте его во вкладке, затем в записи. Учётная запись с двухфакторной аутентификацией Veeam может быть отклонена: тогда используйте служебную учётную запись.

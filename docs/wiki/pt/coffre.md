@@ -1,41 +1,41 @@
-# Coffre et mots de passe
+# Cofre e senhas
 
-Le coffre chiffre tous tes mots de passe dans `vault.bin`, avec un **mot de passe maître** que toi seul connais.
+O cofre criptografa todas as suas senhas no `vault.bin`, com uma **senha mestra** que só você conhece.
 
-![Création du coffre](../img/pt/coffre.png)
+![Criação do cofre](../img/pt/coffre.png)
 
-> Sans le mot de passe maître, les mots de passe sont irrécupérables. Il n'existe aucune porte dérobée.
+> Sem a senha mestra, as senhas são irrecuperáveis. Não existe nenhuma porta dos fundos.
 
-## Au quotidien
+## No dia a dia
 
-- Hublot demande le mot de passe maître à la première connexion qui en a besoin, ou dès le démarrage si la case « seulement au lancement » est cochée.
-- Le coffre se verrouille seul après **3 heures** sans activité, quand tu verrouilles Windows, ou tout de suite avec Ctrl+L ou le cadenas.
-- Dans **Réglages › Mots de passe**, une jauge règle ce délai, de 5 minutes à 8 heures. La case **Demander le mot de passe maître seulement au lancement** la remplace.
-- **Seulement au lancement** : cette case garde le coffre ouvert jusqu'à la fermeture de Hublot, même quand Windows est verrouillé. Verrouille-le avec Ctrl+L si tu laisses le PC à quelqu'un.
-- **Afficher** montre le mot de passe d'une fiche pendant 30 secondes, voir [Fiches](fiches.md).
-- Le verrouillage efface les mots de passe de la mémoire. Les sessions ouvertes continuent ; pour en ouvrir une autre, ou rétablir une session coupée, Hublot redemande le mot de passe maître.
-- **Menu › Changer le mot de passe maître…** rechiffre tout le coffre.
+- O Hublot pede a senha mestra na primeira conexão que precisar dela, ou já ao iniciar se a opção “apenas ao iniciar” estiver marcada.
+- O cofre é bloqueado sozinho após **3 horas** sem atividade, quando você bloqueia o Windows, ou na hora com Ctrl+L ou o cadeado.
+- Em **Configurações › Senhas**, um controle deslizante ajusta esse tempo, de 5 minutos a 8 horas. A opção **Pedir a senha mestra apenas ao iniciar** o substitui.
+- **Apenas ao iniciar**: essa opção mantém o cofre aberto até o Hublot ser fechado, mesmo com o Windows bloqueado. Bloqueie-o com Ctrl+L se for deixar o PC com alguém.
+- **Mostrar** exibe a senha de uma entrada por 30 segundos, veja [Entradas](fiches.md).
+- O bloqueio apaga as senhas da memória. As sessões abertas continuam; para abrir outra, ou restabelecer uma sessão interrompida, o Hublot pede a senha mestra de novo.
+- **Menu › Alterar senha mestra…** recriptografa o cofre inteiro.
 
-## Chiffrement
+## Criptografia
 
-| Élément | Choix |
+| Item | Escolha |
 |---|---|
-| Clé | Argon2id, 64 Mio de mémoire, 3 passes, sel de 16 octets |
-| Chiffrement | XChaCha20-Poly1305, nouveau nonce de 24 octets à chaque écriture |
-| Écriture | Fichier temporaire, puis remplacement : une coupure ne laisse pas un coffre abîmé |
+| Chave | Argon2id, 64 MiB de memória, 3 passagens, sal de 16 bytes |
+| Criptografia | XChaCha20-Poly1305, novo nonce de 24 bytes a cada gravação |
+| Gravação | Arquivo temporário e depois substituição: uma interrupção não deixa um cofre danificado |
 
-Un mauvais mot de passe et un fichier altéré donnent la même erreur : le chiffrement ne permet pas de les distinguer.
+Uma senha errada e um arquivo adulterado dão o mesmo erro: a criptografia não permite distingui-los.
 
-## Bilan des mots de passe
+## Análise de senhas
 
-**Menu › Bilan des mots de passe** examine tout le coffre sur ce PC. Chaque mot de passe reçoit un score de 0 à 4, pour lui-même : **Faible** (0 ou 1), **Moyen** (2) ou **Fort** (3 ou 4). Ceux inchangés depuis plus d'un an sont aussi signalés.
+**Menu › Análise de senhas** examina o cofre inteiro neste PC. Cada senha recebe uma pontuação de 0 a 4, por si só: **Fraca** (0 ou 1), **Média** (2) ou **Forte** (3 ou 4). As que não mudam há mais de um ano também são sinalizadas.
 
-![Le bilan des mots de passe](../img/pt/bilan.png)
+![A análise de senhas](../img/pt/bilan.png)
 
-Le score estime combien d'essais il faut pour deviner le mot de passe. Il tient compte de la longueur, des mots courants, des dates, des répétitions et des suites de touches.
+A pontuação estima quantas tentativas são necessárias para adivinhar a senha. Ela leva em conta o comprimento, as palavras comuns, as datas, as repetições e as sequências de teclas.
 
-- Il ne dépend que du mot de passe : les autres fiches ne comptent pas.
-- Tout est calculé sur ce PC. Hublot n'interroge aucun service : il ne sait pas si un mot de passe a déjà fuité.
-- Une fiche sans mot de passe dans le coffre n'a pas de score. Coffre verrouillé, rien n'est affiché.
+- Ela depende apenas da senha: as outras entradas não contam.
+- Tudo é calculado neste PC. O Hublot não consulta nenhum serviço: ele não sabe se uma senha já vazou.
+- Uma entrada sem senha no cofre não tem pontuação. Com o cofre bloqueado, nada é exibido.
 
-Un clic sur une ligne ouvre la fiche ou le compte à corriger.
+Um clique em uma linha abre a entrada ou a conta a corrigir.

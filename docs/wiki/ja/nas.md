@@ -1,24 +1,24 @@
-# NAS Synology et QNAP
+# Synology と QNAP の NAS
 
-Une fiche **Synology** ou **QNAP** ouvre l'interface du NAS dans un onglet et s'y connecte seule.
+**Synology** または **QNAP** のエントリは、NAS の画面をタブで開き、自動でログインします。
 
-> Cette partie a été essayée sur des pages de connexion simulées, pas encore sur un vrai NAS. Voir [ce qui a été essayé](fiabilite.md).
+> この機能は模擬のログイン ページで試したもので、実際の NAS ではまだ試していません。[試したこと](fiabilite.md)を参照してください。
 
-## Créer la fiche
+## エントリを作成する
 
-1. **+ Nouvelle › Synology** ou **QNAP**.
-2. Hôte : l'adresse du NAS. Sans port, Hublot utilise `https` et le port 5001 pour Synology, 443 pour QNAP. Sinon, écris l'adresse entière, comme `http://nas.lan:5000` ou `http://nas.lan:8080`.
-3. Utilisateur et mot de passe : dans le coffre ou liés à Bitwarden.
+1. **+ 新規 › Synology** または **QNAP**。
+2. ホスト：NAS のアドレスです。ポートを省略すると、Hublot は `https` を使い、Synology はポート 5001、QNAP は 443 になります。それ以外の場合は、`http://nas.lan:5000` や `http://nas.lan:8080` のようにアドレス全体を入力します。
+3. ユーザーとパスワード：保管庫に保存するか、Bitwarden に関連付けます。
 
-## La connexion en deux pages
+## 2ページに分かれたログイン
 
-Le NAS demande l'identifiant, puis le mot de passe sur la page suivante. Hublot remplit l'identifiant, passe à la suite, attend le champ du mot de passe, le remplit et valide.
+NAS はまず ID を求め、次のページでパスワードを求めます。Hublot は ID を入力して次へ進み、パスワード欄を待って入力し、送信します。
 
-- Le mot de passe n'est envoyé qu'**une fois par onglet**. Un NAS bloque ton adresse après plusieurs refus.
-- S'il est refusé, ou après une déconnexion, corrige la fiche puis clique sur **Remplir**.
-- Un code de double authentification reste à taper toi-même.
-- Rien n'est rempli si la page n'est pas à l'adresse de la fiche.
+- パスワードは **タブごとに1回** だけ送信します。NAS は何度も拒否されるとアドレスをブロックします。
+- 拒否された場合や、ログアウト後は、エントリを直してから **入力** をクリックします。
+- 2要素認証のコードは、自分で入力します。
+- ページがエントリのアドレスでない場合は、何も入力しません。
 
-## Votre connexion n'est pas privée
+## この接続ではプライバシーが保護されません
 
-Un NAS a souvent un certificat auto-signé. Voir [Pages web](web.md) pour ne plus afficher cet avertissement.
+NAS は自己署名の証明書を使っていることがよくあります。この警告を表示しない方法は、[Web ページ](web.md)を参照してください。

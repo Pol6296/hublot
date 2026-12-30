@@ -1,21 +1,50 @@
-# Outils réseau
+# Ferramentas de rede
 
-L'onglet **Outils**, à côté de **Connexions** dans la barre de gauche, donne tous les outils en un clic. Le bouton à droite de **+ Nouvelle** ouvre leur page. Ils sont intégrés à Hublot et ne demandent pas de droits administrateur.
+A aba **Ferramentas**, ao lado de **Conexões** na barra da esquerda, reúne todas as ferramentas a um clique. O botão à direita de **+ Nova** abre a página delas. Elas são integradas ao Hublot e não pedem direitos de administrador, a não ser para aplicar um perfil de rede.
 
-![Le volet Outils](../img/pt/volet-outils.png)
+![O painel Ferramentas](../img/pt/volet-outils.png)
 
-![Les outils réseau](../img/pt/outils.png)
+![As ferramentas de rede](../img/pt/outils.png)
 
-| Outil | Ce qu'il fait |
+| Ferramenta | O que faz |
 |---|---|
-| Ping | Envoie quatre pings et affiche les temps de réponse |
-| Ports | Teste des ports TCP. Écris `22, 80, 443-445` |
-| DNS | Donne les adresses IP derrière un nom |
-| Wake-on-LAN | Allume une machine à partir de son adresse MAC |
-| Sous-réseau | Calcule le masque, la plage, la diffusion et le nombre d'hôtes |
-| Mot de passe | Génère un mot de passe aléatoire, sans l'enregistrer |
+| Ping | Envia quatro pings e mostra os tempos de resposta |
+| Portas | Testa portas TCP. Escreva `22, 80, 443-445` |
+| DNS | Informa os endereços IP por trás de um nome |
+| Wake-on-LAN | Liga uma máquina a partir do endereço MAC dela |
+| Sub-rede | Calcula a máscara, o intervalo, o broadcast e o número de hosts |
+| Perfis de rede | Muda o endereço, o gateway e os DNS de uma placa com um clique |
+| Senha | Gera uma senha aleatória, sem salvá-la |
 
-- **Port gris** : fermé ou filtré par un pare-feu. Hublot ne peut pas les distinguer.
-- **Wake-on-LAN** : la machine doit l'autoriser dans son BIOS et sa carte réseau. L'adresse de diffusion `255.255.255.255` ne sort pas du réseau local.
+- **Porta cinza**: fechada ou filtrada por um firewall. O Hublot não consegue distinguir os dois casos.
+- **Wake-on-LAN**: a máquina precisa permiti-lo no BIOS e na placa de rede. O endereço de broadcast `255.255.255.255` não sai da rede local.
 
-Deux outils plus complets s'ouvrent au même endroit : le [multi-ping](multiping.md) et le [scanner réseau](scanner.md).
+Duas ferramentas mais completas abrem no mesmo lugar: o [multi-ping](multiping.md) e o [scanner de rede](scanner.md).
+
+## Perfis de rede
+
+Um perfil guarda configurações de placa de rede: endereço automático (DHCP) ou fixo, máscara, gateway e DNS. Somente IPv4.
+
+![Os perfis de rede](../img/pt/profils-reseau.png)
+
+Escolha a placa no alto: você vê o que ela está usando no momento. Só as placas Ethernet e Wi-Fi ativas são listadas. Às vezes uma VPN aparece ali como uma placa Ethernet: deixe que o programa dela a configure.
+
+**Criar um perfil**
+
+1. Clique em **Novo perfil** e dê um nome a ele.
+2. Escolha **Endereço automático (DHCP)** ou **Endereço fixo** e preencha os campos. A máscara pode ser escrita `255.255.255.0`, `/24` ou `24`. **Partir da configuração atual** copia as configurações da placa escolhida.
+3. Clique em **Salvar**. A placa ainda não muda.
+
+Três perfis já vêm prontos: **DHCP**, **DHCP + DNS Google** e **DHCP + DNS Cloudflare**. Eles não podem ser alterados, mas você pode duplicá-los.
+
+**Aplicar um perfil**
+
+Clique em **Aplicar** ao lado do perfil. O Hublot mostra o antes e o depois e espera sua confirmação. As sessões abertas e a VPN podem cair.
+
+Em seguida, o Windows pede a autorização de um administrador. Em uma conta sem direitos, é preciso informar uma conta de administrador. O próprio Hublot continua sem direitos. Se você recusar, nada muda.
+
+O Hublot relê a placa e só anuncia sucesso se ela estiver com as configurações pedidas. Em caso de falha, ele repõe a configuração de antes e diz o que travou.
+
+**Restaurar**
+
+**Restaurar a configuração anterior** repõe as configurações que a placa tinha antes do último perfil, com a mesma confirmação. Se a placa tiver configurações que o Hublot não conseguirá repor, ele avisa antes de aplicar.

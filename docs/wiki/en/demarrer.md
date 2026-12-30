@@ -1,4 +1,4 @@
-# Start
+# First steps
 
 Hublot arranges your remote connections in a tree and opens them in tabs. It's a single file, `hublot.exe`, for Windows 10 and 11: nothing to install, no administrator rights.
 

@@ -1,40 +1,40 @@
 # Veeam
 
-Une fiche Veeam montre les travaux de sauvegarde, leur dernier résultat et l'état des dépôts, sans ouvrir la console Veeam.
+Veeam のエントリは、Veeam コンソールを開かずに、バックアップ ジョブ、直近の結果、リポジトリの状態を表示します。
 
-![Les travaux d'un serveur Veeam](../img/ja/veeam.png)
+![Veeam サーバーのジョブ](../img/ja/veeam.png)
 
-> Cette partie a été essayée sur des serveurs simulés, pas encore sur un vrai serveur Veeam. Voir [ce qui a été essayé](fiabilite.md).
+> この機能は模擬サーバーで試したもので、実際の Veeam サーバーではまだ試していません。[試したこと](fiabilite.md)を参照してください。
 
-## Créer la fiche
+## エントリを作成する
 
-1. **+ Nouvelle › Veeam**.
-2. Hôte : l'adresse du serveur Veeam Backup & Replication. Le port 9419, celui de son API, est ajouté si tu n'en mets pas.
-3. Utilisateur : un compte Windows qui a un rôle dans Veeam, comme `SERVEUR\administrateur`.
-4. Mot de passe : enregistré dans le coffre ou lié à Bitwarden.
+1. **+ 新規 › Veeam**。
+2. ホスト：Veeam Backup & Replication サーバーのアドレスです。ポートを省略すると、API のポート 9419 が追加されます。
+3. ユーザー：`SERVEUR\administrateur` のように、Veeam のロールを持つ Windows アカウントを指定します。
+4. パスワード：保管庫に保存するか、Bitwarden に関連付けます。
 
-Pour seulement regarder, le rôle **Veeam Backup Viewer** suffit. Il faut Veeam 11 ou plus récent, et le port 9419 ouvert entre ton PC et le serveur.
+閲覧だけなら、**Veeam Backup Viewer** ロールで十分です。Veeam 11 以降が必要で、この PC とサーバーの間でポート 9419 が開いている必要があります。
 
-## Certificat
+## 証明書
 
-Veeam a souvent un certificat auto-signé. Hublot montre son empreinte et n'envoie rien avant que tu l'acceptes. Si le certificat change, Hublot s'arrête et te prévient.
+Veeam は自己署名の証明書を使っていることがよくあります。Hublot はフィンガープリントを表示し、承認するまで何も送信しません。証明書が変わると、Hublot は停止して警告します。
 
-## Ce que tu vois
+## 表示される内容
 
-- **Travaux** : état, dernier résultat, dernier et prochain passage. Les travaux en cours, puis en échec, sont en tête.
-- **Historique** : les 100 derniers passages, avec le message de Veeam.
-- **Dépôts** : espace occupé, en rouge au-delà de 90 %.
+- **ジョブ**：状態、直近の結果、前回と次回の実行。実行中のジョブ、次に失敗したジョブが先頭に並びます。
+- **履歴**：直近100回の実行と、Veeam のメッセージ。
+- **リポジトリ**：使用容量。90% を超えると赤で表示します。
 
-Les heures sont celles données par le serveur. La page se relit toutes les 30 secondes quand l'onglet est visible.
+時刻はサーバーが返すものです。タブが表示されている間、30秒ごとに読み直します。
 
-## Démarrer, relancer, arrêter
+## 開始、再試行、停止
 
-Sélectionne un travail. Chaque action demande une confirmation.
+ジョブを選択します。どの操作も確認を求めます。
 
-- **Démarrer** : le travail part maintenant, avec ses réglages habituels.
-- **Relancer les échecs** : seuls les objets en échec sont repris.
-- **Arrêter** : Veeam termine l'objet en cours, puis s'arrête.
+- **開始**：通常の設定で、すぐにジョブを実行します。
+- **失敗分を再試行**：失敗したオブジェクトだけを再実行します。
+- **停止**：Veeam は処理中のオブジェクトを終えてから停止します。
 
-## Si la connexion est refusée
+## 接続が拒否された場合
 
-Le mot de passe est envoyé une seule fois, pour ne pas bloquer le compte. Corrige-le dans l'onglet, puis dans la fiche. Un compte protégé par la double authentification de Veeam peut être refusé : utilise alors un compte de service.
+アカウントがロックされないように、パスワードは1回だけ送信します。タブで直してから、エントリも直してください。Veeam の多要素認証で保護されたアカウントは、拒否されることがあります。その場合はサービス アカウントを使ってください。

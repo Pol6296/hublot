@@ -26,7 +26,7 @@ Algunos casos se abren siempre en `mstsc`, porque el componente no los gestiona:
 - La misma regla vale para [SSH](ssh.md). Una pestaña [VNC](vnc.md) se queda siempre abierta: ese protocolo no dice quién ha cortado.
 - Si la [VPN del cliente](clients.md) se ha caído, Hublot la restablece con el primer intento, si es una VPN de Windows que él ha abierto.
 - Para conservar la pestaña después de una desconexión, desmarca **Ajustes › Conexiones › Cerrar la pestaña cuando me desconecte**.
-- Desactivar **Reconexión** en la página Experiencia de una ficha suprime también los intentos automáticos.
+- Poner **Volver a conectar si se interrumpe la conexión** en **No**, en la página **Experiencia** de una ficha, suprime también los intentos automáticos.
 
 ![Una sesión cortada, a la espera del siguiente intento](../img/es/reconnexion.png)
 

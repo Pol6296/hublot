@@ -1,72 +1,72 @@
 # Proxmox
 
-Une fiche Proxmox ouvre la liste des machines virtuelles et des conteneurs du serveur ou du cluster, sans passer par le navigateur.
+Proxmox のエントリは、ブラウザーを使わずに、サーバーやクラスターの仮想マシンとコンテナーの一覧を開きます。
 
-![Les machines d'un cluster Proxmox](../img/ja/proxmox.png)
+![Proxmox クラスターのマシン](../img/ja/proxmox.png)
 
-## Créer la fiche
+## エントリを作成する
 
-1. **+ Nouvelle › Proxmox**.
-2. Hôte : l'adresse d'un nœud. Le port 8006 est ajouté si tu n'en mets pas.
-3. Utilisateur : avec son domaine, comme `root@pam`. Sans domaine, `@pam` est utilisé.
-4. Mot de passe : enregistré dans le coffre ou lié à Bitwarden.
+1. **+ 新規 › Proxmox**。
+2. ホスト：ノードのアドレスです。ポートを省略すると 8006 が追加されます。
+3. ユーザー：`root@pam` のようにレルムを付けます。省略すると `@pam` を使います。
+4. パスワード：保管庫に保存するか、Bitwarden に関連付けます。
 
-Pour un **jeton d'API**, l'utilisateur est `hublot@pve!nom-du-jeton` et le mot de passe est son secret. La liste et les actions fonctionnent, mais pas les consoles : Proxmox y refuse les jetons. L'interface web demandera une connexion.
+**API トークン** を使う場合、ユーザーは `hublot@pve!nom-du-jeton`、パスワードはトークンのシークレットです。一覧と操作は使えますが、コンソールは使えません。Proxmox がコンソールでトークンを拒否するためです。Web 画面ではログインが必要です。
 
-La **double authentification** par code (TOTP) est demandée dans l'onglet.
+コード（TOTP）による **2要素認証** は、タブで入力を求めます。
 
-## Certificat
+## 証明書
 
-Proxmox a souvent un certificat auto-signé. Hublot montre alors son empreinte SHA-256 et n'envoie rien avant que tu l'acceptes. Elle est enregistrée dans la fiche. Si le certificat change, Hublot s'arrête et te prévient.
+Proxmox は自己署名の証明書を使っていることがよくあります。その場合、Hublot は SHA-256 フィンガープリントを表示し、承認するまで何も送信しません。承認するとエントリに保存されます。証明書が変わると、Hublot は停止して警告します。
 
-Pour comparer, sur le serveur : `openssl x509 -in /etc/pve/local/pve-ssl.pem -noout -fingerprint -sha256`.
+照合するには、サーバーで次を実行します：`openssl x509 -in /etc/pve/local/pve-ssl.pem -noout -fingerprint -sha256`。
 
-## La liste
+## 一覧
 
-- Elle se relit toutes les 15 secondes quand l'onglet est visible.
-- L'adresse d'une VM vient de l'agent invité QEMU : sans lui, elle reste vide. Celle d'un conteneur est lue directement.
-- **Double-clic** : ouvre la fiche RDP ou SSH de la machine, reconnue par son adresse ou son nom dans le même dossier.
-- Une fiche qui ressemble mais se trouve dans un autre dossier est proposée au clic droit, jamais ouverte d'office : deux clients peuvent avoir la même adresse.
+- タブが表示されている間、15秒ごとに読み直します。
+- VM のアドレスは QEMU ゲスト エージェントから取得します。エージェントがないと空欄になります。コンテナーのアドレスは直接読み取ります。
+- **ダブルクリック**：同じフォルダー内で、アドレスか名前が一致するマシンの RDP または SSH エントリを開きます。
+- 似たエントリが別のフォルダーにある場合は、右クリックで候補として表示し、自動では開きません。2つの顧客が同じアドレスを使っていることがあるためです。
 
-## Créer les fiches
+## エントリの一括作成
 
-**Créer les fiches…** liste les machines qui n'en ont pas. Windows est proposé en RDP, le reste en SSH. Coche, choisis le dossier, puis crée.
+**エントリを作成…** は、エントリがないマシンを一覧表示します。Windows は RDP、それ以外は SSH が提案されます。チェックを入れ、フォルダーを選んで作成します。
 
-![Création des fiches manquantes](../img/ja/creer-fiches.png)
+![不足しているエントリの作成](../img/ja/creer-fiches.png)
 
-## Console
+## コンソール
 
-**Console** montre l'écran de la machine, même si son réseau est en panne. Elle s'ouvre en navigation privée : rien ne reste dans l'historique.
+**コンソール** は、ネットワークが故障していても、マシンの画面を表示します。プライベート ブラウズで開くため、履歴には何も残りません。
 
-## Interface web
+## Web 画面
 
-Le bouton **Interface web** ouvre la page de Proxmox, déjà connectée.
+**Web 画面** ボタンで、ログイン済みの状態で Proxmox のページを開きます。
 
-## Démarrer, arrêter, redémarrer
+## 起動、停止、再起動
 
-Chaque action demande une confirmation, et Hublot suit l'opération jusqu'à sa fin.
+どの操作も確認を求め、Hublot は完了まで追跡します。
 
-- **Arrêter proprement** et **Redémarrer** passent par le système de la machine.
-- **Forcer l'arrêt** revient à débrancher la prise. Garde-le pour une machine bloquée.
+- **シャットダウン** と **再起動** は、マシンの OS を通じて行います。
+- **強制停止** は電源プラグを抜くのと同じです。応答しないマシンにだけ使ってください。
 
-## Snapshots
+## スナップショット
 
-![Les snapshots d'une machine](../img/ja/snapshots.png)
+![マシンのスナップショット](../img/ja/snapshots.png)
 
-Tu peux en créer, y revenir ou les supprimer. Le nom commence par une lettre et n'accepte que des lettres, des chiffres, `-` et `_`.
+作成、復元、削除ができます。名前は英字で始め、使えるのは英字、数字、`-`、`_` だけです。
 
-> Un snapshot n'est pas une sauvegarde. Restaurer efface définitivement tout ce qui a changé depuis.
+> スナップショットはバックアップではありません。復元すると、それ以降の変更はすべて完全に失われます。
 
-## Droits nécessaires
+## 必要な権限
 
-| Pour | Droits Proxmox |
+| 目的 | Proxmox の権限 |
 |---|---|
-| Voir la liste | `VM.Audit`, `Sys.Audit`, `Datastore.Audit` (le rôle `PVEAuditor` les a) |
-| Lire l'adresse d'une VM | `VM.Monitor`, ou `VM.GuestAgent.Audit` depuis Proxmox 9 |
-| Ouvrir une console | `VM.Console` |
-| Démarrer et arrêter | `VM.PowerMgmt` |
-| Snapshots | `VM.Snapshot` et `VM.Snapshot.Rollback` |
+| 一覧を表示する | `VM.Audit`、`Sys.Audit`、`Datastore.Audit`（`PVEAuditor` ロールに含まれます） |
+| VM のアドレスを読み取る | `VM.Monitor`、Proxmox 9 以降は `VM.GuestAgent.Audit` |
+| コンソールを開く | `VM.Console` |
+| 起動と停止 | `VM.PowerMgmt` |
+| スナップショット | `VM.Snapshot` と `VM.Snapshot.Rollback` |
 
-Avec un compte limité à la lecture, Hublot affiche la liste et le serveur refuse le reste.
+読み取り専用のアカウントでは、Hublot は一覧を表示し、それ以外はサーバーが拒否します。
 
-> Cette partie a été essayée sur des serveurs simulés. Fais ton premier essai sur une machine sans risque. Voir [ce qui a été essayé](fiabilite.md).
+> この機能は模擬サーバーで試しました。最初は影響のないマシンで試してください。[試したこと](fiabilite.md)を参照してください。

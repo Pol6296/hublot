@@ -1,48 +1,48 @@
-# Scanner réseau
+# ネットワークスキャナー
 
-Il trouve les équipements d'une ou plusieurs plages d'adresses et leurs ports ouverts.
+1つまたは複数のアドレス範囲から、機器と開いているポートを検出します。
 
-![Le scanner réseau](../img/ja/scanner.png)
+![ネットワークスキャナー](../img/ja/scanner.png)
 
-> Scanne seulement les réseaux dont tu as la charge. Un scan peut déclencher une alerte de sécurité.
+> 自分が管理するネットワークだけをスキャンしてください。スキャンは、セキュリティ アラートの原因になることがあります。
 
-## Plages et ports
+## 範囲とポート
 
-Écris autant de plages que tu veux, une par ligne, en IPv4 : `192.168.1.0/24`, `10.0.0.1-10.0.0.50`, `10.0.0.1-50` ou une adresse seule. Elles sont scannées en une fois. Un scan accepte 65 536 adresses au plus.
+範囲は IPv4 で、1行に1つ、いくつでも入力できます：`192.168.1.0/24`、`10.0.0.1-10.0.0.50`、`10.0.0.1-50`、または単一のアドレス。まとめて1回でスキャンします。1回のスキャンで扱えるのは最大 65,536 アドレスです。
 
-| Préréglage | Ports |
+| プリセット | ポート |
 |---|---|
-| Rapide | 21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443 |
-| Web | 80, 443, 8000, 8008, 8080, 8443, 8888, 9443 |
-| Windows | 135, 139, 445, 3389, 5985, 5986 |
-| Ports les plus utilisés | Une centaine : systèmes, serveurs, bases de données, NAS, sauvegardes, hyperviseurs, imprimantes, caméras |
-| Tous les ports | 1 à 65535, sur toutes les plages |
+| クイック | 21、22、23、25、53、80、135、139、443、445、3389、5900、8080、8443 |
+| Web | 80、443、8000、8008、8080、8443、8888、9443 |
+| Windows | 135、139、445、3389、5985、5986 |
+| よく使うポート | 約100個：OS、サーバー、データベース、NAS、バックアップ、ハイパーバイザー、プリンター、カメラ |
+| 全ポート | 全範囲で 1～65535 |
 
-Avec plus de 1025 ports, Hublot travaille en deux temps : il cherche d'abord les équipements présents, puis teste tous les ports de chacun, quatre équipements à la fois. Un pare-feu qui ne répond pas rallonge le scan : compte jusqu'à quelques minutes par équipement. Un équipement qui ne répond ni au ping ni sur un port courant n'est pas trouvé.
+ポートが1025個を超える場合、Hublot は2段階で処理します。まず存在する機器を探し、次に機器ごとに全ポートを、4台ずつテストします。応答しないファイアウォールがあると時間がかかり、1台あたり数分になることもあります。ping にも一般的なポートにも応答しない機器は検出されません。
 
-## Ce qui est mesuré
+## 調べる内容
 
-- Un équipement est trouvé s'il répond au ping **ou** sur un des ports.
-- Le nom vient du DNS inverse.
-- L'adresse MAC n'est visible que sur ton réseau local. Le fabricant en est déduit, s'il figure dans la petite table intégrée.
-- **Services** : version SSH, titre de la page web… Hublot n'écrit que sur les ports web et écoute seulement les autres.
-- 64 adresses sont sondées en parallèle. Le délai par port est de 300 ms au départ.
+- ping **または** いずれかのポートに応答すれば、機器として検出します。
+- 名前は DNS の逆引きで取得します。
+- MAC アドレスは、自分のローカル ネットワーク内でだけ取得できます。内蔵の小さな表にあれば、製造元を推定します。
+- **サービス**：SSH のバージョン、Web ページのタイトルなど。Hublot がデータを送るのは Web のポートだけで、ほかは受信するだけです。
+- 64アドレスを並行して調べます。ポートごとのタイムアウトは、初期値 300 ms です。
 
-## Avec le résultat
+## 結果の活用
 
-Chaque ligne permet de créer une fiche, d'ajouter l'équipement au [multi-ping](multiping.md), de tester ses 65 535 ports ou de préparer un Wake-on-LAN. Le type de la fiche est choisi selon les ports : 3389 donne RDP, 22 donne SSH, 443 ou 80 donne Web.
+各行から、エントリの作成、[マルチPing](multiping.md) への追加、65,535 ポートすべてのテスト、Wake-on-LAN の準備ができます。エントリの種類はポートで決まります：3389 は RDP、22 は SSH、443 か 80 は Web です。
 
-**Exporter (CSV)** enregistre le tableau, et **Modèles** garde les plages et les ports pour la prochaine fois.
+**エクスポート（CSV）** は表を保存し、**テンプレート** は範囲とポートを次回のために保存します。
 
-## Comparer deux scans
+## 2つのスキャンを比較する
 
-1. À la fin d'un scan, clique sur **Enregistrer ce scan** et choisis le client.
-2. Au scan suivant, enregistre-le aussi, puis clique sur **Comparer…**.
-3. Choisis le scan **avant** et le scan **après**.
+1. スキャンが終わったら **このスキャンを保存** をクリックし、顧客を選びます。
+2. 次のスキャンも保存してから、**比較…** をクリックします。
+3. **比較元** と **比較先** のスキャンを選びます。
 
-![La comparaison de deux scans](../img/ja/scans.png)
+![2つのスキャンの比較](../img/ja/scans.png)
 
-- Hublot liste les équipements apparus et disparus, les ports ouverts et fermés, et les adresses qui ont changé.
-- Un équipement est reconnu par son adresse MAC, sinon par son IP. La dernière colonne dit laquelle a servi.
-- Seules les adresses et les ports couverts par **les deux** scans sont comparés. Un message t'avertit s'ils diffèrent.
-- Les scans sont gardés dans `scans.json`, à côté du carnet, et suivent les [sauvegardes](sauvegardes.md).
+- Hublot は、現れた機器と消えた機器、開いたポートと閉じたポート、変わったアドレスを一覧表示します。
+- 機器は MAC アドレス、なければ IP で識別します。右端の列に、どちらを使ったかが表示されます。
+- **両方の** スキャンに含まれるアドレスとポートだけを比較します。異なる場合はメッセージで知らせます。
+- スキャンは接続帳の隣の `scans.json` に保存され、[バックアップ](sauvegardes.md)の対象になります。

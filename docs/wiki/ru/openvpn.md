@@ -1,44 +1,44 @@
 # OpenVPN
 
-Une fiche **OpenVPN** ouvre le profil d'un client, par exemple « VPN Armateur », depuis Hublot. C'est **OpenVPN GUI** qui établit la connexion et demande l'identifiant.
+Запись **OpenVPN** открывает из Hublot профиль клиента, например «VPN Armateur». Подключение устанавливает **OpenVPN GUI**, он же запрашивает логин.
 
-![Une fiche OpenVPN : état du VPN et bouton pour se déconnecter](../img/ru/openvpn.png)
+![Запись OpenVPN: состояние VPN и кнопка отключения](../img/ru/openvpn.png)
 
-## Ce qu'il faut
+## Что нужно
 
-- **OpenVPN GUI**, installé avec OpenVPN pour Windows. Hublot n'installe rien et ne touche pas à ses réglages.
-- Le profil `.ovpn` **déjà importé** dans OpenVPN GUI : il apparaît dans son menu.
+- **OpenVPN GUI**, установленный вместе с OpenVPN для Windows. Hublot ничего не устанавливает и не трогает его настройки.
+- Профиль `.ovpn`, **уже импортированный** в OpenVPN GUI: он виден в его меню.
 
-> **OpenVPN Connect** n'est pas pris en charge : ce programme ne documente aucun moyen d'ouvrir un profil précis depuis un autre logiciel.
+> **OpenVPN Connect** не поддерживается: эта программа не описывает способа открыть конкретный профиль из другой программы.
 
-## Créer la fiche
+## Создать запись
 
-1. **+ Nouvelle › OpenVPN**, puis donne un nom et un dossier.
-2. **Profil** : choisis-le dans la liste, ou par **Fichier…** s'il est déjà dans les dossiers d'OpenVPN GUI.
-3. **Enregistrer**.
+1. **+ Создать › OpenVPN**, затем задайте имя и папку.
+2. **Профиль**: выберите в списке или кнопкой **Файл…**, если он уже лежит в папках OpenVPN GUI.
+3. **Сохранить**.
 
-Hublot ne garde que le **nom** du profil. Il ne lit pas le fichier `.ovpn`, ne le copie pas et ne le modifie pas. L'identifiant et le mot de passe restent dans OpenVPN GUI.
+Hublot хранит только **имя** профиля. Он не читает, не копирует и не меняет файл `.ovpn`. Логин и пароль остаются в OpenVPN GUI.
 
-Si plusieurs OpenVPN GUI sont installés, choisis lequel utiliser dans **Réglages › Connexions › OpenVPN**. Son chemin peut aussi y être indiqué à la main.
+Если установлено несколько OpenVPN GUI, выберите нужный в **Настройки › Подключения › OpenVPN**. Там же путь можно указать вручную.
 
-## L'état affiché
+## Отображаемое состояние
 
-| État | Sur quoi Hublot s'appuie |
+| Состояние | На чём основывается Hublot |
 |---|---|
-| Déconnecté | Aucun programme OpenVPN n'utilise le journal de ce profil |
-| Connexion en cours | OpenVPN tourne, sans avoir confirmé le tunnel, ou se reconnecte |
-| Connecté | Le journal du profil dit que le tunnel est établi |
-| Déconnexion en cours | L'ordre est donné, OpenVPN n'a pas encore fini |
-| Échec | OpenVPN GUI a refusé, ou OpenVPN s'est arrêté avant la fin |
-| État inconnu | Le journal n'est pas lisible. Hublot ne devine pas |
+| Отключено | Ни одна программа OpenVPN не пишет в журнал этого профиля |
+| Подключение | OpenVPN работает, но ещё не подтвердил туннель, или переподключается |
+| Подключено | В журнале профиля сказано, что туннель установлен |
+| Отключение | Команда дана, OpenVPN ещё не закончил |
+| Сбой | OpenVPN GUI отказал или OpenVPN остановился раньше времени |
+| Состояние неизвестно | Журнал не читается. Hublot не гадает |
 
-« Connecté » veut dire que le tunnel est établi. Un serveur du client peut quand même être arrêté : lance alors [Diagnostiquer](diagnostic.md) sur sa fiche.
+«Подключено» значит, что туннель установлен. Сервер клиента всё равно может быть выключен: тогда запустите [диагностику](diagnostic.md) на его записи.
 
-## Bon à savoir
+## Полезно знать
 
-- Un double-clic de trop ne relance rien : un profil connecté, ou en cours de connexion, est laissé tel quel.
-- **Se déconnecter** ne coupe que ce profil. Tes autres VPN restent ouverts, et fermer Hublot ne coupe rien.
-- Dans un **groupe de lancement**, place la fiche OpenVPN en premier : Hublot attend la fin de la connexion avant d'ouvrir les suivantes.
-- Pour ouvrir et couper un VPN tout seul avec les sessions d'un client, voir [VPN du client](clients.md).
+- Лишний двойной щелчок ничего не перезапускает: подключённый или подключающийся профиль не трогается.
+- **Отключиться** разрывает только этот профиль. Другие ваши VPN остаются открытыми, а закрытие Hublot ничего не отключает.
+- В **группе запуска** ставьте запись OpenVPN первой: Hublot дождётся конца подключения, прежде чем открывать следующие.
+- Чтобы VPN открывался и отключался сам вместе с сеансами клиента, см. [VPN клиента](clients.md).
 
-> Cette fonction a été essayée avec un faux OpenVPN GUI et un tunnel OpenVPN isolé sur un seul PC. Elle ne l'a pas encore été avec un vrai VPN de client, voir [Ce qui a été essayé](fiabilite.md).
+> Эта функция проверялась с поддельным OpenVPN GUI и изолированным туннелем OpenVPN на одном ПК. С настоящим VPN клиента она ещё не проверялась, см. [Что уже пробовали](fiabilite.md).

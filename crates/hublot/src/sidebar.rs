@@ -251,7 +251,7 @@ fn section(ui: &mut egui::Ui, p: &Palette, glyph: &str, title: &str) -> egui::Re
         .horizontal(|ui| {
             ui.add_space(theme::SPACE_M);
             ui.label(theme::icon(glyph, 12.0).color(p.muted));
-            ui.label(RichText::new(title).small().strong().color(p.muted));
+            ui.add(egui::Label::new(RichText::new(title).small().strong().color(p.muted)).truncate());
             ui.allocate_space(egui::vec2(ui.available_width(), 1.0));
         })
         .response;

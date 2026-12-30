@@ -1,31 +1,31 @@
-# vCenter et ESXi
+# vCenter と ESXi
 
-Une fiche vCenter fonctionne comme une fiche [Proxmox](proxmox.md) : liste des machines, création des fiches, console, alimentation et snapshots. L'hôte peut être un vCenter ou un ESXi seul.
+vCenter のエントリは、[Proxmox](proxmox.md) のエントリと同じように使えます：マシンの一覧、エントリの作成、コンソール、電源操作、スナップショット。ホストには vCenter か単体の ESXi を指定します。
 
-## Créer la fiche
+## エントリを作成する
 
-1. **+ Nouvelle › vCenter**.
-2. Hôte : `vcenter.domaine.lan` ou l'adresse d'un ESXi.
-3. Utilisateur : `administrator@vsphere.local`, ou `root` pour un ESXi.
-4. Mot de passe : dans le coffre ou lié à Bitwarden.
+1. **+ 新規 › vCenter**。
+2. ホスト：`vcenter.domaine.lan` または ESXi のアドレス。
+3. ユーザー：`administrator@vsphere.local`、ESXi の場合は `root`。
+4. パスワード：保管庫に保存するか、Bitwarden に関連付けます。
 
-## Différences avec Proxmox
+## Proxmox との違い
 
-- Hublot utilise l'API SOAP de vSphere (`/sdk`), présente sur vCenter et ESXi.
-- L'adresse, le nom et le système viennent de VMware Tools. **Arrêter proprement** et **Redémarrer** en ont besoin aussi.
-- Le nom d'un snapshot est libre. Les snapshots sont affichés en arbre.
-- **Console** : sur vCenter, elle s'ouvre avec un billet à usage unique. Sur un ESXi, Hublot ouvre la page de la machine dans l'interface web, où tu te connectes.
-- **Interface web** : la page de connexion de VMware s'affiche, et Hublot peut la remplir.
+- Hublot は vCenter と ESXi にある vSphere の SOAP API（`/sdk`）を使います。
+- アドレス、名前、OS は VMware Tools から取得します。**シャットダウン** と **再起動** にも必要です。
+- スナップショットの名前は自由です。スナップショットはツリーで表示されます。
+- **コンソール**：vCenter では、1回限りのチケットで開きます。ESXi では、Web 画面のマシンのページを開くので、そこでログインします。
+- **Web 画面**：VMware のログイン ページが表示され、Hublot が入力できます。
 
-> Un ESXi avec la licence gratuite n'autorise que la lecture par l'API : la liste s'affiche, les actions sont refusées.
+> 無償ライセンスの ESXi では、API は読み取りしか許可しません。一覧は表示されますが、操作は拒否されます。
 
-## Droits nécessaires
+## 必要な権限
 
-| Pour | Droits vSphere |
+| 目的 | vSphere の権限 |
 |---|---|
-| Voir la liste | Le rôle « Lecture seule » |
-| Ouvrir une console | Machine virtuelle › Interaction › Interaction de console |
-| Démarrer et arrêter | Machine virtuelle › Interaction › Mettre sous tension, hors tension, réinitialiser |
-| Snapshots | Machine virtuelle › Gestion des snapshots |
+| 一覧を表示する | 「読み取り専用」ロール |
+| コンソールを開く | Virtual machine › Interaction › Console interaction |
+| 起動と停止 | Virtual machine › Interaction › Power on, Power off, Reset |
+| スナップショット | Virtual machine › Snapshot management |
 
-> Cette partie a été essayée sur des serveurs simulés. Fais ton premier essai sur une machine sans risque. Voir [ce qui a été essayé](fiabilite.md).
+> この機能は模擬サーバーで試しました。最初は影響のないマシンで試してください。[試したこと](fiabilite.md)を参照してください。

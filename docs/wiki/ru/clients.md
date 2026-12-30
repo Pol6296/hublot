@@ -1,78 +1,78 @@
-# Clients et dossiers
+# Клиенты и папки
 
-Trois fonctions évitent de répéter les mêmes réglages pour chaque serveur d'un client.
+Три функции избавляют от повторения одних и тех же настроек для каждого сервера клиента.
 
-## Comptes partagés
+## Общие учётные записи
 
-Un compte partagé contient un utilisateur, un domaine et un mot de passe. Toutes les fiches qui l'utilisent suivent : tu changes le mot de passe à un seul endroit.
+Общая учётная запись содержит пользователя, домен и пароль. Все записи, которые её используют, следуют за ней: пароль меняется в одном месте.
 
-- Crée-le dans **Réglages › Mots de passe › Comptes partagés**, ou depuis une fiche avec **Nouveau compte partagé…**.
-- Le supprimer efface aussi son mot de passe. Ses fiches reprennent le leur, ou le redemandent.
+- Создайте её в **Настройки › Пароли › Общие учётные записи** или из записи кнопкой **Новая общая учётная запись…**.
+- Удаление стирает и её пароль. Записи возвращаются к своему паролю или запрашивают его.
 
-## Regrouper les comptes répétés
+## Объединение повторяющихся учётных записей
 
-**Réglages › Mots de passe › Regrouper les comptes répétés…** cherche, chez un même client, les fiches qui se connectent avec le même compte. Un client est un dossier de premier niveau.
+**Настройки › Пароли › Объединить повторяющиеся учётные записи…** ищет у одного клиента записи, подключающиеся под одной учётной записью. Клиент это папка первого уровня.
 
-![Les comptes répétés à regrouper](../img/ru/regrouper.png)
+![Повторяющиеся учётные записи для объединения](../img/ru/regrouper.png)
 
-- Rien n'est coché d'avance : tu choisis chaque regroupement et le nom du compte.
-- Une fiche sans mot de passe enregistré n'est pas comparée. Celles liées à Bitwarden ou importées d'un fichier .rdp sont laissées de côté.
-- Chaque fiche garde son ancien utilisateur et son ancien mot de passe. Supprime le compte partagé pour revenir en arrière.
+- Заранее ничего не отмечено: вы сами выбираете каждое объединение и имя учётной записи.
+- Запись без сохранённого пароля не сравнивается. Записи, привязанные к Bitwarden или импортированные из файла .rdp, пропускаются.
+- Каждая запись сохраняет прежние пользователя и пароль. Чтобы вернуться назад, удалите общую учётную запись.
 
-## Réglages du dossier
+## Настройки папки
 
-Clic droit sur un dossier, **Réglages du dossier…**. Le compte, le domaine et les options RDP choisis valent pour ses fiches et ses sous-dossiers.
+Щелчок правой кнопкой по папке, **Настройки папки…**. Выбранные учётная запись, домен и параметры RDP действуют для записей и подпапок.
 
-![Les réglages d'un dossier client](../img/ru/dossier.png)
+![Настройки папки клиента](../img/ru/dossier.png)
 
-Hublot complète une fiche dans cet ordre :
+Hublot дополняет запись в таком порядке:
 
-1. Ce que la fiche précise elle-même.
-2. Le dossier le plus proche.
-3. Les dossiers au-dessus, jusqu'à la racine.
+1. То, что указано в самой записи.
+2. Ближайшая папка.
+3. Папки выше, до корня.
 
-- Le **compte** du dossier sert aux fiches RDP, SSH et PowerShell qui n'ont ni utilisateur ni mot de passe.
-- Une **option RDP** suit le dossier tant qu'elle reste à sa valeur de départ dans la fiche.
-- Décoche **Compléter avec les réglages du dossier** dans une fiche pour l'en exclure.
+- **Учётная запись** папки служит для записей RDP, SSH и PowerShell без пользователя и пароля.
+- **Параметр RDP** следует за папкой, пока в записи он остаётся в исходном значении.
+- Снимите **Дополнять настройками папки** в записи, чтобы исключить её.
 
-## VPN du client
+## VPN клиента
 
-Dans **Réglages du dossier…**, choisis le VPN du client. Hublot l'établit avant d'ouvrir une fiche du dossier, puis attend 45 secondes au plus. **Annuler** arrête tout.
+В **Настройки папки…** выберите VPN клиента. Hublot устанавливает его перед открытием записи из этой папки и ждёт не более 45 секунд. **Отмена** всё останавливает.
 
-| Choix | Ce qu'il faut renseigner |
+| Выбор | Что указать |
 |---|---|
-| VPN de Windows | La connexion, choisie dans la liste. Connecte-la une fois depuis Windows en gardant le mot de passe |
-| Autre programme | La commande de connexion et celle de déconnexion de Sophos, FortiClient, OpenVPN… |
+| VPN Windows | Подключение из списка. Один раз подключите его из Windows, сохранив пароль |
+| Другая программа | Команды подключения и отключения Sophos, FortiClient, OpenVPN… |
 
-- Hublot coupe le VPN 5 secondes après la fermeture du dernier onglet du client, **seulement s'il l'a ouvert lui-même**.
-- Avec un autre programme, le VPN est considéré établi quand le serveur de la fiche répond. Derrière une passerelle RDP, c'est quand la commande se termine sans erreur.
-- Si le serveur répond déjà avant le lancement, Hublot ne lance pas l'autre programme et te le dit. Vérifie alors que tu es sur le bon réseau : deux clients peuvent avoir les mêmes adresses.
-- En RDP dans un onglet, Windows t'avertit s'il ne peut pas vérifier l'identité du serveur. Le niveau se change dans la fiche.
-- Une commande qui contient un mot de passe du coffre est refusée : les autres programmes pourraient la lire.
-- Un programme externe dont Hublot ne voit pas la fin, comme PuTTY, garde le VPN ouvert jusqu'à la fermeture du PC ou du VPN lui-même.
+- Hublot отключает VPN через 5 секунд после закрытия последней вкладки клиента, **только если сам его открыл**.
+- С другой программой VPN считается установленным, когда отвечает сервер записи. За шлюзом RDP это момент, когда команда завершается без ошибки.
+- Если сервер уже отвечает до запуска, Hublot не запускает другую программу и сообщает об этом. Тогда проверьте, что вы в нужной сети: у двух клиентов могут быть одинаковые адреса.
+- При RDP во вкладке Windows предупреждает, если не может проверить подлинность сервера. Уровень меняется в записи.
+- Команда, содержащая пароль из хранилища, отклоняется: другие программы могли бы его прочитать.
+- Внешняя программа, завершение которой Hublot не видит, например PuTTY, держит VPN открытым до выключения ПК или самого VPN.
 
-## État en direct
+## Состояние в реальном времени
 
-Coche **Montrer si les serveurs répondent** dans les réglages du dossier. Hublot teste alors le port de chaque fiche toutes les 30 secondes.
+Отметьте **Показывать, отвечают ли серверы** в настройках папки. Тогда Hublot каждые 30 секунд проверяет порт каждой записи.
 
-| Repère | Sens |
+| Знак | Значение |
 |---|---|
-| Point plein | Le port répond |
-| Croix | Le port ne répond pas |
-| Anneau vide | Inconnu : pas encore testé, résultat trop ancien, ou serveur derrière une passerelle RDP ou un rebond SSH |
+| Сплошная точка | Порт отвечает |
+| Крестик | Порт не отвечает |
+| Пустое кольцо | Неизвестно: ещё не проверялось, результат устарел или сервер за шлюзом RDP или промежуточным узлом SSH |
 
-- Rien n'est testé quand la fenêtre est réduite. Au plus 16 tests partent ensemble.
-- Chaque test ouvre puis referme une connexion : certains serveurs l'inscrivent dans leur journal.
-- Un port qui répond ne prouve pas que le service fonctionne.
+- Когда окно свёрнуто, ничего не проверяется. Одновременно идёт не более 16 проверок.
+- Каждая проверка открывает и закрывает соединение: некоторые серверы записывают это в свой журнал.
+- Отвечающий порт не доказывает, что служба работает.
 
-## Groupes de lancement
+## Группы запуска
 
-Un groupe ouvre plusieurs connexions d'un coup : les bureaux, la page web et le terminal d'une régie, par exemple.
+Группа открывает несколько подключений разом: например, рабочие столы, веб-страницу и терминал для выезда к клиенту.
 
-1. Clic droit sur le dossier du client, **Nouveau groupe de lancement…**.
-2. Coche les fiches. Elles s'ouvriront dans l'ordre où tu les coches.
-3. Double-clique sur le groupe pour tout lancer. La palette le propose aussi.
+1. Щелчок правой кнопкой по папке клиента, **Новая группа запуска…**.
+2. Отметьте записи. Они откроются в том порядке, в каком вы их отмечаете.
+3. Дважды щёлкните группу, чтобы запустить всё. Её предлагает и палитра.
 
-![L'éditeur d'un groupe de lancement](../img/ru/groupe.png)
+![Редактор группы запуска](../img/ru/groupe.png)
 
-Le coffre n'est demandé qu'une fois. Supprimer un groupe garde ses fiches.
+Хранилище запрашивается только один раз. При удалении группы записи остаются.

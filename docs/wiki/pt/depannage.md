@@ -1,34 +1,35 @@
-# Dépannage
+# Solução de problemas
 
-Pour une connexion qui échoue, commence par **[Diagnostiquer](diagnostic.md)** sur la fiche. Pour le reste, ouvre **Menu › Journal technique**, filtre **Erreurs et plantages**, voir [Journaux](journal.md).
+Para uma conexão que falha, comece por **[Diagnosticar](diagnostic.md)** na entrada. Para o resto, abra **Menu › Registro técnico**, filtro **Erros e travamentos**, veja [Registros](journal.md).
 
-| Problème | À vérifier |
+| Problema | O que verificar |
 |---|---|
-| Hublot demande un mot de passe à chaque connexion | La fiche n'a pas de mot de passe dans le coffre. Après un import de RDM, il faut les [récupérer](import.md) |
-| Le coffre se referme souvent | Règle le délai dans **Réglages › Mots de passe** |
-| L'onglet se ferme quand je me déconnecte | C'est voulu. Décoche-le dans **Réglages › Connexions** |
-| Hublot ne se reconnecte pas tout seul | Il ne le fait qu'après une coupure réseau, jamais après un refus, voir [RDP](rdp.md) |
-| Le VPN ne s'ouvre pas | Connecte-le une fois depuis Windows en gardant le mot de passe, voir [Clients](clients.md) |
-| Fiche OpenVPN : « n'est pas installé », ou profil introuvable | Il faut OpenVPN GUI, avec le profil déjà importé, voir [OpenVPN](openvpn.md) |
-| Fiche OpenVPN : reste « en cours » | OpenVPN GUI attend peut-être ton identifiant : regarde sa fenêtre |
-| Une fiche RDP s'ouvre dans mstsc | Elle utilise une option que l'onglet ne gère pas, voir [RDP](rdp.md) |
-| SSH : la clé du serveur a changé | Vérifie que le serveur a été réinstallé, puis `ssh-keygen -R nom-du-serveur` |
-| Rebond : « interdit les rebonds » | Le bastion a `AllowTcpForwarding no` dans sa configuration SSH |
-| Tunnel impossible | Ouvre d'abord la fiche du bastion seule, voir [SSH](ssh.md) |
-| SSH : aucune méthode acceptée | Le serveur refuse le mot de passe et tes clés. Vérifie sa configuration |
-| La page web reste vide | Ouvre-la avec le bouton du navigateur. Sous Windows 10, WebView2 peut manquer |
-| « Votre connexion n'est pas privée » | Certificat auto-signé. Tu peux l'accepter dans la fiche, voir [Pages web](web.md) |
-| Le remplissage est refusé | L'adresse de la page diffère de celle de la fiche, voir [Pages web](web.md) |
-| Proxmox ou vCenter : certificat changé | Normal après un renouvellement. Sinon, ne l'accepte pas |
-| Une VM n'a pas d'adresse | L'agent QEMU ou VMware Tools n'est pas actif dans la machine |
-| Une action sur une VM est refusée | Le compte n'a pas le droit, voir [Proxmox](proxmox.md) et [vCenter](vcenter.md) |
-| Un hôte est injoignable au ping | Son pare-feu bloque peut-être le ping. Teste un port |
-| Le scanner ne donne pas d'adresse MAC | L'équipement est derrière un routeur |
-| Les icônes de la fenêtre sont mal placées | Menu › Disposition › Réinitialiser la disposition |
-| Le PC se met quand même en veille | Coche **Réglages › Système › Veille**, puis voir [Réglages](reglages.md) pour les cas que Windows garde |
-| Hublot dit qu'il ne s'est pas fermé normalement | Le [journal technique](journal.md) montre ce qui précède, et la cause si elle est connue |
-| Le carnet est illisible ou perdu | **Réglages › Sauvegardes › Restaurer une sauvegarde…** |
-| « Ton carnet est chiffré », et le coffre est refusé | `vault.bin` et `data.json` doivent venir du même dossier. Sinon, restaure une [sauvegarde](sauvegardes.md) |
-| La barre du bas signale une sauvegarde | Clique dessus : la ligne **Contrôle** donne la raison |
-| La mise à jour échoue | Hublot dit pourquoi, et la version en place reste. Son dossier doit être accessible en écriture, et GitHub joignable. Sinon, remplace `hublot.exe` à la main |
-| Le carnet est en lecture seule | Il vient d'une version plus récente de Hublot |
+| O Hublot pede uma senha a cada conexão | A entrada não tem senha no cofre. Depois de uma importação do RDM, é preciso [recuperá-las](import.md) |
+| O cofre é bloqueado com frequência | Ajuste o tempo em **Configurações › Senhas** |
+| A aba fecha quando me desconecto | É de propósito. Desmarque isso em **Configurações › Conexões** |
+| O Hublot não reconecta sozinho | Ele só faz isso depois de uma queda de rede, nunca depois de uma recusa, veja [RDP](rdp.md) |
+| A VPN não abre | Conecte-a uma vez pelo Windows, salvando a senha, veja [Clientes](clients.md) |
+| Entrada OpenVPN: “não está instalado”, ou perfil não encontrado | É preciso o OpenVPN GUI, com o perfil já importado, veja [OpenVPN](openvpn.md) |
+| Entrada OpenVPN: fica em “Conectando” | O OpenVPN GUI talvez esteja esperando seu login: veja a janela dele |
+| Uma entrada RDP abre no mstsc | Ela usa uma opção que a aba não suporta, veja [RDP](rdp.md) |
+| SSH: a chave do servidor mudou | Confirme que o servidor foi reinstalado e depois use `ssh-keygen -R nom-du-serveur` |
+| Salto: “não permite saltos” | O bastião tem `AllowTcpForwarding no` na configuração do SSH |
+| Túnel impossível | Abra antes a entrada do bastião sozinha, veja [SSH](ssh.md) |
+| SSH: nenhum método aceito | O servidor recusa a senha e suas chaves. Verifique a configuração dele |
+| A página web fica em branco | Abra-a com o botão do navegador. No Windows 10, o WebView2 pode estar faltando |
+| “Sua conexão não é particular” | Certificado autoassinado. Você pode aceitá-lo na entrada, veja [Páginas web](web.md) |
+| O preenchimento é recusado | O endereço da página é diferente do da entrada, veja [Páginas web](web.md) |
+| Proxmox ou vCenter: certificado alterado | Normal depois de uma renovação. Caso contrário, não o aceite |
+| Uma VM não tem endereço | O agente QEMU ou o VMware Tools não está ativo na máquina |
+| Uma ação em uma VM é recusada | A conta não tem o direito, veja [Proxmox](proxmox.md) e [vCenter](vcenter.md) |
+| Um host não responde ao ping | O firewall dele talvez bloqueie o ping. Teste uma porta |
+| O scanner não mostra o endereço MAC | O dispositivo está atrás de um roteador |
+| Os ícones da janela estão mal posicionados | Menu › Layout › Redefinir layout |
+| O PC entra em suspensão mesmo assim | Marque **Configurações › Sistema › Suspensão** e veja em [Configurações](reglages.md) os casos que continuam com o Windows |
+| O Windows diz que o Hublot parou de funcionar ao fechar | Nada se perde: tudo é salvo antes. Abra o [registro técnico](journal.md): as últimas linhas “Fermeture” dizem em qual etapa |
+| O Hublot diz que não foi fechado normalmente | O [registro técnico](journal.md) mostra o que aconteceu antes, e a causa se for conhecida |
+| O caderno está ilegível ou perdido | **Configurações › Backups › Restaurar um backup…** |
+| “Seu caderno está criptografado”, e o cofre é recusado | `vault.bin` e `data.json` precisam vir da mesma pasta. Caso contrário, restaure um [backup](sauvegardes.md) |
+| A barra inferior sinaliza um backup | Clique nela: a linha **Verificação** dá o motivo |
+| A atualização falha | O Hublot diz o motivo, e a versão instalada continua. A pasta dele precisa permitir gravação, e o GitHub precisa estar acessível. Caso contrário, substitua o `hublot.exe` à mão |
+| O caderno está somente para leitura | Ele vem de uma versão mais recente do Hublot |

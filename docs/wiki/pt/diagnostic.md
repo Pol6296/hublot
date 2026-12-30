@@ -1,24 +1,24 @@
-# Diagnostic d'une connexion
+# Diagnóstico de uma conexão
 
-Quand une fiche ne se connecte pas, **Diagnostiquer** cherche où ça bloque. Le bouton est sur la fiche, au clic droit dans l'arbre, et au-dessus d'une session en échec (**Chercher la cause**).
+Quando uma entrada não conecta, **Diagnosticar** procura onde está travando. O botão fica na entrada, no clique direito na árvore e acima de uma sessão com falha (**Encontrar a causa**).
 
-![Le diagnostic d'une fiche](../img/pt/diagnostic.png)
+![O diagnóstico de uma entrada](../img/pt/diagnostic.png)
 
-| Étape | Ce qui est vérifié |
+| Etapa | O que é verificado |
 |---|---|
-| Nom (DNS) | Le nom donne une adresse |
-| Réseau | La machine répond au ping |
-| Port | Le port accepte une connexion, la refuse ou ne répond pas |
-| Service | RDP, SSH et VNC : c'est bien le bon service qui répond |
-| Certificat | Pages web et hyperviseurs : reconnu par Windows, accepté, ou changé |
-| Clé du serveur | SSH : connue, inconnue ou changée |
-| Authentification | Un mot de passe est prêt, manquant, ou dans un coffre fermé |
+| Nome (DNS) | O nome resolve para um endereço |
+| Rede | A máquina responde ao ping |
+| Porta | A porta aceita uma conexão, a recusa ou não responde |
+| Serviço | RDP, SSH e VNC: é mesmo o serviço certo que responde |
+| Certificado | Páginas web e hipervisores: reconhecido pelo Windows, aceito ou alterado |
+| Chave do servidor | SSH: conhecida, desconhecida ou alterada |
+| Autenticação | Há uma senha pronta, falta a senha, ou ela está em um cofre fechado |
 
-Chaque étape dit ce qui a été **constaté**. Quand Hublot suppose une cause, il écrit « probablement » et propose quoi vérifier.
+Cada etapa diz o que foi **constatado**. Quando o Hublot supõe uma causa, ele escreve “provavelmente” e sugere o que verificar.
 
-- **Arrêter** interrompt la recherche. Ce qui a déjà été constaté reste affiché.
-- Pour une fiche [OpenVPN](openvpn.md), les étapes sont le client, le profil, puis l'état lu dans le journal.
-- **Aucun mot de passe n'est envoyé.** Un essai de plus pourrait bloquer le compte. Un refus d'identifiants vient donc du dernier essai de connexion, pas du diagnostic.
-- Derrière un rebond SSH ou une passerelle RDP, seul ce premier serveur est testé. La machine finale n'est pas visible d'ici.
-- Un ping sans réponse ne prouve rien : beaucoup de pare-feu le bloquent.
-- **Copier le résultat** donne un texte sans mot de passe, avec les actions proposées, à coller dans un ticket. Il contient le nom et l'adresse du serveur.
+- **Parar** interrompe a busca. O que já foi constatado continua na tela.
+- Para uma entrada [OpenVPN](openvpn.md), as etapas são o cliente, o perfil e depois o status lido no log.
+- **Nenhuma senha é enviada.** Uma tentativa a mais poderia bloquear a conta. Por isso, uma recusa de credenciais vem da última tentativa de conexão, não do diagnóstico.
+- Atrás de um host de salto SSH ou de um gateway RDP, só esse primeiro servidor é testado. A máquina final não é visível daqui.
+- Um ping sem resposta não prova nada: muitos firewalls o bloqueiam.
+- **Copiar resultado** gera um texto sem senha, com as ações sugeridas, para colar em um chamado. Ele contém o nome e o endereço do servidor.

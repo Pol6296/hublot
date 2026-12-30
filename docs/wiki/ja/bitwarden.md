@@ -1,25 +1,25 @@
 # Bitwarden
 
-Hublot peut prendre les identifiants dans ton coffre Bitwarden, avec le programme officiel `bw`.
+Hublot は公式プログラム `bw` を使って、Bitwarden の保管庫から資格情報を取得できます。
 
-## Mise en place
+## 準備
 
-1. Installe la CLI Bitwarden (`bw.exe`).
-2. Connecte ton compte une fois, dans un terminal : `bw login`.
-3. Dans **Réglages › Mots de passe › Bitwarden**, indique `bw.exe` s'il n'est pas trouvé tout seul, puis **Déverrouiller…**.
-4. Dans une fiche, choisis l'élément à lier.
+1. Bitwarden CLI（`bw.exe`）をインストールします。
+2. ターミナルで一度、アカウントにログインします：`bw login`。
+3. **設定 › パスワード › Bitwarden** で、`bw.exe` が自動で見つからない場合は指定して、**ロック解除…** を選びます。
+4. エントリで、関連付ける項目を選びます。
 
-## Ce que fournit l'élément lié
+## 関連付けた項目が提供するもの
 
-| Type de fiche | Effet |
+| エントリの種類 | 効果 |
 |---|---|
-| RDP, SSH, VNC | Utilisateur et mot de passe à la connexion, avant le coffre de Hublot |
-| Proxmox, vCenter | Utilisateur et mot de passe de l'hyperviseur |
-| Web, iLO, iDRAC | Remplissage, si l'adresse de la page correspond à une URI de l'élément |
-| PowerShell | Utilisateur ; le mot de passe est copié 30 secondes |
+| RDP、SSH、VNC | 接続時にユーザーとパスワードを渡します。Hublot の保管庫より優先されます |
+| Proxmox、vCenter | ハイパーバイザーのユーザーとパスワード |
+| Web、iLO、iDRAC | ページのアドレスが項目の URI と一致すれば入力します |
+| PowerShell | ユーザー。パスワードは30秒間コピーします |
 
-## Sécurité
+## セキュリティ
 
-- Le mot de passe maître Bitwarden et la clé de session restent en mémoire. Ils ne sont jamais sur le disque ni dans une ligne de commande.
-- Le verrouillage est automatique après le délai choisi. `0` le désactive.
-- La fiche ne garde que l'identifiant de l'élément, jamais son contenu.
+- Bitwarden のマスターパスワードとセッション キーは、メモリにだけ保持します。ディスクやコマンド ラインに入ることはありません。
+- 指定した時間が経過すると自動でロックします。`0` で無効になります。
+- エントリが保持するのは項目の ID だけで、内容は保持しません。

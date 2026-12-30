@@ -1,41 +1,41 @@
-# Coffre et mots de passe
+# 保管庫とパスワード
 
-Le coffre chiffre tous tes mots de passe dans `vault.bin`, avec un **mot de passe maître** que toi seul connais.
+保管庫は、あなただけが知る **マスターパスワード** で、すべてのパスワードを `vault.bin` に暗号化します。
 
-![Création du coffre](../img/ja/coffre.png)
+![保管庫の作成](../img/ja/coffre.png)
 
-> Sans le mot de passe maître, les mots de passe sont irrécupérables. Il n'existe aucune porte dérobée.
+> マスターパスワードがないと、パスワードは復元できません。抜け道はありません。
 
-## Au quotidien
+## 日常の使い方
 
-- Hublot demande le mot de passe maître à la première connexion qui en a besoin, ou dès le démarrage si la case « seulement au lancement » est cochée.
-- Le coffre se verrouille seul après **3 heures** sans activité, quand tu verrouilles Windows, ou tout de suite avec Ctrl+L ou le cadenas.
-- Dans **Réglages › Mots de passe**, une jauge règle ce délai, de 5 minutes à 8 heures. La case **Demander le mot de passe maître seulement au lancement** la remplace.
-- **Seulement au lancement** : cette case garde le coffre ouvert jusqu'à la fermeture de Hublot, même quand Windows est verrouillé. Verrouille-le avec Ctrl+L si tu laisses le PC à quelqu'un.
-- **Afficher** montre le mot de passe d'une fiche pendant 30 secondes, voir [Fiches](fiches.md).
-- Le verrouillage efface les mots de passe de la mémoire. Les sessions ouvertes continuent ; pour en ouvrir une autre, ou rétablir une session coupée, Hublot redemande le mot de passe maître.
-- **Menu › Changer le mot de passe maître…** rechiffre tout le coffre.
+- マスターパスワードは、必要な最初の接続のときに入力を求めます。「起動時にのみ求める」にチェックを入れた場合は、起動直後に求めます。
+- 保管庫は、**3時間** 操作がないとき、Windows をロックしたとき、または Ctrl+L や南京錠ですぐに、ロックされます。
+- **設定 › パスワード** のスライダーで、この時間を5分から8時間まで調整できます。**マスターパスワードは起動時にのみ求める** にチェックを入れると、スライダーの代わりになります。
+- **起動時のみ**：このチェックを入れると、Windows をロックしても、Hublot を終了するまで保管庫は開いたままです。PC をほかの人に任せるときは、Ctrl+L でロックしてください。
+- **表示** で、エントリのパスワードを30秒間表示します。[エントリ](fiches.md)を参照してください。
+- ロックすると、パスワードはメモリから消去されます。開いているセッションは続きます。別のセッションを開くときや、切断されたセッションを再接続するときは、マスターパスワードを改めて求めます。
+- **メニュー › マスターパスワードを変更…** は、保管庫全体を暗号化し直します。
 
-## Chiffrement
+## 暗号化
 
-| Élément | Choix |
+| 要素 | 方式 |
 |---|---|
-| Clé | Argon2id, 64 Mio de mémoire, 3 passes, sel de 16 octets |
-| Chiffrement | XChaCha20-Poly1305, nouveau nonce de 24 octets à chaque écriture |
-| Écriture | Fichier temporaire, puis remplacement : une coupure ne laisse pas un coffre abîmé |
+| 鍵 | Argon2id、メモリ 64 MiB、3パス、16バイトのソルト |
+| 暗号化 | XChaCha20-Poly1305、書き込みのたびに新しい24バイトの nonce |
+| 書き込み | 一時ファイルに書いてから置き換え。途中で中断しても保管庫は壊れません |
 
-Un mauvais mot de passe et un fichier altéré donnent la même erreur : le chiffrement ne permet pas de les distinguer.
+パスワードの誤りとファイルの改変は、同じエラーになります。暗号の仕組み上、区別できません。
 
-## Bilan des mots de passe
+## パスワード診断
 
-**Menu › Bilan des mots de passe** examine tout le coffre sur ce PC. Chaque mot de passe reçoit un score de 0 à 4, pour lui-même : **Faible** (0 ou 1), **Moyen** (2) ou **Fort** (3 ou 4). Ceux inchangés depuis plus d'un an sont aussi signalés.
+**メニュー › パスワード診断** は、この PC 上で保管庫全体を調べます。各パスワードは、それ単独で0～4のスコアが付きます：**弱い**（0か1）、**普通**（2）、**強い**（3か4）。1年以上変更していないものも指摘します。
 
-![Le bilan des mots de passe](../img/ja/bilan.png)
+![パスワードの診断](../img/ja/bilan.png)
 
-Le score estime combien d'essais il faut pour deviner le mot de passe. Il tient compte de la longueur, des mots courants, des dates, des répétitions et des suites de touches.
+スコアは、パスワードを推測するのに必要な試行回数の見積もりです。長さ、よく使われる単語、日付、繰り返し、キーの並びを考慮します。
 
-- Il ne dépend que du mot de passe : les autres fiches ne comptent pas.
-- Tout est calculé sur ce PC. Hublot n'interroge aucun service : il ne sait pas si un mot de passe a déjà fuité.
-- Une fiche sans mot de passe dans le coffre n'a pas de score. Coffre verrouillé, rien n'est affiché.
+- パスワードだけで決まります。ほかのエントリは関係しません。
+- すべてこの PC 上で計算します。Hublot は外部サービスに問い合わせないため、パスワードがすでに漏えいしているかはわかりません。
+- 保管庫にパスワードがないエントリには、スコアがありません。保管庫がロックされていると、何も表示されません。
 
-Un clic sur une ligne ouvre la fiche ou le compte à corriger.
+行をクリックすると、直すべきエントリやアカウントが開きます。

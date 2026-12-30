@@ -1,21 +1,50 @@
-# Outils réseau
+# ネットワークツール
 
-L'onglet **Outils**, à côté de **Connexions** dans la barre de gauche, donne tous les outils en un clic. Le bouton à droite de **+ Nouvelle** ouvre leur page. Ils sont intégrés à Hublot et ne demandent pas de droits administrateur.
+左のバーで **接続** の隣にある **ツール** タブから、すべてのツールをワンクリックで開けます。**+ 新規** の右のボタンで、ツールのページを開きます。ツールは Hublot に内蔵されていて、ネットワーク プロファイルの適用を除き、管理者権限は必要ありません。
 
-![Le volet Outils](../img/ja/volet-outils.png)
+![ツール ペイン](../img/ja/volet-outils.png)
 
-![Les outils réseau](../img/ja/outils.png)
+![ネットワークツール](../img/ja/outils.png)
 
-| Outil | Ce qu'il fait |
+| ツール | 機能 |
 |---|---|
-| Ping | Envoie quatre pings et affiche les temps de réponse |
-| Ports | Teste des ports TCP. Écris `22, 80, 443-445` |
-| DNS | Donne les adresses IP derrière un nom |
-| Wake-on-LAN | Allume une machine à partir de son adresse MAC |
-| Sous-réseau | Calcule le masque, la plage, la diffusion et le nombre d'hôtes |
-| Mot de passe | Génère un mot de passe aléatoire, sans l'enregistrer |
+| Ping | ping を4回送り、応答時間を表示します |
+| ポート | TCP ポートをテストします。`22, 80, 443-445` のように入力します |
+| DNS | 名前に対応する IP アドレスを表示します |
+| Wake-on-LAN | MAC アドレスを指定してマシンを起動します |
+| サブネット | マスク、範囲、ブロードキャスト、ホスト数を計算します |
+| ネットワーク プロファイル | アダプターのアドレス、ゲートウェイ、DNS をワンクリックで切り替えます |
+| パスワード | ランダムなパスワードを生成します。保存はしません |
 
-- **Port gris** : fermé ou filtré par un pare-feu. Hublot ne peut pas les distinguer.
-- **Wake-on-LAN** : la machine doit l'autoriser dans son BIOS et sa carte réseau. L'adresse de diffusion `255.255.255.255` ne sort pas du réseau local.
+- **グレーのポート**：閉じているか、ファイアウォールに遮断されています。Hublot は区別できません。
+- **Wake-on-LAN**：マシンの BIOS とネットワーク アダプターで許可が必要です。ブロードキャスト アドレス `255.255.255.255` は、ローカル ネットワークの外には届きません。
 
-Deux outils plus complets s'ouvrent au même endroit : le [multi-ping](multiping.md) et le [scanner réseau](scanner.md).
+より高機能な2つのツールも同じ場所から開きます：[マルチPing](multiping.md) と[ネットワークスキャナー](scanner.md)です。
+
+## ネットワーク プロファイル
+
+プロファイルは、ネットワーク アダプターの設定を保持します：自動アドレス（DHCP）か固定アドレス、マスク、ゲートウェイ、DNS。IPv4 のみです。
+
+![ネットワーク プロファイル](../img/ja/profils-reseau.png)
+
+上でアダプターを選ぶと、現在使用している構成が表示されます。一覧に出るのは、有効なイーサネットと Wi-Fi のアダプターだけです。VPN がイーサネット アダプターとして表示されることがあります。その設定は VPN のプログラムに任せてください。
+
+**プロファイルを作成する**
+
+1. **新しいプロファイル** をクリックして、名前を付けます。
+2. **自動アドレス（DHCP）** か **固定アドレス** を選び、欄を入力します。マスクは `255.255.255.0`、`/24`、`24` のいずれかで書きます。**現在の構成から作成** は、選択中のアダプターの設定を取り込みます。
+3. **保存** をクリックします。アダプターはまだ変わりません。
+
+3つのプロファイルが用意されています：**DHCP**、**DHCP + Google DNS**、**DHCP + Cloudflare DNS**。編集はできませんが、複製できます。
+
+**プロファイルを適用する**
+
+プロファイルの横の **適用** をクリックします。Hublot は変更前と変更後を表示し、確認を待ちます。開いているセッションや VPN が切れることがあります。
+
+続いて、Windows が管理者の許可を求めます。権限のないアカウントでは、管理者アカウントの入力が必要です。Hublot 自体は管理者権限を持たないままです。拒否した場合は、何も変わりません。
+
+Hublot はアダプターを読み直し、指定どおりの設定になっている場合にだけ成功と表示します。失敗した場合は前の構成に戻し、何が妨げになったかを知らせます。
+
+**元に戻す**
+
+**前の構成に戻す** は、同じ確認を経て、最後のプロファイルを適用する前のアダプターの設定に戻します。Hublot が元に戻せない設定がある場合は、適用する前に警告します。

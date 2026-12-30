@@ -202,6 +202,7 @@ mod tests {
             connected: false,
             config: NetConfig::default(),
             exact: true,
+            metric: false,
             live: Live::default(),
         };
         Some(Box::new(Fake(card)))

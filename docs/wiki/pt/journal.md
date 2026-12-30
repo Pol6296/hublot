@@ -1,47 +1,49 @@
-# Journaux
+# Registros
 
-Hublot tient deux journaux : un pour les connexions, un pour comprendre un problème.
+O Hublot mantém dois registros: um das conexões e outro para entender um problema.
 
-## Journal des connexions
+## Registro de conexões
 
-**Menu › Journal des connexions** montre qui s'est connecté, quand et combien de temps.
+**Menu › Registro de conexões** mostra quem se conectou, quando e por quanto tempo.
 
-![Le journal des connexions](../img/pt/journal.png)
+![O registro de conexões](../img/pt/journal.png)
 
-- Chaque ligne donne le début, la durée, la fiche, le dossier, le compte utilisé et l'utilisateur Windows.
-- Filtre par dossier ou par texte. Le total des durées affichées est calculé.
-- **Exporter (CSV)** enregistre les lignes affichées : pratique pour justifier une intervention.
-- Un clic sur une ligne ouvre la fiche, si elle existe encore.
+- Cada linha mostra o início, a duração, a entrada, a pasta, a conta usada e o usuário do Windows.
+- Filtre por pasta ou por texto. O total das durações exibidas é calculado.
+- **Exportar (CSV)** salva as linhas exibidas: prático para comprovar um atendimento.
+- Um clique em uma linha abre a entrada, se ela ainda existir.
 
-À savoir :
+Para saber:
 
-- Une session est notée quand elle est réellement connectée, pas quand elle échoue.
-- Une connexion ouverte hors de Hublot est notée aussi, mais seule la durée de `mstsc` peut être suivie. Les autres indiquent « inconnue ».
-- Le journal est dans `journal.jsonl`. Il ne contient aucun mot de passe, mais il n'est pas chiffré.
+- Uma sessão é registrada quando está de fato conectada, não quando falha.
+- Uma conexão aberta fora do Hublot também é registrada, mas só a duração do `mstsc` pode ser acompanhada. As outras aparecem como “desconhecida”.
+- O registro fica em `journal.jsonl`. Ele não contém nenhuma senha, mas não é criptografado.
 
-## Journal technique
+## Registro técnico
 
-**Menu › Journal technique** garde ce qui se passe dans Hublot : tes actions, les connexions, les erreurs et les plantages. C'est l'endroit où regarder quand quelque chose ne marche pas.
+**Menu › Registro técnico** guarda o que acontece no Hublot: suas ações, as conexões, os erros e os travamentos. É o lugar onde olhar quando algo não funciona.
 
-![Le journal technique](../img/pt/technique.png)
+![O registro técnico](../img/pt/technique.png)
 
-- Le filtre **Erreurs et plantages** va droit au problème. **Sans les clics** montre ce que Hublot a fait.
-- La recherche porte sur le message, la date et l'heure.
-- Un clic sur une ligne la copie. **Enregistrer une copie…** crée un fichier texte avec les lignes affichées.
-- Si Hublot s'est fermé brutalement, il te le dit au démarrage suivant, et le journal garde la cause quand elle est connue.
+- O filtro **Erros e travamentos** vai direto ao problema. **Sem os cliques** mostra o que o Hublot fez.
+- A busca considera a mensagem, a data e a hora.
+- Um clique em uma linha a copia. **Salvar uma cópia…** cria um arquivo de texto com as linhas exibidas.
+- As linhas dele ficam em francês qualquer que seja o idioma escolhido, exceto as mensagens mostradas na tela: um registro enviado para pedir ajuda é sempre lido da mesma forma.
+- Quando você fecha o Hublot, cada etapa é registrada: “Fermeture : enregistrement”, “Fermeture : onglets”… Se o Windows informar que o Hublot parou de funcionar, a última linha diz onde.
+- Se o Hublot foi encerrado de forma brusca, ele avisa na inicialização seguinte, e o registro guarda a causa quando ela é conhecida.
 
-| Type | Ce qui est noté |
+| Tipo | O que é registrado |
 |---|---|
-| Action | Clic sur un bouton, un menu ou une case, commande de la palette Ctrl+K |
-| Info | Onglet ouvert ou fermé, connexion, enregistrement du carnet, coffre ouvert ou verrouillé, sauvegarde |
-| Attention | Coupure suivie d'un nouvel essai, coffre refusé, arrêt brutal |
-| Erreur | Tout message d'erreur affiché à l'écran |
-| Plantage | Erreur interne de Hublot ou d'un composant Windows, avec son emplacement |
+| Ação | Clique em um botão, menu ou caixa de seleção, comando da paleta Ctrl+K |
+| Info | Aba aberta ou fechada, conexão, gravação do caderno, cofre aberto ou bloqueado, backup |
+| Atenção | Queda seguida de nova tentativa, cofre recusado, encerramento brusco |
+| Erro | Qualquer mensagem de erro exibida na tela |
+| Travamento | Erro interno do Hublot ou de um componente do Windows, com o local |
 
-À savoir :
+Para saber:
 
-- Le fichier est `hublot.log`, à côté de `hublot.exe`. À 2 Mo, il devient `hublot-ancien.log` et un nouveau commence : 4 Mo au plus en tout.
-- Ce que tu tapes n'y entre jamais. Ce qui ressemble à un mot de passe ou à un jeton dans un message est remplacé par `***`.
-- Il contient des noms et des adresses de serveurs, et il n'est pas chiffré. Relis une copie avant de la transmettre.
-- Ce qui se passe dans une session (commandes SSH, clics dans le bureau distant) n'est pas noté.
-- Une coupure de courant ou un programme tué par Windows ne laisse pas de cause : seul l'arrêt brutal est signalé.
+- O arquivo é o `hublot.log`, ao lado do `hublot.exe`. Ao chegar a 2 MB, ele vira `hublot-ancien.log` e um novo começa: no máximo 4 MB no total.
+- O que você digita nunca entra nele. O que parece uma senha ou um token em uma mensagem é substituído por `***`.
+- Ele contém nomes e endereços de servidores, e não é criptografado. Releia uma cópia antes de repassá-la.
+- O que acontece dentro de uma sessão (comandos SSH, cliques na área de trabalho remota) não é registrado.
+- Uma queda de energia ou um programa encerrado pelo Windows não deixa causa: só o encerramento brusco é sinalizado.

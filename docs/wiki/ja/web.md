@@ -1,41 +1,41 @@
-# Pages web, iLO et iDRAC
+# Web ページ、iLO、iDRAC
 
-## Page web
+## Web ページ
 
-La page s'ouvre dans un onglet, avec WebView2, le moteur d'Edge fourni par Windows. Les boutons permettent de revenir, recharger, remplir les identifiants ou ouvrir la page dans le navigateur.
+ページは、Windows に含まれる Edge のエンジン WebView2 を使ってタブで開きます。ボタンで、前に戻る、再読み込み、資格情報の入力、ブラウザーで開くことができます。
 
-Les cookies et le cache sont dans `webview/`, à côté de `hublot.exe`. Une session web reste donc ouverte d'une fois sur l'autre.
+Cookie とキャッシュは `hublot.exe` の隣の `webview/` に保存されます。そのため、Web のセッションは次回も開いたままです。
 
-## Remplissage automatique
+## 自動入力
 
-Hublot remplit la page avec l'élément [Bitwarden](bitwarden.md) lié, sinon avec le mot de passe de la fiche. Il le fait seulement si :
+Hublot は、関連付けた [Bitwarden](bitwarden.md) の項目、なければエントリのパスワードをページに入力します。次の条件をすべて満たす場合だけです。
 
-- la page est à l'adresse de la fiche : même protocole, même hôte, même port. Le passage de `http` à `https` sur le même hôte est accepté ;
-- les champs sont vides ;
-- c'est une page de connexion, avec un seul champ de mot de passe.
+- ページがエントリのアドレスにある：プロトコル、ホスト、ポートが同じ。同じホストで `http` から `https` に移る場合は許可されます。
+- 入力欄が空である。
+- パスワード欄が1つだけのログイン ページである。
 
-Hublot remplit, mais c'est toi qui valides, sauf pour un [NAS](nas.md), où il se connecte jusqu'au bout. Le bouton **Remplir** relance l'opération.
+Hublot は入力しますが、送信はあなたが行います。ただし [NAS](nas.md) では、ログインまで完了します。**入力** ボタンでもう一度実行できます。
 
-## Votre connexion n'est pas privée
+## この接続ではプライバシーが保護されません
 
-Cet avertissement s'affiche quand Windows ne reconnaît pas le certificat du site. C'est courant sur les iLO, iDRAC, box et imprimantes, dont le certificat est auto-signé.
+Windows がサイトの証明書を認識できない場合に、この警告が表示されます。証明書が自己署名の iLO、iDRAC、ルーター、プリンターではよくあることです。
 
-Pour ne plus le voir, ouvre la fiche avec **Modifier** et coche **Certificat › Ouvrir sans l'avertissement**. L'option est coupée au départ et se règle fiche par fiche.
+表示しないようにするには、**編集** でエントリを開き、**証明書 › 「この接続ではプライバシーが保護されません」の警告なしで開く** にチェックを入れます。このオプションは初期状態ではオフで、エントリごとに設定します。
 
-- Hublot lit le certificat du site à chaque ouverture, puis accepte celui-là seulement. Un autre site avec un certificat invalide reste bloqué.
-- La page a son propre profil dans `webview/cert-…` : il faut s'y connecter une première fois.
-- Un navigateur externe garde son avertissement.
+- Hublot は開くたびにサイトの証明書を読み取り、その証明書だけを受け入れます。無効な証明書を持つ別のサイトはブロックされたままです。
+- ページには `webview/cert-…` に専用のプロファイルがあります。最初に一度ログインする必要があります。
+- 外部ブラウザーでは警告が表示されます。
 
-> L'identité du site n'est plus vérifiée : quelqu'un qui détourne le réseau pourrait recevoir le mot de passe rempli. Réserve l'option à un réseau de confiance ou à un VPN.
+> サイトの身元は確認されなくなります。ネットワークを乗っ取った者に、入力されたパスワードを取得される可能性があります。このオプションは、信頼できるネットワークか VPN でだけ使ってください。
 
-## Derrière un autre serveur
+## 別のサーバーの背後
 
-Choisis un serveur SSH dans **Passer par** : la page s'ouvre comme depuis ce serveur, voir [SSH](ssh.md). Elle a son propre profil dans `webview/via-…` : il faut s'y connecter une première fois.
+**経由** で SSH サーバーを選ぶと、そのサーバーから開いたようにページが表示されます。[SSH](ssh.md) を参照してください。`webview/via-…` に専用のプロファイルがあるため、最初に一度ログインする必要があります。
 
-## iLO et iDRAC
+## iLO と iDRAC
 
-Ces deux types ouvrent la page d'une carte de gestion HPE ou Dell. Les formulaires affichés tard ou dans un cadre sont attendus pendant 20 secondes.
+この2種類は、HPE または Dell の管理カードのページを開きます。遅れて表示されるフォームやフレーム内のフォームは、20秒間待ちます。
 
-## Choisir le navigateur
+## ブラウザーを選ぶ
 
-Dans la fiche, **Navigateur** propose Hublot, Par défaut de Windows, Chrome, Edge ou Firefox. Hors de Hublot, le remplissage est impossible : le mot de passe est copié 30 secondes pour que tu le colles.
+エントリの **ブラウザー** で、Hublot、Windows の既定、Chrome、Edge、Firefox から選びます。Hublot の外では自動入力できないため、貼り付けられるようにパスワードを30秒間コピーします。

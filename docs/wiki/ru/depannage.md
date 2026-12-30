@@ -1,34 +1,35 @@
-# Dépannage
+# Устранение неполадок
 
-Pour une connexion qui échoue, commence par **[Diagnostiquer](diagnostic.md)** sur la fiche. Pour le reste, ouvre **Menu › Journal technique**, filtre **Erreurs et plantages**, voir [Journaux](journal.md).
+Если подключение не удаётся, начните с **[диагностики](diagnostic.md)** на записи. Для остального откройте **Меню › Технический журнал**, фильтр **Ошибки и сбои**, см. [Журналы](journal.md).
 
-| Problème | À vérifier |
+| Проблема | Что проверить |
 |---|---|
-| Hublot demande un mot de passe à chaque connexion | La fiche n'a pas de mot de passe dans le coffre. Après un import de RDM, il faut les [récupérer](import.md) |
-| Le coffre se referme souvent | Règle le délai dans **Réglages › Mots de passe** |
-| L'onglet se ferme quand je me déconnecte | C'est voulu. Décoche-le dans **Réglages › Connexions** |
-| Hublot ne se reconnecte pas tout seul | Il ne le fait qu'après une coupure réseau, jamais après un refus, voir [RDP](rdp.md) |
-| Le VPN ne s'ouvre pas | Connecte-le une fois depuis Windows en gardant le mot de passe, voir [Clients](clients.md) |
-| Fiche OpenVPN : « n'est pas installé », ou profil introuvable | Il faut OpenVPN GUI, avec le profil déjà importé, voir [OpenVPN](openvpn.md) |
-| Fiche OpenVPN : reste « en cours » | OpenVPN GUI attend peut-être ton identifiant : regarde sa fenêtre |
-| Une fiche RDP s'ouvre dans mstsc | Elle utilise une option que l'onglet ne gère pas, voir [RDP](rdp.md) |
-| SSH : la clé du serveur a changé | Vérifie que le serveur a été réinstallé, puis `ssh-keygen -R nom-du-serveur` |
-| Rebond : « interdit les rebonds » | Le bastion a `AllowTcpForwarding no` dans sa configuration SSH |
-| Tunnel impossible | Ouvre d'abord la fiche du bastion seule, voir [SSH](ssh.md) |
-| SSH : aucune méthode acceptée | Le serveur refuse le mot de passe et tes clés. Vérifie sa configuration |
-| La page web reste vide | Ouvre-la avec le bouton du navigateur. Sous Windows 10, WebView2 peut manquer |
-| « Votre connexion n'est pas privée » | Certificat auto-signé. Tu peux l'accepter dans la fiche, voir [Pages web](web.md) |
-| Le remplissage est refusé | L'adresse de la page diffère de celle de la fiche, voir [Pages web](web.md) |
-| Proxmox ou vCenter : certificat changé | Normal après un renouvellement. Sinon, ne l'accepte pas |
-| Une VM n'a pas d'adresse | L'agent QEMU ou VMware Tools n'est pas actif dans la machine |
-| Une action sur une VM est refusée | Le compte n'a pas le droit, voir [Proxmox](proxmox.md) et [vCenter](vcenter.md) |
-| Un hôte est injoignable au ping | Son pare-feu bloque peut-être le ping. Teste un port |
-| Le scanner ne donne pas d'adresse MAC | L'équipement est derrière un routeur |
-| Les icônes de la fenêtre sont mal placées | Menu › Disposition › Réinitialiser la disposition |
-| Le PC se met quand même en veille | Coche **Réglages › Système › Veille**, puis voir [Réglages](reglages.md) pour les cas que Windows garde |
-| Hublot dit qu'il ne s'est pas fermé normalement | Le [journal technique](journal.md) montre ce qui précède, et la cause si elle est connue |
-| Le carnet est illisible ou perdu | **Réglages › Sauvegardes › Restaurer une sauvegarde…** |
-| « Ton carnet est chiffré », et le coffre est refusé | `vault.bin` et `data.json` doivent venir du même dossier. Sinon, restaure une [sauvegarde](sauvegardes.md) |
-| La barre du bas signale une sauvegarde | Clique dessus : la ligne **Contrôle** donne la raison |
-| La mise à jour échoue | Hublot dit pourquoi, et la version en place reste. Son dossier doit être accessible en écriture, et GitHub joignable. Sinon, remplace `hublot.exe` à la main |
-| Le carnet est en lecture seule | Il vient d'une version plus récente de Hublot |
+| Hublot спрашивает пароль при каждом подключении | У записи нет пароля в хранилище. После импорта из RDM пароли нужно [получить](import.md) |
+| Хранилище часто закрывается | Задайте задержку в **Настройки › Пароли** |
+| Вкладка закрывается, когда я отключаюсь | Так задумано. Снимите флажок в **Настройки › Подключения** |
+| Hublot не переподключается сам | Он делает это только после обрыва сети, но не после отказа, см. [RDP](rdp.md) |
+| VPN не открывается | Один раз подключите его из Windows, сохранив пароль, см. [Клиенты](clients.md) |
+| Запись OpenVPN: «не установлен» или профиль не найден | Нужен OpenVPN GUI с уже импортированным профилем, см. [OpenVPN](openvpn.md) |
+| Запись OpenVPN: остаётся в состоянии «Подключение» | Возможно, OpenVPN GUI ждёт ваш логин: посмотрите в его окно |
+| Запись RDP открывается в mstsc | Она использует параметр, который вкладка не поддерживает, см. [RDP](rdp.md) |
+| SSH: ключ сервера изменился | Убедитесь, что сервер переустанавливали, затем `ssh-keygen -R nom-du-serveur` |
+| Промежуточный узел: «запрещает переход на другие узлы» | У бастиона в конфигурации SSH стоит `AllowTcpForwarding no` |
+| Туннель не создаётся | Сначала откройте запись самого бастиона, см. [SSH](ssh.md) |
+| SSH: не принят ни один метод | Сервер отклоняет пароль и ваши ключи. Проверьте его конфигурацию |
+| Веб-страница остаётся пустой | Откройте её кнопкой браузера. В Windows 10 может не быть WebView2 |
+| «Ваше подключение не защищено» | Самоподписанный сертификат. Его можно принять в записи, см. [Веб-страницы](web.md) |
+| В заполнении отказано | Адрес страницы отличается от адреса в записи, см. [Веб-страницы](web.md) |
+| Proxmox или vCenter: сертификат изменился | Нормально после обновления сертификата. Иначе не принимайте его |
+| У ВМ нет адреса | В машине не работает агент QEMU или VMware Tools |
+| Действие с ВМ отклонено | У учётной записи нет права, см. [Proxmox](proxmox.md) и [vCenter](vcenter.md) |
+| Хост недоступен по ping | Возможно, его брандмауэр блокирует ping. Проверьте порт |
+| Сканер не показывает MAC-адрес | Устройство находится за маршрутизатором |
+| Значки окна расположены неправильно | Меню › Расположение › Сбросить расположение |
+| ПК всё равно засыпает | Отметьте **Настройки › Система › Сон**, затем см. [Настройки](reglages.md) о случаях, которые Windows оставляет за собой |
+| Windows сообщает, что Hublot перестал работать при закрытии | Ничего не потеряно: всё сохраняется раньше. Откройте [технический журнал](journal.md), его последние строки «Fermeture» покажут, на каком этапе |
+| Hublot сообщает, что закрылся неправильно | [Технический журнал](journal.md) показывает, что было перед этим, и причину, если она известна |
+| Книга не читается или потеряна | **Настройки › Резервные копии › Восстановить из копии…** |
+| «Ваша книга подключений зашифрована», и хранилище отклоняется | `vault.bin` и `data.json` должны быть из одной папки. Иначе восстановите [резервную копию](sauvegardes.md) |
+| Нижняя панель сообщает о резервной копии | Щёлкните по ней: в строке **Проверка** указана причина |
+| Обновление не удаётся | Hublot сообщает почему, а установленная версия остаётся. Его папка должна быть доступна для записи, а GitHub доступен. Иначе замените `hublot.exe` вручную |
+| Книга только для чтения | Она создана более новой версией Hublot |

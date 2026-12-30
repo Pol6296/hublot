@@ -1,75 +1,75 @@
-# SSH et fichiers (SFTP)
+# SSH とファイル（SFTP）
 
-Hublot a son propre client SSH : terminal et transfert de fichiers passent par une seule connexion, sans programme externe.
+Hublot には独自の SSH クライアントがあります。ターミナルとファイル転送は、外部プログラムを使わず、1つの接続で行います。
 
-## Première connexion à un serveur
+## サーバーへの初回接続
 
-Hublot affiche l'empreinte du serveur **avant** d'envoyer le mot de passe. Compare-la si tu peux, puis **Faire confiance et continuer**. Elle est enregistrée dans `%USERPROFILE%\.ssh\known_hosts`, le fichier d'OpenSSH.
+Hublot は、パスワードを送る **前に** サーバーのフィンガープリントを表示します。可能であれば照合してから、**信頼して続行** を押します。フィンガープリントは、OpenSSH のファイル `%USERPROFILE%\.ssh\known_hosts` に保存されます。
 
-Si la clé d'un serveur connu a changé, la connexion est refusée. Après une réinstallation, retire l'ancienne avec `ssh-keygen -R nom-du-serveur`.
+登録済みサーバーの鍵が変わっている場合、接続は拒否されます。再インストール後は、`ssh-keygen -R nom-du-serveur` で古い鍵を削除します。
 
-## Ordre d'authentification
+## 認証の順序
 
-1. Le mot de passe de la fiche, du compte partagé ou de Bitwarden.
-2. Tes clés `id_ed25519`, `id_ecdsa` et `id_rsa`, dans `%USERPROFILE%\.ssh`. Leur phrase secrète est demandée si besoin.
-3. La saisie, trois essais au plus.
+1. エントリ、共有アカウント、または Bitwarden のパスワード。
+2. `%USERPROFILE%\.ssh` にある鍵 `id_ed25519`、`id_ecdsa`、`id_rsa`。必要に応じてパスフレーズを尋ねます。
+3. 手入力（最大3回）。
 
-Les questions du serveur, comme un code à usage unique, s'affichent dans l'onglet.
+ワンタイム コードなど、サーバーからの質問はタブに表示されます。
 
-## Terminal
+## ターミナル
 
-- Sélectionne à la souris, puis Ctrl+C copie. Sans sélection, Ctrl+C interrompt le programme distant.
-- La molette remonte l'historique. Dans `less` ou `vim`, elle envoie des flèches.
-- Ctrl+Maj+K ouvre la palette de Hublot.
-- `exit` ferme l'onglet, sauf si un transfert de fichier est en cours.
-- Après une coupure réseau, Hublot se [reconnecte seul](rdp.md), cinq fois au plus. Le programme distant, lui, est perdu : utilise `tmux` ou `screen` pour le garder.
+- マウスで選択して Ctrl+C でコピーします。選択がない場合、Ctrl+C はリモートのプログラムを中断します。
+- ホイールで履歴をさかのぼります。`less` や `vim` では、矢印キーを送ります。
+- Ctrl+Shift+K で Hublot のパレットが開きます。
+- `exit` でタブが閉じます。ファイル転送中は閉じません。
+- ネットワークが切れた場合、Hublot は最大5回[自動で再接続](rdp.md)します。ただし、リモートのプログラムは失われます。残すには `tmux` か `screen` を使ってください。
 
-## Commandes enregistrées
+## 登録したコマンド
 
-Un bouton par commande s'affiche au-dessus du terminal. **Un clic l'exécute aussitôt.** Elles se règlent dans **Réglages › Connexions › Commandes SSH**, et valent pour tous les serveurs.
+コマンドごとのボタンがターミナルの上に表示されます。**クリックするとすぐに実行されます。** **設定 › 接続 › SSH コマンド** で設定し、すべてのサーバーで使えます。
 
-> N'écris pas de mot de passe dans une commande : le carnet n'est pas chiffré.
+> コマンドにパスワードを書かないでください。接続帳は暗号化されません。
 
-## Envoyer une commande à plusieurs serveurs
+## 複数のサーバーにコマンドを送る
 
-1. Ouvre les sessions SSH, puis clique sur l'icône des couches, au-dessus d'un terminal.
-2. Tape la commande ou choisis-en une enregistrée, puis coche les serveurs.
-3. **Continuer** montre la commande et la liste. **Exécuter** l'envoie, avec Entrée.
+1. SSH セッションを開き、ターミナルの上の重なりアイコンをクリックします。
+2. コマンドを入力するか、登録したコマンドを選び、サーバーにチェックを入れます。
+3. **続行** でコマンドと一覧を確認します。**実行** で、Enter を付けて送信します。
 
-![La confirmation avant l'envoi groupé](../img/ja/groupee.png)
+![一括送信前の確認](../img/ja/groupee.png)
 
-Chaque terminal doit attendre une commande : dans `vim` ou un menu, le texte y serait tapé. Une session coupée entre-temps ne reçoit rien.
+各ターミナルは、コマンドの入力待ちになっている必要があります。`vim` やメニューの中では、テキストがそのまま入力されます。その間に切断されたセッションには送られません。
 
-## Passer par un autre serveur
+## 別のサーバーを経由する
 
-Pour un serveur joignable seulement depuis un autre, le bastion :
+別のサーバー（踏み台）からしか到達できないサーバーの場合は、次の手順で設定します。
 
-1. Crée une fiche SSH pour le bastion et vérifie qu'elle s'ouvre.
-2. Dans la fiche du serveur caché, choisis le bastion dans **Passer par**.
+1. 踏み台の SSH エントリを作成し、開けることを確認します。
+2. 奥のサーバーのエントリで、**経由** にその踏み台を選びます。
 
-| Type | Ce que fait Hublot |
+| 種類 | Hublot の動作 |
 |---|---|
-| SSH | Il ouvre la session à l'intérieur de celle du bastion |
-| RDP | Il relie un port de ce PC au serveur, par le bastion |
-| Page web | Toute la page passe par le bastion, qui trouve aussi les noms internes |
+| SSH | 踏み台のセッションの中でセッションを開きます |
+| RDP | この PC のポートを、踏み台経由でサーバーにつなぎます |
+| Web ページ | ページ全体が踏み台を経由します。内部の名前も踏み台が解決します |
 
-- L'adresse de la fiche est celle vue **depuis le bastion**.
-- La clé de chaque serveur est vérifiée, et chaque question dit quel serveur la pose. Le bastion peut lui-même passer par un autre.
-- Si le bastion est injoignable ou supprimé, la connexion échoue. Hublot n'essaie jamais en direct.
-- En RDP, Windows avertit que l'identité du serveur n'est pas vérifiée : son certificat ne porte pas l'adresse du tunnel.
-- La fiche s'ouvre toujours dans Hublot. VNC, PowerShell, Proxmox et vCenter ne passent pas par un rebond, ni une fiche RDP qui a sa propre passerelle ou qui exige `mstsc`.
+- エントリのアドレスは、**踏み台から見た** アドレスです。
+- 各サーバーの鍵を確認し、質問ごとにどのサーバーからかを表示します。踏み台自体も別の踏み台を経由できます。
+- 踏み台に到達できない、または削除されている場合、接続は失敗します。Hublot が直接接続を試すことはありません。
+- RDP では、サーバーの ID が確認されていないと Windows が警告します。サーバーの証明書にはトンネルのアドレスがないためです。
+- このエントリは常に Hublot 内で開きます。VNC、PowerShell、Proxmox、vCenter は踏み台を経由できません。独自のゲートウェイを持つ RDP エントリや、`mstsc` が必要な RDP エントリも同様です。
 
-> Tant que l'onglet est ouvert, les autres programmes de ce PC peuvent aussi utiliser le port local du tunnel, comme avec `ssh -L`. Il n'est pas visible du réseau.
+> タブが開いている間は、この PC のほかのプログラムも、`ssh -L` と同じようにトンネルのローカル ポートを使えます。ネットワークからは見えません。
 
-## Fichiers
+## ファイル
 
-Le bouton **Fichiers** ouvre un volet SFTP à côté du terminal.
+**ファイル** ボタンで、ターミナルの横に SFTP ペインを開きます。
 
-- **Double-clic** : ouvre un dossier ou télécharge un fichier. Tu peux aussi taper un chemin.
-- **Envoyer des fichiers…** : choisis-les sur ton PC. Hublot demande avant de remplacer.
-- **Clic droit** : télécharger, renommer, copier le chemin, supprimer.
-- La suppression est définitive, et un dossier doit être vide.
+- **ダブルクリック**：フォルダーを開くか、ファイルをダウンロードします。パスを入力することもできます。
+- **ファイルを送信…**：PC からファイルを選びます。上書きする前に確認します。
+- **右クリック**：ダウンロード、名前の変更、パスのコピー、削除。
+- 削除は取り消せません。フォルダーは空である必要があります。
 
-## Ouverture externe
+## 外部で開く
 
-**Réglages › Connexions › Terminal** choisit entre Windows Terminal, `ssh.exe` et PuTTY. Le mot de passe n'est jamais mis dans la ligne de commande : le programme le demande.
+**設定 › 接続 › ターミナル** で、Windows Terminal、`ssh.exe`、PuTTY から選びます。パスワードがコマンド ラインに渡されることはなく、プログラム側で入力を求めます。

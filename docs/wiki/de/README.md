@@ -4,7 +4,7 @@ Derselbe Inhalt öffnet sich in Hublot mit F1, auch ohne Internetverbindung.
 
 ## Erste Schritte
 
-- [Starten](demarrer.md)
+- [Hublot starten](demarrer.md)
 - [Oberfläche](interface.md)
 - [Tastenkürzel](raccourcis.md)
 - [Einträge](fiches.md)

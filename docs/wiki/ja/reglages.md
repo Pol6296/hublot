@@ -1,70 +1,72 @@
-# Réglages
+# 設定
 
-Ctrl+, ouvre les réglages, rangés en six catégories. Chaque changement est enregistré aussitôt.
+Ctrl+, で設定を開きます。6つのカテゴリに分かれています。変更はすぐに保存されます。
 
-## Apparence
+## 外観
 
-Onze thèmes, appliqués immédiatement. **Comme Windows** suit le mode clair ou sombre de Windows. Le bouton soleil ou lune, en haut à droite, passe de ton dernier thème clair à ton dernier thème sombre.
+**言語**：フランス語、英語、ドイツ語、スペイン語、ポルトガル語（ブラジル）、ロシア語、日本語、簡体字中国語。変更は Wiki を含めてすぐに反映されます。エントリ、メモ、フォルダーは、入力した言葉のままです。言語を選んでいない場合、使用中の接続帳はフランス語のままです。
 
-![Les thèmes](../img/ja/themes.png)
+11種類のテーマがあり、すぐに適用されます。**Windows に合わせる** は、Windows のライト モードとダーク モードに従います。右上の太陽または月のボタンで、直近のライト テーマとダーク テーマを切り替えます。
 
-**Colonne de gauche** : trois présentations, Classique, Compact et Confort, voir [Interface](interface.md).
+![テーマ](../img/ja/themes.png)
 
-## Connexions
+**左の列**：クラシック、コンパクト、ゆったりの3つの表示形式です。[インターフェイス](interface.md)を参照してください。
 
-- **Sessions** : fermer ou non l'onglet quand tu te déconnectes, voir [RDP](rdp.md), et demander avant de fermer une session connectée.
-- **OpenVPN** : le client utilisé par les fiches [OpenVPN](openvpn.md).
-- **Terminal** : programme utilisé pour ouvrir SSH hors de Hublot.
-- **Commandes d'ouverture externe** : pour VNC, Web et PowerShell, voir [VNC et PowerShell](vnc.md).
-- **Commandes SSH** : les boutons affichés au-dessus du [terminal](ssh.md).
+## 接続
 
-## Mots de passe
+- **セッション**：切断したらタブを閉じるかどうか（[RDP](rdp.md) を参照）と、接続中のセッションを閉じる前に確認するかどうか。
+- **OpenVPN**：[OpenVPN](openvpn.md) のエントリが使うクライアント。
+- **ターミナル**：Hublot の外で SSH を開くときに使うプログラム。
+- **外部で開くコマンド**：VNC、Web、PowerShell 用です。[VNC と PowerShell](vnc.md) を参照してください。
+- **SSH コマンド**：[ターミナル](ssh.md)の上に表示するボタン。
 
-Comptes partagés, [verrouillage du coffre](coffre.md), [chiffrement du carnet](securite.md), bilan, [Bitwarden](bitwarden.md) et récupération depuis [Remote Desktop Manager](import.md).
+## パスワード
 
-## Sauvegardes
+共有アカウント、[保管庫のロック](coffre.md)、[接続帳の暗号化](securite.md)、診断、[Bitwarden](bitwarden.md)、[Remote Desktop Manager](import.md) からの取り込み。
 
-Voir [Sauvegardes](sauvegardes.md).
+## バックアップ
 
-## Système
+[バックアップ](sauvegardes.md)を参照してください。
 
-- **Veille** : empêche le PC de se mettre en veille tant que Hublot est ouvert, voir ci-dessous.
-- **Fichiers** : l'emplacement du carnet, du coffre et des deux journaux.
+## システム
 
-## Empêcher la veille
+- **スリープ**：Hublot を開いている間、PC がスリープしないようにします。以下を参照してください。
+- **ファイル**：接続帳、保管庫、2つのログの場所。
 
-Tant que Hublot est ouvert, sur secteur comme sur batterie :
+## スリープを防ぐ
 
-- l'écran reste allumé, même après un verrouillage avec Windows+L ;
-- fermer le capot, le bouton d'alimentation et le bouton de veille n'endorment plus le PC. Un bouton réglé sur « Arrêter » garde son rôle.
+Hublot を開いている間は、電源接続中でもバッテリー駆動中でも、次のようになります。
 
-Hublot change pour cela le mode de gestion de l'alimentation de Windows. Les valeurs d'origine sont gardées dans `veille.json` et remises à la fermeture de Hublot ou à l'arrêt de Windows. Après un plantage, elles le sont au démarrage suivant de Hublot.
+- Windows+L でロックした後も、画面は点いたままです。
+- カバーを閉じても、電源ボタンやスリープ ボタンを押しても、PC はスリープしません。「シャットダウン」に設定したボタンは、そのまま動作します。
 
-> Ferme Hublot avant de ranger le PC dans un sac : capot fermé, il continue de tourner et chauffe.
+このために、Hublot は Windows の電源設定を変更します。元の値は `veille.json` に保存し、Hublot の終了時や Windows のシャットダウン時に戻します。クラッシュした場合は、次回の Hublot の起動時に戻します。
 
-Windows garde la main dans trois cas : **Démarrer › Veille** choisi à la main, une batterie presque vide, et une règle imposée par ton entreprise.
+> PC をかばんに入れる前に Hublot を終了してください。カバーを閉じても動き続け、熱くなります。
 
-## Performances
+次の3つの場合は、Windows が優先されます：手動で選んだ **スタート › スリープ**、バッテリー残量がほとんどないとき、会社が強制するポリシー。
 
-Le **benchmark** lance six épreuves sur des données fictives. 1000 correspond au PC de référence : 2000 est deux fois plus rapide. Il mesure le processeur, pas l'affichage ni le réseau.
+## パフォーマンス
 
-![Le benchmark](../img/ja/benchmark.png)
+**ベンチマーク** は、架空のデータで6つのテストを実行します。1000 が基準 PC で、2000 は2倍の速さです。測るのは CPU で、画面表示やネットワークは測りません。
 
-| Épreuve | Où tu le ressens |
+![ベンチマーク](../img/ja/benchmark.png)
+
+| テスト | 体感できる場面 |
 |---|---|
-| Recherche floue | Ctrl+K et le filtre de l'arbre |
-| Écriture et relecture JSON | Démarrage et chaque modification |
-| Arbre des dossiers | Quand l'arbre change |
-| Génération de fichiers .rdp | Imperceptible pour une connexion |
-| Coffre chiffré | Déverrouillage, lent exprès |
-| Analyse d'un export RDM | Pendant une migration |
+| あいまい検索 | Ctrl+K とツリーの絞り込み |
+| JSON の書き込みと読み直し | 起動と、変更のたび |
+| フォルダー ツリー | ツリーが変わるとき |
+| .rdp ファイルの生成 | 接続1回では気づかない程度 |
+| 暗号化された保管庫 | ロック解除。意図的に遅くしています |
+| RDM エクスポートの解析 | 移行中 |
 
-Cinq **optimisations** sont coupées au départ. Aucune ne modifie Windows.
+5つの **最適化** は、初期状態ではオフです。どれも Windows を変更しません。
 
-| Optimisation | Ce qu'elle coûte |
+| 最適化 | 代償 |
 |---|---|
-| Passer Hublot devant les autres programmes | Les autres peuvent ralentir un peu |
-| Garder la pleine vitesse en arrière-plan | Un peu plus de batterie |
-| Utiliser la carte graphique la plus puissante | Batterie, chaleur et mémoire ; actif au prochain démarrage |
-| Couper les animations | Ouvertures plus sèches à l'œil. Elles sont aussi coupées si Windows les coupe |
-| Mesurer le PC moins souvent | Barre du bas mise à jour toutes les 10 secondes au lieu de 2 |
+| Hublot を他のプログラムより優先する | 他のプログラムが少し遅くなることがあります |
+| バックグラウンドでも全速で動作する | バッテリーの消費が少し増えます |
+| 高性能な GPU を使う | バッテリー、発熱、メモリ。次回の起動から有効です |
+| アニメーションをオフにする | 開くときの見た目が唐突になります。Windows でオフにしている場合もオフになります |
+| PC の計測頻度を下げる | 下部のバーの更新が、2秒ごとから10秒ごとになります |

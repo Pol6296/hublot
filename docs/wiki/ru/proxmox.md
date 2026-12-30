@@ -1,72 +1,72 @@
 # Proxmox
 
-Une fiche Proxmox ouvre la liste des machines virtuelles et des conteneurs du serveur ou du cluster, sans passer par le navigateur.
+Запись Proxmox открывает список виртуальных машин и контейнеров сервера или кластера, без браузера.
 
-![Les machines d'un cluster Proxmox](../img/ru/proxmox.png)
+![Машины кластера Proxmox](../img/ru/proxmox.png)
 
-## Créer la fiche
+## Создать запись
 
-1. **+ Nouvelle › Proxmox**.
-2. Hôte : l'adresse d'un nœud. Le port 8006 est ajouté si tu n'en mets pas.
-3. Utilisateur : avec son domaine, comme `root@pam`. Sans domaine, `@pam` est utilisé.
-4. Mot de passe : enregistré dans le coffre ou lié à Bitwarden.
+1. **+ Создать › Proxmox**.
+2. Хост: адрес узла. Порт 8006 добавляется, если вы его не указали.
+3. Пользователь: с доменом, например `root@pam`. Без домена используется `@pam`.
+4. Пароль: сохранён в хранилище или взят из Bitwarden.
 
-Pour un **jeton d'API**, l'utilisateur est `hublot@pve!nom-du-jeton` et le mot de passe est son secret. La liste et les actions fonctionnent, mais pas les consoles : Proxmox y refuse les jetons. L'interface web demandera une connexion.
+Для **токена API** пользователь это `hublot@pve!nom-du-jeton`, а паролем служит его секрет. Список и действия работают, а консоли нет: Proxmox там токены не принимает. Веб-интерфейс запросит вход.
 
-La **double authentification** par code (TOTP) est demandée dans l'onglet.
+**Двухфакторная аутентификация** по коду (TOTP) запрашивается во вкладке.
 
-## Certificat
+## Сертификат
 
-Proxmox a souvent un certificat auto-signé. Hublot montre alors son empreinte SHA-256 et n'envoie rien avant que tu l'acceptes. Elle est enregistrée dans la fiche. Si le certificat change, Hublot s'arrête et te prévient.
+У Proxmox часто самоподписанный сертификат. Тогда Hublot показывает его отпечаток SHA-256 и ничего не отправляет, пока вы его не примете. Отпечаток сохраняется в записи. Если сертификат меняется, Hublot останавливается и предупреждает.
 
-Pour comparer, sur le serveur : `openssl x509 -in /etc/pve/local/pve-ssl.pem -noout -fingerprint -sha256`.
+Чтобы сравнить, выполните на сервере: `openssl x509 -in /etc/pve/local/pve-ssl.pem -noout -fingerprint -sha256`.
 
-## La liste
+## Список
 
-- Elle se relit toutes les 15 secondes quand l'onglet est visible.
-- L'adresse d'une VM vient de l'agent invité QEMU : sans lui, elle reste vide. Celle d'un conteneur est lue directement.
-- **Double-clic** : ouvre la fiche RDP ou SSH de la machine, reconnue par son adresse ou son nom dans le même dossier.
-- Une fiche qui ressemble mais se trouve dans un autre dossier est proposée au clic droit, jamais ouverte d'office : deux clients peuvent avoir la même adresse.
+- Он перечитывается каждые 15 секунд, пока вкладка видна.
+- Адрес ВМ берётся из гостевого агента QEMU: без него поле пустое. Адрес контейнера читается напрямую.
+- **Двойной щелчок**: открывает запись RDP или SSH машины, найденную по адресу или имени в той же папке.
+- Похожая запись из другой папки предлагается в меню правой кнопки, но сама не открывается: у двух клиентов может быть один и тот же адрес.
 
-## Créer les fiches
+## Создать записи
 
-**Créer les fiches…** liste les machines qui n'en ont pas. Windows est proposé en RDP, le reste en SSH. Coche, choisis le dossier, puis crée.
+**Создать записи…** перечисляет машины, у которых записей нет. Для Windows предлагается RDP, для остальных SSH. Отметьте, выберите папку и создайте.
 
-![Création des fiches manquantes](../img/ru/creer-fiches.png)
+![Создание недостающих записей](../img/ru/creer-fiches.png)
 
-## Console
+## Консоль
 
-**Console** montre l'écran de la machine, même si son réseau est en panne. Elle s'ouvre en navigation privée : rien ne reste dans l'historique.
+**Консоль** показывает экран машины, даже если у неё не работает сеть. Она открывается в приватном режиме: в истории ничего не остаётся.
 
-## Interface web
+## Веб-интерфейс
 
-Le bouton **Interface web** ouvre la page de Proxmox, déjà connectée.
+Кнопка **Веб-интерфейс** открывает страницу Proxmox с уже выполненным входом.
 
-## Démarrer, arrêter, redémarrer
+## Запуск, выключение, перезагрузка
 
-Chaque action demande une confirmation, et Hublot suit l'opération jusqu'à sa fin.
+Каждое действие требует подтверждения, и Hublot следит за операцией до конца.
 
-- **Arrêter proprement** et **Redémarrer** passent par le système de la machine.
-- **Forcer l'arrêt** revient à débrancher la prise. Garde-le pour une machine bloquée.
+- **Завершить работу** и **Перезагрузить** выполняются через систему машины.
+- **Выключить принудительно** равносильно выдёргиванию вилки. Только для зависшей машины.
 
-## Snapshots
+## Снимки
 
-![Les snapshots d'une machine](../img/ru/snapshots.png)
+![Снимки машины](../img/ru/snapshots.png)
 
-Tu peux en créer, y revenir ou les supprimer. Le nom commence par une lettre et n'accepte que des lettres, des chiffres, `-` et `_`.
+Их можно создавать, откатываться к ним и удалять. Имя начинается с буквы и допускает только буквы, цифры, `-` и `_`.
 
-> Un snapshot n'est pas une sauvegarde. Restaurer efface définitivement tout ce qui a changé depuis.
+> Снимок это не резервная копия. Восстановление безвозвратно стирает всё, что изменилось после него.
 
-## Droits nécessaires
+## Нужные права
 
-| Pour | Droits Proxmox |
+| Для чего | Права Proxmox |
 |---|---|
-| Voir la liste | `VM.Audit`, `Sys.Audit`, `Datastore.Audit` (le rôle `PVEAuditor` les a) |
-| Lire l'adresse d'une VM | `VM.Monitor`, ou `VM.GuestAgent.Audit` depuis Proxmox 9 |
-| Ouvrir une console | `VM.Console` |
-| Démarrer et arrêter | `VM.PowerMgmt` |
-| Snapshots | `VM.Snapshot` et `VM.Snapshot.Rollback` |
+| Видеть список | `VM.Audit`, `Sys.Audit`, `Datastore.Audit` (есть у роли `PVEAuditor`) |
+| Читать адрес ВМ | `VM.Monitor` или `VM.GuestAgent.Audit` начиная с Proxmox 9 |
+| Открыть консоль | `VM.Console` |
+| Запускать и останавливать | `VM.PowerMgmt` |
+| Снимки | `VM.Snapshot` и `VM.Snapshot.Rollback` |
 
-Avec un compte limité à la lecture, Hublot affiche la liste et le serveur refuse le reste.
+С учётной записью только для чтения Hublot показывает список, а остальное сервер отклоняет.
 
-> Cette partie a été essayée sur des serveurs simulés. Fais ton premier essai sur une machine sans risque. Voir [ce qui a été essayé](fiabilite.md).
+> Эта часть проверялась на имитации серверов. Первый раз пробуйте на машине, которой не жалко. См. [что уже пробовали](fiabilite.md).

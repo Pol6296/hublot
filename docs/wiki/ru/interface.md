@@ -1,86 +1,86 @@
-# Interface
+# Интерфейс
 
-## La fenêtre
+## Окно
 
-- **En haut** : la recherche (Ctrl+K), **+ Nouvelle**, les outils réseau, le thème, le cadenas du coffre et le menu.
-- **À gauche** : les favoris et les connexions récentes, puis l'arbre des connexions. L'onglet **Outils**, à côté, ouvre les [outils réseau](outils.md).
-- **Au centre** : les onglets, où s'ouvrent les fiches, les sessions et les outils.
-- **En bas** : un avertissement si une [sauvegarde](sauvegardes.md) pose problème, la version et la recherche de [mise à jour](securite.md), le nombre de connexions, l'état du coffre, puis le processeur, la mémoire, le disque système et le débit réseau du PC.
+- **Вверху**: поиск (Ctrl+K), **+ Создать**, сетевые инструменты, тема, замок хранилища и меню.
+- **Слева**: избранное и недавние подключения, затем дерево подключений. Вкладка **Инструменты** рядом открывает [сетевые инструменты](outils.md).
+- **В центре**: вкладки, где открываются записи, сеансы и инструменты.
+- **Внизу**: предупреждение, если с [резервной копией](sauvegardes.md) проблема, версия и проверка [обновлений](securite.md), число подключений, состояние хранилища, затем процессор, память, системный диск и скорость сети ПК.
 
-## Chercher et lancer : la palette
+## Поиск и запуск: палитра
 
-Ctrl+K ouvre la palette. Tape quelques lettres dans l'ordre, sans te soucier des accents : `srvad` trouve `SRV-AD01`. La recherche porte sur le nom, l'adresse, le dossier, l'utilisateur et les étiquettes.
+Ctrl+K открывает палитру. Наберите несколько букв по порядку, не заботясь о диакритических знаках: `srvad` находит `SRV-AD01`. Поиск идёт по имени, адресу, папке, пользователю и меткам.
 
-![La palette Ctrl+K](../img/ru/palette.png)
+![Палитра Ctrl+K](../img/ru/palette.png)
 
-- **Entrée** connecte, **Ctrl+Entrée** ouvre la fiche.
-- **Filtres**, dans la palette et dans l'arbre :
+- **Enter** подключает, **Ctrl+Enter** открывает запись.
+- **Фильтры**, в палитре и в дереве:
 
-| Filtre | Trouve |
+| Фильтр | Что находит |
 |---|---|
-| `client:acme` | Les fiches d'un dossier |
-| `type:ssh` | Un type : rdp, ssh, web, vnc, proxmox, vcenter, veeam… |
-| `nom:srv` `hote:10.0` `compte:admin` `tag:prod` | Un champ précis |
-| `etat:injoignable` | joignable, injoignable, inconnu, favori, maintenance, hors service, verrouillé |
+| `client:acme` | Записи из папки |
+| `type:ssh` | Тип: rdp, ssh, web, vnc, proxmox, vcenter, veeam… |
+| `name:srv` `host:10.0` `account:admin` `tag:prod` | Конкретное поле |
+| `state:down` | up (доступен), down (недоступен), unknown (неизвестно), favorite (избранное), maintenance (на обслуживании), retired (выведен из эксплуатации), locked (заблокирован) |
 
-`client:acme type:ssh pare` combine deux filtres et une recherche. Le même filtre écrit deux fois vaut « ou ». Entre guillemets si la valeur contient un espace : `client:"acme lyon"`.
-- Les actions y sont aussi : tape « scanner », « sauvegarde », « thème » ou « wiki ».
+`client:acme type:ssh pare` объединяет два фильтра и поиск. Один и тот же фильтр, записанный дважды, означает «или». Если в значении есть пробел, берите его в кавычки: `client:"acme lyon"`. Названия фильтров и состояний пишутся по-английски.
+- Действия тоже здесь: наберите «сканер», «копия», «тему» или «вики».
 
-## Trois présentations de la colonne de gauche
+## Три вида левой колонки
 
-**Réglages › Apparence › Colonne de gauche**. Le choix s'applique tout de suite et reste au prochain démarrage.
+**Настройки › Внешний вид › Левая колонка**. Выбор применяется сразу и сохраняется при следующем запуске.
 
-![Les trois présentations : Classique, Compact et Confort](../img/ru/colonnes.png)
+![Три вида: Классический, Компактный и Просторный](../img/ru/colonnes.png)
 
-| Présentation | Pour quoi |
+| Вид | Для чего |
 |---|---|
-| Classique | Une ligne par fiche. Les dossiers des clients ressortent, des traits relient leurs sous-dossiers. C'est le choix de départ |
-| Compact | Le plus de fiches à l'écran : lignes serrées, nombre de fiches à côté du nom, dossiers sans icône |
-| Confort | Deux lignes par fiche, avec le type et l'adresse, et un bouton pour se connecter sur la ligne choisie ou survolée |
+| Классический | Одна строка на запись. Папки клиентов выделяются, линии связывают их подпапки. Выбран изначально |
+| Компактный | Больше всего записей на экране: плотные строки, число записей рядом с именем, папки без значков |
+| Просторный | Две строки на запись, с типом и адресом, и кнопка подключения на выбранной строке или под указателем |
 
-Favoris, dossiers, recherche, clic droit et raccourcis sont les mêmes partout.
+Избранное, папки, поиск, щелчок правой кнопкой и сочетания клавиш везде одинаковы.
 
-## Repérer ce qui est ouvert
+## Что сейчас открыто
 
-| Repère | Sens |
+| Знак | Значение |
 |---|---|
-| Petite fenêtre vide | La fiche est ouverte dans un onglet |
-| Petite fenêtre pleine et barre à gauche | C'est l'onglet affiché en ce moment |
-| Un nombre à côté | Le nombre d'onglets ouverts sur cette fiche |
-| Fond coloré | La fiche sélectionnée |
-| Contour | La ligne qui a le clavier |
+| Маленькое пустое окно | Запись открыта во вкладке |
+| Маленькое закрашенное окно и полоса слева | Это вкладка, показанная сейчас |
+| Число рядом | Сколько вкладок открыто для этой записи |
+| Цветной фон | Выбранная запись |
+| Контур | Строка, на которой клавиатура |
 
-Un dossier replié montre aussi si l'une de ses fiches est ouverte. Laisse la souris sur une ligne pour lire son nom complet, son dossier et son état.
+Свёрнутая папка тоже показывает, открыта ли какая-то из её записей. Задержите мышь на строке, чтобы увидеть полное имя, папку и состояние.
 
-> « Ouverte dans un onglet » ne veut pas dire « connectée » : l'onglet peut montrer la fiche, ou une session coupée. Le rond et la croix de l'[état en direct](clients.md) parlent du serveur, pas de tes onglets.
+> «Открыта во вкладке» не значит «подключена»: вкладка может показывать запись или оборванный сеанс. Кружок и крестик [состояния в реальном времени](clients.md) говорят о сервере, а не о ваших вкладках.
 
-## L'arbre
+## Дерево
 
-- **Un clic** montre la fiche, **un double-clic** se connecte. **Ctrl+clic** ou un clic molette ouvre un onglet de plus.
-- **Glisse une fiche, un dossier ou un groupe** : un trait montre où il se posera, au-dessus ou en dessous d'une ligne. Lâché au milieu d'un dossier, il va dedans. Lâchée sur un groupe de lancement, une fiche s'y ajoute. Près d'un bord, la liste défile.
-- **Sans la souris** : Alt+↑ et Alt+↓, ou **Monter** et **Descendre** au clic droit. **Ranger son contenu par nom**, au clic droit sur un dossier rangé à la main, rétablit l'ordre automatique.
-- **Plusieurs fiches à la fois** : clique la première, puis la dernière avec **Maj**. **Ctrl+Maj+clic** ajoute ou retire une seule fiche. Glisse-les ensemble, ou clic droit pour les ouvrir, les déplacer, les ajouter à un groupe ou les supprimer. Échap annule le choix.
-- Le champ **Filtrer** ne garde que les fiches correspondantes. Les deux flèches déplient ou replient tout.
-- **Clic droit sur une fiche** : se connecter, ouvrir en externe, modifier, renommer, dupliquer, favoris, copier l'hôte ou le mot de passe, [diagnostiquer](diagnostic.md), exporter en .rdp, ajouter à un groupe, déplacer, supprimer.
-- **Clic droit sur un dossier** : nouvelle connexion, nouveau sous-dossier, nouveau groupe de lancement, réglages du dossier, renommer, icône et couleur, monter ou descendre, supprimer.
-- **Clic droit dans le vide** : nouvelle connexion ou nouveau dossier, même quand le carnet est vide.
+- **Один щелчок** показывает запись, **двойной щелчок** подключает. **Ctrl+щелчок** или щелчок колёсиком открывает ещё одну вкладку.
+- **Перетащите запись, папку или группу**: черта покажет, куда она встанет, над строкой или под ней. Если отпустить на середине папки, элемент попадёт внутрь. Запись, отпущенная на группе запуска, добавляется в неё. У края список прокручивается.
+- **Без мыши**: Alt+↑ и Alt+↓ или **Вверх** и **Вниз** по щелчку правой кнопкой. **Сортировать содержимое по имени**, по щелчку правой кнопкой на папке, упорядоченной вручную, возвращает автоматический порядок.
+- **Несколько записей сразу**: щёлкните первую, затем последнюю с **Shift**. **Ctrl+Shift+щелчок** добавляет или убирает одну запись. Перетащите их вместе или щёлкните правой кнопкой, чтобы открыть, переместить, добавить в группу или удалить. Esc отменяет выбор.
+- Поле **Фильтр** оставляет только подходящие записи. Две стрелки разворачивают или сворачивают всё.
+- **Щелчок правой кнопкой по записи**: подключиться, открыть снаружи, изменить, переименовать, дублировать, избранное, копировать хост или пароль, [диагностика](diagnostic.md), экспортировать в .rdp, добавить в группу, переместить, удалить.
+- **Щелчок правой кнопкой по папке**: новое подключение, новая подпапка, новая группа запуска, настройки папки, переименовать, значок и цвет, вверх или вниз, удалить.
+- **Щелчок правой кнопкой в пустом месте**: новое подключение или новая папка, даже если книга пуста.
 
-> **Supprimer le dossier et son contenu…** efface aussi ses sous-dossiers, ses fiches et leurs mots de passe enregistrés. Hublot montre d'abord la liste, et prévient si une fiche sert de rebond SSH ou si une session est ouverte. C'est définitif : seule une [sauvegarde](sauvegardes.md) permet de revenir en arrière.
+> **Удалить папку и содержимое…** стирает также подпапки, записи и их сохранённые пароли. Сначала Hublot показывает список и предупреждает, если запись служит промежуточным узлом SSH или открыт сеанс. Это необратимо: вернуть можно только из [резервной копии](sauvegardes.md).
 
-Tant qu'un filtre est actif, l'ordre ne se change pas : une partie des lignes est cachée.
+Пока действует фильтр, порядок менять нельзя: часть строк скрыта.
 
-![Supprimer un dossier : la liste de ce qui sera effacé](../img/ru/supprimer-dossier.png)
+![Удаление папки: список того, что будет стёрто](../img/ru/supprimer-dossier.png)
 
-## Plusieurs sessions côte à côte
+## Несколько сеансов рядом
 
-Glisse un onglet vers un bord de la zone centrale : une zone se crée. Les zones s'imbriquent, et leurs séparateurs se déplacent à la souris. Chaque zone garde son propre clavier.
+Перетащите вкладку к краю центральной области: появится новая зона. Зоны можно вкладывать друг в друга, а разделители двигать мышью. У каждой зоны своя клавиатура.
 
-Les volets de gauche se déplacent de la même façon. Fermer un volet le masque ; **menu › Disposition** le réaffiche. La disposition est enregistrée dans `layout.json` et retrouvée au démarrage. Une session revient sous forme de fiche : rien ne se connecte tout seul.
+Левые панели перемещаются так же. Закрытие панели скрывает её; **меню › Расположение** показывает снова. Расположение сохраняется в `layout.json` и восстанавливается при запуске. Сеанс возвращается в виде записи: сама по себе ничего не подключается.
 
-Fermer l'onglet d'une session connectée (RDP, SSH, VNC, PowerShell), ou Hublot avec des sessions ouvertes, demande une confirmation. Elle se coupe dans **Réglages › Connexions › Sessions**.
+Закрытие вкладки с подключённым сеансом (RDP, SSH, VNC, PowerShell) или Hublot с открытыми сеансами требует подтверждения. Его можно отключить в **Настройки › Подключения › Сеансы**.
 
-**Menu › Disposition › Réinitialiser la disposition** remet tout à sa place d'origine.
+**Меню › Расположение › Сбросить расположение** возвращает всё на исходные места.
 
-## Température du processeur
+## Температура процессора
 
-Beaucoup de PC ne la donnent pas sans droits administrateur. Hublot affiche alors celle de la puce graphique, et le dit au survol.
+Многие ПК не сообщают её без прав администратора. Тогда Hublot показывает температуру графического чипа и говорит об этом при наведении.

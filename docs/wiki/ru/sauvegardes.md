@@ -1,59 +1,59 @@
-# Sauvegardes
+# Резервные копии
 
-**Réglages › Sauvegardes** copie tes données vers un ou plusieurs dossiers : autre disque, partage, OneDrive, Google Drive.
+Раздел **Настройки › Резервные копии** копирует ваши данные в одну или несколько папок: другой диск, сетевую папку, OneDrive, Google Drive.
 
-![Les réglages des sauvegardes](../img/ru/sauvegardes.png)
+![Настройки резервных копий](../img/ru/sauvegardes.png)
 
-## Réglages d'une destination
+## Настройки места назначения
 
-- **Planification** : chaque jour à une heure fixe, ou à intervalle régulier.
-- **Rétention** : le nombre de copies gardées. Les plus anciennes sont supprimées, et seulement celles créées par Hublot.
-- **Sauvegarder maintenant** lance une copie tout de suite.
-- La dernière réussite ou erreur est affichée. Un échec déclenche aussi une notification.
+- **Расписание**: каждый день в определённое время или через равные промежутки.
+- **Хранение**: число сохраняемых копий. Самые старые удаляются, причём только созданные Hublot.
+- **Создать копию сейчас** запускает копирование сразу.
+- Показывается последний успех или последняя ошибка. О сбое также приходит уведомление.
 
-Les planifications sont contrôlées toutes les 30 secondes, tant que Hublot est ouvert. Une sauvegarde manquée est faite au démarrage suivant. Une sauvegarde en échec est retentée au bout de 30 minutes.
+Расписания проверяются каждые 30 секунд, пока Hublot открыт. Пропущенная копия создаётся при следующем запуске. Неудавшаяся повторяется через 30 минут.
 
-## Savoir si tes sauvegardes sont bonnes
+## Как убедиться, что копии хорошие
 
-La **barre du bas** avertit quand aucune sauvegarde n'est planifiée, ou que la dernière manque, échoue, date trop ou est abîmée. Un clic ouvre cette page.
+**Нижняя панель** предупреждает, если копирование не запланировано или последняя копия отсутствует, не удалась, слишком старая или повреждена. Щелчок открывает эту страницу.
 
-Hublot relit la dernière copie de chaque destination après l'avoir faite, au démarrage, puis toutes les 12 heures : fichiers présents, contenu identique à l'original, carnet lisible, coffre reconnu. La ligne **Contrôle** donne le résultat. **Vérifier** relance ce contrôle.
+Hublot перечитывает последнюю копию в каждом месте назначения после создания, при запуске, а затем каждые 12 часов: файлы на месте, содержимое совпадает с оригиналом, книга читается, хранилище распознаётся. Результат в строке **Проверка**. **Проверить** запускает эту проверку снова.
 
-Les **20 dernières tentatives** de chaque destination sont gardées, avec la raison de chaque échec.
+Сохраняются **20 последних попыток** для каждого места назначения, с причиной каждого сбоя.
 
-| | Ce que ça prouve |
+| | Что это доказывает |
 |---|---|
-| Contrôle de la copie | Les fichiers sont là, intacts et lisibles |
-| Essai de restauration | Le carnet se relit en entier et le coffre s'ouvre avec ton mot de passe maître |
+| Проверка копии | Файлы на месте, целы и читаются |
+| Пробное восстановление | Книга перечитывается полностью, а хранилище открывается вашим мастер-паролем |
 
-Seul l'essai prouve que tu pourras revenir en arrière. Hublot affiche la date du dernier essai complet, et te propose de le refaire au bout de 90 jours.
+Только пробное восстановление доказывает, что вы сможете вернуться назад. Hublot показывает дату последней полной пробы и предлагает повторить её через 90 дней.
 
-> Les sauvegardes d'avant la 0.15 n'ont pas d'empreintes. Hublot vérifie qu'elles se lisent, sans pouvoir dire si un octet a changé.
+> Копии, сделанные до версии 0.15, не имеют контрольных сумм. Hublot проверяет, что они читаются, но не может сказать, изменился ли хоть один байт.
 
-## Contenu
+## Содержимое
 
-Chaque copie est un dossier `hublot-AAAAMMJJ-HHMMSS` avec le carnet, le coffre toujours chiffré, le journal des connexions, les scans enregistrés, les icônes importées et l'empreinte SHA-256 de chaque fichier. Si le [carnet est chiffré](securite.md), sa copie l'est aussi. Elle est écrite sous un nom temporaire, vérifiée, puis renommée. La page des réglages rappelle ce qui est chiffré et ce qui ne l'est pas.
+Каждая копия это папка `hublot-AAAAMMJJ-HHMMSS` с книгой, хранилищем (всегда зашифрованным), журналом подключений, сохранёнными сканами, импортированными значками и контрольной суммой SHA-256 каждого файла. Если [книга зашифрована](securite.md), зашифрована и её копия. Она записывается под временным именем, проверяется, затем переименовывается. На странице настроек указано, что зашифровано, а что нет.
 
-Ne sont pas copiés : le journal technique, la disposition des volets et les connexions gardées par les pages web.
+Не копируются: технический журнал, расположение панелей и подключения, сохранённые веб-страницами.
 
-## Restaurer
+## Восстановить
 
-**Réglages › Sauvegardes › Restaurer une sauvegarde…** remet le carnet et le coffre à une date passée.
+**Настройки › Резервные копии › Восстановить из копии…** возвращает книгу и хранилище к прошедшей дате.
 
-![La liste des sauvegardes à restaurer](../img/ru/restaurer.png)
+![Список копий для восстановления](../img/ru/restaurer.png)
 
-1. Ferme tes sessions, puis choisis une date dans la liste. **Choisir un dossier…** sert pour un autre disque, ou si le carnet est illisible.
-2. **Faire un essai** lit tout, sans rien remplacer. Avec le mot de passe maître de ce jour-là, il ouvre aussi le coffre de la sauvegarde. Sans lui, il le dit.
-3. **Continuer**, lis ce qui va changer, puis **Restaurer**.
-4. Ouvre le coffre avec le mot de passe maître **du jour de la sauvegarde**.
+1. Закройте сеансы, затем выберите дату в списке. **Выбрать папку…** служит для другого диска или если книга не читается.
+2. **Выполнить пробу** читает всё, ничего не заменяя. С мастер-паролем того дня она открывает и хранилище из копии. Без него сообщает об этом.
+3. Нажмите **Продолжить**, прочтите, что изменится, затем **Восстановить**.
+4. Откройте хранилище мастер-паролем **того дня, когда сделана копия**.
 
-- L'état actuel est d'abord copié dans `avant-restauration/`, à côté de `hublot.exe`. Il apparaît dans la même liste, pour revenir en arrière. Les cinq dernières copies sont gardées.
-- Une sauvegarde abîmée ou incomplète est marquée **inutilisable** et ne peut pas être choisie.
-- Si l'écriture échoue en route, l'état d'avant est remis.
-- Une sauvegarde faite avant de chiffrer le carnet le remet en clair. Hublot te prévient.
-- Le journal des connexions et les destinations de sauvegarde restent ceux d'aujourd'hui.
-- Une sauvegarde faite par une version plus récente de Hublot est refusée.
+- Текущее состояние сначала копируется в `avant-restauration/`, рядом с `hublot.exe`. Оно появляется в том же списке, чтобы можно было вернуться. Сохраняются пять последних копий.
+- Повреждённая или неполная копия помечается как **непригодна**, выбрать её нельзя.
+- Если запись прервётся, возвращается прежнее состояние.
+- Копия, сделанная до шифрования книги, возвращает её в открытом виде. Hublot предупреждает.
+- Журнал подключений и места назначения копий остаются сегодняшними.
+- Копия, сделанная более новой версией Hublot, отклоняется.
 
-## À la main
+## Вручную
 
-Si Hublot ne démarre plus, ferme-le, garde une copie du dossier, puis copie `data.json`, `vault.bin`, `journal.jsonl`, `scans.json` et `icons/` de la sauvegarde à côté de `hublot.exe`.
+Если Hublot больше не запускается, закройте его, сохраните копию папки, затем скопируйте `data.json`, `vault.bin`, `journal.jsonl`, `scans.json` и `icons/` из резервной копии рядом с `hublot.exe`.

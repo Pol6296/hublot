@@ -385,13 +385,15 @@ pub struct Card {
     pub config: NetConfig,
     /// `config` dit tout. Sinon la carte a des réglages que Hublot ne sait pas remettre.
     pub exact: bool,
+    /// Métrique de passerelle choisie à la main : un profil la remet en automatique.
+    pub metric: bool,
     pub live: Live,
 }
 
 impl Card {
     /// Hublot saura-t-il remettre ces réglages ?
     pub fn restorable(&self) -> bool {
-        self.exact && check(&self.config).is_ok()
+        self.exact && !self.metric && check(&self.config).is_ok()
     }
 
     /// Réglages enregistrés, et adresse fixe vraiment en service si la carte est branchée.

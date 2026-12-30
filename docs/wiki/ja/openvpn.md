@@ -1,44 +1,44 @@
 # OpenVPN
 
-Une fiche **OpenVPN** ouvre le profil d'un client, par exemple « VPN Armateur », depuis Hublot. C'est **OpenVPN GUI** qui établit la connexion et demande l'identifiant.
+**OpenVPN** のエントリは、顧客のプロファイル（たとえば「VPN Armateur」）を Hublot から開きます。接続を確立して ID を尋ねるのは **OpenVPN GUI** です。
 
-![Une fiche OpenVPN : état du VPN et bouton pour se déconnecter](../img/ja/openvpn.png)
+![OpenVPN のエントリ：VPN の状態と切断ボタン](../img/ja/openvpn.png)
 
-## Ce qu'il faut
+## 必要なもの
 
-- **OpenVPN GUI**, installé avec OpenVPN pour Windows. Hublot n'installe rien et ne touche pas à ses réglages.
-- Le profil `.ovpn` **déjà importé** dans OpenVPN GUI : il apparaît dans son menu.
+- **OpenVPN GUI**。OpenVPN for Windows と一緒にインストールされます。Hublot は何もインストールせず、その設定も変更しません。
+- OpenVPN GUI に **インポート済み** の `.ovpn` プロファイル。メニューに表示されます。
 
-> **OpenVPN Connect** n'est pas pris en charge : ce programme ne documente aucun moyen d'ouvrir un profil précis depuis un autre logiciel.
+> **OpenVPN Connect** には対応していません。このプログラムは、別のソフトウェアから特定のプロファイルを開く方法を公開していません。
 
-## Créer la fiche
+## エントリを作成する
 
-1. **+ Nouvelle › OpenVPN**, puis donne un nom et un dossier.
-2. **Profil** : choisis-le dans la liste, ou par **Fichier…** s'il est déjà dans les dossiers d'OpenVPN GUI.
-3. **Enregistrer**.
+1. **+ 新規 › OpenVPN** を選び、名前とフォルダーを指定します。
+2. **プロファイル**：一覧から選びます。すでに OpenVPN GUI のフォルダーにある場合は、**ファイル…** でも選べます。
+3. **保存**。
 
-Hublot ne garde que le **nom** du profil. Il ne lit pas le fichier `.ovpn`, ne le copie pas et ne le modifie pas. L'identifiant et le mot de passe restent dans OpenVPN GUI.
+Hublot が保持するのはプロファイルの **名前** だけです。`.ovpn` ファイルは読み取らず、コピーも変更もしません。ID とパスワードは OpenVPN GUI に残ります。
 
-Si plusieurs OpenVPN GUI sont installés, choisis lequel utiliser dans **Réglages › Connexions › OpenVPN**. Son chemin peut aussi y être indiqué à la main.
+複数の OpenVPN GUI がインストールされている場合は、**設定 › 接続 › OpenVPN** で使うものを選びます。パスを手入力することもできます。
 
-## L'état affiché
+## 表示される状態
 
-| État | Sur quoi Hublot s'appuie |
+| 状態 | Hublot の判断材料 |
 |---|---|
-| Déconnecté | Aucun programme OpenVPN n'utilise le journal de ce profil |
-| Connexion en cours | OpenVPN tourne, sans avoir confirmé le tunnel, ou se reconnecte |
-| Connecté | Le journal du profil dit que le tunnel est établi |
-| Déconnexion en cours | L'ordre est donné, OpenVPN n'a pas encore fini |
-| Échec | OpenVPN GUI a refusé, ou OpenVPN s'est arrêté avant la fin |
-| État inconnu | Le journal n'est pas lisible. Hublot ne devine pas |
+| 切断済み | このプロファイルのログを使っている OpenVPN プログラムがありません |
+| 接続中 | OpenVPN は動作中で、トンネルを確認できていないか、再接続しています |
+| 接続済み | プロファイルのログに、トンネルが確立したと記録されています |
+| 切断中 | 切断を指示しましたが、OpenVPN がまだ完了していません |
+| 失敗 | OpenVPN GUI が拒否したか、OpenVPN が完了前に停止しました |
+| 状態不明 | ログを読み取れません。Hublot は推測しません |
 
-« Connecté » veut dire que le tunnel est établi. Un serveur du client peut quand même être arrêté : lance alors [Diagnostiquer](diagnostic.md) sur sa fiche.
+「接続済み」は、トンネルが確立したという意味です。それでも顧客のサーバーが停止していることはあります。その場合は、そのエントリで[診断](diagnostic.md)を実行してください。
 
-## Bon à savoir
+## 知っておくと便利なこと
 
-- Un double-clic de trop ne relance rien : un profil connecté, ou en cours de connexion, est laissé tel quel.
-- **Se déconnecter** ne coupe que ce profil. Tes autres VPN restent ouverts, et fermer Hublot ne coupe rien.
-- Dans un **groupe de lancement**, place la fiche OpenVPN en premier : Hublot attend la fin de la connexion avant d'ouvrir les suivantes.
-- Pour ouvrir et couper un VPN tout seul avec les sessions d'un client, voir [VPN du client](clients.md).
+- 余分にダブルクリックしても、再実行はしません。接続済みや接続中のプロファイルは、そのままです。
+- **切断** は、このプロファイルだけを切断します。ほかの VPN は接続されたままで、Hublot を終了しても何も切断されません。
+- **起動グループ** では、OpenVPN のエントリを最初に置きます。Hublot は接続の完了を待ってから、次を開きます。
+- 顧客のセッションに合わせて VPN を自動で接続、切断するには、[顧客の VPN](clients.md) を参照してください。
 
-> Cette fonction a été essayée avec un faux OpenVPN GUI et un tunnel OpenVPN isolé sur un seul PC. Elle ne l'a pas encore été avec un vrai VPN de client, voir [Ce qui a été essayé](fiabilite.md).
+> この機能は、偽の OpenVPN GUI と、1台の PC 上の隔離した OpenVPN トンネルで試しました。実際の顧客の VPN ではまだ試していません。[試したこと](fiabilite.md)を参照してください。

@@ -1,26 +1,26 @@
-# Raccourcis
+# Atalhos
 
-| Touches | Action |
+| Teclas | Ação |
 |---|---|
-| F1 | Ouvrir ce wiki |
-| Ctrl+K ou Ctrl+P | Palette : chercher et lancer |
-| Entrée | Se connecter à la fiche sélectionnée |
-| Ctrl+Entrée | Dans la palette : ouvrir la fiche |
-| Ctrl+N | Nouvelle connexion |
-| Ctrl+E | Modifier la fiche sélectionnée |
-| F2 | Renommer |
-| Ctrl+D | Dupliquer |
-| Suppr | Supprimer la fiche ou les fiches choisies, après confirmation |
-| Maj+clic | Choisir toutes les fiches jusqu'à celle-ci |
-| Ctrl+Maj+clic | Ajouter ou retirer une fiche du choix |
-| Alt+↑ / Alt+↓ | Monter ou descendre la fiche sélectionnée |
-| Échap | Oublier le choix |
-| Ctrl+F | Filtrer l'arbre |
-| Ctrl+Tab | Onglet suivant |
-| Ctrl+W | Fermer l'onglet, sauf un éditeur en cours. Une session connectée demande confirmation |
-| Ctrl+S | Enregistrer dans l'éditeur |
-| Ctrl+L | Verrouiller le coffre |
-| Ctrl+, | Réglages |
-| Ctrl+Maj+K | Palette depuis un terminal ou un bureau VNC |
+| F1 | Abrir este wiki |
+| Ctrl+K ou Ctrl+P | Paleta: buscar e abrir |
+| Enter | Conectar à entrada selecionada |
+| Ctrl+Enter | Na paleta: abrir a entrada |
+| Ctrl+N | Nova conexão |
+| Ctrl+E | Editar a entrada selecionada |
+| F2 | Renomear |
+| Ctrl+D | Duplicar |
+| Del | Excluir a entrada ou as entradas escolhidas, após confirmação |
+| Shift+clique | Escolher todas as entradas até esta |
+| Ctrl+Shift+clique | Adicionar ou remover uma entrada da seleção |
+| Alt+↑ / Alt+↓ | Subir ou descer a entrada selecionada |
+| Esc | Limpar a seleção |
+| Ctrl+F | Filtrar a árvore |
+| Ctrl+Tab | Próxima aba |
+| Ctrl+W | Fechar a aba, exceto um editor em andamento. Uma sessão conectada pede confirmação |
+| Ctrl+S | Salvar no editor |
+| Ctrl+L | Bloquear o cofre |
+| Ctrl+, | Configurações |
+| Ctrl+Shift+K | Paleta a partir de um terminal ou de uma área de trabalho VNC |
 
-> Dans un terminal ou un bureau VNC, le clavier appartient au serveur : Ctrl+L, Ctrl+K ou F1 lui sont envoyés. Seul Ctrl+Maj+K reste à Hublot.
+> Em um terminal ou em uma área de trabalho VNC, o teclado pertence ao servidor: Ctrl+L, Ctrl+K ou F1 são enviados para ele. Só Ctrl+Shift+K fica com o Hublot.

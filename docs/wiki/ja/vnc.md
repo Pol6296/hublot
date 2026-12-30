@@ -1,23 +1,23 @@
-# VNC et PowerShell
+# VNC と PowerShell
 
 ## VNC
 
-L'écran distant s'affiche dans un onglet, avec la souris, le clavier et le presse-papiers.
+リモートの画面がタブに表示され、マウス、キーボード、クリップボードが使えます。
 
-- Protocole RFB 3.3 à 3.8, encodages Raw, CopyRect et Zlib.
-- Authentification : aucune, ou mot de passe VNC. Les serveurs qui imposent une autre méthode sont refusés avec un message.
-- Port par défaut : 5900.
+- RFB プロトコル 3.3～3.8、エンコードは Raw、CopyRect、Zlib。
+- 認証：なし、または VNC パスワード。ほかの方式を必須とするサーバーは、メッセージを表示して拒否します。
+- 既定のポート：5900。
 
-> VNC ne chiffre pas la session. Garde-le pour le réseau local ou un VPN.
+> VNC はセッションを暗号化しません。ローカル ネットワークか VPN でだけ使ってください。
 
-## PowerShell à distance
+## PowerShell リモート
 
-L'onglet ouvre une session `Enter-PSSession` vers l'hôte, dans un terminal.
+タブで、ホストへの `Enter-PSSession` セッションをターミナルに開きます。
 
-- L'hôte doit accepter la gestion à distance (WinRM). Sur le serveur, `Enable-PSRemoting` l'active.
-- Hors domaine, Windows peut exiger que l'hôte figure dans `TrustedHosts` sur ton PC.
-- PowerShell demande lui-même le mot de passe : Hublot lui donne seulement l'utilisateur.
+- ホストがリモート管理（WinRM）を受け付ける必要があります。サーバーで `Enable-PSRemoting` を実行すると有効になります。
+- ドメイン外では、この PC の `TrustedHosts` にホストを登録するよう Windows が要求することがあります。
+- パスワードは PowerShell が直接尋ねます。Hublot が渡すのはユーザー名だけです。
 
-## Ouverture externe
+## 外部で開く
 
-**Réglages › Connexions › Commandes d'ouverture externe** accepte un programme et ses arguments, avec `{host}`, `{port}` et `{user}`. Il est lancé sans shell. Un champ vide garde l'ouverture habituelle.
+**設定 › 接続 › 外部で開くコマンド** には、プログラムとその引数を指定でき、`{host}`、`{port}`、`{user}` が使えます。シェルを介さずに起動します。空欄の場合は、通常の方法で開きます。

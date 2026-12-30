@@ -10,7 +10,7 @@ Si una conexión falla, empieza por **[Diagnosticar](diagnostic.md)** en la fich
 | Hublot no se reconecta solo | Solo lo hace tras un corte de red, nunca tras un rechazo, consulta [RDP](rdp.md) |
 | La VPN no se abre | Conéctala una vez desde Windows guardando la contraseña, consulta [Clientes](clients.md) |
 | Ficha OpenVPN: «no está instalado», o perfil no encontrado | Hace falta OpenVPN GUI, con el perfil ya importado, consulta [OpenVPN](openvpn.md) |
-| Ficha OpenVPN: se queda «en curso» | OpenVPN GUI quizá está esperando tu usuario: mira su ventana |
+| Ficha OpenVPN: se queda en «Conectando» | OpenVPN GUI quizá está esperando tu usuario: mira su ventana |
 | Una ficha RDP se abre en mstsc | Usa una opción que la pestaña no gestiona, consulta [RDP](rdp.md) |
 | SSH: la clave del servidor ha cambiado | Comprueba que el servidor se ha reinstalado y después `ssh-keygen -R nom-du-serveur` |
 | Host de salto: «no permite los saltos» | El bastión tiene `AllowTcpForwarding no` en su configuración SSH |

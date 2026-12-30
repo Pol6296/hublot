@@ -1,4 +1,4 @@
-# Iniciar
+# Empezar
 
 Hublot ordena tus conexiones remotas en un árbol y las abre en pestañas. Es un único archivo, `hublot.exe`, para Windows 10 y 11: no hay nada que instalar ni hacen falta derechos de administrador.
 

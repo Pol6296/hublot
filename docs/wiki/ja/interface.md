@@ -1,86 +1,86 @@
-# Interface
+# インターフェイス
 
-## La fenêtre
+## ウィンドウ
 
-- **En haut** : la recherche (Ctrl+K), **+ Nouvelle**, les outils réseau, le thème, le cadenas du coffre et le menu.
-- **À gauche** : les favoris et les connexions récentes, puis l'arbre des connexions. L'onglet **Outils**, à côté, ouvre les [outils réseau](outils.md).
-- **Au centre** : les onglets, où s'ouvrent les fiches, les sessions et les outils.
-- **En bas** : un avertissement si une [sauvegarde](sauvegardes.md) pose problème, la version et la recherche de [mise à jour](securite.md), le nombre de connexions, l'état du coffre, puis le processeur, la mémoire, le disque système et le débit réseau du PC.
+- **上部**：検索（Ctrl+K）、**+ 新規**、ネットワークツール、テーマ、保管庫の南京錠、メニュー。
+- **左側**：お気に入りと最近の接続、その下に接続ツリー。隣の **ツール** タブで[ネットワークツール](outils.md)を開きます。
+- **中央**：タブ。エントリ、セッション、ツールがここに開きます。
+- **下部**：[バックアップ](sauvegardes.md)に問題がある場合の警告、バージョンと[更新](securite.md)の確認、接続数、保管庫の状態、そして PC の CPU、メモリ、システム ディスク、ネットワーク速度。
 
-## Chercher et lancer : la palette
+## 検索と起動：パレット
 
-Ctrl+K ouvre la palette. Tape quelques lettres dans l'ordre, sans te soucier des accents : `srvad` trouve `SRV-AD01`. La recherche porte sur le nom, l'adresse, le dossier, l'utilisateur et les étiquettes.
+Ctrl+K でパレットが開きます。文字を順番にいくつか入力するだけで、アクセント記号は気にしなくてかまいません。`srvad` で `SRV-AD01` が見つかります。名前、アドレス、フォルダー、ユーザー、タグが検索対象です。
 
-![La palette Ctrl+K](../img/ja/palette.png)
+![Ctrl+K のパレット](../img/ja/palette.png)
 
-- **Entrée** connecte, **Ctrl+Entrée** ouvre la fiche.
-- **Filtres**, dans la palette et dans l'arbre :
+- **Enter** で接続し、**Ctrl+Enter** でエントリを開きます。
+- **フィルター** は、パレットとツリーで使えます。
 
-| Filtre | Trouve |
+| フィルター | 見つかるもの |
 |---|---|
-| `client:acme` | Les fiches d'un dossier |
-| `type:ssh` | Un type : rdp, ssh, web, vnc, proxmox, vcenter, veeam… |
-| `nom:srv` `hote:10.0` `compte:admin` `tag:prod` | Un champ précis |
-| `etat:injoignable` | joignable, injoignable, inconnu, favori, maintenance, hors service, verrouillé |
+| `client:acme` | 指定したフォルダーのエントリ |
+| `type:ssh` | 指定した種類：rdp、ssh、web、vnc、proxmox、vcenter、veeam… |
+| `name:srv` `host:10.0` `account:admin` `tag:prod` | 特定の項目 |
+| `state:down` | up、down、unknown、favorite、maintenance、retired、locked |
 
-`client:acme type:ssh pare` combine deux filtres et une recherche. Le même filtre écrit deux fois vaut « ou ». Entre guillemets si la valeur contient un espace : `client:"acme lyon"`.
-- Les actions y sont aussi : tape « scanner », « sauvegarde », « thème » ou « wiki ».
+`client:acme type:ssh pare` は、2つのフィルターと検索の組み合わせです。同じフィルターを2回書くと「または」になります。値に空白がある場合は引用符で囲みます：`client:"acme lyon"`。フランス語の名前も使えます：`nom:`、`hote:`、`compte:`、`etat:injoignable`。
+- 操作もここから実行できます。「scanner」「バックアップ」「テーマ」「wiki」などと入力してください。
 
-## Trois présentations de la colonne de gauche
+## 左の列の3つの表示形式
 
-**Réglages › Apparence › Colonne de gauche**. Le choix s'applique tout de suite et reste au prochain démarrage.
+**設定 › 外観 › 左の列** で選びます。選択はすぐに反映され、次回の起動後も保たれます。
 
-![Les trois présentations : Classique, Compact et Confort](../img/ja/colonnes.png)
+![3つの表示形式：クラシック、コンパクト、ゆったり](../img/ja/colonnes.png)
 
-| Présentation | Pour quoi |
+| 表示形式 | 向いている用途 |
 |---|---|
-| Classique | Une ligne par fiche. Les dossiers des clients ressortent, des traits relient leurs sous-dossiers. C'est le choix de départ |
-| Compact | Le plus de fiches à l'écran : lignes serrées, nombre de fiches à côté du nom, dossiers sans icône |
-| Confort | Deux lignes par fiche, avec le type et l'adresse, et un bouton pour se connecter sur la ligne choisie ou survolée |
+| クラシック | エントリごとに1行。顧客のフォルダーが目立ち、サブフォルダーは線でつながります。初期設定です |
+| コンパクト | 画面にできるだけ多くのエントリを表示します。行間が狭く、名前の横にエントリ数が出て、フォルダーにアイコンはありません |
+| ゆったり | エントリごとに2行で、種類とアドレスを表示します。選択中またはポインターを合わせた行には接続ボタンが出ます |
 
-Favoris, dossiers, recherche, clic droit et raccourcis sont les mêmes partout.
+お気に入り、フォルダー、検索、右クリック、ショートカットはどの形式でも同じです。
 
-## Repérer ce qui est ouvert
+## 開いているものを見分ける
 
-| Repère | Sens |
+| 目印 | 意味 |
 |---|---|
-| Petite fenêtre vide | La fiche est ouverte dans un onglet |
-| Petite fenêtre pleine et barre à gauche | C'est l'onglet affiché en ce moment |
-| Un nombre à côté | Le nombre d'onglets ouverts sur cette fiche |
-| Fond coloré | La fiche sélectionnée |
-| Contour | La ligne qui a le clavier |
+| 中が空の小さなウィンドウ | エントリはタブで開いています |
+| 塗りつぶされた小さなウィンドウと左の帯 | 現在表示しているタブです |
+| 横の数字 | このエントリを開いているタブの数 |
+| 色付きの背景 | 選択中のエントリ |
+| 枠線 | キーボードの操作対象の行 |
 
-Un dossier replié montre aussi si l'une de ses fiches est ouverte. Laisse la souris sur une ligne pour lire son nom complet, son dossier et son état.
+折りたたんだフォルダーにも、中のエントリが開いているかが表示されます。行にマウス ポインターを置くと、完全な名前、フォルダー、状態を確認できます。
 
-> « Ouverte dans un onglet » ne veut pas dire « connectée » : l'onglet peut montrer la fiche, ou une session coupée. Le rond et la croix de l'[état en direct](clients.md) parlent du serveur, pas de tes onglets.
+> 「タブで開いています」は「接続中」という意味ではありません。タブにはエントリや、切断されたセッションが表示されていることもあります。[ライブ状態](clients.md)の丸と×印が示すのはサーバーの状態で、タブの状態ではありません。
 
-## L'arbre
+## ツリー
 
-- **Un clic** montre la fiche, **un double-clic** se connecte. **Ctrl+clic** ou un clic molette ouvre un onglet de plus.
-- **Glisse une fiche, un dossier ou un groupe** : un trait montre où il se posera, au-dessus ou en dessous d'une ligne. Lâché au milieu d'un dossier, il va dedans. Lâchée sur un groupe de lancement, une fiche s'y ajoute. Près d'un bord, la liste défile.
-- **Sans la souris** : Alt+↑ et Alt+↓, ou **Monter** et **Descendre** au clic droit. **Ranger son contenu par nom**, au clic droit sur un dossier rangé à la main, rétablit l'ordre automatique.
-- **Plusieurs fiches à la fois** : clique la première, puis la dernière avec **Maj**. **Ctrl+Maj+clic** ajoute ou retire une seule fiche. Glisse-les ensemble, ou clic droit pour les ouvrir, les déplacer, les ajouter à un groupe ou les supprimer. Échap annule le choix.
-- Le champ **Filtrer** ne garde que les fiches correspondantes. Les deux flèches déplient ou replient tout.
-- **Clic droit sur une fiche** : se connecter, ouvrir en externe, modifier, renommer, dupliquer, favoris, copier l'hôte ou le mot de passe, [diagnostiquer](diagnostic.md), exporter en .rdp, ajouter à un groupe, déplacer, supprimer.
-- **Clic droit sur un dossier** : nouvelle connexion, nouveau sous-dossier, nouveau groupe de lancement, réglages du dossier, renommer, icône et couleur, monter ou descendre, supprimer.
-- **Clic droit dans le vide** : nouvelle connexion ou nouveau dossier, même quand le carnet est vide.
+- **1回クリック** でエントリを表示し、**ダブルクリック** で接続します。**Ctrl+クリック** かホイール クリックで、タブをもう1つ開きます。
+- **エントリ、フォルダー、グループはドラッグできます**。置かれる位置は、行の上か下に線で示されます。フォルダーの中央で離すと、その中に入ります。エントリを起動グループの上で離すと、グループに追加されます。端に近づけると一覧がスクロールします。
+- **マウスを使わない場合**：Alt+↑ と Alt+↓、または右クリックの **上へ** と **下へ** を使います。手動で並べ替えたフォルダーを右クリックして **中身を名前順に並べ替え** を選ぶと、自動の順序に戻ります。
+- **複数のエントリをまとめて操作**：最初のエントリをクリックし、**Shift** を押しながら最後のエントリをクリックします。**Ctrl+Shift+クリック** で1件ずつ追加や解除ができます。まとめてドラッグするか、右クリックして、開く、移動する、グループに追加する、削除することができます。Esc で選択を解除します。
+- **絞り込み** 欄に入力すると、一致するエントリだけが残ります。2つの矢印で、すべて展開または折りたたみます。
+- **エントリを右クリック**：接続、外部で開く、編集、名前の変更、複製、お気に入り、ホストやパスワードのコピー、[診断](diagnostic.md)、.rdp へのエクスポート、グループへの追加、移動、削除。
+- **フォルダーを右クリック**：新しい接続、新しいサブフォルダー、新しい起動グループ、フォルダーの設定、名前の変更、アイコンと色、上下への移動、削除。
+- **何もない場所を右クリック**：新しい接続または新しいフォルダー。接続帳が空でも使えます。
 
-> **Supprimer le dossier et son contenu…** efface aussi ses sous-dossiers, ses fiches et leurs mots de passe enregistrés. Hublot montre d'abord la liste, et prévient si une fiche sert de rebond SSH ou si une session est ouverte. C'est définitif : seule une [sauvegarde](sauvegardes.md) permet de revenir en arrière.
+> **フォルダーと中身を削除…** は、サブフォルダー、エントリ、保存されたパスワードも削除します。Hublot は先に一覧を表示し、エントリが SSH の踏み台になっている場合やセッションが開いている場合は警告します。削除は取り消せません。元に戻せるのは[バックアップ](sauvegardes.md)からだけです。
 
-Tant qu'un filtre est actif, l'ordre ne se change pas : une partie des lignes est cachée.
+フィルターが有効な間は、一部の行が隠れているため、順序は変更できません。
 
-![Supprimer un dossier : la liste de ce qui sera effacé](../img/ja/supprimer-dossier.png)
+![フォルダーの削除：削除される項目の一覧](../img/ja/supprimer-dossier.png)
 
-## Plusieurs sessions côte à côte
+## 複数のセッションを並べる
 
-Glisse un onglet vers un bord de la zone centrale : une zone se crée. Les zones s'imbriquent, et leurs séparateurs se déplacent à la souris. Chaque zone garde son propre clavier.
+タブを中央の領域の端にドラッグすると、領域が分割されます。領域は入れ子にでき、区切りはマウスで動かせます。キーボード入力は領域ごとに独立しています。
 
-Les volets de gauche se déplacent de la même façon. Fermer un volet le masque ; **menu › Disposition** le réaffiche. La disposition est enregistrée dans `layout.json` et retrouvée au démarrage. Une session revient sous forme de fiche : rien ne se connecte tout seul.
+左側のペインも同じ方法で移動できます。ペインを閉じると非表示になり、**メニュー › レイアウト** で再び表示できます。レイアウトは `layout.json` に保存され、次回の起動時に復元されます。セッションはエントリの状態で戻り、自動で接続されることはありません。
 
-Fermer l'onglet d'une session connectée (RDP, SSH, VNC, PowerShell), ou Hublot avec des sessions ouvertes, demande une confirmation. Elle se coupe dans **Réglages › Connexions › Sessions**.
+接続中のセッション（RDP、SSH、VNC、PowerShell）のタブを閉じるときや、セッションを開いたまま Hublot を終了するときは、確認が表示されます。この確認は **設定 › 接続 › セッション** で無効にできます。
 
-**Menu › Disposition › Réinitialiser la disposition** remet tout à sa place d'origine.
+**メニュー › レイアウト › レイアウトをリセット** で、すべて元の配置に戻ります。
 
-## Température du processeur
+## CPU の温度
 
-Beaucoup de PC ne la donnent pas sans droits administrateur. Hublot affiche alors celle de la puce graphique, et le dit au survol.
+多くの PC では、管理者権限がないと温度を取得できません。その場合、Hublot は GPU の温度を表示し、マウス ポインターを合わせるとその旨を示します。

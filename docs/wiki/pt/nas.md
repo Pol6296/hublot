@@ -1,24 +1,24 @@
-# NAS Synology et QNAP
+# NAS Synology e QNAP
 
-Une fiche **Synology** ou **QNAP** ouvre l'interface du NAS dans un onglet et s'y connecte seule.
+Uma entrada **Synology** ou **QNAP** abre a interface do NAS em uma aba e faz o login sozinha.
 
-> Cette partie a été essayée sur des pages de connexion simulées, pas encore sur un vrai NAS. Voir [ce qui a été essayé](fiabilite.md).
+> Esta parte foi testada em páginas de login simuladas, ainda não em um NAS de verdade. Veja [o que foi testado](fiabilite.md).
 
-## Créer la fiche
+## Criar a entrada
 
-1. **+ Nouvelle › Synology** ou **QNAP**.
-2. Hôte : l'adresse du NAS. Sans port, Hublot utilise `https` et le port 5001 pour Synology, 443 pour QNAP. Sinon, écris l'adresse entière, comme `http://nas.lan:5000` ou `http://nas.lan:8080`.
-3. Utilisateur et mot de passe : dans le coffre ou liés à Bitwarden.
+1. **+ Nova › Synology** ou **QNAP**.
+2. Host: o endereço do NAS. Sem porta, o Hublot usa `https` e a porta 5001 para Synology, 443 para QNAP. Caso contrário, escreva o endereço inteiro, como `http://nas.lan:5000` ou `http://nas.lan:8080`.
+3. Usuário e senha: no cofre ou vinculados ao Bitwarden.
 
-## La connexion en deux pages
+## O login em duas páginas
 
-Le NAS demande l'identifiant, puis le mot de passe sur la page suivante. Hublot remplit l'identifiant, passe à la suite, attend le champ du mot de passe, le remplit et valide.
+O NAS pede o nome de usuário e, na página seguinte, a senha. O Hublot preenche o usuário, avança, espera o campo da senha, preenche e confirma.
 
-- Le mot de passe n'est envoyé qu'**une fois par onglet**. Un NAS bloque ton adresse après plusieurs refus.
-- S'il est refusé, ou après une déconnexion, corrige la fiche puis clique sur **Remplir**.
-- Un code de double authentification reste à taper toi-même.
-- Rien n'est rempli si la page n'est pas à l'adresse de la fiche.
+- A senha é enviada apenas **uma vez por aba**. Um NAS bloqueia seu endereço depois de várias recusas.
+- Se ela for recusada, ou depois de um logout, corrija a entrada e clique em **Preencher**.
+- Um código de autenticação em dois fatores ainda precisa ser digitado por você.
+- Nada é preenchido se a página não estiver no endereço da entrada.
 
-## Votre connexion n'est pas privée
+## Sua conexão não é particular
 
-Un NAS a souvent un certificat auto-signé. Voir [Pages web](web.md) pour ne plus afficher cet avertissement.
+Um NAS costuma ter um certificado autoassinado. Veja [Páginas web](web.md) para não exibir mais esse aviso.

@@ -1,66 +1,66 @@
-# Bureau à distance (RDP)
+# リモート デスクトップ（RDP）
 
-## Dans Hublot ou dans mstsc
+## Hublot 内で開くか、mstsc で開くか
 
-Par défaut, le bureau s'affiche dans un onglet. Hublot utilise le composant Bureau à distance de Windows, le même moteur que `mstsc`. La résolution suit la taille de l'onglet, une demi-seconde après le dernier changement.
+既定では、デスクトップはタブに表示されます。Hublot は `mstsc` と同じエンジンである、Windows のリモート デスクトップ コンポーネントを使います。解像度はタブのサイズに合わせて、最後の変更から0.5秒後に調整されます。
 
-Certains cas s'ouvrent toujours dans `mstsc`, parce que le composant ne les gère pas :
+次の場合は、コンポーネントが対応していないため、常に `mstsc` で開きます。
 
-- fichier .rdp signé ;
-- RemoteApp ;
-- plusieurs écrans ;
-- hôte Azure AD / Entra ID, Remote Credential Guard ou administration restreinte ;
-- console d'une machine Hyper-V ;
-- serveur KDC.
+- 署名付きの .rdp ファイル
+- RemoteApp
+- 複数モニター
+- Azure AD / Entra ID ホスト、Remote Credential Guard、制限付き管理モード
+- Hyper-V 仮想マシンのコンソール
+- KDC サーバー
 
-## Fin de session et reconnexion
+## セッションの終了と再接続
 
-| Ce qui arrive | Ce que fait Hublot |
+| 状況 | Hublot の動作 |
 |---|---|
-| Tu te déconnectes ou fermes ta session Windows | L'onglet se ferme |
-| Le réseau coupe | Cinq essais au plus, après 2, 5, 10, 20 puis 30 secondes. **Annuler** les arrête |
-| Mot de passe refusé, session reprise ailleurs ou fermée par un administrateur | L'onglet reste, avec la cause et **Reconnecter** |
-| Cause inconnue | L'onglet reste |
+| Windows セッションを切断またはサインアウトした | タブを閉じます |
+| ネットワークが切れた | 2、5、10、20、30秒後に、最大5回試します。**キャンセル** で中止できます |
+| パスワードが拒否された、セッションが別の場所に引き継がれた、管理者に切断された | タブは残り、原因と **再接続** を表示します |
+| 原因不明 | タブは残ります |
 
-- Hublot ne réessaie **jamais** après un refus : ton compte pourrait être bloqué.
-- La même règle vaut pour [SSH](ssh.md). Un onglet [VNC](vnc.md) reste toujours ouvert : ce protocole ne dit pas qui a coupé.
-- Si le [VPN du client](clients.md) est tombé, Hublot le rétablit avec le premier essai, pour un VPN de Windows qu'il a ouvert.
-- Pour garder l'onglet après une déconnexion, décoche **Réglages › Connexions › Fermer l'onglet quand je me déconnecte**.
-- **Reconnexion** désactivée dans la page Expérience d'une fiche coupe aussi les essais automatiques.
+- 拒否された場合、Hublot は **決して** 再試行しません。アカウントがロックされる可能性があるためです。
+- [SSH](ssh.md) も同じルールです。[VNC](vnc.md) のタブは常に開いたままです。このプロトコルは、どちらが切断したかを通知しないためです。
+- [顧客の VPN](clients.md) が切れた場合、Hublot が接続した Windows の VPN であれば、最初の再試行と同時に接続し直します。
+- 切断後もタブを残すには、**設定 › 接続 › 切断したらタブを閉じる** のチェックを外します。
+- エントリの **エクスペリエンス** ページで **接続が切断された場合は再接続する** を **いいえ** にすると、自動の再試行も止まります。
 
-![Une session coupée, en attente du prochain essai](../img/ja/reconnexion.png)
+![切断され、次の再試行を待っているセッション](../img/ja/reconnexion.png)
 
-## Serveur derrière un autre
+## 別のサーバーの背後にあるサーバー
 
-Pour un bureau joignable seulement depuis un serveur SSH, choisis ce serveur dans **Passer par**, voir [SSH](ssh.md). Pour une passerelle Bureau à distance de Microsoft, utilise la page **RD Gateway**.
+SSH サーバーからしか到達できないデスクトップは、**経由** でそのサーバーを選びます。[SSH](ssh.md) を参照してください。Microsoft のリモート デスクトップ ゲートウェイを使う場合は、**RD Gateway** ページで設定します。
 
-## Où va le mot de passe
+## パスワードの渡し方
 
-- **Onglet Hublot** : transmis en mémoire au composant de Windows.
-- **mstsc** : confié au Gestionnaire d'identification de Windows, cible `TERMSRV/hôte`, pour la session Windows en cours. Il est retiré à la fermeture de `mstsc`, au plus tard après 60 secondes. S'il y en avait déjà un, il est remis.
+- **Hublot のタブ**：メモリ上で Windows のコンポーネントに渡します。
+- **mstsc**：現在の Windows セッションの間、Windows の資格情報マネージャーに預けます（ターゲットは `TERMSRV/hôte`）。`mstsc` を閉じたとき、遅くとも60秒後に削除します。すでに資格情報があった場合は、元に戻します。
 
-Le mot de passe n'est jamais dans un fichier .rdp ni dans une ligne de commande.
+パスワードが .rdp ファイルやコマンド ラインに入ることはありません。
 
-## Les pages d'options
+## オプションのページ
 
-| Page | Contenu |
+| ページ | 内容 |
 |---|---|
-| Général | Console (mode Admin), hôte Entra ID, machine Hyper-V |
-| Affichage | Taille du bureau, plein écran, plusieurs écrans, zoom, couleurs, barre de connexion |
-| Ressources locales | Son, micro, touches Windows, clavier, presse-papiers, imprimantes, disques, cartes à puce, caméras, USB |
-| Programmes | RemoteApp, programme de démarrage, programme local lancé après la connexion |
-| Expérience | Type de connexion, fond d'écran, polices, animations, cache, compression, reconnexion |
-| Authentification | NLA, Entra ID, Remote Credential Guard, administration restreinte, KDC |
-| RD Gateway | Serveur de passerelle, mode de connexion, exception pour les adresses locales |
-| Avancé | Agitateur de souris, UDP, espace de travail, équilibrage de charge, broker |
+| 全般 | コンソール（管理モード）、Entra ID ホスト、Hyper-V マシン |
+| 画面 | デスクトップのサイズ、全画面表示、複数モニター、拡大率、色、接続バー |
+| ローカル リソース | サウンド、マイク、Windows キー、キーボード、クリップボード、プリンター、ドライブ、スマート カード、カメラ、USB |
+| プログラム | RemoteApp、開始プログラム、接続後に起動するローカル プログラム |
+| エクスペリエンス | 接続の種類、背景、フォント、アニメーション、キャッシュ、圧縮、再接続 |
+| 認証 | NLA、Entra ID、Remote Credential Guard、制限付き管理モード、KDC |
+| RD Gateway | ゲートウェイ サーバー、接続方式、ローカル アドレスの例外 |
+| 詳細設定 | マウス ジグラー、UDP、ワークスペース、負荷分散、ブローカー |
 
-**Par défaut** signifie que Hublot n'écrit pas l'option : Windows garde son comportement.
+**既定** は、Hublot がそのオプションを書き込まないという意味です。Windows の通常の動作のままになります。
 
-- **Hyper-V** : l'identifiant de la machine virtuelle passe la connexion sur le port 2179 de l'hôte.
-- **Agitateur de souris** : quand `mstsc` est au premier plan, il bouge la souris d'un pixel aller-retour, toutes les 60 secondes par défaut. Il ne sert qu'aux sessions ouvertes dans `mstsc`.
+- **Hyper-V**：仮想マシンの ID を指定すると、ホストのポート 2179 経由で接続します。
+- **マウス ジグラー**：`mstsc` が最前面にあるとき、マウスを1ピクセル動かして戻します。既定では60秒ごとです。`mstsc` で開いたセッションでのみ使われます。
 
-## Fichiers .rdp
+## .rdp ファイル
 
-- **Importer** : menu, **Importer des connexions…**, puis choisis le fichier. Les clés inconnues, leur ordre et l'encodage sont gardés.
-- **Exporter** : clic droit sur la fiche, **Exporter en .rdp…**. Seules les lignes que tu as changées sont réécrites.
-- **Fichier signé** : tant qu'aucun champ signé ne change, Hublot utilise le fichier d'origine, à l'octet près. Si tu en modifies un, il te prévient avant d'enregistrer, car un broker RDS peut refuser un fichier sans signature.
+- **インポート**：メニューの **接続をインポート…** でファイルを選びます。不明なキー、その順序、エンコードは保持されます。
+- **エクスポート**：エントリを右クリックして **.rdp にエクスポート…** を選びます。変更した行だけが書き換えられます。
+- **署名付きファイル**：署名対象の項目が変わらない限り、Hublot は元のファイルをバイト単位でそのまま使います。変更すると、保存前に警告します。RDS ブローカーは署名のないファイルを拒否することがあるためです。

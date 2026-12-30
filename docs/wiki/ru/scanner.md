@@ -1,48 +1,48 @@
-# Scanner réseau
+# Сканер сети
 
-Il trouve les équipements d'une ou plusieurs plages d'adresses et leurs ports ouverts.
+Находит устройства в одном или нескольких диапазонах адресов и их открытые порты.
 
-![Le scanner réseau](../img/ru/scanner.png)
+![Сканер сети](../img/ru/scanner.png)
 
-> Scanne seulement les réseaux dont tu as la charge. Un scan peut déclencher une alerte de sécurité.
+> Сканируйте только сети, за которые вы отвечаете. Сканирование может вызвать тревогу системы безопасности.
 
-## Plages et ports
+## Диапазоны и порты
 
-Écris autant de plages que tu veux, une par ligne, en IPv4 : `192.168.1.0/24`, `10.0.0.1-10.0.0.50`, `10.0.0.1-50` ou une adresse seule. Elles sont scannées en une fois. Un scan accepte 65 536 adresses au plus.
+Пишите сколько угодно диапазонов, по одному в строке, в IPv4: `192.168.1.0/24`, `10.0.0.1-10.0.0.50`, `10.0.0.1-50` или один адрес. Они сканируются за один раз. За одно сканирование принимается не более 65 536 адресов.
 
-| Préréglage | Ports |
+| Набор | Порты |
 |---|---|
-| Rapide | 21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443 |
+| Быстрый | 21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443 |
 | Web | 80, 443, 8000, 8008, 8080, 8443, 8888, 9443 |
 | Windows | 135, 139, 445, 3389, 5985, 5986 |
-| Ports les plus utilisés | Une centaine : systèmes, serveurs, bases de données, NAS, sauvegardes, hyperviseurs, imprimantes, caméras |
-| Tous les ports | 1 à 65535, sur toutes les plages |
+| Самые частые порты | Около сотни: системы, серверы, базы данных, NAS, резервное копирование, гипервизоры, принтеры, камеры |
+| Все порты | От 1 до 65535, по всем диапазонам |
 
-Avec plus de 1025 ports, Hublot travaille en deux temps : il cherche d'abord les équipements présents, puis teste tous les ports de chacun, quatre équipements à la fois. Un pare-feu qui ne répond pas rallonge le scan : compte jusqu'à quelques minutes par équipement. Un équipement qui ne répond ni au ping ni sur un port courant n'est pas trouvé.
+Если портов больше 1025, Hublot работает в два этапа: сначала ищет присутствующие устройства, затем проверяет все порты каждого, по четыре устройства одновременно. Брандмауэр, не отвечающий на запросы, удлиняет сканирование: рассчитывайте до нескольких минут на устройство. Устройство, не отвечающее ни на ping, ни на распространённом порту, не находится.
 
-## Ce qui est mesuré
+## Что измеряется
 
-- Un équipement est trouvé s'il répond au ping **ou** sur un des ports.
-- Le nom vient du DNS inverse.
-- L'adresse MAC n'est visible que sur ton réseau local. Le fabricant en est déduit, s'il figure dans la petite table intégrée.
-- **Services** : version SSH, titre de la page web… Hublot n'écrit que sur les ports web et écoute seulement les autres.
-- 64 adresses sont sondées en parallèle. Le délai par port est de 300 ms au départ.
+- Устройство найдено, если оно отвечает на ping **или** на одном из портов.
+- Имя берётся из обратного DNS.
+- MAC-адрес виден только в вашей локальной сети. По нему определяется производитель, если он есть в небольшой встроенной таблице.
+- **Службы**: версия SSH, заголовок веб-страницы… Hublot пишет только в веб-порты, остальные лишь слушает.
+- 64 адреса проверяются параллельно. Изначальное время ожидания на порт: 300 мс.
 
-## Avec le résultat
+## Что делать с результатом
 
-Chaque ligne permet de créer une fiche, d'ajouter l'équipement au [multi-ping](multiping.md), de tester ses 65 535 ports ou de préparer un Wake-on-LAN. Le type de la fiche est choisi selon les ports : 3389 donne RDP, 22 donne SSH, 443 ou 80 donne Web.
+Из каждой строки можно создать запись, добавить устройство в [мульти-пинг](multiping.md), проверить все его 65 535 портов или подготовить Wake-on-LAN. Тип записи выбирается по портам: 3389 даёт RDP, 22 даёт SSH, 443 или 80 даёт Web.
 
-**Exporter (CSV)** enregistre le tableau, et **Modèles** garde les plages et les ports pour la prochaine fois.
+**Экспорт (CSV)** сохраняет таблицу, а **Шаблоны** хранят диапазоны и порты на следующий раз.
 
-## Comparer deux scans
+## Сравнить два скана
 
-1. À la fin d'un scan, clique sur **Enregistrer ce scan** et choisis le client.
-2. Au scan suivant, enregistre-le aussi, puis clique sur **Comparer…**.
-3. Choisis le scan **avant** et le scan **après**.
+1. Когда сканирование закончится, нажмите **Сохранить этот скан** и выберите клиента.
+2. После следующего сканирования тоже сохраните его, затем нажмите **Сравнить…**.
+3. Выберите скан **до** и скан **после**.
 
-![La comparaison de deux scans](../img/ru/scans.png)
+![Сравнение двух сканов](../img/ru/scans.png)
 
-- Hublot liste les équipements apparus et disparus, les ports ouverts et fermés, et les adresses qui ont changé.
-- Un équipement est reconnu par son adresse MAC, sinon par son IP. La dernière colonne dit laquelle a servi.
-- Seules les adresses et les ports couverts par **les deux** scans sont comparés. Un message t'avertit s'ils diffèrent.
-- Les scans sont gardés dans `scans.json`, à côté du carnet, et suivent les [sauvegardes](sauvegardes.md).
+- Hublot перечисляет появившиеся и пропавшие устройства, открытые и закрытые порты и изменившиеся адреса.
+- Устройство распознаётся по MAC-адресу, иначе по IP. В последнем столбце указано, что использовано.
+- Сравниваются только адреса и порты, охваченные **обоими** сканами. Если они различаются, появляется предупреждение.
+- Сканы хранятся в `scans.json`, рядом с книгой, и попадают в [резервные копии](sauvegardes.md).

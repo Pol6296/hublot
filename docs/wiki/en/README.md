@@ -4,7 +4,7 @@ The same content opens in Hublot with F1, without a connection.
 
 ## Getting started
 
-- [Start](demarrer.md)
+- [First steps](demarrer.md)
 - [Interface](interface.md)
 - [Shortcuts](raccourcis.md)
 - [Entries](fiches.md)

@@ -1,41 +1,41 @@
-# Coffre et mots de passe
+# Хранилище и пароли
 
-Le coffre chiffre tous tes mots de passe dans `vault.bin`, avec un **mot de passe maître** que toi seul connais.
+Хранилище шифрует все ваши пароли в `vault.bin` с помощью **мастер-пароля**, который знаете только вы.
 
-![Création du coffre](../img/ru/coffre.png)
+![Создание хранилища](../img/ru/coffre.png)
 
-> Sans le mot de passe maître, les mots de passe sont irrécupérables. Il n'existe aucune porte dérobée.
+> Без мастер-пароля пароли не восстановить. Никаких лазеек нет.
 
-## Au quotidien
+## В повседневной работе
 
-- Hublot demande le mot de passe maître à la première connexion qui en a besoin, ou dès le démarrage si la case « seulement au lancement » est cochée.
-- Le coffre se verrouille seul après **3 heures** sans activité, quand tu verrouilles Windows, ou tout de suite avec Ctrl+L ou le cadenas.
-- Dans **Réglages › Mots de passe**, une jauge règle ce délai, de 5 minutes à 8 heures. La case **Demander le mot de passe maître seulement au lancement** la remplace.
-- **Seulement au lancement** : cette case garde le coffre ouvert jusqu'à la fermeture de Hublot, même quand Windows est verrouillé. Verrouille-le avec Ctrl+L si tu laisses le PC à quelqu'un.
-- **Afficher** montre le mot de passe d'une fiche pendant 30 secondes, voir [Fiches](fiches.md).
-- Le verrouillage efface les mots de passe de la mémoire. Les sessions ouvertes continuent ; pour en ouvrir une autre, ou rétablir une session coupée, Hublot redemande le mot de passe maître.
-- **Menu › Changer le mot de passe maître…** rechiffre tout le coffre.
+- Hublot запрашивает мастер-пароль при первом подключении, которому он нужен, или сразу при запуске, если отмечено «только при запуске».
+- Хранилище блокируется само после **3 часов** бездействия, при блокировке Windows или сразу по Ctrl+L или по замку.
+- В **Настройки › Пароли** ползунок задаёт эту задержку, от 5 минут до 8 часов. Флажок **Запрашивать мастер-пароль только при запуске** заменяет его.
+- **Только при запуске**: этот флажок держит хранилище открытым до закрытия Hublot, даже когда Windows заблокирована. Блокируйте его по Ctrl+L, если оставляете ПК кому-то.
+- **Показать** открывает пароль записи на 30 секунд, см. [Записи](fiches.md).
+- Блокировка стирает пароли из памяти. Открытые сеансы продолжаются; чтобы открыть ещё один или восстановить оборванный, Hublot снова запросит мастер-пароль.
+- **Меню › Сменить мастер-пароль…** перешифровывает всё хранилище.
 
-## Chiffrement
+## Шифрование
 
-| Élément | Choix |
+| Элемент | Выбор |
 |---|---|
-| Clé | Argon2id, 64 Mio de mémoire, 3 passes, sel de 16 octets |
-| Chiffrement | XChaCha20-Poly1305, nouveau nonce de 24 octets à chaque écriture |
-| Écriture | Fichier temporaire, puis remplacement : une coupure ne laisse pas un coffre abîmé |
+| Ключ | Argon2id, 64 МиБ памяти, 3 прохода, соль 16 байт |
+| Шифрование | XChaCha20-Poly1305, новый nonce 24 байта при каждой записи |
+| Запись | Временный файл, затем замена: обрыв не оставит повреждённого хранилища |
 
-Un mauvais mot de passe et un fichier altéré donnent la même erreur : le chiffrement ne permet pas de les distinguer.
+Неверный пароль и изменённый файл дают одну и ту же ошибку: шифрование не позволяет их различить.
 
-## Bilan des mots de passe
+## Аудит паролей
 
-**Menu › Bilan des mots de passe** examine tout le coffre sur ce PC. Chaque mot de passe reçoit un score de 0 à 4, pour lui-même : **Faible** (0 ou 1), **Moyen** (2) ou **Fort** (3 ou 4). Ceux inchangés depuis plus d'un an sont aussi signalés.
+**Меню › Аудит паролей** проверяет всё хранилище на этом ПК. Каждый пароль получает оценку от 0 до 4 сам по себе: **Слабый** (0 или 1), **Средний** (2) или **Надёжный** (3 или 4). Отмечаются и те, что не менялись больше года.
 
-![Le bilan des mots de passe](../img/ru/bilan.png)
+![Аудит паролей](../img/ru/bilan.png)
 
-Le score estime combien d'essais il faut pour deviner le mot de passe. Il tient compte de la longueur, des mots courants, des dates, des répétitions et des suites de touches.
+Оценка показывает, сколько попыток нужно, чтобы подобрать пароль. Учитываются длина, распространённые слова, даты, повторы и последовательности клавиш.
 
-- Il ne dépend que du mot de passe : les autres fiches ne comptent pas.
-- Tout est calculé sur ce PC. Hublot n'interroge aucun service : il ne sait pas si un mot de passe a déjà fuité.
-- Une fiche sans mot de passe dans le coffre n'a pas de score. Coffre verrouillé, rien n'est affiché.
+- Она зависит только от пароля: другие записи не в счёт.
+- Всё считается на этом ПК. Hublot не обращается ни к каким службам: он не знает, утекал ли пароль.
+- У записи без пароля в хранилище нет оценки. Если хранилище заблокировано, ничего не показывается.
 
-Un clic sur une ligne ouvre la fiche ou le compte à corriger.
+Щелчок по строке открывает запись или учётную запись, которую нужно исправить.

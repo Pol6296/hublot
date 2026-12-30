@@ -1,32 +1,32 @@
-# Multi-ping
+# Мульти-пинг
 
-Il surveille plusieurs hôtes en continu, comme PingInfoView.
+Постоянно следит за несколькими хостами, как PingInfoView.
 
-![Le multi-ping](../img/ru/multiping.png)
+![Мульти-пинг](../img/ru/multiping.png)
 
-## Utilisation
+## Использование
 
-1. Écris les hôtes, un par ligne, ou ajoute la fiche sélectionnée ou tout son dossier.
-2. Règle l'intervalle et le délai d'attente.
-3. **Démarrer**. Un clic sur un en-tête trie le tableau.
+1. Введите хосты по одному в строке или добавьте выбранную запись или всю её папку.
+2. Задайте интервал и время ожидания.
+3. **Запустить**. Щелчок по заголовку сортирует таблицу.
 
-| Réglage | Départ | Limites |
+| Параметр | Изначально | Пределы |
 |---|---|---|
-| Intervalle | 5 s | 1 à 3600 s |
-| Délai d'attente | 1000 ms | 100 à 10 000 ms |
-| Nombre d'hôtes | | 256 au plus |
+| Интервал | 5 с | от 1 до 3600 с |
+| Время ожидания | 1000 мс | от 100 до 10 000 мс |
+| Число хостов | | не более 256 |
 
-## Lire le tableau
+## Как читать таблицу
 
-- **État** : joignable, instable (un échec parmi les derniers pings), injoignable ou pas encore pingé.
-- Temps du dernier ping, moyenne, TTL, pourcentage d'échec, dernier succès et dernier échec.
-- La **courbe** montre les 60 dernières réponses.
-- Après trois échecs de suite, le nom est résolu à nouveau : l'adresse a pu changer.
+- **Состояние**: доступен, нестабилен (сбой среди последних ping), недоступен или ещё не пинговался.
+- Время последнего ping, среднее, TTL, процент сбоев, последний успех и последний сбой.
+- **График** показывает 60 последних ответов.
+- После трёх сбоев подряд имя разрешается заново: адрес мог измениться.
 
-**Exporter (CSV)** ouvre directement dans Excel. **Réinitialiser les compteurs** garde les hôtes.
+**Экспорт (CSV)** открывается прямо в Excel. **Сбросить счётчики** оставляет хосты.
 
-## Modèles
+## Шаблоны
 
-**Modèles** enregistre la liste et ses réglages sous un nom, pour la relancer d'un clic.
+**Шаблоны** сохраняет список и настройки под именем, чтобы запускать снова одним щелчком.
 
-> Un pare-feu peut bloquer le ping d'une machine qui fonctionne. Vérifie alors un de ses ports avec les [outils réseau](outils.md).
+> Брандмауэр может блокировать ping работающей машины. Тогда проверьте один из её портов [сетевыми инструментами](outils.md).

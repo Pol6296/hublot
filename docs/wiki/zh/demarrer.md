@@ -1,4 +1,4 @@
-# Démarrer
+# 第一步
 
 Hublot range tes connexions distantes dans un arbre et les ouvre dans des onglets. C'est un seul fichier, `hublot.exe`, pour Windows 10 et 11 : rien à installer, pas de droits administrateur.
 

@@ -1,24 +1,24 @@
-# NAS Synology et QNAP
+# NAS Synology и QNAP
 
-Une fiche **Synology** ou **QNAP** ouvre l'interface du NAS dans un onglet et s'y connecte seule.
+Запись **Synology** или **QNAP** открывает интерфейс NAS во вкладке и сама выполняет вход.
 
-> Cette partie a été essayée sur des pages de connexion simulées, pas encore sur un vrai NAS. Voir [ce qui a été essayé](fiabilite.md).
+> Эта часть проверялась на имитации страниц входа, ещё не на настоящем NAS. См. [что уже пробовали](fiabilite.md).
 
-## Créer la fiche
+## Создать запись
 
-1. **+ Nouvelle › Synology** ou **QNAP**.
-2. Hôte : l'adresse du NAS. Sans port, Hublot utilise `https` et le port 5001 pour Synology, 443 pour QNAP. Sinon, écris l'adresse entière, comme `http://nas.lan:5000` ou `http://nas.lan:8080`.
-3. Utilisateur et mot de passe : dans le coffre ou liés à Bitwarden.
+1. **+ Создать › Synology** или **QNAP**.
+2. Хост: адрес NAS. Без порта Hublot использует `https` и порт 5001 для Synology, 443 для QNAP. Иначе укажите адрес целиком, например `http://nas.lan:5000` или `http://nas.lan:8080`.
+3. Пользователь и пароль: в хранилище или из Bitwarden.
 
-## La connexion en deux pages
+## Вход на двух страницах
 
-Le NAS demande l'identifiant, puis le mot de passe sur la page suivante. Hublot remplit l'identifiant, passe à la suite, attend le champ du mot de passe, le remplit et valide.
+NAS запрашивает логин, а пароль на следующей странице. Hublot заполняет логин, переходит дальше, ждёт поле пароля, заполняет его и подтверждает.
 
-- Le mot de passe n'est envoyé qu'**une fois par onglet**. Un NAS bloque ton adresse après plusieurs refus.
-- S'il est refusé, ou après une déconnexion, corrige la fiche puis clique sur **Remplir**.
-- Un code de double authentification reste à taper toi-même.
-- Rien n'est rempli si la page n'est pas à l'adresse de la fiche.
+- Пароль отправляется только **один раз на вкладку**. NAS блокирует ваш адрес после нескольких отказов.
+- Если он отклонён или после выхода из системы, исправьте запись и нажмите **Заполнить**.
+- Код двухфакторной аутентификации нужно ввести самому.
+- Ничего не заполняется, если страница не по адресу записи.
 
-## Votre connexion n'est pas privée
+## Ваше подключение не защищено
 
-Un NAS a souvent un certificat auto-signé. Voir [Pages web](web.md) pour ne plus afficher cet avertissement.
+У NAS часто самоподписанный сертификат. Как убрать это предупреждение, см. [Веб-страницы](web.md).

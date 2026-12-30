@@ -1,36 +1,36 @@
-# Ce qui a été essayé, et sur quoi
+# Что уже пробовали, и на чём
 
-Cette page sépare ce qui a tourné sur du vrai matériel de ce qui n'a été essayé que sur des serveurs **simulés**. Un essai simulé vérifie les réponses décrites par la documentation du fabricant. Il ne prouve pas que ta version répond pareil.
+На этой странице отделено то, что работало на настоящем оборудовании, от того, что проверялось только на **имитации** серверов. Проверка на имитации сверяет ответы, описанные в документации производителя. Она не доказывает, что ваша версия отвечает так же.
 
-| Fonction | Essais automatiques | Vrai service |
+| Функция | Автоматические проверки | Настоящая служба |
 |---|---|---|
-| Proxmox VE | Serveur simulé | **Jamais essayé** |
-| vCenter | Serveur simulé | **Jamais essayé** |
-| ESXi seul | Serveur simulé | **Jamais essayé** |
-| Veeam Backup & Replication | Serveur simulé | **Jamais essayé** |
-| NAS Synology et QNAP | Pages de connexion imitées | **Jamais essayé** |
-| iLO et iDRAC | Pages de connexion imitées | **Jamais essayé** |
-| SSH, SFTP, rebond et tunnels | Serveur SSH de test, sur ce PC | Aucun équipement réel |
-| VNC | Serveur de test, sur ce PC | Aucun équipement réel |
-| RDP dans un onglet | Port fermé, clavier et curseur, sans bureau distant | Aucun serveur RDP dans les essais |
-| OpenVPN | Faux OpenVPN GUI, et tunnel isolé entre deux programmes de ce PC | Aucun VPN de client, aucun ordre donné au vrai OpenVPN GUI |
-| Import RDM, mRemoteNG | Fichiers fictifs | Aucun fichier mRemoteNG réel |
-| Sauvegarde, restauration, carnet chiffré | Fichiers fictifs, dans l'application | Dossiers de ce PC seulement |
+| Proxmox VE | Имитация сервера | **Не проверялось** |
+| vCenter | Имитация сервера | **Не проверялось** |
+| Отдельный ESXi | Имитация сервера | **Не проверялось** |
+| Veeam Backup & Replication | Имитация сервера | **Не проверялось** |
+| NAS Synology и QNAP | Имитация страниц входа | **Не проверялось** |
+| iLO и iDRAC | Имитация страниц входа | **Не проверялось** |
+| SSH, SFTP, промежуточный узел и туннели | Тестовый сервер SSH на этом ПК | Ни одного реального устройства |
+| VNC | Тестовый сервер на этом ПК | Ни одного реального устройства |
+| RDP во вкладке | Закрытый порт, клавиатура и курсор, без удалённого стола | В проверках нет ни одного сервера RDP |
+| OpenVPN | Поддельный OpenVPN GUI и изолированный туннель между двумя программами этого ПК | Ни одного VPN клиента, ни одной команды настоящему OpenVPN GUI |
+| Импорт RDM, mRemoteNG | Вымышленные файлы | Ни одного настоящего файла mRemoteNG |
+| Резервная копия, восстановление, зашифрованная книга | Вымышленные файлы, внутри программы | Только папки этого ПК |
 
-## Pannes simulées
+## Имитация сбоев
 
-Pour Proxmox, vCenter, ESXi et Veeam, les essais couvrent aussi :
+Для Proxmox, vCenter, ESXi и Veeam проверки охватывают также:
 
-- le serveur injoignable, trop lent, ou coupé au milieu ;
-- une page d'erreur à la place de la réponse attendue, une réponse vide ou incomplète ;
-- un mot de passe refusé, un compte sans droit, une session expirée, un code à deux facteurs ;
-- un certificat inconnu ou changé.
+- сервер недоступен, слишком медленный или оборвался на середине;
+- страницу ошибки вместо ожидаемого ответа, пустой или неполный ответ;
+- отклонённый пароль, учётную запись без прав, истёкший сеанс, двухфакторный код;
+- неизвестный или изменившийся сертификат.
 
-Après un mot de passe refusé, Hublot **ne réessaie jamais seul** : il redemande.
+После отклонённого пароля Hublot **никогда не повторяет попытку сам**: он спрашивает снова.
 
-## Premier essai sur un vrai serveur
+## Первый раз на настоящем сервере
 
-1. Prends un compte en **lecture seule**.
-2. Ouvre la fiche et compare la liste avec l'interface du fabricant.
-3. Essaie les actions (démarrer, snapshot…) sur une machine sans risque.
-4. En cas d'écart, **menu › Journal technique** garde le message, sans mot de passe.
+1. Возьмите учётную запись **только для чтения**.
+2. Откройте запись и сравните список с интерфейсом производителя.
+3. Пробуйте действия (запуск, снимок…) на машине, которой не жалко.
+4. При расхождении **меню › Технический журнал** хранит сообщение без пароля.

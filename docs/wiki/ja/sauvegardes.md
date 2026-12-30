@@ -1,59 +1,59 @@
-# Sauvegardes
+# バックアップ
 
-**Réglages › Sauvegardes** copie tes données vers un ou plusieurs dossiers : autre disque, partage, OneDrive, Google Drive.
+**設定 › バックアップ** は、データを1つまたは複数のフォルダーにコピーします：別のディスク、共有フォルダー、OneDrive、Google ドライブ。
 
-![Les réglages des sauvegardes](../img/ja/sauvegardes.png)
+![バックアップの設定](../img/ja/sauvegardes.png)
 
-## Réglages d'une destination
+## 保存先の設定
 
-- **Planification** : chaque jour à une heure fixe, ou à intervalle régulier.
-- **Rétention** : le nombre de copies gardées. Les plus anciennes sont supprimées, et seulement celles créées par Hublot.
-- **Sauvegarder maintenant** lance une copie tout de suite.
-- La dernière réussite ou erreur est affichée. Un échec déclenche aussi une notification.
+- **スケジュール**：毎日決まった時刻、または一定の間隔で実行します。
+- **保持**：残すコピーの数です。古いものから削除します。削除するのは Hublot が作成したものだけです。
+- **今すぐバックアップ** は、すぐにコピーを作成します。
+- 最後の成功またはエラーを表示します。失敗すると通知も出ます。
 
-Les planifications sont contrôlées toutes les 30 secondes, tant que Hublot est ouvert. Une sauvegarde manquée est faite au démarrage suivant. Une sauvegarde en échec est retentée au bout de 30 minutes.
+スケジュールは、Hublot を開いている間、30秒ごとに確認します。実行できなかったバックアップは、次回の起動時に行います。失敗したバックアップは、30分後に再試行します。
 
-## Savoir si tes sauvegardes sont bonnes
+## バックアップが正常かを確認する
 
-La **barre du bas** avertit quand aucune sauvegarde n'est planifiée, ou que la dernière manque, échoue, date trop ou est abîmée. Un clic ouvre cette page.
+**下部のバー** は、バックアップが設定されていない場合や、直近のバックアップがない、失敗した、古すぎる、壊れている場合に警告します。クリックするとこのページが開きます。
 
-Hublot relit la dernière copie de chaque destination après l'avoir faite, au démarrage, puis toutes les 12 heures : fichiers présents, contenu identique à l'original, carnet lisible, coffre reconnu. La ligne **Contrôle** donne le résultat. **Vérifier** relance ce contrôle.
+Hublot は、各保存先の最新のコピーを、作成直後、起動時、その後12時間ごとに読み直します：ファイルがそろっているか、内容が元と同じか、接続帳が読めるか、保管庫を認識できるか。結果は **確認** の行に表示されます。**検証** でこの確認を再実行します。
 
-Les **20 dernières tentatives** de chaque destination sont gardées, avec la raison de chaque échec.
+各保存先の **直近20回の試行** は、失敗の理由とともに保持されます。
 
-| | Ce que ça prouve |
+| | 証明できること |
 |---|---|
-| Contrôle de la copie | Les fichiers sont là, intacts et lisibles |
-| Essai de restauration | Le carnet se relit en entier et le coffre s'ouvre avec ton mot de passe maître |
+| コピーの確認 | ファイルがそろっていて、壊れておらず、読み取れること |
+| 復元テスト | 接続帳を全体まで読み直せて、保管庫がマスターパスワードで開くこと |
 
-Seul l'essai prouve que tu pourras revenir en arrière. Hublot affiche la date du dernier essai complet, et te propose de le refaire au bout de 90 jours.
+元に戻せることを証明できるのは、テストだけです。Hublot は前回の完全なテストの日付を表示し、90日経つと再実行を勧めます。
 
-> Les sauvegardes d'avant la 0.15 n'ont pas d'empreintes. Hublot vérifie qu'elles se lisent, sans pouvoir dire si un octet a changé.
+> 0.15 より前のバックアップには、ハッシュ値がありません。Hublot は読み取れることは確認しますが、1バイトでも変わったかどうかはわかりません。
 
-## Contenu
+## 内容
 
-Chaque copie est un dossier `hublot-AAAAMMJJ-HHMMSS` avec le carnet, le coffre toujours chiffré, le journal des connexions, les scans enregistrés, les icônes importées et l'empreinte SHA-256 de chaque fichier. Si le [carnet est chiffré](securite.md), sa copie l'est aussi. Elle est écrite sous un nom temporaire, vérifiée, puis renommée. La page des réglages rappelle ce qui est chiffré et ce qui ne l'est pas.
+各コピーは `hublot-AAAAMMJJ-HHMMSS` というフォルダーで、接続帳、暗号化されたままの保管庫、接続ログ、保存したスキャン、インポートしたアイコン、各ファイルの SHA-256 ハッシュが入ります。[接続帳を暗号化](securite.md)している場合は、コピーも暗号化されています。一時的な名前で書き込み、検証してから名前を変更します。何が暗号化され、何がされないかは、設定ページに表示されます。
 
-Ne sont pas copiés : le journal technique, la disposition des volets et les connexions gardées par les pages web.
+次のものはコピーしません：技術ログ、ペインのレイアウト、Web ページが保持するログイン状態。
 
-## Restaurer
+## 復元する
 
-**Réglages › Sauvegardes › Restaurer une sauvegarde…** remet le carnet et le coffre à une date passée.
+**設定 › バックアップ › バックアップを復元…** で、接続帳と保管庫を過去の日付の状態に戻します。
 
-![La liste des sauvegardes à restaurer](../img/ja/restaurer.png)
+![復元できるバックアップの一覧](../img/ja/restaurer.png)
 
-1. Ferme tes sessions, puis choisis une date dans la liste. **Choisir un dossier…** sert pour un autre disque, ou si le carnet est illisible.
-2. **Faire un essai** lit tout, sans rien remplacer. Avec le mot de passe maître de ce jour-là, il ouvre aussi le coffre de la sauvegarde. Sans lui, il le dit.
-3. **Continuer**, lis ce qui va changer, puis **Restaurer**.
-4. Ouvre le coffre avec le mot de passe maître **du jour de la sauvegarde**.
+1. セッションを閉じてから、一覧で日付を選びます。別のディスクにある場合や、接続帳が読めない場合は、**フォルダーを選択…** を使います。
+2. **テストする** は、何も置き換えずにすべてを読み取ります。その日のマスターパスワードがあれば、バックアップの保管庫も開きます。ない場合は、その旨を表示します。
+3. **続行** を押し、変更される内容を読んでから **復元** します。
+4. **バックアップした日の** マスターパスワードで保管庫を開きます。
 
-- L'état actuel est d'abord copié dans `avant-restauration/`, à côté de `hublot.exe`. Il apparaît dans la même liste, pour revenir en arrière. Les cinq dernières copies sont gardées.
-- Une sauvegarde abîmée ou incomplète est marquée **inutilisable** et ne peut pas être choisie.
-- Si l'écriture échoue en route, l'état d'avant est remis.
-- Une sauvegarde faite avant de chiffrer le carnet le remet en clair. Hublot te prévient.
-- Le journal des connexions et les destinations de sauvegarde restent ceux d'aujourd'hui.
-- Une sauvegarde faite par une version plus récente de Hublot est refusée.
+- 現在の状態は、先に `hublot.exe` の隣の `avant-restauration/` にコピーします。同じ一覧に表示されるので、元に戻せます。直近の5件を保持します。
+- 壊れているか不完全なバックアップは **使用不可** と表示され、選べません。
+- 書き込みが途中で失敗した場合は、前の状態に戻します。
+- 接続帳を暗号化する前のバックアップを復元すると、平文に戻ります。Hublot は警告します。
+- 接続ログとバックアップの保存先は、現在のままです。
+- より新しいバージョンの Hublot が作成したバックアップは拒否します。
 
-## À la main
+## 手動で戻す
 
-Si Hublot ne démarre plus, ferme-le, garde une copie du dossier, puis copie `data.json`, `vault.bin`, `journal.jsonl`, `scans.json` et `icons/` de la sauvegarde à côté de `hublot.exe`.
+Hublot が起動しなくなった場合は、終了し、フォルダーのコピーを残してから、バックアップの `data.json`、`vault.bin`、`journal.jsonl`、`scans.json`、`icons/` を `hublot.exe` の隣にコピーします。

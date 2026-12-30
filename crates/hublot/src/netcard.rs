@@ -100,6 +100,11 @@ fn strings(card: &str, name: &str, kind: REG_ROUTINE_FLAGS) -> Vec<String> {
     list
 }
 
+/// « 0 », ou rien : Windows choisit la métrique lui-même.
+fn chosen(metric: &str) -> bool {
+    metric.parse::<u32>().is_ok_and(|m| m != 0)
+}
+
 fn stored(card: &str) -> Stored {
     Stored {
         dhcp: value(card, "EnableDHCP", RRF_RT_REG_DWORD).is_some_and(|b| b.iter().any(|x| *x != 0)),
@@ -169,6 +174,7 @@ unsafe fn card(a: &IP_ADAPTER_ADDRESSES_LH) -> Option<Card> {
     let guid = a.AdapterName.to_string().ok()?;
     let id = Uuid::parse_str(&guid).ok()?;
     let (config, mut exact) = stored(&guid).config();
+    let metric = config.gateway.is_some() && strings(&guid, "DefaultGatewayMetric", RRF_RT_REG_MULTI_SZ).iter().any(|m| chosen(m));
     let mut live = Live::default();
     for u in chain(a.FirstUnicastAddress, |u| u.Next) {
         let Some(ip) = ipv4(&u.Address) else { continue };
@@ -189,7 +195,7 @@ unsafe fn card(a: &IP_ADAPTER_ADDRESSES_LH) -> Option<Card> {
     }
     let text = |p: windows::core::PWSTR| if p.is_null() { String::new() } else { String::from_utf16_lossy(p.as_wide()) };
     let index = a.Anonymous1.Anonymous.IfIndex;
-    Some(Card { id, index, name: text(a.FriendlyName), description: text(a.Description), connected, config, exact, live })
+    Some(Card { id, index, name: text(a.FriendlyName), description: text(a.Description), connected, config, exact, metric, live })
 }
 
 // ---------- Écriture ----------
@@ -310,6 +316,11 @@ mod tests {
         assert!(exact && c.gateway.is_none());
     }
 
+    #[test]
+    fn metrique_choisie_a_la_main() {
+        assert_eq!(["", "0", "25"].map(chosen), [false, false, true]);
+    }
+
     /// Ce que Hublot ne saurait pas remettre est signalé.
     #[test]
     fn registre_particulier() {
@@ -334,6 +345,7 @@ mod tests {
             connected: true,
             config: NetConfig::default(),
             exact: true,
+            metric: false,
             live: Live::default(),
         };
         let id = Uuid::from_u128(1);

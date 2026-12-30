@@ -616,7 +616,7 @@ fn details(ui: &mut egui::Ui, p: &Palette, card: &Card) {
             ui.end_row();
         }
     });
-    if !card.exact {
+    if !card.exact || card.metric {
         ui.add_space(theme::SPACE_S);
         let text = tr!("Cette carte a aussi des réglages particuliers que Hublot ne montre pas.");
         ui.add(egui::Label::new(RichText::new(text).small().color(p.warn)).wrap());

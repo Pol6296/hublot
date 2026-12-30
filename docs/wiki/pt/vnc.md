@@ -1,23 +1,23 @@
-# VNC et PowerShell
+# VNC e PowerShell
 
 ## VNC
 
-L'écran distant s'affiche dans un onglet, avec la souris, le clavier et le presse-papiers.
+A tela remota aparece em uma aba, com mouse, teclado e área de transferência.
 
-- Protocole RFB 3.3 à 3.8, encodages Raw, CopyRect et Zlib.
-- Authentification : aucune, ou mot de passe VNC. Les serveurs qui imposent une autre méthode sont refusés avec un message.
-- Port par défaut : 5900.
+- Protocolo RFB 3.3 a 3.8, codificações Raw, CopyRect e Zlib.
+- Autenticação: nenhuma, ou senha VNC. Servidores que exigem outro método são recusados com uma mensagem.
+- Porta padrão: 5900.
 
-> VNC ne chiffre pas la session. Garde-le pour le réseau local ou un VPN.
+> O VNC não criptografa a sessão. Use-o apenas na rede local ou em uma VPN.
 
-## PowerShell à distance
+## PowerShell remoto
 
-L'onglet ouvre une session `Enter-PSSession` vers l'hôte, dans un terminal.
+A aba abre uma sessão `Enter-PSSession` para o host, em um terminal.
 
-- L'hôte doit accepter la gestion à distance (WinRM). Sur le serveur, `Enable-PSRemoting` l'active.
-- Hors domaine, Windows peut exiger que l'hôte figure dans `TrustedHosts` sur ton PC.
-- PowerShell demande lui-même le mot de passe : Hublot lui donne seulement l'utilisateur.
+- O host precisa aceitar o gerenciamento remoto (WinRM). No servidor, `Enable-PSRemoting` o ativa.
+- Fora do domínio, o Windows pode exigir que o host esteja em `TrustedHosts` no seu PC.
+- O próprio PowerShell pede a senha: o Hublot só informa o usuário.
 
-## Ouverture externe
+## Abertura externa
 
-**Réglages › Connexions › Commandes d'ouverture externe** accepte un programme et ses arguments, avec `{host}`, `{port}` et `{user}`. Il est lancé sans shell. Un champ vide garde l'ouverture habituelle.
+**Configurações › Conexões › Comandos de abertura externa** aceita um programa e os argumentos dele, com `{host}`, `{port}` e `{user}`. Ele é executado sem shell. Um campo vazio mantém a abertura habitual.

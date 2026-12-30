@@ -1,75 +1,76 @@
-# Fichiers et sécurité
+# ファイルとセキュリティ
 
-## Les fichiers de Hublot
+## Hublot のファイル
 
-Tout est à côté de `hublot.exe`.
+すべて `hublot.exe` の隣にあります。
 
-| Fichier | Contenu | Chiffré |
+| ファイル | 内容 | 暗号化 |
 |---|---|---|
-| `data.json` | Fiches, dossiers, groupes, réglages | Au choix |
-| `vault.bin` | Mots de passe | Oui |
-| `journal.jsonl` | Journal des connexions | Au choix |
-| `hublot.log`, `hublot-ancien.log` | Journal technique | Non |
-| `scans.json` | Scans réseau enregistrés | Au choix |
-| `releves.json` | Derniers états lus pour le [tableau de bord](tableau.md) | Au choix |
-| `layout.json` | Disposition de la fenêtre | Au choix |
-| `icons/` | Images importées | Non |
-| `webview/` | Cookies et cache des pages web | Par Windows, en partie |
-| `veille.json` | Réglages d'alimentation de Windows à remettre | Non |
-| `avant-restauration/` | Copies faites avant une restauration ou un chiffrement | Coffre, et carnet s'il l'était |
-| `data.json.vN.bak` | Copie faite avant une conversion de format | Non |
+| `data.json` | エントリ、フォルダー、グループ、設定 | 任意 |
+| `vault.bin` | パスワード | あり |
+| `journal.jsonl` | 接続ログ | 任意 |
+| `hublot.log`、`hublot-ancien.log` | 技術ログ | なし |
+| `scans.json` | 保存したネットワーク スキャン | 任意 |
+| `releves.json` | [ダッシュボード](tableau.md)用に最後に読み取った状態 | 任意 |
+| `layout.json` | ウィンドウのレイアウト | 任意 |
+| `langue.txt` | 選んだ言語 | なし |
+| `icons/` | インポートした画像 | なし |
+| `webview/` | Web ページの Cookie とキャッシュ | Windows による一部の暗号化 |
+| `veille.json` | 元に戻す Windows の電源設定 | なし |
+| `avant-restauration/` | 復元や暗号化の前に作成したコピー | 保管庫と、暗号化していた場合は接続帳 |
+| `data.json.vN.bak` | 形式の変換前に作成したコピー | なし |
 
-> Sans carnet chiffré, les noms de serveurs, les comptes et les commandes SSH sont lisibles par qui ouvre ce dossier. N'écris jamais de mot de passe dans une commande ou une note, et protège le disque avec BitLocker.
+> 接続帳を暗号化しないと、このフォルダーを開ける人は、サーバー名、アカウント、SSH コマンドを読めます。コマンドやメモにパスワードを書かないでください。ディスクは BitLocker で保護してください。
 
-## Chiffrer le carnet
+## 接続帳を暗号化する
 
-**Réglages › Mots de passe › Protection du carnet › Chiffrer le carnet…** Facultatif, et réversible.
+**設定 › パスワード › 接続帳の保護 › 接続帳を暗号化…** で設定します。任意で、元に戻すこともできます。
 
-![La confirmation avant de chiffrer](../img/ja/chiffrer.png)
+![暗号化前の確認](../img/ja/chiffrer.png)
 
-- Les fichiers « Au choix » du tableau sont chiffrés avec XChaCha20-Poly1305, comme le coffre. Leur clé est tirée au hasard et rangée **dans le coffre**.
-- Hublot demande le mot de passe maître à chaque démarrage. Rien ne s'affiche avant.
-- Une copie vérifiée du carnet est faite juste avant, dans `avant-restauration/`. Elle est en clair : supprime-la depuis le même réglage une fois rassuré.
-- Hublot signale les copies encore en clair, à côté de l'exe et dans tes dossiers de sauvegarde. **Il ne supprime rien sans toi.**
+- 表で「任意」のファイルは、保管庫と同じ XChaCha20-Poly1305 で暗号化します。鍵はランダムに生成し、**保管庫の中** に保存します。
+- Hublot は起動のたびにマスターパスワードを求めます。入力するまで何も表示しません。
+- 直前に、接続帳の検証済みコピーを `avant-restauration/` に作成します。このコピーは平文です。問題ないことを確認したら、同じ設定から削除してください。
+- Hublot は、exe の隣やバックアップ フォルダーに残っている平文のコピーを知らせます。**勝手に削除することはありません。**
 
-Les limites à connaître :
+知っておくべき制限：
 
-- **Mot de passe maître oublié, ou `vault.bin` perdu : le carnet est perdu aussi.** Garde une sauvegarde planifiée, elle contient les deux.
-- Le journal technique, les profils des pages web, tes anciennes sauvegardes et les fichiers que tu exportes (.rdp, CSV) restent lisibles.
-- Supprimer une copie en clair est une suppression ordinaire : un outil de récupération peut encore en retrouver des morceaux sur le disque. BitLocker protège mieux.
-- Verrouiller le coffre ne masque pas un carnet déjà ouvert à l'écran.
-- L'optimisation « carte graphique rapide » n'est pas appliquée : ce réglage se lit avant l'ouverture du carnet.
-- Une version de Hublot plus ancienne que la 0.15 ne lit pas un carnet chiffré. **Remettre en clair…** d'abord.
+- **マスターパスワードを忘れるか、`vault.bin` を失うと、接続帳も失われます。** スケジュールしたバックアップを保持してください。両方が含まれます。
+- 技術ログ、Web ページのプロファイル、以前のバックアップ、エクスポートしたファイル（.rdp、CSV）は読める状態のままです。
+- 平文のコピーの削除は通常の削除です。復元ツールでディスクから断片が見つかることがあります。BitLocker のほうが確実に保護できます。
+- 保管庫をロックしても、すでに画面に開いている接続帳は隠れません。
+- 最適化の「高性能な GPU を使う」は適用されません。この設定は、接続帳を開く前に読み取るためです。
+- 0.15 より古いバージョンの Hublot は、暗号化した接続帳を読めません。先に **平文に戻す…** を実行してください。
 
-## Ce que Hublot fait sur le réseau
+## Hublot のネットワーク通信
 
-Il contacte seulement les machines de tes fiches, celles que tu indiques aux outils réseau, le VPN d'un dossier et, si tu l'utilises, Bitwarden par `bw`. À chaque démarrage, il demande aussi à GitHub le numéro de la dernière version, sans rien envoyer de ton carnet ni de ton PC. Il n'envoie aucune statistique et n'installe rien sans ton accord.
+接続するのは、エントリのマシン、ネットワークツールに指定したマシン、フォルダーの VPN、使っている場合は `bw` 経由の Bitwarden だけです。起動のたびに、GitHub に最新バージョンの番号も問い合わせます。接続帳や PC の情報は送りません。統計は一切送信せず、同意なしに何もインストールしません。
 
-L'[état en direct](clients.md) est coupé au départ. Une fois activé, il teste le port des fiches du dossier toutes les 30 secondes.
+[ライブ状態](clients.md)は初期状態ではオフです。有効にすると、フォルダーのエントリのポートを30秒ごとにテストします。
 
-## Les vérifications
+## 確認の仕組み
 
-- **SSH** : empreinte montrée avant le mot de passe ; clé changée refusée.
-- **Rebond SSH** : clé de chaque serveur vérifiée ; tunnel ouvert sur ce PC seulement, le temps de l'onglet ; jamais de connexion directe à la place.
-- **Proxmox et vCenter** : certificat inconnu montré avant tout envoi ; certificat changé signalé.
-- **Web** : identifiants remplis seulement à l'adresse de la fiche ; certificat inconnu signalé, sauf si tu l'as accepté dans la [fiche](web.md).
-- **OpenVPN** : Hublot donne à OpenVPN GUI le nom du profil, jamais un identifiant, et lit son journal pour connaître l'état. Voir [OpenVPN](openvpn.md).
-- **Programmes externes** : hôte, utilisateur et domaine sont contrôlés, puis passés sans shell. Une fiche importée ne peut pas glisser une commande.
+- **SSH**：パスワードの前にフィンガープリントを表示し、変わった鍵は拒否します。
+- **SSH 踏み台**：各サーバーの鍵を確認します。トンネルはこの PC にだけ、タブが開いている間だけ開きます。代わりに直接接続することはありません。
+- **Proxmox と vCenter**：未知の証明書は、何か送信する前に表示します。変わった証明書は知らせます。
+- **Web**：資格情報は、エントリのアドレスでだけ入力します。未知の証明書は、[エントリ](web.md)で承認していない限り知らせます。
+- **OpenVPN**：Hublot が OpenVPN GUI に渡すのはプロファイル名だけで、ID は渡しません。状態はログを読んで判断します。[OpenVPN](openvpn.md) を参照してください。
+- **外部プログラム**：ホスト、ユーザー、ドメインを検査してから、シェルを介さずに渡します。インポートしたエントリがコマンドを紛れ込ませることはできません。
 
-## Mettre Hublot à jour
+## Hublot を更新する
 
-Quand une version plus récente est publiée, Hublot l'annonce et **Installer la version…** (« Installer la… » en fenêtre étroite) apparaît en bas à gauche, à côté du numéro de version. Clique dessus pour lire les nouveautés, puis **Installer** ou **Plus tard**. Pour chercher toi-même : l'icône au même endroit, ou « mise à jour » dans la palette Ctrl+K.
+新しいバージョンが公開されると、Hublot は知らせ、左下のバージョン番号の横に **バージョン … をインストール**（ウィンドウが狭い場合は「… をインストール」）が表示されます。クリックして新機能を読み、**インストール** か **後で** を選びます。自分で確認するには、同じ場所のアイコンか、Ctrl+K パレットの「更新」を使います。
 
-![La nouvelle version, ses notes et le bouton Installer](../img/ja/mise-a-jour.png)
+![新しいバージョン、リリース ノート、インストール ボタン](../img/ja/mise-a-jour.png)
 
-1. Hublot télécharge `hublot.exe` dans son dossier, sous le nom `hublot.exe.nouveau`.
-2. Il contrôle sa taille et son empreinte SHA-256, celle que GitHub publie avec la version. Un fichier différent est effacé, jamais lancé.
-3. Il prend la place de l'ancien exe. **Redémarrer maintenant** ferme Hublot et ouvre la nouvelle version. Tu peux attendre : rien ne change avant le redémarrage.
+1. Hublot は `hublot.exe` を自分のフォルダーに `hublot.exe.nouveau` という名前でダウンロードします。
+2. サイズと、GitHub がバージョンとともに公開する SHA-256 ハッシュを確認します。異なるファイルは削除し、実行しません。
+3. 古い exe と置き換えます。**今すぐ再起動** で Hublot を閉じ、新しいバージョンを開きます。後でもかまいません。再起動するまで何も変わりません。
 
-Si une étape échoue, la version en place reste en service. Les préversions ne sont jamais proposées.
+どこかの手順が失敗した場合は、現在のバージョンを使い続けます。プレリリースは提案しません。
 
-> Cette empreinte prouve que le fichier est celui publié sur GitHub, et rien de plus : l'exe n'est pas signé. Elle ne protégerait pas d'un compte GitHub volé.
+> このハッシュが証明するのは、ファイルが GitHub で公開されたものと同じであることだけです。exe には署名がありません。GitHub アカウントが盗まれた場合は防げません。
 
-## Revenir à une version précédente
+## 以前のバージョンに戻す
 
-Une nouvelle version peut convertir le carnet. Elle garde l'ancien en `data.json.vN.bak`. Pour revenir de la 0.18 à la 0.17 : ferme Hublot, garde `data.json` de côté, renomme `data.json.v16.bak` en `data.json`, puis remets l'exe de la 0.17, disponible dans les versions publiées sur GitHub. Tu retrouves le carnet d'avant la mise à jour ; `vault.bin` ne change pas. Une version trop ancienne refuse d'enregistrer un carnet plus récent, pour ne pas l'abîmer.
+新しいバージョンは接続帳を変換することがあります。古いものは `data.json.vN.bak` として残ります。0.18.2 から 0.18.1 に戻すには、Hublot を終了し、`data.json` を別に保管して、`data.json.v17.bak` の名前を `data.json` に変え、GitHub で公開されている 0.18.1 の exe に置き換えます。更新前の接続帳に戻ります。`vault.bin` は変わりません。古すぎるバージョンは、壊さないように、新しい接続帳の保存を拒否します。

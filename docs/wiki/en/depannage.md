@@ -10,7 +10,7 @@ For a connection that fails, start with **[Diagnose](diagnostic.md)** on the ent
 | Hublot doesn't reconnect on its own | It only does so after a network drop, never after a refusal, see [RDP](rdp.md) |
 | The VPN doesn't open | Connect it once from Windows and save the password, see [Clients](clients.md) |
 | OpenVPN entry: “isn't installed”, or profile not found | You need OpenVPN GUI, with the profile already imported, see [OpenVPN](openvpn.md) |
-| OpenVPN entry: stays “in progress” | OpenVPN GUI may be waiting for your sign-in: look at its window |
+| OpenVPN entry: stays on “Connecting” | OpenVPN GUI may be waiting for your sign-in: look at its window |
 | An RDP entry opens in mstsc | It uses an option the tab doesn't handle, see [RDP](rdp.md) |
 | SSH: the server key has changed | Check that the server was reinstalled, then `ssh-keygen -R nom-du-serveur` |
 | Jump host: “forbids jumps” | The bastion has `AllowTcpForwarding no` in its SSH configuration |

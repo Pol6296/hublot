@@ -1,24 +1,24 @@
-# Diagnostic d'une connexion
+# 接続の診断
 
-Quand une fiche ne se connecte pas, **Diagnostiquer** cherche où ça bloque. Le bouton est sur la fiche, au clic droit dans l'arbre, et au-dessus d'une session en échec (**Chercher la cause**).
+エントリに接続できない場合、**診断** で、どこで止まっているかを調べます。ボタンは、エントリ、ツリーの右クリック、失敗したセッションの上（**原因を調べる**）にあります。
 
-![Le diagnostic d'une fiche](../img/ja/diagnostic.png)
+![エントリの診断](../img/ja/diagnostic.png)
 
-| Étape | Ce qui est vérifié |
+| 段階 | 確認する内容 |
 |---|---|
-| Nom (DNS) | Le nom donne une adresse |
-| Réseau | La machine répond au ping |
-| Port | Le port accepte une connexion, la refuse ou ne répond pas |
-| Service | RDP, SSH et VNC : c'est bien le bon service qui répond |
-| Certificat | Pages web et hyperviseurs : reconnu par Windows, accepté, ou changé |
-| Clé du serveur | SSH : connue, inconnue ou changée |
-| Authentification | Un mot de passe est prêt, manquant, ou dans un coffre fermé |
+| 名前（DNS） | 名前からアドレスが得られるか |
+| ネットワーク | マシンが ping に応答するか |
+| ポート | ポートが接続を受け付けるか、拒否するか、応答しないか |
+| サービス | RDP、SSH、VNC：正しいサービスが応答しているか |
+| 証明書 | Web ページとハイパーバイザー：Windows が認識している、承認済み、または変更された |
+| サーバー鍵 | SSH：既知、未知、または変更された |
+| 認証 | パスワードがある、ない、または閉じた保管庫にある |
 
-Chaque étape dit ce qui a été **constaté**. Quand Hublot suppose une cause, il écrit « probablement » et propose quoi vérifier.
+各段階には、**確認できた** ことが表示されます。Hublot が原因を推測する場合は「おそらく」と書き、確認すべき点を提案します。
 
-- **Arrêter** interrompt la recherche. Ce qui a déjà été constaté reste affiché.
-- Pour une fiche [OpenVPN](openvpn.md), les étapes sont le client, le profil, puis l'état lu dans le journal.
-- **Aucun mot de passe n'est envoyé.** Un essai de plus pourrait bloquer le compte. Un refus d'identifiants vient donc du dernier essai de connexion, pas du diagnostic.
-- Derrière un rebond SSH ou une passerelle RDP, seul ce premier serveur est testé. La machine finale n'est pas visible d'ici.
-- Un ping sans réponse ne prouve rien : beaucoup de pare-feu le bloquent.
-- **Copier le résultat** donne un texte sans mot de passe, avec les actions proposées, à coller dans un ticket. Il contient le nom et l'adresse du serveur.
+- **停止** で調査を中断します。確認済みの内容は表示されたままです。
+- [OpenVPN](openvpn.md) のエントリでは、段階はクライアント、プロファイル、ログから読み取った状態です。
+- **パスワードは送信しません。** 試行が増えるとアカウントがロックされる可能性があるためです。そのため、資格情報の拒否は、診断ではなく直近の接続の結果です。
+- SSH の踏み台や RDP ゲートウェイの背後にある場合は、最初のサーバーだけをテストします。最終的な接続先は、ここからは見えません。
+- ping に応答がないだけでは何も判断できません。多くのファイアウォールが遮断します。
+- **結果をコピー** で、パスワードを含まないテキストを、提案された対処とともにコピーします。チケットに貼り付けられます。サーバーの名前とアドレスが含まれます。

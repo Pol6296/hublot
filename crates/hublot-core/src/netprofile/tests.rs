@@ -40,6 +40,7 @@ fn card(config: NetConfig) -> Card {
         description: "Carte fictive".into(),
         connected: true,
         exact: true,
+        metric: false,
         config,
         live: Live { dns, ..live },
     }
@@ -581,6 +582,7 @@ fn avertissements_avant_d_appliquer() {
     assert!(has(&card(fixed(&["10.0.0.5/8", "192.168.1.9/24"], "", &[])), &[], "2 adresses"));
     // Ce que Hublot ne saura pas remettre est dit avant, pas après.
     assert!(has(&Card { exact: false, ..base.clone() }, &[], "ne saura pas"));
+    assert!(has(&Card { metric: true, ..base.clone() }, &[], "ne saura pas"));
     assert!(has(&card(fixed(&["10.0.0.5/32"], "", &[])), &[], "ne saura pas"));
     let other = Card { id: Uuid::from_u128(9), name: "Ethernet".into(), ..card(office()) };
     assert!(has(&base, &[base.clone(), other], "Ethernet"));

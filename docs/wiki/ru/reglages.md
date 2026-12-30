@@ -1,70 +1,72 @@
-# Réglages
+# Настройки
 
-Ctrl+, ouvre les réglages, rangés en six catégories. Chaque changement est enregistré aussitôt.
+Ctrl+, открывает настройки, разделённые на шесть категорий. Каждое изменение сохраняется сразу.
 
-## Apparence
+## Внешний вид
 
-Onze thèmes, appliqués immédiatement. **Comme Windows** suit le mode clair ou sombre de Windows. Le bouton soleil ou lune, en haut à droite, passe de ton dernier thème clair à ton dernier thème sombre.
+**Язык**: французский, английский, немецкий, испанский, бразильский португальский, русский, японский или упрощённый китайский. Переключается сразу, включая вики. Ваши записи, заметки и папки сохраняют слова, которые вы написали. Если вы сами не выбирали язык, уже использовавшаяся книга остаётся на французском.
 
-![Les thèmes](../img/ru/themes.png)
+Одиннадцать тем, применяются сразу. **Как в Windows** следует светлому или тёмному режиму Windows. Кнопка с солнцем или луной вверху справа переключает между последней светлой и последней тёмной темой.
 
-**Colonne de gauche** : trois présentations, Classique, Compact et Confort, voir [Interface](interface.md).
+![Темы](../img/ru/themes.png)
 
-## Connexions
+**Левая колонка**: три вида, Классический, Компактный и Просторный, см. [Интерфейс](interface.md).
 
-- **Sessions** : fermer ou non l'onglet quand tu te déconnectes, voir [RDP](rdp.md), et demander avant de fermer une session connectée.
-- **OpenVPN** : le client utilisé par les fiches [OpenVPN](openvpn.md).
-- **Terminal** : programme utilisé pour ouvrir SSH hors de Hublot.
-- **Commandes d'ouverture externe** : pour VNC, Web et PowerShell, voir [VNC et PowerShell](vnc.md).
-- **Commandes SSH** : les boutons affichés au-dessus du [terminal](ssh.md).
+## Подключения
 
-## Mots de passe
+- **Сеансы**: закрывать ли вкладку при отключении, см. [RDP](rdp.md), и спрашивать ли перед закрытием подключённого сеанса.
+- **OpenVPN**: клиент, которым пользуются записи [OpenVPN](openvpn.md).
+- **Терминал**: программа для открытия SSH вне Hublot.
+- **Команды внешнего открытия**: для VNC, Web и PowerShell, см. [VNC и PowerShell](vnc.md).
+- **Команды SSH**: кнопки над [терминалом](ssh.md).
 
-Comptes partagés, [verrouillage du coffre](coffre.md), [chiffrement du carnet](securite.md), bilan, [Bitwarden](bitwarden.md) et récupération depuis [Remote Desktop Manager](import.md).
+## Пароли
 
-## Sauvegardes
+Общие учётные записи, [блокировка хранилища](coffre.md), [шифрование книги](securite.md), аудит, [Bitwarden](bitwarden.md) и получение из [Remote Desktop Manager](import.md).
 
-Voir [Sauvegardes](sauvegardes.md).
+## Резервные копии
 
-## Système
+См. [Резервные копии](sauvegardes.md).
 
-- **Veille** : empêche le PC de se mettre en veille tant que Hublot est ouvert, voir ci-dessous.
-- **Fichiers** : l'emplacement du carnet, du coffre et des deux journaux.
+## Система
 
-## Empêcher la veille
+- **Сон**: не даёт ПК засыпать, пока Hublot открыт, см. ниже.
+- **Файлы**: расположение книги, хранилища и двух журналов.
 
-Tant que Hublot est ouvert, sur secteur comme sur batterie :
+## Запрет сна
 
-- l'écran reste allumé, même après un verrouillage avec Windows+L ;
-- fermer le capot, le bouton d'alimentation et le bouton de veille n'endorment plus le PC. Un bouton réglé sur « Arrêter » garde son rôle.
+Пока Hublot открыт, от сети и от батареи:
 
-Hublot change pour cela le mode de gestion de l'alimentation de Windows. Les valeurs d'origine sont gardées dans `veille.json` et remises à la fermeture de Hublot ou à l'arrêt de Windows. Après un plantage, elles le sont au démarrage suivant de Hublot.
+- экран остаётся включённым, даже после блокировки по Windows+L;
+- закрытие крышки, кнопка питания и кнопка сна больше не усыпляют ПК. Кнопка, настроенная на «Завершение работы», сохраняет свою роль.
 
-> Ferme Hublot avant de ranger le PC dans un sac : capot fermé, il continue de tourner et chauffe.
+Для этого Hublot меняет схему управления питанием Windows. Исходные значения хранятся в `veille.json` и возвращаются при закрытии Hublot или выключении Windows. После сбоя они возвращаются при следующем запуске Hublot.
 
-Windows garde la main dans trois cas : **Démarrer › Veille** choisi à la main, une batterie presque vide, et une règle imposée par ton entreprise.
+> Закройте Hublot, прежде чем убирать ПК в сумку: с закрытой крышкой он продолжает работать и греется.
 
-## Performances
+Windows оставляет управление за собой в трёх случаях: **Пуск › Спящий режим**, выбранный вручную, почти разряженная батарея и правило, заданное вашей компанией.
 
-Le **benchmark** lance six épreuves sur des données fictives. 1000 correspond au PC de référence : 2000 est deux fois plus rapide. Il mesure le processeur, pas l'affichage ni le réseau.
+## Производительность
 
-![Le benchmark](../img/ru/benchmark.png)
+**Тест производительности** запускает шесть испытаний на вымышленных данных. 1000 соответствует эталонному ПК: 2000 значит вдвое быстрее. Измеряется процессор, а не экран и не сеть.
 
-| Épreuve | Où tu le ressens |
+![Тест производительности](../img/ru/benchmark.png)
+
+| Испытание | Где это ощущается |
 |---|---|
-| Recherche floue | Ctrl+K et le filtre de l'arbre |
-| Écriture et relecture JSON | Démarrage et chaque modification |
-| Arbre des dossiers | Quand l'arbre change |
-| Génération de fichiers .rdp | Imperceptible pour une connexion |
-| Coffre chiffré | Déverrouillage, lent exprès |
-| Analyse d'un export RDM | Pendant une migration |
+| Нечёткий поиск | Ctrl+K и фильтр дерева |
+| Сохранение и чтение JSON | Запуск и каждое изменение |
+| Дерево папок | При изменении дерева |
+| Создание файлов .rdp | Незаметно для одного подключения |
+| Зашифрованное хранилище | Разблокировка, медленная намеренно |
+| Разбор выгрузки RDM | Во время переноса |
 
-Cinq **optimisations** sont coupées au départ. Aucune ne modifie Windows.
+Пять **оптимизаций** изначально выключены. Ни одна не изменяет Windows.
 
-| Optimisation | Ce qu'elle coûte |
+| Оптимизация | Чего она стоит |
 |---|---|
-| Passer Hublot devant les autres programmes | Les autres peuvent ralentir un peu |
-| Garder la pleine vitesse en arrière-plan | Un peu plus de batterie |
-| Utiliser la carte graphique la plus puissante | Batterie, chaleur et mémoire ; actif au prochain démarrage |
-| Couper les animations | Ouvertures plus sèches à l'œil. Elles sont aussi coupées si Windows les coupe |
-| Mesurer le PC moins souvent | Barre du bas mise à jour toutes les 10 secondes au lieu de 2 |
+| Дать Hublot приоритет над другими программами | Другие могут чуть замедлиться |
+| Полная скорость в фоне | Чуть больший расход батареи |
+| Использовать самую мощную видеокарту | Батарея, нагрев и память; действует со следующего запуска |
+| Отключить анимацию | Окна открываются более резко. Анимация отключается и тогда, когда её отключает Windows |
+| Измерять ПК реже | Нижняя панель обновляется раз в 10 секунд вместо 2 |

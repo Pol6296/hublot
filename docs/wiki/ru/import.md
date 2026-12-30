@@ -1,66 +1,99 @@
-# Venir de RDM ou de mRemoteNG
+# Переход с RDM или mRemoteNG
 
-D'abord Remote Desktop Manager, puis [mRemoteNG](import.md) plus bas.
+Сначала Remote Desktop Manager (RDM), затем [mRemoteNG](import.md) ниже.
 
-L'assistant du premier démarrage fait tout à la suite. On le retrouve dans **menu › Migrer depuis RDM…**.
+Переход с RDM выполняется в три шага, именно в этом порядке. **Пароли идут последними, отдельно.**
 
-![L'assistant de migration](../img/ru/migration.png)
+1. Экспортировать из RDM, не шифруя файл.
+2. Импортировать этот файл в Hublot.
+3. Получить пароли.
 
-## 1. Exporter depuis RDM
+Hublot показывает эти три шага при первом запуске, в **меню › Перенести из RDM…**, в **меню › Импорт подключений…** и в **Настройки › Пароли**. Можно остановиться после шага 2 и продолжить позже.
 
-**Fichier › Exporter › Exporter toutes les entrées**, au format `.rdm` (XML) ou CSV.
+![Три шага](../img/ru/migration.png)
 
-## 2. Importer dans Hublot
+## 1. Экспортировать из RDM, не шифруя файл
 
-**Menu › Importer des connexions…** accepte `.rdm`, `.xml`, `.csv`, `.rdp`, le `confCons.xml` de mRemoteNG et l'export JSON de Hublot.
+1. В RDM откройте **Файл › Экспорт › Экспортировать хранилище (.rdm)**.
+2. Отметьте **Включить учётные данные**.
+3. **Не отмечайте «Зашифровать мастер-ключом»**: Hublot ничего не сможет прочитать.
 
-![L'aperçu avant l'import](../img/ru/import.png)
+Названия могут немного отличаться в зависимости от версии RDM. По-английски: **File › Export › Export vault (.rdm)**, **Include credentials** и **Encrypt with the master key**. **Экспортировать хранилище (.xml)** даёт то же содержимое и тоже подходит.
 
-Rien n'est enregistré avant que tu cliques sur **Importer**. L'aperçu permet de décocher des entrées, de tout ranger dans un dossier et de choisir pour les doublons : les ignorer, compléter la fiche existante ou importer quand même.
+Файл не зашифрован: удалите его, когда закончите.
 
-| Dans RDM | Dans Hublot |
+## 2. Импортировать этот файл в Hublot
+
+Нажмите **Файл готов: выбрать его**. Ничего не добавляется, пока вы не нажмёте **Импортировать**.
+
+![Предварительный просмотр перед импортом](../img/ru/import.png)
+
+Через **меню › Импорт подключений…** предварительный просмотр позволяет снять отметки с элементов, сложить всё в одну папку и решить, что делать с дубликатами: пропустить, дополнить существующую запись или всё равно импортировать. Эта вкладка принимает также файл `.csv` или `.rdp`, `confCons.xml` из mRemoteNG и экспорт Hublot в JSON.
+
+| В RDM | В Hublot |
 |---|---|
 | RDP | RDP |
-| SSH, PuTTY, tunnel SSH | SSH |
+| SSH, PuTTY, туннель SSH | SSH |
 | VNC | VNC |
-| Navigateur web | Web |
-| PowerShell à distance | PowerShell |
-| Dossier | Dossier |
+| Веб-браузер | Web |
+| Удалённый PowerShell | PowerShell |
+| Папка | Папка |
 
-Les identifiants, documents et autres types n'ont pas d'équivalent. Ils sont listés, puis laissés de côté.
+Учётным данным, документам и другим типам нет соответствия. Они перечисляются и пропускаются.
 
-## 3. Récupérer les mots de passe
+В конце Hublot говорит, что осталось сделать: «12 записей импортировано, 9 паролей получить».
 
-Un export `.rdm` contient des mots de passe **chiffrés par RDM**, illisibles ailleurs. Hublot les demande donc à RDM, sur le même PC :
+## 3. Получить пароли
 
-1. Il faut PowerShell 7 et le module officiel de Devolutions : `Install-Module -Name Devolutions.PowerShell -Scope CurrentUser -Force`.
-2. **Réglages › Mots de passe › Récupérer depuis Remote Desktop Manager**.
-3. Ouvre le coffre si Hublot le demande, puis **Récupérer**.
+Это отдельный шаг: экспорта недостаточно, потому что RDM шифрует в нём пароли. Hublot запрашивает их прямо у RDM на этом ПК и складывает в ваше хранилище.
 
-Les mots de passe passent directement de RDM au coffre, sans fichier intermédiaire. Seules les fiches qui n'en ont pas sont complétées. Si plusieurs entrées du même nom ont des mots de passe différents, la fiche est laissée vide et signalée.
+Нажмите **Получить пароли сейчас**. Hublot откроет хранилище, затем проверит этот ПК и скажет, чего не хватает:
 
-## Venir de mRemoteNG
-
-Importe directement `confCons.xml`, dans `%APPDATA%\mRemoteNG` (ou à côté du programme, en version portable). Hublot ne modifie pas ce fichier.
-
-| Dans mRemoteNG | Dans Hublot |
+| Нужно | Как установить |
 |---|---|
-| RDP | RDP, avec sa passerelle et ses réglages d'écran |
+| Remote Desktop Manager | Запустите Hublot на ПК, где вы работаете с RDM |
+| PowerShell 7.6 или новее | В Терминале: `winget install --id Microsoft.PowerShell --source winget` |
+| Модуль Devolutions | В PowerShell 7: `Install-Module -Name Devolutions.PowerShell -Scope CurrentUser -Force` |
+
+Установите недостающее, нажмите **Проверить снова**, затем **Получить**.
+
+Пароли переходят из RDM прямо в хранилище, без промежуточного файла. Дополняются только записи без пароля. Если у нескольких элементов с одним именем разные пароли, запись остаётся пустой и отмечается.
+
+Если чтение прервалось, то, что уже в хранилище, там и останется. **Повторить** запрашивает только недостающее.
+
+## Нет паролей
+
+Это нормально сразу после импорта: остался шаг 3.
+
+- **Hublot пишет «9 паролей получить»** на начальной странице и в строке состояния. Щёлкните по надписи и выполните шаг 3. Напоминание остаётся до последнего пароля, даже если закрыть Hublot.
+- **Хотите ввести их сами**: нажмите **Введу их сам**. Напоминание исчезнет. Передумать всегда можно в **Настройки › Пароли**.
+- **«Файл, похоже, зашифрован целиком»**: вероятно, он выгружен с мастер-ключом, и открыть его может только RDM. Повторите шаг 1, не отмечая **Зашифровать мастер-ключом**, затем нажмите **Выбрать другой файл**.
+- **«Эта выгрузка сделана без учётных данных»**: можно продолжить, на шаге 3 пароли будут запрошены у RDM.
+- **«Без пароля в RDM»**: ни один элемент RDM с этим именем не имеет читаемого пароля. Измените запись и введите пароль.
+- **Одна учётная запись везде**: [общая учётная запись](clients.md) избавляет от ввода в каждой записи. Записи, которые она охватывает, исчезают из напоминания.
+
+## Переход с mRemoteNG
+
+Импортируйте сразу `confCons.xml` из `%APPDATA%\mRemoteNG` (или рядом с программой в портативной версии). Hublot не изменяет этот файл.
+
+| В mRemoteNG | В Hublot |
+|---|---|
+| RDP | RDP, со шлюзом и настройками экрана |
 | SSH1, SSH2 | SSH |
 | VNC, ARD | VNC |
 | HTTP, HTTPS | Web |
 | PowerShell | PowerShell |
-| Telnet, Rlogin, RAW, programme externe | Non repris, listés |
+| Telnet, Rlogin, RAW, внешняя программа | Не переносятся, перечисляются |
 
-- **Les mots de passe ne sont pas repris** : mRemoteNG les chiffre et Hublot ne sait pas les lire. L'aperçu dit combien. Un [compte partagé](clients.md) évite de les ressaisir un par un.
-- **Réglages non repris** liste ce que Hublot n'a pas, comme l'adresse MAC ou la session PuTTY, avec le nombre de connexions concernées.
-- L'héritage des dossiers est appliqué : chaque fiche reçoit la valeur héritée.
-- Un fichier chiffré **en entier** est refusé. Désactive cette option dans mRemoteNG, enregistre, importe, puis réactive-la.
+- **Пароли не переносятся**: mRemoteNG их шифрует, а Hublot не умеет их читать. Предварительный просмотр показывает, сколько их. [Общая учётная запись](clients.md) избавляет от ввода по одному.
+- **Настройки, не перенесённые** перечисляет то, чего нет в Hublot, например MAC-адрес или сеанс PuTTY, с числом затронутых подключений.
+- Наследование папок применяется: каждая запись получает унаследованное значение.
+- Файл, зашифрованный **целиком**, отклоняется. Отключите этот параметр в mRemoteNG, сохраните, импортируйте, затем включите снова.
 
-## Et KeePass ?
+## А KeePass?
 
-Pas pour l'instant. Lire un `.kdbx` demande un déchiffrement que Hublot n'a pas, et l'export XML de KeePass écrit tous les mots de passe en clair sur le disque.
+Пока нет. Чтение `.kdbx` требует расшифровки, которой в Hublot нет, а экспорт XML из KeePass пишет все пароли на диск в открытом виде.
 
-## Exporter le carnet
+## Экспорт книги
 
-**Menu › Exporter le carnet (JSON)…** écrit toutes les fiches, sans aucun mot de passe.
+**Меню › Экспорт книги (JSON)…** записывает все записи без единого пароля.

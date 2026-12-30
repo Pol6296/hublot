@@ -4,7 +4,7 @@ O mesmo conteúdo abre no Hublot com F1, sem conexão.
 
 ## Primeiros passos
 
-- [Iniciar](demarrer.md)
+- [Para começar](demarrer.md)
 - [Interface](interface.md)
 - [Atalhos](raccourcis.md)
 - [Entradas](fiches.md)

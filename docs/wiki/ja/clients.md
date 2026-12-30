@@ -1,78 +1,78 @@
-# Clients et dossiers
+# 顧客とフォルダー
 
-Trois fonctions évitent de répéter les mêmes réglages pour chaque serveur d'un client.
+顧客のサーバーごとに同じ設定を繰り返さずに済む機能が3つあります。
 
-## Comptes partagés
+## 共有アカウント
 
-Un compte partagé contient un utilisateur, un domaine et un mot de passe. Toutes les fiches qui l'utilisent suivent : tu changes le mot de passe à un seul endroit.
+共有アカウントは、ユーザー、ドメイン、パスワードを持ちます。使っているすべてのエントリに反映されるため、パスワードの変更は1か所で済みます。
 
-- Crée-le dans **Réglages › Mots de passe › Comptes partagés**, ou depuis une fiche avec **Nouveau compte partagé…**.
-- Le supprimer efface aussi son mot de passe. Ses fiches reprennent le leur, ou le redemandent.
+- **設定 › パスワード › 共有アカウント** で作成するか、エントリから **新しい共有アカウント…** で作成します。
+- 削除すると、そのパスワードも消えます。使っていたエントリは自分のパスワードに戻るか、改めて入力を求めます。
 
-## Regrouper les comptes répétés
+## 重複するアカウントをまとめる
 
-**Réglages › Mots de passe › Regrouper les comptes répétés…** cherche, chez un même client, les fiches qui se connectent avec le même compte. Un client est un dossier de premier niveau.
+**設定 › パスワード › 重複するアカウントをまとめる…** は、同じ顧客の中で、同じアカウントで接続しているエントリを探します。顧客とは、第1階層のフォルダーのことです。
 
-![Les comptes répétés à regrouper](../img/ja/regrouper.png)
+![まとめる対象の重複アカウント](../img/ja/regrouper.png)
 
-- Rien n'est coché d'avance : tu choisis chaque regroupement et le nom du compte.
-- Une fiche sans mot de passe enregistré n'est pas comparée. Celles liées à Bitwarden ou importées d'un fichier .rdp sont laissées de côté.
-- Chaque fiche garde son ancien utilisateur et son ancien mot de passe. Supprime le compte partagé pour revenir en arrière.
+- 最初は何もチェックされていません。まとめる対象とアカウント名を1つずつ選びます。
+- パスワードが保存されていないエントリは比較されません。Bitwarden に関連付けたエントリや、.rdp ファイルからインポートしたエントリは対象外です。
+- 各エントリには以前のユーザーとパスワードが残ります。共有アカウントを削除すれば元に戻せます。
 
-## Réglages du dossier
+## フォルダーの設定
 
-Clic droit sur un dossier, **Réglages du dossier…**. Le compte, le domaine et les options RDP choisis valent pour ses fiches et ses sous-dossiers.
+フォルダーを右クリックして **フォルダーの設定…** を選びます。指定したアカウント、ドメイン、RDP オプションは、そのフォルダーのエントリとサブフォルダーに適用されます。
 
-![Les réglages d'un dossier client](../img/ja/dossier.png)
+![顧客フォルダーの設定](../img/ja/dossier.png)
 
-Hublot complète une fiche dans cet ordre :
+Hublot は次の順にエントリを補完します。
 
-1. Ce que la fiche précise elle-même.
-2. Le dossier le plus proche.
-3. Les dossiers au-dessus, jusqu'à la racine.
+1. エントリ自体に指定した内容。
+2. 最も近いフォルダー。
+3. その上のフォルダー。ルートまでたどります。
 
-- Le **compte** du dossier sert aux fiches RDP, SSH et PowerShell qui n'ont ni utilisateur ni mot de passe.
-- Une **option RDP** suit le dossier tant qu'elle reste à sa valeur de départ dans la fiche.
-- Décoche **Compléter avec les réglages du dossier** dans une fiche pour l'en exclure.
+- フォルダーの **アカウント** は、ユーザーもパスワードもない RDP、SSH、PowerShell のエントリに使われます。
+- **RDP オプション** は、エントリで初期値のままになっている間、フォルダーの値に従います。
+- エントリで **フォルダーの設定で補完** のチェックを外すと、対象外になります。
 
-## VPN du client
+## 顧客の VPN
 
-Dans **Réglages du dossier…**, choisis le VPN du client. Hublot l'établit avant d'ouvrir une fiche du dossier, puis attend 45 secondes au plus. **Annuler** arrête tout.
+**フォルダーの設定…** で顧客の VPN を選びます。Hublot はフォルダーのエントリを開く前に VPN を接続し、最大45秒待ちます。**キャンセル** ですべて中止します。
 
-| Choix | Ce qu'il faut renseigner |
+| 選択肢 | 入力する内容 |
 |---|---|
-| VPN de Windows | La connexion, choisie dans la liste. Connecte-la une fois depuis Windows en gardant le mot de passe |
-| Autre programme | La commande de connexion et celle de déconnexion de Sophos, FortiClient, OpenVPN… |
+| Windows の VPN | 一覧から接続を選びます。事前に一度、パスワードを保存して Windows から接続してください |
+| その他のプログラム | Sophos、FortiClient、OpenVPN などの接続コマンドと切断コマンド |
 
-- Hublot coupe le VPN 5 secondes après la fermeture du dernier onglet du client, **seulement s'il l'a ouvert lui-même**.
-- Avec un autre programme, le VPN est considéré établi quand le serveur de la fiche répond. Derrière une passerelle RDP, c'est quand la commande se termine sans erreur.
-- Si le serveur répond déjà avant le lancement, Hublot ne lance pas l'autre programme et te le dit. Vérifie alors que tu es sur le bon réseau : deux clients peuvent avoir les mêmes adresses.
-- En RDP dans un onglet, Windows t'avertit s'il ne peut pas vérifier l'identité du serveur. Le niveau se change dans la fiche.
-- Une commande qui contient un mot de passe du coffre est refusée : les autres programmes pourraient la lire.
-- Un programme externe dont Hublot ne voit pas la fin, comme PuTTY, garde le VPN ouvert jusqu'à la fermeture du PC ou du VPN lui-même.
+- Hublot は、顧客の最後のタブを閉じてから5秒後に VPN を切断します。ただし、**Hublot 自身が接続した場合に限ります**。
+- その他のプログラムの場合は、エントリのサーバーが応答した時点で VPN が接続されたとみなします。RDP ゲートウェイの背後では、コマンドがエラーなく終了した時点です。
+- 起動前からサーバーが応答する場合、Hublot はプログラムを起動せず、その旨を知らせます。正しいネットワークにいるか確認してください。2つの顧客が同じアドレスを使っていることがあります。
+- タブで開く RDP では、サーバーの ID を確認できないと Windows が警告します。このレベルはエントリで変更できます。
+- 保管庫のパスワードを含むコマンドは拒否されます。ほかのプログラムに読み取られる可能性があるためです。
+- PuTTY のように Hublot が終了を検知できない外部プログラムでは、PC を終了するか VPN 自体を切るまで、VPN は接続されたままです。
 
-## État en direct
+## ライブ状態
 
-Coche **Montrer si les serveurs répondent** dans les réglages du dossier. Hublot teste alors le port de chaque fiche toutes les 30 secondes.
+フォルダーの設定で **サーバーが応答するかを表示** にチェックを入れます。Hublot は各エントリのポートを30秒ごとにテストします。
 
-| Repère | Sens |
+| 目印 | 意味 |
 |---|---|
-| Point plein | Le port répond |
-| Croix | Le port ne répond pas |
-| Anneau vide | Inconnu : pas encore testé, résultat trop ancien, ou serveur derrière une passerelle RDP ou un rebond SSH |
+| 塗りつぶした点 | ポートが応答しています |
+| ×印 | ポートが応答していません |
+| 中が空の丸 | 不明：未テスト、結果が古い、またはサーバーが RDP ゲートウェイや SSH の踏み台の背後にあります |
 
-- Rien n'est testé quand la fenêtre est réduite. Au plus 16 tests partent ensemble.
-- Chaque test ouvre puis referme une connexion : certains serveurs l'inscrivent dans leur journal.
-- Un port qui répond ne prouve pas que le service fonctionne.
+- ウィンドウを最小化している間は、テストしません。同時に実行するテストは最大16件です。
+- テストのたびに接続を開いて閉じます。サーバーによってはログに記録されます。
+- ポートが応答しても、サービスが正しく動いている証拠にはなりません。
 
-## Groupes de lancement
+## 起動グループ
 
-Un groupe ouvre plusieurs connexions d'un coup : les bureaux, la page web et le terminal d'une régie, par exemple.
+グループは複数の接続をまとめて開きます。たとえば、訪問作業で使うデスクトップ、Web ページ、ターミナルです。
 
-1. Clic droit sur le dossier du client, **Nouveau groupe de lancement…**.
-2. Coche les fiches. Elles s'ouvriront dans l'ordre où tu les coches.
-3. Double-clique sur le groupe pour tout lancer. La palette le propose aussi.
+1. 顧客のフォルダーを右クリックして **新しい起動グループ…** を選びます。
+2. エントリにチェックを入れます。チェックした順に開きます。
+3. グループをダブルクリックすると、すべて起動します。パレットからも起動できます。
 
-![L'éditeur d'un groupe de lancement](../img/ja/groupe.png)
+![起動グループのエディター](../img/ja/groupe.png)
 
-Le coffre n'est demandé qu'une fois. Supprimer un groupe garde ses fiches.
+保管庫の入力を求められるのは一度だけです。グループを削除しても、エントリは残ります。

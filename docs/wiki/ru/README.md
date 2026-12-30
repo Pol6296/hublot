@@ -4,7 +4,7 @@
 
 ## Первые шаги
 
-- [Запустить](demarrer.md)
+- [Начало работы](demarrer.md)
 - [Интерфейс](interface.md)
 - [Сочетания клавиш](raccourcis.md)
 - [Записи](fiches.md)
