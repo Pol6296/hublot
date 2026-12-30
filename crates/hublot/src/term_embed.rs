@@ -97,6 +97,34 @@ struct Run {
     color: Color32,
 }
 
+/// alacritty_terminal perd la fin d'un programme arrêté avant qu'il l'écoute : l'onglet
+/// resterait ouvert pour toujours. Windows, lui, la donne même après coup.
+fn watch_end(pty: &tty::Pty, listener: &Listener) -> anyhow::Result<()> {
+    use std::os::windows::io::{AsRawHandle, BorrowedHandle};
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject, INFINITE};
+    // SAFETY : la poignée du programme vit autant que `pty` ; la copie est à nous.
+    let process = unsafe { BorrowedHandle::borrow_raw(pty.child_watcher().raw_handle().cast()) }.try_clone_to_owned()?;
+    let listener = listener.clone();
+    std::thread::spawn(move || {
+        let handle = HANDLE(process.as_raw_handle());
+        let mut code = 0;
+        // SAFETY : `process` reste ouverte jusqu'à la fin du fil.
+        unsafe {
+            WaitForSingleObject(handle, INFINITE);
+            let _ = GetExitCodeProcess(handle, &mut code);
+        }
+        // Le terminal lit d'abord les dernières lignes et annonce la fin lui-même.
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        if !listener.exited.load(Ordering::Relaxed) {
+            listener.failed.store(code != 0, Ordering::Relaxed);
+            listener.exited.store(true, Ordering::Relaxed);
+            listener.ctx.request_repaint();
+        }
+    });
+    Ok(())
+}
+
 impl Terminal {
     /// Lance `program args…` dans une pseudo-console.
     pub fn spawn(ctx: &egui::Context, program: String, args: Vec<String>) -> anyhow::Result<Self> {
@@ -114,6 +142,7 @@ impl Terminal {
             escape_args: true,
         };
         let pty = tty::new(&options, window_size(size), 0)?;
+        watch_end(&pty, &listener)?;
         let event_loop = EventLoop::new(term.clone(), listener, pty, true, false)?;
         let sender = event_loop.channel();
         let replies = event_loop.channel();
@@ -598,7 +627,6 @@ mod tests {
             ctx.tessellate(out.shapes, 1.0);
         };
         frame(&mut t);
-        std::thread::sleep(std::time::Duration::from_millis(1500));
         let line =
             "\x1b[32mdrwxr-xr-x\x1b[0m 12 root root 4096 dec. 22 10:12 \x1b[34mun-dossier-assez-long\x1b[0m suivi de texte ordinaire "
                 .repeat(2);
