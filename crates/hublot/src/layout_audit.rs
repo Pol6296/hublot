@@ -314,6 +314,13 @@ fn french_left(l: Lang) -> Vec<String> {
         "aucune", "fiche", "fiches", "coffre", "dossier", "presse",
     ];
     let demo: std::collections::HashSet<&str> = include_str!("demo.rs").split(|c: char| !c.is_alphanumeric()).collect();
+    let db = crate::demo::database();
+    let names: std::collections::HashSet<&str> = db
+        .entries
+        .iter()
+        .flat_map(|e| e.folder.split('/').chain([e.name.as_str()]))
+        .chain(db.settings.ssh_commands.iter().map(|c| c.name.as_str()))
+        .collect();
     let latin = !matches!(l, Lang::Ru | Lang::Ja | Lang::Zh);
     // Mots français qui existent aussi dans la langue choisie.
     let also: &[&str] = match l {
@@ -335,7 +342,7 @@ fn french_left(l: Lang) -> Vec<String> {
         frame(&mut app, size, vec![]).shapes.iter().for_each(|s| whole_texts(&s.shape, &mut shown));
         for t in shown {
             let words = || t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty() && !demo.contains(w));
-            let table = lang::tr(&t) != t;
+            let table = lang::tr(&t) != t && !names.contains(t.as_str());
             let accent = |w: &str| w.contains(['à', 'è', 'ê', 'ù', 'œ']) && (latin && l != Lang::Pt || !latin);
             let common = |w: &str| COMMON.contains(&w) && !also.contains(&w);
             if table || words().any(|w| accent(w) || common(w)) {

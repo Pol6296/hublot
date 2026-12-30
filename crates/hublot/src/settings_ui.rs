@@ -66,6 +66,8 @@ impl SettingsPage {
 /// Largeur maximale du contenu d'une page.
 pub const PAGE_W: f32 = 760.0;
 pub const RAIL_W: f32 = 180.0;
+/// Les langues aux mots longs élargissent le menu jusque-là.
+pub const RAIL_MAX: f32 = 240.0;
 
 /// Bloc de réglages : titre, explication facultative, puis les champs.
 pub fn block(ui: &mut egui::Ui, p: &Palette, title: &str, hint: &str, add: impl FnOnce(&mut egui::Ui)) {
@@ -86,6 +88,13 @@ pub fn block(ui: &mut egui::Ui, p: &Palette, title: &str, hint: &str, add: impl 
     ui.add_space(theme::SPACE_ML);
 }
 
+/// Largeur commune des entrées d'un menu posé en lignes : celle du libellé le plus long.
+pub fn rail_width<'a>(ui: &egui::Ui, labels: impl Iterator<Item = &'a str>) -> f32 {
+    let font = FontId::new(14.0, theme::semibold());
+    let text = |l: &str| ui.painter().layout_no_wrap(l.into(), font.clone(), egui::Color32::WHITE).size().x;
+    labels.map(text).fold(100.0, f32::max) + 34.0 + theme::SPACE_M
+}
+
 /// Entrée d'un menu de catégories.
 pub fn rail_item(ui: &mut egui::Ui, p: &Palette, glyph: &str, label: &str, selected: bool, width: f32) -> bool {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 34.0), Sense::click());
@@ -99,8 +108,13 @@ pub fn rail_item(ui: &mut egui::Ui, p: &Palette, glyph: &str, label: &str, selec
     let (tint, font) = if selected { (p.accent, FontId::new(14.0, theme::semibold())) } else { (p.muted, FontId::proportional(14.0)) };
     let y = rect.center().y;
     painter.text(egui::pos2(rect.left() + 10.0, y), egui::Align2::LEFT_CENTER, glyph, icon, tint);
-    painter.text(egui::pos2(rect.left() + 34.0, y), egui::Align2::LEFT_CENTER, label, font, p.text);
+    let mut job = egui::text::LayoutJob::simple_singleline(label.into(), font, p.text);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width - 34.0 - theme::SPACE_S);
+    let text = painter.layout_job(job);
+    let elided = text.elided;
+    painter.galley(egui::pos2(rect.left() + 34.0, y - text.size().y / 2.0), text, p.text);
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
+    let resp = if elided { resp.on_hover_text(label) } else { resp };
     resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
@@ -132,12 +146,14 @@ impl HublotApp {
     pub fn settings_ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
         ui.label(RichText::new(tr!("Réglages")).heading());
         ui.add_space(theme::SPACE_L);
+        let width = rail_width(ui, SettingsPage::ALL.iter().map(|page| page.label()));
         if ui.available_width() >= 620.0 {
             ui.horizontal_top(|ui| {
+                let width = width.clamp(RAIL_W, RAIL_MAX);
                 ui.vertical(|ui| {
-                    ui.set_width(RAIL_W);
+                    ui.set_width(width);
                     ui.spacing_mut().item_spacing.y = 2.0;
-                    self.settings_rail(ui, p, RAIL_W);
+                    self.settings_rail(ui, p, width);
                 });
                 ui.add_space(theme::SPACE_L);
                 ui.vertical(|ui| self.settings_page_ui(ui, p));
@@ -146,7 +162,7 @@ impl HublotApp {
             // Fenêtre étroite : les catégories passent au-dessus.
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_S, theme::SPACE_S);
-                self.settings_rail(ui, p, 142.0);
+                self.settings_rail(ui, p, width);
             });
             ui.add_space(theme::SPACE_L);
             self.settings_page_ui(ui, p);
