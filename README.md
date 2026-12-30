@@ -215,6 +215,15 @@ Journal technique, filtre « Erreurs et plantages ».
   et son nombre de copies.
 - **Restauration** en un clic : choisis une date, l'état actuel est copié avant.
 
+### Rester à jour
+
+Au démarrage, Hublot regarde sur GitHub si une version stable plus récente existe. Il
+l'annonce en bas à gauche, montre les nouveautés, et ne l'installe que si tu le demandes.
+
+<p align="center">
+  <img src="docs/wiki/img/mise-a-jour.png" alt="La nouvelle version, ses notes et le bouton Installer" width="80%">
+</p>
+
 ### Régler Hublot à sa main
 
 Onze thèmes, panneaux déplaçables, icônes et couleurs par fiche. Le benchmark
@@ -368,6 +377,9 @@ flowchart LR
 - Sans le mot de passe maître, le coffre est irrécupérable. Pas de porte dérobée.
 - Le coffre se verrouille seul après 15 minutes sans activité, délai réglable, et
   quand tu verrouilles Windows (<kbd>Ctrl</kbd>+<kbd>L</kbd> pour le faire tout de suite).
+- **Mise à jour** : le fichier téléchargé est contrôlé avec l'empreinte SHA-256 publiée par
+  GitHub avant d'être installé, et jamais lancé s'il diffère. L'exe n'est pas signé : ce
+  contrôle ne protège pas d'un compte GitHub volé.
 - Hôte, utilisateur et domaine sont validés avant tout lancement : une fiche
   importée ne peut pas injecter de commande dans `mstsc`, `ssh`, PowerShell ou
   une commande externe.

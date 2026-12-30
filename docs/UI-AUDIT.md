@@ -131,6 +131,14 @@ Il parcourt 74 écrans (pages, boîtes de dialogue, menus ouverts, sous-onglets,
 | 38 | « Icône et couleur » d'un dossier : avec les logos en plus, la fenêtre dépassait un écran de 440 points de haut. | Le choix défile, les boutons restent visibles. |
 | 39 | Logos : une couleur de marque très sombre ou très claire se perdait dans certains thèmes. | Couleur rapprochée du texte jusqu'à un contraste de 3, vérifié sur tous les thèmes. |
 
+## Mise à jour intégrée (0.17.0)
+
+| # | Problème | Correction |
+|---|---|---|
+| 40 | « Vérifier les mises à jour » ajouté au menu principal : il dépassait un écran de 440 points de haut. | Action retirée du menu, placée dans la palette et la barre du bas. |
+| 41 | Barre de progression sans fond visible en thème clair. | Fond de la couleur des bordures. |
+| 42 | Fenêtre étroite : l'annonce d'une mise à jour poussait l'état du coffre hors de la barre du bas. | Annonce plus courte, et nombre de connexions masqué tant qu'elle est là. Le test des écrans utilise maintenant une barre toujours pleine. |
+
 ## Non vérifié ici
 
 Le test ne voit pas l'intérieur d'une vraie session (bureau RDP, page web, console), ni le scintillement pendant un redimensionnement.

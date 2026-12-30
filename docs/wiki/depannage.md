@@ -28,4 +28,5 @@ Pour une connexion qui échoue, commence par **[Diagnostiquer](diagnostic.md)** 
 | Le carnet est illisible ou perdu | **Réglages › Sauvegardes › Restaurer une sauvegarde…** |
 | « Ton carnet est chiffré », et le coffre est refusé | `vault.bin` et `data.json` doivent venir du même dossier. Sinon, restaure une [sauvegarde](sauvegardes.md) |
 | La barre du bas signale une sauvegarde | Clique dessus : la ligne **Contrôle** donne la raison |
+| La mise à jour échoue | Hublot dit pourquoi, et la version en place reste. Son dossier doit être accessible en écriture, et GitHub joignable. Sinon, remplace `hublot.exe` à la main |
 | Le carnet est en lecture seule | Il vient d'une version plus récente de Hublot |

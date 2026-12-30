@@ -52,6 +52,7 @@ mod theme;
 mod toast;
 mod tools_ui;
 mod tunnel_ui;
+mod update_ui;
 mod vault_ui;
 mod veeam_ui;
 mod vnc_ui;
@@ -115,5 +116,6 @@ fn main() -> eframe::Result<()> {
         hublot_core::applog::error(&format!("Fenêtre impossible à ouvrir : {e}"));
     }
     hublot_core::applog::stop();
+    update_ui::restart_if_asked();
     result
 }
