@@ -150,6 +150,18 @@ Il parcourt 74 écrans (pages, boîtes de dialogue, menus ouverts, sous-onglets,
 | 47 | Fiche OpenVPN : « Ping et ports », « Scanner » et « Copier le mot de passe » portaient sur un nom de profil. | Actions retirées pour ce type. |
 | 48 | Aucun contour sur la ligne de l'arbre qui a le clavier. | Contour visible dans les trois présentations. |
 
+## Huit langues, profils réseau (0.18.2)
+
+Le test des écrans tourne maintenant dans les huit langues, aux tailles 760 × 440 et 1180 × 2400. `HUBLOT_TEST_LANG` et `HUBLOT_TEST_SCALE` le limitent à une langue ou simulent Windows à 125, 150 et 200 %. Un second test refuse un texte resté en français dans une autre langue.
+
+| # | Problème | Correction |
+|---|---|---|
+| 49 | Menus des Réglages et des Outils trop étroits pour l'allemand, l'espagnol et le russe. | Largeur du libellé le plus long, jusqu'à 240 points, puis « … » avec le nom entier au survol. |
+| 50 | Barre du bas : « Mode démo » coupé en russe et en japonais. | Placé juste après la version. Les annonces longues sont raccourcies par « … ». |
+| 51 | Volet « Outils » étroit : un titre long poussait toutes les lignes hors du volet. | Titre raccourci par « … ». |
+| 52 | Aperçu d'import étroit : les trois choix de doublons sortaient à droite en russe. | Choix l'un sous l'autre sous 640 points. |
+| 53 | Le test cliquait parfois sur un texte caché par le défilement. | Seuls les textes visibles sont cliqués. |
+
 ## Non vérifié ici
 
 Le test ne voit pas l'intérieur d'une vraie session (bureau RDP, page web, console), ni le scintillement pendant un redimensionnement.

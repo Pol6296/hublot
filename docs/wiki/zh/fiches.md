@@ -1,61 +1,61 @@
-# Fiches
+# 条目
 
-Une fiche décrit une connexion. **+ Nouvelle** propose treize types : RDP, SSH, VNC, PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, Veeam, Synology et QNAP.
+一个条目描述一个连接。**+ 新建** 提供十三种类型：RDP、SSH、VNC、PowerShell、[OpenVPN](openvpn.md)、Web、iLO、iDRAC、Proxmox、vCenter、Veeam、Synology 和 QNAP。
 
-![L'éditeur d'une fiche](../img/zh/editeur.png)
+![条目编辑器](../img/zh/editeur.png)
 
-## Champs principaux
+## 主要字段
 
-| Champ | À savoir |
+| 字段 | 须知 |
 |---|---|
-| Nom | Obligatoire. Affiché dans l'arbre et sur l'onglet |
-| Hôte | Nom DNS, adresse IPv4 ou IPv6, ou adresse web |
-| Port | Rempli selon le type : RDP 3389, SSH 22, VNC 5900, Web 443, PowerShell 5985 |
-| Dossier | `/` sépare les niveaux, par exemple `Clients/Acme` |
-| Utilisateur et domaine | Vides, ils peuvent venir du dossier ou d'un compte partagé |
-| Identifiants | Voir ci-dessous |
-| Ouverture | Intégrée (onglet de Hublot) ou Externe (programme de Windows) |
+| 名称 | 必填。显示在树中和标签页上 |
+| 主机 | DNS 名称、IPv4 或 IPv6 地址，或网址 |
+| 端口 | 按类型自动填写：RDP 3389、SSH 22、VNC 5900、Web 443、PowerShell 5985 |
+| 文件夹 | 用 `/` 分隔层级，例如 `Clients/Acme` |
+| 用户名和域 | 留空时可取自文件夹或共享账户 |
+| 凭据 | 见下文 |
+| 打开方式 | 内置（Hublot 标签页）或外部（Windows 程序） |
 
-## Identifiants
+## 凭据
 
-- **Mot de passe enregistré** : chiffré dans le [coffre](coffre.md).
-- **Toujours demander le mot de passe** : rien n'est enregistré.
-- **Aucun** : Hublot ne fournit rien.
-- **Compte partagé** : celui choisi dans la liste, voir [Clients et dossiers](clients.md).
-- **Bitwarden** : l'élément lié passe avant le coffre, voir [Bitwarden](bitwarden.md).
+- **已保存的密码**：加密存放在[保险库](coffre.md)中。
+- **始终询问密码**：不保存任何内容。
+- **无**：Hublot 不提供任何凭据。
+- **共享账户**：使用在列表中选定的账户，见[客户和文件夹](clients.md)。
+- **Bitwarden**：关联的项目优先于保险库，见 [Bitwarden](bitwarden.md)。
 
-L'éditeur donne un **score** au mot de passe, de 0 à 4 (faible, moyen ou fort), estime le temps nécessaire pour le deviner et propose des améliorations. Le score ne dépend que de ce mot de passe. Tout se passe sur ce PC, sans réseau, voir [Coffre et bilan](coffre.md).
+编辑器会给密码打 **分**，从 0 到 4（弱、中或强），估算猜出它所需的时间并给出改进建议。分数只取决于这个密码本身。一切都在本机完成，不联网，见[保险库和检查报告](coffre.md)。
 
-## Organisation
+## 组织整理
 
-- **Étiquettes** : des mots séparés par des virgules, retrouvés par la recherche.
-- **Statut** : Normal, En maintenance, Hors service ou Verrouillé, avec un message. « Verrouillé » empêche la connexion.
-- **Date d'expiration** : `AAAA-MM-JJ`. Une fiche expirée affiche un avertissement avant la connexion.
-- **Priorité** : les plus grandes en premier, dans un dossier que tu n'as pas rangé à la main.
-- **Titre de l'onglet** : remplace le nom sur l'onglet.
+- **标签**：用逗号分隔的词，可通过搜索找到。
+- **状态**：正常、维护中、停用或已锁定，可附带一条消息。“已锁定”会阻止连接。
+- **到期日期**：`YYYY-MM-DD`。已过期的条目在连接前显示警告。
+- **优先级**：在未经手动排序的文件夹中，数值大的排在前面。
+- **标签页标题**：在标签页上代替名称显示。
 
-## Logo, icône et couleur
+## 徽标、图标和颜色
 
-Chaque fiche porte le logo de son type : Windows pour le RDP, SSH, VNC, PowerShell, iLO, iDRAC, Proxmox, vCenter, ESXi, Veeam, Synology, QNAP ou OpenVPN. Un RDP vers une console **Hyper-V**, ou dont le nom contient « Hyper-V », prend le logo Hyper-V.
+每个条目带有其类型的徽标：RDP 用 Windows 徽标，此外还有 SSH、VNC、PowerShell、iLO、iDRAC、Proxmox、vCenter、ESXi、Veeam、Synology、QNAP 或 OpenVPN。连接到 **Hyper-V** 控制台的 RDP，或名称中含“Hyper-V”的 RDP，使用 Hyper-V 徽标。
 
-Une fiche **Web** ordinaire prend celui du constructeur nommé dans son titre : « FortiGate Lyon », « Aruba Central », « Sophos siège » ou « UniFi ». Une adresse sur le port 4444, celui de la console Sophos, prend le logo Sophos. Sinon, c'est un globe.
+普通的 **Web** 条目使用标题中提到的厂商徽标：“FortiGate Lyon”、“Aruba Central”、“Sophos siège”或“UniFi”。端口为 4444（Sophos 控制台端口）的地址使用 Sophos 徽标。否则显示地球图标。
 
-Pour en changer : **Modifier**, onglet **Interface**. Les autres logos sont sous les icônes. La première case remet le logo automatique. Les dossiers peuvent prendre les mêmes logos.
+要更换：点击 **编辑**，打开 **界面** 标签页。其他徽标在图标下方。第一个格子恢复自动徽标。文件夹可以使用相同的徽标。
 
-Aruba, HPE, vCenter, ESXi, Hyper-V, SSH, VNC, iLO et Sophos ont un repère **dessiné pour Hublot**, car leur logo officiel n'est pas librement redistribuable. Les autres viennent de Simple Icons. Tous sont dans l'exe : rien n'est téléchargé.
+Aruba、HPE、vCenter、ESXi、Hyper-V、SSH、VNC、iLO 和 Sophos 使用 **为 Hublot 绘制** 的标记，因为它们的官方徽标不可自由分发。其余来自 Simple Icons。全部内置于 exe 中：不下载任何内容。
 
-![Le choix d'une icône ou d'un logo](../img/zh/logos.png)
+![选择图标或徽标](../img/zh/logos.png)
 
-Choisis une icône du jeu intégré ou importe une image PNG, SVG ou ICO de 2 Mio au plus. Elle est copiée dans `icons/`, à côté de `hublot.exe`. La couleur se prend dans la palette ou au choix. Les dossiers ont les mêmes réglages, par un clic droit.
+可从内置图标集中选一个图标，或导入不超过 2 MB 的 PNG、SVG 或 ICO 图片。图片会复制到 `hublot.exe` 旁的 `icons/` 中。颜色可从调色板选取或自定义。文件夹也有同样的设置，通过右键单击打开。
 
-## Voir le mot de passe
+## 查看密码
 
-**Afficher**, à côté du mot de passe, le montre en clair sur la fiche ou dans l'éditeur. Coffre verrouillé, Hublot demande d'abord le mot de passe maître.
+密码旁的 **显示** 会在条目或编辑器中以明文显示密码。保险库锁定时，Hublot 会先要求输入主密码。
 
-- Il se masque seul au bout de 30 secondes, quand le coffre se verrouille, ou avec **Masquer**.
-- Une fiche qui utilise un compte partagé montre celui du compte.
-- Pour t'en servir ailleurs, préfère **Copier le mot de passe** : ce que tu sélectionnes à la main dans l'éditeur entre dans l'historique de Windows.
+- 30 秒后、保险库锁定时，或点击 **隐藏** 时，密码会重新隐藏。
+- 使用共享账户的条目显示该账户的密码。
+- 要在别处使用，请优先用 **复制密码**：在编辑器中手动选取的内容会进入 Windows 剪贴板历史记录。
 
-## Mot de passe copié
+## 复制的密码
 
-**Copier le mot de passe** le met au presse-papiers pendant 30 secondes. Il n'entre pas dans l'historique de Windows (Win+V) ni dans sa synchronisation.
+**复制密码** 将密码放入剪贴板 30 秒。它不会进入 Windows 的剪贴板历史记录（Win+V），也不会被同步。

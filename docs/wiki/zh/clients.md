@@ -1,78 +1,78 @@
-# Clients et dossiers
+# 客户和文件夹
 
-Trois fonctions évitent de répéter les mêmes réglages pour chaque serveur d'un client.
+三项功能让你不必为某个客户的每台服务器重复相同的设置。
 
-## Comptes partagés
+## 共享账户
 
-Un compte partagé contient un utilisateur, un domaine et un mot de passe. Toutes les fiches qui l'utilisent suivent : tu changes le mot de passe à un seul endroit.
+共享账户包含用户名、域和密码。所有使用它的条目都随之更新：密码只需在一处修改。
 
-- Crée-le dans **Réglages › Mots de passe › Comptes partagés**, ou depuis une fiche avec **Nouveau compte partagé…**.
-- Le supprimer efface aussi son mot de passe. Ses fiches reprennent le leur, ou le redemandent.
+- 在 **设置 › 密码 › 共享账户** 中创建，或在条目中用 **新建共享账户…** 创建。
+- 删除它也会清除其密码。使用它的条目改用自己的密码，或重新询问。
 
-## Regrouper les comptes répétés
+## 合并重复账户
 
-**Réglages › Mots de passe › Regrouper les comptes répétés…** cherche, chez un même client, les fiches qui se connectent avec le même compte. Un client est un dossier de premier niveau.
+**设置 › 密码 › 合并重复账户…** 在同一客户内查找使用相同账户连接的条目。客户即第一级文件夹。
 
-![Les comptes répétés à regrouper](../img/zh/regrouper.png)
+![可合并的重复账户](../img/zh/regrouper.png)
 
-- Rien n'est coché d'avance : tu choisis chaque regroupement et le nom du compte.
-- Une fiche sans mot de passe enregistré n'est pas comparée. Celles liées à Bitwarden ou importées d'un fichier .rdp sont laissées de côté.
-- Chaque fiche garde son ancien utilisateur et son ancien mot de passe. Supprime le compte partagé pour revenir en arrière.
+- 默认不勾选任何项：每个合并和账户名称都由你决定。
+- 没有保存密码的条目不参与比较。关联 Bitwarden 或从 .rdp 文件导入的条目会被排除在外。
+- 每个条目保留原来的用户名和密码。删除该共享账户即可撤回。
 
-## Réglages du dossier
+## 文件夹设置
 
-Clic droit sur un dossier, **Réglages du dossier…**. Le compte, le domaine et les options RDP choisis valent pour ses fiches et ses sous-dossiers.
+右键单击文件夹，选择 **文件夹设置…**。所选的账户、域和 RDP 选项适用于其中的条目和子文件夹。
 
-![Les réglages d'un dossier client](../img/zh/dossier.png)
+![客户文件夹的设置](../img/zh/dossier.png)
 
-Hublot complète une fiche dans cet ordre :
+Hublot 按以下顺序补全条目：
 
-1. Ce que la fiche précise elle-même.
-2. Le dossier le plus proche.
-3. Les dossiers au-dessus, jusqu'à la racine.
+1. 条目自身指定的内容。
+2. 最近的文件夹。
+3. 更上层的文件夹，直到根目录。
 
-- Le **compte** du dossier sert aux fiches RDP, SSH et PowerShell qui n'ont ni utilisateur ni mot de passe.
-- Une **option RDP** suit le dossier tant qu'elle reste à sa valeur de départ dans la fiche.
-- Décoche **Compléter avec les réglages du dossier** dans une fiche pour l'en exclure.
+- 文件夹的 **账户** 用于既无用户名也无密码的 RDP、SSH 和 PowerShell 条目。
+- 只要条目中某个 **RDP 选项** 保持默认值，它就沿用文件夹的设置。
+- 在条目中取消勾选 **用文件夹设置补全**，即可将其排除。
 
-## VPN du client
+## 客户 VPN
 
-Dans **Réglages du dossier…**, choisis le VPN du client. Hublot l'établit avant d'ouvrir une fiche du dossier, puis attend 45 secondes au plus. **Annuler** arrête tout.
+在 **文件夹设置…** 中选择客户的 VPN。打开该文件夹中的条目前，Hublot 会先建立 VPN，最多等待 45 秒。**取消** 可中止全部操作。
 
-| Choix | Ce qu'il faut renseigner |
+| 选项 | 需要填写的内容 |
 |---|---|
-| VPN de Windows | La connexion, choisie dans la liste. Connecte-la une fois depuis Windows en gardant le mot de passe |
-| Autre programme | La commande de connexion et celle de déconnexion de Sophos, FortiClient, OpenVPN… |
+| Windows VPN | 从列表中选择连接。先在 Windows 中连接一次并记住密码 |
+| 其他程序 | Sophos、FortiClient、OpenVPN… 的连接命令和断开命令 |
 
-- Hublot coupe le VPN 5 secondes après la fermeture du dernier onglet du client, **seulement s'il l'a ouvert lui-même**.
-- Avec un autre programme, le VPN est considéré établi quand le serveur de la fiche répond. Derrière une passerelle RDP, c'est quand la commande se termine sans erreur.
-- Si le serveur répond déjà avant le lancement, Hublot ne lance pas l'autre programme et te le dit. Vérifie alors que tu es sur le bon réseau : deux clients peuvent avoir les mêmes adresses.
-- En RDP dans un onglet, Windows t'avertit s'il ne peut pas vérifier l'identité du serveur. Le niveau se change dans la fiche.
-- Une commande qui contient un mot de passe du coffre est refusée : les autres programmes pourraient la lire.
-- Un programme externe dont Hublot ne voit pas la fin, comme PuTTY, garde le VPN ouvert jusqu'à la fermeture du PC ou du VPN lui-même.
+- 关闭该客户的最后一个标签页 5 秒后，Hublot 会断开 VPN，**前提是 VPN 由它自己打开**。
+- 使用其他程序时，当条目中的服务器有响应，即视为 VPN 已建立。如果经由 RDP 网关，则以命令无错误结束为准。
+- 如果在启动前服务器就已响应，Hublot 不会启动该程序，并会告知你。此时请确认你处于正确的网络：两个客户可能使用相同的地址。
+- 在标签页中使用 RDP 时，如果 Windows 无法验证服务器身份，会发出警告。可在条目中更改验证级别。
+- 含有保险库密码的命令会被拒绝：其他程序可能读到它。
+- 如果 Hublot 无法得知某个外部程序何时结束（例如 PuTTY），VPN 会一直保持打开，直到电脑关机或 VPN 本身关闭。
 
-## État en direct
+## 实时状态
 
-Coche **Montrer si les serveurs répondent** dans les réglages du dossier. Hublot teste alors le port de chaque fiche toutes les 30 secondes.
+在文件夹设置中勾选 **显示服务器是否响应**。之后 Hublot 每 30 秒测试一次每个条目的端口。
 
-| Repère | Sens |
+| 标记 | 含义 |
 |---|---|
-| Point plein | Le port répond |
-| Croix | Le port ne répond pas |
-| Anneau vide | Inconnu : pas encore testé, résultat trop ancien, ou serveur derrière une passerelle RDP ou un rebond SSH |
+| 实心圆点 | 端口有响应 |
+| 叉号 | 端口无响应 |
+| 空心圆环 | 未知：尚未测试、结果过旧，或服务器位于 RDP 网关或 SSH 跳板机之后 |
 
-- Rien n'est testé quand la fenêtre est réduite. Au plus 16 tests partent ensemble.
-- Chaque test ouvre puis referme une connexion : certains serveurs l'inscrivent dans leur journal.
-- Un port qui répond ne prouve pas que le service fonctionne.
+- 窗口最小化时不进行测试。最多同时进行 16 个测试。
+- 每次测试都会打开再关闭一个连接：有些服务器会将其记入日志。
+- 端口有响应并不证明服务工作正常。
 
-## Groupes de lancement
+## 启动组
 
-Un groupe ouvre plusieurs connexions d'un coup : les bureaux, la page web et le terminal d'une régie, par exemple.
+启动组可一次打开多个连接，例如一次现场服务所需的桌面、网页和终端。
 
-1. Clic droit sur le dossier du client, **Nouveau groupe de lancement…**.
-2. Coche les fiches. Elles s'ouvriront dans l'ordre où tu les coches.
-3. Double-clique sur le groupe pour tout lancer. La palette le propose aussi.
+1. 右键单击客户文件夹，选择 **新建启动组…**。
+2. 勾选条目。它们将按勾选顺序打开。
+3. 双击该组即可全部启动。命令面板中也能找到它。
 
-![L'éditeur d'un groupe de lancement](../img/zh/groupe.png)
+![启动组编辑器](../img/zh/groupe.png)
 
-Le coffre n'est demandé qu'une fois. Supprimer un groupe garde ses fiches.
+保险库只会要求打开一次。删除组会保留其中的条目。

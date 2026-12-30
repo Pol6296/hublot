@@ -1,86 +1,86 @@
-# Interface
+# 界面
 
-## La fenêtre
+## 窗口
 
-- **En haut** : la recherche (Ctrl+K), **+ Nouvelle**, les outils réseau, le thème, le cadenas du coffre et le menu.
-- **À gauche** : les favoris et les connexions récentes, puis l'arbre des connexions. L'onglet **Outils**, à côté, ouvre les [outils réseau](outils.md).
-- **Au centre** : les onglets, où s'ouvrent les fiches, les sessions et les outils.
-- **En bas** : un avertissement si une [sauvegarde](sauvegardes.md) pose problème, la version et la recherche de [mise à jour](securite.md), le nombre de connexions, l'état du coffre, puis le processeur, la mémoire, le disque système et le débit réseau du PC.
+- **顶部**：搜索（Ctrl+K）、**+ 新建**、网络工具、主题、保险库挂锁和菜单。
+- **左侧**：收藏夹和最近的连接，下面是连接树。旁边的 **工具** 标签页用于打开[网络工具](outils.md)。
+- **中间**：标签页，条目、会话和工具都在此打开。
+- **底部**：[备份](sauvegardes.md)出问题时的警告、版本号和[更新](securite.md)检查、连接数量、保险库状态，然后是此电脑的处理器、内存、系统盘和网络速率。
 
-## Chercher et lancer : la palette
+## 搜索和启动：命令面板
 
-Ctrl+K ouvre la palette. Tape quelques lettres dans l'ordre, sans te soucier des accents : `srvad` trouve `SRV-AD01`. La recherche porte sur le nom, l'adresse, le dossier, l'utilisateur et les étiquettes.
+Ctrl+K 打开命令面板。按顺序输入几个字母即可，不用考虑重音符号：`srvad` 能找到 `SRV-AD01`。搜索范围包括名称、地址、文件夹、用户名和标签。
 
-![La palette Ctrl+K](../img/zh/palette.png)
+![Ctrl+K 命令面板](../img/zh/palette.png)
 
-- **Entrée** connecte, **Ctrl+Entrée** ouvre la fiche.
-- **Filtres**, dans la palette et dans l'arbre :
+- **Enter** 连接，**Ctrl+Enter** 打开条目。
+- **筛选器**，可在命令面板和树中使用：
 
-| Filtre | Trouve |
+| 筛选器 | 查找内容 |
 |---|---|
-| `client:acme` | Les fiches d'un dossier |
-| `type:ssh` | Un type : rdp, ssh, web, vnc, proxmox, vcenter, veeam… |
-| `nom:srv` `hote:10.0` `compte:admin` `tag:prod` | Un champ précis |
-| `etat:injoignable` | joignable, injoignable, inconnu, favori, maintenance, hors service, verrouillé |
+| `client:acme` | 某个文件夹中的条目 |
+| `type:ssh` | 某种类型：rdp、ssh、web、vnc、proxmox、vcenter、veeam… |
+| `name:srv` `host:10.0` `account:admin` `tag:prod` | 某个特定字段 |
+| `state:down` | up（可达）、down（不可达）、unknown（未知）、favorite（收藏）、maintenance（维护中）、retired（停用）、locked（已锁定） |
 
-`client:acme type:ssh pare` combine deux filtres et une recherche. Le même filtre écrit deux fois vaut « ou ». Entre guillemets si la valeur contient un espace : `client:"acme lyon"`.
-- Les actions y sont aussi : tape « scanner », « sauvegarde », « thème » ou « wiki ».
+`client:acme type:ssh pare` 组合了两个筛选器和一个搜索词。同一个筛选器写两次表示“或”。如果值中含有空格，请加引号：`client:"acme lyon"`。法语名称同样有效：`nom:`、`hote:`、`compte:`、`etat:injoignable`。
+- 操作也在其中：输入“scanner”、“备份”、“主题”或“wiki”。
 
-## Trois présentations de la colonne de gauche
+## 左侧栏的三种布局
 
-**Réglages › Apparence › Colonne de gauche**. Le choix s'applique tout de suite et reste au prochain démarrage.
+**设置 › 外观 › 左侧栏**。选择会立即生效，下次启动时保留。
 
-![Les trois présentations : Classique, Compact et Confort](../img/zh/colonnes.png)
+![三种布局：经典、紧凑和舒适](../img/zh/colonnes.png)
 
-| Présentation | Pour quoi |
+| 布局 | 适用场景 |
 |---|---|
-| Classique | Une ligne par fiche. Les dossiers des clients ressortent, des traits relient leurs sous-dossiers. C'est le choix de départ |
-| Compact | Le plus de fiches à l'écran : lignes serrées, nombre de fiches à côté du nom, dossiers sans icône |
-| Confort | Deux lignes par fiche, avec le type et l'adresse, et un bouton pour se connecter sur la ligne choisie ou survolée |
+| 经典 | 每个条目一行。客户文件夹更醒目，用连线连接其子文件夹。这是默认选项 |
+| 紧凑 | 屏幕上显示最多条目：行距紧密，名称旁显示条目数，文件夹无图标 |
+| 舒适 | 每个条目两行，显示类型和地址，选中或悬停的行上有连接按钮 |
 
-Favoris, dossiers, recherche, clic droit et raccourcis sont les mêmes partout.
+收藏夹、文件夹、搜索、右键菜单和快捷键在三种布局中完全相同。
 
-## Repérer ce qui est ouvert
+## 识别已打开的内容
 
-| Repère | Sens |
+| 标记 | 含义 |
 |---|---|
-| Petite fenêtre vide | La fiche est ouverte dans un onglet |
-| Petite fenêtre pleine et barre à gauche | C'est l'onglet affiché en ce moment |
-| Un nombre à côté | Le nombre d'onglets ouverts sur cette fiche |
-| Fond coloré | La fiche sélectionnée |
-| Contour | La ligne qui a le clavier |
+| 空心小窗口 | 条目已在一个标签页中打开 |
+| 实心小窗口加左侧竖条 | 当前显示的就是该标签页 |
+| 旁边的数字 | 该条目打开的标签页数量 |
+| 彩色背景 | 选中的条目 |
+| 轮廓线 | 键盘焦点所在的行 |
 
-Un dossier replié montre aussi si l'une de ses fiches est ouverte. Laisse la souris sur une ligne pour lire son nom complet, son dossier et son état.
+折叠的文件夹也会显示其中是否有条目已打开。将鼠标停在某一行上，可查看完整名称、所在文件夹和状态。
 
-> « Ouverte dans un onglet » ne veut pas dire « connectée » : l'onglet peut montrer la fiche, ou une session coupée. Le rond et la croix de l'[état en direct](clients.md) parlent du serveur, pas de tes onglets.
+> “已在一个标签页中打开”并不表示“已连接”：标签页显示的可能是条目本身，也可能是已断开的会话。[实时状态](clients.md)中的圆点和叉号反映的是服务器，而不是你的标签页。
 
-## L'arbre
+## 连接树
 
-- **Un clic** montre la fiche, **un double-clic** se connecte. **Ctrl+clic** ou un clic molette ouvre un onglet de plus.
-- **Glisse une fiche, un dossier ou un groupe** : un trait montre où il se posera, au-dessus ou en dessous d'une ligne. Lâché au milieu d'un dossier, il va dedans. Lâchée sur un groupe de lancement, une fiche s'y ajoute. Près d'un bord, la liste défile.
-- **Sans la souris** : Alt+↑ et Alt+↓, ou **Monter** et **Descendre** au clic droit. **Ranger son contenu par nom**, au clic droit sur un dossier rangé à la main, rétablit l'ordre automatique.
-- **Plusieurs fiches à la fois** : clique la première, puis la dernière avec **Maj**. **Ctrl+Maj+clic** ajoute ou retire une seule fiche. Glisse-les ensemble, ou clic droit pour les ouvrir, les déplacer, les ajouter à un groupe ou les supprimer. Échap annule le choix.
-- Le champ **Filtrer** ne garde que les fiches correspondantes. Les deux flèches déplient ou replient tout.
-- **Clic droit sur une fiche** : se connecter, ouvrir en externe, modifier, renommer, dupliquer, favoris, copier l'hôte ou le mot de passe, [diagnostiquer](diagnostic.md), exporter en .rdp, ajouter à un groupe, déplacer, supprimer.
-- **Clic droit sur un dossier** : nouvelle connexion, nouveau sous-dossier, nouveau groupe de lancement, réglages du dossier, renommer, icône et couleur, monter ou descendre, supprimer.
-- **Clic droit dans le vide** : nouvelle connexion ou nouveau dossier, même quand le carnet est vide.
+- **单击** 显示条目，**双击** 连接。**Ctrl+单击** 或鼠标中键单击会再打开一个标签页。
+- **拖动条目、文件夹或组**：一条线指示它将放在哪里，在某行之上还是之下。松开在文件夹中部则放入其中。将条目放到启动组上，即把它加入该组。靠近边缘时列表会滚动。
+- **不用鼠标**：Alt+↑ 和 Alt+↓，或右键菜单中的 **上移** 和 **下移**。在手动排过序的文件夹上右键单击 **按名称排序其内容**，可恢复自动排序。
+- **同时处理多个条目**：单击第一个，再按住 **Shift** 单击最后一个。**Ctrl+Shift+单击** 增加或移除单个条目。可一起拖动，或右键单击以打开、移动、添加到组或删除。Esc 取消选择。
+- **筛选** 框只保留匹配的条目。两个箭头用于全部展开或全部折叠。
+- **右键单击条目**：连接、在外部打开、编辑、重命名、复制副本、收藏、复制主机或密码、[诊断](diagnostic.md)、导出为 .rdp、添加到组、移动、删除。
+- **右键单击文件夹**：新建连接、新建子文件夹、新建启动组、文件夹设置、重命名、图标和颜色、上移或下移、删除。
+- **右键单击空白处**：新建连接或新建文件夹，连接簿为空时也可以。
 
-> **Supprimer le dossier et son contenu…** efface aussi ses sous-dossiers, ses fiches et leurs mots de passe enregistrés. Hublot montre d'abord la liste, et prévient si une fiche sert de rebond SSH ou si une session est ouverte. C'est définitif : seule une [sauvegarde](sauvegardes.md) permet de revenir en arrière.
+> **删除文件夹及其内容…** 还会清除其子文件夹、条目以及已保存的密码。Hublot 会先列出清单，并在某个条目被用作 SSH 跳板机或有会话打开时发出警告。此操作不可撤销：只能靠[备份](sauvegardes.md)恢复。
 
-Tant qu'un filtre est actif, l'ordre ne se change pas : une partie des lignes est cachée.
+筛选器生效时无法更改顺序：因为有部分行被隐藏了。
 
-![Supprimer un dossier : la liste de ce qui sera effacé](../img/zh/supprimer-dossier.png)
+![删除文件夹：将被清除内容的清单](../img/zh/supprimer-dossier.png)
 
-## Plusieurs sessions côte à côte
+## 多个会话并排显示
 
-Glisse un onglet vers un bord de la zone centrale : une zone se crée. Les zones s'imbriquent, et leurs séparateurs se déplacent à la souris. Chaque zone garde son propre clavier.
+将标签页拖到中央区域的某个边缘，即可创建一个分区。分区可以嵌套，分隔条可用鼠标移动。每个分区保有各自的键盘输入。
 
-Les volets de gauche se déplacent de la même façon. Fermer un volet le masque ; **menu › Disposition** le réaffiche. La disposition est enregistrée dans `layout.json` et retrouvée au démarrage. Une session revient sous forme de fiche : rien ne se connecte tout seul.
+左侧窗格也用同样的方式移动。关闭窗格只是将其隐藏；**菜单 › 布局** 可重新显示。布局保存在 `layout.json` 中，启动时恢复。会话会以条目形式恢复：不会自动连接。
 
-Fermer l'onglet d'une session connectée (RDP, SSH, VNC, PowerShell), ou Hublot avec des sessions ouvertes, demande une confirmation. Elle se coupe dans **Réglages › Connexions › Sessions**.
+关闭已连接会话（RDP、SSH、VNC、PowerShell）的标签页，或在有会话打开时关闭 Hublot，都会要求确认。可在 **设置 › 连接 › 会话** 中关闭该确认。
 
-**Menu › Disposition › Réinitialiser la disposition** remet tout à sa place d'origine.
+**菜单 › 布局 › 重置布局** 将一切恢复到原来的位置。
 
-## Température du processeur
+## 处理器温度
 
-Beaucoup de PC ne la donnent pas sans droits administrateur. Hublot affiche alors celle de la puce graphique, et le dit au survol.
+很多电脑在没有管理员权限时不提供该数值。这时 Hublot 显示显卡芯片的温度，悬停时会加以说明。

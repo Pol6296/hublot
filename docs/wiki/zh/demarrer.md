@@ -1,35 +1,35 @@
 # 第一步
 
-Hublot range tes connexions distantes dans un arbre et les ouvre dans des onglets. C'est un seul fichier, `hublot.exe`, pour Windows 10 et 11 : rien à installer, pas de droits administrateur.
+Hublot 把你的远程连接整理成一棵树，并在标签页中打开它们。它只有一个文件 `hublot.exe`，适用于 Windows 10 和 11：无需安装，无需管理员权限。
 
-![Hublot : l'arbre à gauche, la fiche d'un serveur à droite, l'état du PC en bas](../img/zh/accueil.png)
+![Hublot：左侧是树，右侧是某台服务器的条目，底部是此电脑的状态](../img/zh/accueil.png)
 
-## Première ouverture
+## 首次打开
 
-1. Range `hublot.exe` dans un dossier où tu as le droit d'écrire. Hublot y crée ses fichiers.
-2. Lance-le. Une page présente le logiciel, puis un assistant propose de reprendre tes connexions de Remote Desktop Manager (voir [Venir de RDM](import.md)).
-3. Crée ta première fiche avec **+ Nouvelle** ou Ctrl+N, donne-lui un nom et une adresse, puis **Enregistrer**.
-4. Double-clique sur la fiche dans l'arbre : la session s'ouvre dans un onglet.
+1. 将 `hublot.exe` 放在你有写入权限的文件夹中。Hublot 会在那里创建自己的文件。
+2. 运行它，在提供的八种语言中选择你的语言。随后会有一页介绍本软件，然后向导会提议沿用你在 Remote Desktop Manager 中的连接（见[从 RDM 迁移](import.md)）。
+3. 用 **+ 新建** 或 Ctrl+N 创建第一个条目，填写名称和地址，然后点击 **保存**。
+4. 在树中双击该条目：会话会在标签页中打开。
 
-![La page d'accueil du premier démarrage](../img/zh/bienvenue.png)
+![首次启动时的欢迎页](../img/zh/bienvenue.png)
 
-## Les mots à connaître
+## 需要了解的词
 
-| Mot | Ce que c'est |
+| 词 | 含义 |
 |---|---|
-| Fiche | Une connexion : un nom, une adresse, un type et ses réglages |
-| Carnet | Toutes tes fiches, dans `data.json` |
-| Coffre | Tes mots de passe chiffrés, dans `vault.bin` |
-| Session | Une connexion ouverte, dans un onglet |
-| Dossier | Le plus souvent un client. `Clients/Acme` crée deux niveaux |
-| Compte partagé | Un utilisateur et un mot de passe communs à plusieurs fiches |
+| 条目 | 一个连接：名称、地址、类型及其设置 |
+| 连接簿 | 你的全部条目，保存在 `data.json` 中 |
+| 保险库 | 你的加密密码，保存在 `vault.bin` 中 |
+| 会话 | 一个打开的连接，位于标签页中 |
+| 文件夹 | 通常代表一个客户。`Clients/Acme` 会创建两级 |
+| 共享账户 | 多个条目共用的用户名和密码 |
 
-## Rester à jour
+## 保持更新
 
-Hublot prévient en bas à gauche quand une nouvelle version est publiée, et l'installe si tu le demandes. Le détail est dans [Fichiers et sécurité](securite.md).
+有新版本发布时，Hublot 会在左下角提醒，并在你要求时安装。详见[文件和安全](securite.md)。
 
-## Emporter Hublot ailleurs
+## 把 Hublot 带到别处
 
-Copie le dossier entier sur une clé USB ou un autre PC. Le coffre s'ouvre partout avec ton mot de passe maître. Le détail de chaque fichier est dans [Fichiers et sécurité](securite.md).
+将整个文件夹复制到 U 盘或另一台电脑。在任何地方都可以用你的主密码打开保险库。各文件的说明见[文件和安全](securite.md)。
 
-> Évite d'ouvrir le même dossier depuis deux PC en même temps : le dernier qui enregistre l'emporte.
+> 避免两台电脑同时打开同一个文件夹：以最后保存的一方为准。
