@@ -650,7 +650,8 @@ mod tests {
                     match s {
                         Span::Link(_, to) => links.push(to.rsplit('/').next().unwrap().to_string()),
                         // Chemins, fichiers et options : jamais traduits.
-                        Span::Code(c) if c.contains(['.', '/', '\\', '-', '_']) => code.push(c.to_string()),
+                        // Sauf un filtre de recherche, « hote:10.0 » : son nom suit la langue.
+                        Span::Code(c) if !c.contains(":10.") && c.contains(['.', '/', '\\', '-', '_']) => code.push(c.to_string()),
                         _ => {}
                     }
                 }
