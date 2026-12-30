@@ -8,6 +8,7 @@ use std::time::Duration;
 use eframe::egui::{self, CornerRadius, RichText, Stroke};
 use hublot_core::tools::{self, PasswordSpec, Subnet};
 
+use crate::netprofile_ui::{self, NetState};
 use crate::settings_ui::{block, rail_item, RAIL_W};
 use crate::theme::{self, ic, Palette};
 
@@ -19,17 +20,24 @@ enum Tab {
     Dns,
     Wol,
     Subnet,
+    Net,
     Password,
 }
 
 impl Tab {
     /// Icône, nom et utilité de l'outil.
-    const ALL: [(Tab, &'static str, &'static str, &'static str); 6] = [
+    const ALL: [(Tab, &'static str, &'static str, &'static str); 7] = [
         (Tab::Ping, ic::NETWORK, "Ping", "Quatre pings vers un hôte, avec le temps de réponse."),
         (Tab::Ports, ic::CHECK, "Ports", "Vérifie si des ports TCP répondent sur un hôte."),
         (Tab::Dns, ic::GLOBE, "DNS", "Adresses IP derrière un nom."),
         (Tab::Wol, ic::PLAY, "Wake-on-LAN", "Allume à distance une machine du réseau local."),
         (Tab::Subnet, ic::BOARD, "Sous-réseau", "Masque, plage et nombre d'hôtes d'une adresse."),
+        (
+            Tab::Net,
+            netprofile_ui::GLYPH,
+            msg!("Profils réseau"),
+            msg!("Change l'adresse, la passerelle et les DNS d'une carte en un clic."),
+        ),
         (Tab::Password, ic::KEY, "Mot de passe", "Génère un mot de passe aléatoire, sans l'enregistrer."),
     ];
 }
@@ -139,6 +147,7 @@ pub struct ToolsState {
     job: Job,
     /// Message sous l'outil ; `false` = erreur.
     note: Option<(bool, String)>,
+    pub net: NetState,
 }
 
 impl Default for ToolsState {
@@ -154,6 +163,7 @@ impl Default for ToolsState {
             password: String::new(),
             job: Job::default(),
             note: None,
+            net: NetState::default(),
         }
     }
 }
@@ -212,14 +222,20 @@ impl ToolsState {
         self.job = Arc::new(Mutex::new(Some(Out::Ports(list.to_vec()))));
     }
 
+    /// Profils réseau avec des cartes fictives, pour les captures.
+    pub fn show_net(&mut self, which: &str, settings: &hublot_core::Settings) {
+        self.select(Tab::Net);
+        self.net.show_example(which, settings);
+    }
+
     fn select(&mut self, tab: Tab) {
         self.tab = tab;
         self.job = Job::default();
         self.note = None;
     }
 
-    /// Contenu de l'onglet « Outils réseau ».
-    pub fn ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
+    /// Contenu de l'onglet « Outils réseau » ; `true` si le carnet est à enregistrer.
+    pub fn ui(&mut self, ui: &mut egui::Ui, p: &Palette, settings: &mut hublot_core::Settings, demo: bool) -> bool {
         if ui.available_width() >= 620.0 {
             ui.horizontal_top(|ui| {
                 ui.vertical(|ui| {
@@ -228,15 +244,16 @@ impl ToolsState {
                     self.rail(ui, p, RAIL_W);
                 });
                 ui.add_space(theme::SPACE_L);
-                ui.vertical(|ui| self.tool(ui, p));
-            });
+                ui.vertical(|ui| self.tool(ui, p, settings, demo)).inner
+            })
+            .inner
         } else {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_S, theme::SPACE_S);
                 self.rail(ui, p, 142.0);
             });
             ui.add_space(theme::SPACE_L);
-            self.tool(ui, p);
+            self.tool(ui, p, settings, demo)
         }
     }
 
@@ -248,8 +265,11 @@ impl ToolsState {
         }
     }
 
-    fn tool(&mut self, ui: &mut egui::Ui, p: &Palette) {
-        let Some((tab, _, title, hint)) = Tab::ALL.into_iter().find(|t| t.0 == self.tab) else { return };
+    fn tool(&mut self, ui: &mut egui::Ui, p: &Palette, settings: &mut hublot_core::Settings, demo: bool) -> bool {
+        if self.tab == Tab::Net {
+            return self.net.ui(ui, p, settings, demo);
+        }
+        let Some((tab, _, title, hint)) = Tab::ALL.into_iter().find(|t| t.0 == self.tab) else { return false };
         block(ui, p, title, hint, |ui| {
             match tab {
                 Tab::Ping => self.ping(ui),
@@ -258,6 +278,7 @@ impl ToolsState {
                 Tab::Wol => self.wol(ui),
                 Tab::Subnet => self.subnet(ui, p),
                 Tab::Password => self.password(ui, p),
+                Tab::Net => {}
             }
             if let Some((ok, text)) = &self.note {
                 ui.add_space(theme::SPACE_S);
@@ -265,6 +286,7 @@ impl ToolsState {
             }
         });
         show_job(ui, p, &self.job);
+        false
     }
 
     /// Bouton principal de l'outil, actif quand un hôte est indiqué.

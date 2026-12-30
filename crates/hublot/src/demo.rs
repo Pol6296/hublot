@@ -1,5 +1,6 @@
 //! Carnet fictif pour la démo et les captures (aucune donnée réelle).
 use hublot_core::hyper::{Inventory, Node, Os, Power, Snapshot, Storage, Vm};
+use hublot_core::netprofile::{Address, Card, Live, NetConfig, NetProfile};
 use hublot_core::{Database, Entry, EntryIcon, FolderMeta, Protocol};
 
 fn e(name: &str, folder: &str, p: Protocol, host: &str, user: &str, fav: bool) -> Entry {
@@ -266,6 +267,20 @@ signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server 
     };
     db.settings.scan_templates =
         vec![scan("Armateur du Nord", "192.168.10.0/24", "22,80,443,3389"), scan("Imprimantes", "192.168.20.0/24", "80,443,9100")];
+    let fixed = |name: &str, ip: [u8; 4], gateway: Option<[u8; 4]>, dns: &[[u8; 4]]| NetProfile {
+        id: uuid::Uuid::new_v4(),
+        name: name.into(),
+        config: NetConfig {
+            addresses: vec![Address { ip: ip.into(), prefix: 24 }],
+            gateway: gateway.map(Into::into),
+            dns: dns.iter().map(|d| (*d).into()).collect(),
+        },
+    };
+    db.settings.net_profiles = vec![
+        fixed("Baie Armateur du Nord", [10, 20, 0, 50], Some([10, 20, 0, 1]), &[[10, 20, 0, 10], [1, 1, 1, 1]]),
+        fixed("Switch neuf (192.168.1.x)", [192, 168, 1, 50], None, &[]),
+    ];
+    db.settings.net_previous.insert(cards()[0].id.to_string(), db.settings.net_profiles[1].config.clone());
     db.upsert_group(hublot_core::LaunchGroup {
         id: uuid::Uuid::new_v4(),
         name: "Régie du lundi".into(),
@@ -274,6 +289,27 @@ signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server 
         position: None,
     });
     db
+}
+
+/// Cartes réseau fictives.
+pub fn cards() -> Vec<Card> {
+    let card = |id, name: &str, description: &str, live: Option<Live>| Card {
+        id: uuid::Uuid::from_u128(id),
+        index: id as u32,
+        name: name.into(),
+        description: description.into(),
+        connected: live.is_some(),
+        config: NetConfig::default(),
+        exact: true,
+        live: live.unwrap_or_default(),
+    };
+    let live = Live {
+        addresses: vec![Address { ip: [192, 168, 10, 57].into(), prefix: 24 }],
+        gateways: vec![[192, 168, 10, 254].into()],
+        dns: vec![[192, 168, 10, 10].into(), [192, 168, 10, 11].into()],
+        ..Default::default()
+    };
+    vec![card(1, "Ethernet", "Carte Ethernet fictive 2,5 Gbit/s", Some(live)), card(2, "Wi-Fi", "Carte Wi-Fi fictive", None)]
 }
 
 /// Relevés fictifs du tableau de bord.

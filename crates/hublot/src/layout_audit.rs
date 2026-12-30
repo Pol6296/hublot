@@ -8,7 +8,7 @@ use crate::capture::Args;
 use crate::settings_ui::SettingsPage;
 use crate::theme::ic;
 
-const DIALOGS: [&str; 43] = [
+const DIALOGS: [&str; 48] = [
     "colonne",
     "openvpn",
     "maj",
@@ -52,6 +52,11 @@ const DIALOGS: [&str; 43] = [
     "wiki-ssh",
     "wiki-web",
     "wiki-reglages",
+    "reseau",
+    "reseau-modifier",
+    "reseau-confirmer",
+    "reseau-supprimer",
+    "reseau-resultat",
 ];
 
 /// Ce qu'on clique après l'ouverture : début du texte, et bouton droit ou non.
@@ -70,7 +75,7 @@ fn clicked_screens() -> Vec<(String, Args, Clicks)> {
         ("icônes et logos".into(), Args { edit: Some("SRV-AD01".into()), ..demo() }, vec![("Interface", false)]),
         ("menu déplacer".into(), demo(), vec![("pare-feu", true), ("Déplacer vers", false)]),
     ];
-    for t in ["Ping", "DNS", "Wake-on-LAN", "Sous-réseau", "Mot de passe"] {
+    for t in ["Ping", "DNS", "Wake-on-LAN", "Sous-réseau", "Profils réseau", "Mot de passe"] {
         v.push((format!("outil {t}"), Args { tools: true, ..demo() }, vec![(t, false)]));
     }
     for t in ["Affichage", "Ressources locales", "Programmes", "Expérience", "Authentification", "RD Gateway", "Avancé"] {
@@ -82,7 +87,10 @@ fn clicked_screens() -> Vec<(String, Args, Clicks)> {
 fn click(app: &mut HublotApp, size: egui::Vec2, text: &str, right: bool) {
     let mut found = vec![];
     for s in &frame(app, size, vec![]).shapes {
-        texts(&s.shape, &mut found);
+        let mut v = vec![];
+        texts(&s.shape, &mut v);
+        // Un texte caché par le défilement laisserait le clic tomber sur ce qui est dessiné à sa place.
+        found.extend(v.into_iter().filter(|(r, _)| s.clip_rect.contains(r.center())));
     }
     // Les icônes placées devant le texte ne comptent pas.
     let plain = |t: &str| t.trim_start_matches(|c: char| ('\u{e000}'..'\u{f8ff}').contains(&c) || c == ' ').to_string();

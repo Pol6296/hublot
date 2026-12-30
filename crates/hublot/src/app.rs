@@ -313,6 +313,10 @@ impl HublotApp {
                     let _ = app.dock.set_active_tab(path);
                 }
             }
+            Some(d) if d.starts_with("reseau") => {
+                app.open_tab(Tab::Tools);
+                app.tools.show_net(d, &app.db.settings);
+            }
             Some("bilan") => app.open_report(),
             Some("tableau") => app.open_dashboard(),
             Some(stage @ ("maj" | "maj-cours" | "maj-echec" | "maj-installee")) => app.demo_update(stage),
@@ -674,6 +678,7 @@ impl HublotApp {
             || self.updates.open
             || self.bw.prompt.is_some()
             || self.rdm.is_some()
+            || self.tools.net.modal_open(&self.ctx)
             || self.vpn.busy()
             || self
                 .tabs
