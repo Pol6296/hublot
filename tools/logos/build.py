@@ -4,9 +4,11 @@
     python tools/logos/build.py
 
 Tracés : Simple Icons (CC0). Les marques restent à leurs propriétaires.
-SSH, VNC, iLO et Sophos n'ont pas de logo libre : leurs pastilles sont dessinées ici.
+SSH, VNC, iLO, Sophos, Aruba, HPE, vCenter, ESXi et Hyper-V n'ont pas de logo libre :
+leurs pastilles sont dessinées ici et n'imitent pas le logo officiel.
 Un logo ajouté se déclare aussi dans crates/hublot/src/logos.rs.
 """
+import math
 import pathlib
 import re
 
@@ -123,6 +125,35 @@ def carved(shapes):
 
 
 TILE = rounded(0.5, 0.5, 23.5, 23.5, 4.5)
+ROUND = [(math.cos(math.tau * i / 24), math.sin(math.tau * i / 24)) for i in range(24)]
+
+
+def waves(x, y, radii, width=2.3):
+    """Arcs d'un quart de tour, ouverts vers le haut."""
+    turn = [math.radians(-135 + 90 * i / 12) for i in range(13)]
+    for r in radii:
+        out = [(x + r * math.cos(a), y + r * math.sin(a)) for a in turn]
+        back = [(x + (r - width) * math.cos(a), y + (r - width) * math.sin(a)) for a in reversed(turn)]
+        yield poly(*out, *back, hole=True)
+
+
+def letter(name, x, y, w, h, t):
+    """Capitale évidée d'un seul tenant, de trait `t`."""
+    m, c = (h - t) / 2, w / 2
+    pts = {
+        "H": [(0, 0), (t, 0), (t, m), (w - t, m), (w - t, 0), (w, 0), (w, h), (w - t, h), (w - t, m + t), (t, m + t), (t, h), (0, h)],
+        "V": [(0, 0), (t, 0), (c, h * 0.66), (w - t, 0), (w, 0), (c + t / 2, h), (c - t / 2, h)],
+        "C": [(0, 0), (w, 0), (w, t), (t, t), (t, h - t), (w, h - t), (w, h), (0, h)],
+        "E": [(0, 0), (w, 0), (w, t), (t, t), (t, m), (w * 0.9, m), (w * 0.9, m + t), (t, m + t), (t, h - t), (w, h - t), (w, h), (0, h)],
+    }[name]
+    return poly(*[(x + a, y + b) for a, b in pts], hole=True)
+
+
+def letter_p(x, y, w, h, t):
+    low = h * 0.62
+    pts = [(0, 0), (w, 0), (w, low), (t, low), (t, h), (0, h)]
+    yield poly(*[(x + a, y + b) for a, b in pts], hole=True)
+    yield rect(x + t, y + t, x + w - t, y + low - t)
 
 
 def glyphs():
@@ -157,6 +188,23 @@ def glyphs():
     s = [(7, 4.6), (17.2, 4.6), (17.2, 7.2), (9.8, 7.2), (9.8, 9.9), (17.2, 9.9), (17.2, 17.8)]
     s += [(6.8, 17.8), (6.8, 15.2), (14.4, 15.2), (14.4, 12.5), (7, 12.5)]
     yield "sophos", [shield, poly(*s, hole=True)]
+    yield "openvpn", fit(contours("openvpn"), (0.4, 0.4, 23.6, 23.6))
+    # Des ondes au-dessus d'une borne : le réseau sans fil d'Aruba.
+    yield "aruba", [TILE, *waves(12, 17.6, (12.6, 8.0)), poly(*[(12 + 2.3 * x, 17.6 + 2.3 * y) for x, y in ROUND], hole=True)]
+    yield "hpe", [
+        rounded(0, 3.5, 24, 20.5, 2.5),
+        letter("H", 2.6, 7.4, 5.4, 9.2, 1.7),
+        *letter_p(9.4, 7.4, 5.2, 9.2, 1.7),
+        letter("E", 16, 7.4, 5.2, 9.2, 1.7),
+    ]
+    yield "vcenter", [TILE, letter("V", 2.8, 6.2, 9.0, 11.6, 2.7), letter("C", 13, 6.2, 8.0, 11.6, 2.4)]
+    # Trois lames de serveur : l'hôte lui-même.
+    yield "esxi", [
+        s
+        for y in (1.5, 9, 16.5)
+        for s in (rounded(0.5, y, 23.5, y + 6, 1.5), rect(3.4, y + 2.1, 11.4, y + 3.9, hole=True), rect(17.4, y + 2, 19.6, y + 4, hole=True))
+    ]
+    yield "hyperv", [TILE, letter("H", 3.0, 6.2, 8.0, 11.6, 2.5), letter("V", 12.2, 6.2, 9.0, 11.6, 2.7)]
 
 
 def main():

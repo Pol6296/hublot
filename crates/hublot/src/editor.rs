@@ -23,9 +23,10 @@ pub struct Editor {
     base: Entry,
     /// Date d'expiration en cours de saisie (`AAAA-MM-JJ`, vide = aucune).
     expires: String,
-    /// Dernière analyse du mot de passe : (mot de passe analysé, résultat,
-    /// fiches qui le réutilisent). Recalculée seulement quand il change.
-    pw_check: Option<(Zeroizing<String>, Option<pwcheck::Analysis>, Vec<String>)>,
+    /// Dernier mot de passe analysé et son résultat ; refait seulement quand il change.
+    pw_check: Option<(Zeroizing<String>, Option<pwcheck::Analysis>)>,
+    /// Fichier .ovpn refusé, et pourquoi.
+    vpn_error: Option<String>,
     /// L'utilisateur a accepté de perdre la signature du `.rdp` d'origine.
     pub signature_ok: bool,
     /// Recherche dans le choix de l'élément Bitwarden.
@@ -45,6 +46,7 @@ impl Editor {
             is_new,
             focus_done: false,
             pw_check: None,
+            vpn_error: None,
             signature_ok: false,
             bw_query: String::new(),
         }
@@ -79,6 +81,22 @@ enum Done {
 }
 
 impl HublotApp {
+    /// « Afficher » dans l'éditeur ; pendant la saisie, le délai repart.
+    fn editor_secret(&mut self, tab_index: usize, toggle: bool) {
+        let Some(Tab::Editor(ed)) = self.tabs.get(tab_index) else { return };
+        let (id, free) = (ed.entry.id, ed.is_new || ed.password_touched);
+        let shown = self.shows_secret(id);
+        if !toggle || (free && !shown) {
+            if toggle || shown {
+                self.shown_secret = Some((id, std::time::Instant::now()));
+            }
+        } else if !shown && self.vault.as_ref().is_some_and(|v| v.get(id).is_none()) {
+            self.toasts.info("Cette fiche n'a pas de mot de passe à elle dans le coffre");
+        } else {
+            self.toggle_secret(id);
+        }
+    }
+
     pub fn editor_ui(&mut self, ui: &mut egui::Ui, tab_index: usize) {
         let folders = self.db.folder_tree();
         let p = theme::palette(ui.ctx());
@@ -102,6 +120,19 @@ impl HublotApp {
             jumps = self.db.entries.iter().filter(free).map(|j| (j.id, label(j))).collect();
             jumps.sort_by_cached_key(|(_, n)| n.to_lowercase());
         }
+        // Affiché : le champ porte le mot de passe du coffre, sans le croire modifié.
+        let clear = match self.tabs.get(tab_index) {
+            Some(Tab::Editor(ed)) => self.shows_secret(ed.entry.id),
+            _ => return,
+        };
+        let Some(Tab::Editor(ed)) = self.tabs.get_mut(tab_index) else { return };
+        let (mut toggle_secret, mut typing) = (false, false);
+        if !ed.password_touched {
+            let stored = self.vault.as_ref().and_then(|v| v.get(ed.entry.id)).filter(|_| clear).unwrap_or_default();
+            if ed.password.as_str() != stored {
+                ed.password = Zeroizing::new(stored.to_string());
+            }
+        }
         // Mot de passe à analyser : celui saisi, sinon celui du coffre (s'il est ouvert).
         let current: Option<Zeroizing<String>> = if ed.password_touched {
             Some(ed.password.clone())
@@ -109,7 +140,7 @@ impl HublotApp {
             self.vault.as_ref().and_then(|v| v.get(ed.entry.id)).map(|s| Zeroizing::new(s.to_string()))
         };
         let stale = match (&ed.pw_check, &current) {
-            (Some((old, _, _)), Some(cur)) => old.as_str() != cur.as_str(),
+            (Some((old, _)), Some(cur)) => old.as_str() != cur.as_str(),
             (None, Some(_)) => true,
             (Some(_), None) => true,
             (None, None) => false,
@@ -118,21 +149,12 @@ impl HublotApp {
             ed.pw_check = current.map(|pw| {
                 let e = &ed.entry;
                 let analysis = pwcheck::analyze(&pw, &[&e.name, &e.host, &e.username]);
-                let reused: Vec<String> = match self.vault.as_ref() {
-                    Some(v) => pwcheck::reused_by(
-                        &pw,
-                        self.db.entries.iter().filter(|x| x.id != e.id).filter_map(|x| v.get(x.id).map(|p| (x.name.as_str(), p))),
-                    )
-                    .into_iter()
-                    .map(str::to_string)
-                    .collect(),
-                    None => Vec::new(),
-                };
-                (pw, analysis, reused)
+                (pw, analysis)
             });
         }
         ui.label(RichText::new(if ed.is_new { "Nouvelle connexion" } else { "Modifier la connexion" }).heading());
         ui.add_space(theme::SPACE_L);
+        let card = ui.available_width();
         egui::Grid::new("editor").num_columns(2).spacing([16.0, 8.0]).min_col_width(110.0).show(ui, |ui| {
             let e = &mut ed.entry;
             ui.label("Nom");
@@ -225,7 +247,17 @@ impl HublotApp {
                 ui.end_row();
             }
 
-            ui.label(if e.protocol == Protocol::Web { "URL" } else { "Hôte" });
+            let vpn = e.protocol == Protocol::OpenVpn;
+            ui.label(if e.protocol == Protocol::Web {
+                "URL"
+            } else if vpn {
+                "Profil"
+            } else {
+                "Hôte"
+            });
+            if vpn {
+                crate::openvpn_ui::profile_field(ui, &p, &mut self.openvpn, &mut e.host, &mut ed.vpn_error);
+            } else {
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut e.host).font(egui::TextStyle::Monospace).desired_width(260.0).hint_text(
                     match (e.protocol, e.web_kind) {
@@ -244,6 +276,7 @@ impl HublotApp {
                     ui.add(egui::DragValue::new(&mut e.port).range(1..=65535));
                 }
             });
+            }
             ui.end_row();
 
             if e.can_jump() && (e.via.is_some() || !jumps.is_empty()) {
@@ -287,6 +320,10 @@ impl HublotApp {
             });
             ui.end_row();
 
+            // OpenVPN GUI demande lui-même l'identifiant.
+            if vpn {
+                return;
+            }
             ui.label("Utilisateur");
             let from_folder = given.account_folder.as_ref().map(|f| format!("{} (dossier {f})", given.entry.full_username()));
             let user_hint = match (e.protocol, e.web_kind) {
@@ -343,17 +380,27 @@ impl HublotApp {
 
             if !linked {
                 ui.label("Mot de passe");
+                // Champ, bouton et cadenas gardent leur place en fenêtre étroite.
+                let wide = card >= 640.0;
                 ui.add_enabled_ui(e.credentials == CredentialMode::Stored, |ui| {
                     ui.horizontal(|ui| {
                         let hint = if ed.is_new { "" } else { "inchangé" };
                         if ui
-                            .add(egui::TextEdit::singleline(&mut *ed.password).password(true).hint_text(hint).desired_width(260.0))
+                            .add(egui::TextEdit::singleline(&mut *ed.password).password(!clear).hint_text(hint).desired_width(260.0))
                             .changed()
                         {
                             ed.password_touched = true;
+                            typing = true;
                         }
-                        ui.label(theme::icon(ic::LOCK, 12.0).color(p.muted));
-                        ui.label(RichText::new("chiffré dans le coffre").small().color(p.muted));
+                        let (text, tip) = match clear {
+                            true => ("Masquer", "Masquer le mot de passe"),
+                            false => ("Afficher", "Afficher le mot de passe pendant 30 secondes"),
+                        };
+                        toggle_secret = ui.button(text).on_hover_text(tip).clicked();
+                        ui.label(theme::icon(ic::LOCK, 12.0).color(p.muted)).on_hover_text("Chiffré dans le coffre");
+                        if wide {
+                            ui.label(RichText::new("chiffré dans le coffre").small().color(p.muted));
+                        }
                     })
                 });
                 ui.end_row();
@@ -363,10 +410,10 @@ impl HublotApp {
                 // Libellé en haut de la ligne, au niveau de la jauge, pas au milieu des conseils.
                 ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.add_space(2.0);
-                    ui.label("Robustesse");
+                    ui.label("Score");
                 });
                 match &ed.pw_check {
-                    Some((_, Some(a), reused)) => strength_ui(ui, &p, a, reused),
+                    Some((_, Some(a))) => strength_ui(ui, &p, a),
                     _ if !ed.password_touched && !ed.is_new && self.vault.is_none() => {
                         ui.label(RichText::new("Ouvre le coffre pour analyser le mot de passe enregistré.").small().color(p.muted));
                     }
@@ -492,6 +539,9 @@ impl HublotApp {
             ui.label(RichText::new("Ctrl+S pour enregistrer").small().color(p.muted));
         });
 
+        if toggle_secret || typing {
+            self.editor_secret(tab_index, toggle_secret);
+        }
         if unlock_bw {
             self.ask_bitwarden(crate::bw_ui::BwPending::Nothing);
         }
@@ -585,8 +635,8 @@ impl HublotApp {
     }
 }
 
-/// Jauge (faible / moyen / fort), temps de cassage, conseils et réutilisation.
-fn strength_ui(ui: &mut egui::Ui, p: &theme::Palette, a: &pwcheck::Analysis, reused: &[String]) {
+/// Score du mot de passe (faible / moyen / fort), temps de cassage et conseils.
+fn strength_ui(ui: &mut egui::Ui, p: &theme::Palette, a: &pwcheck::Analysis) {
     let color = match a.level {
         pwcheck::Level::Faible => p.danger,
         pwcheck::Level::Moyen => p.warn,
@@ -599,16 +649,10 @@ fn strength_ui(ui: &mut egui::Ui, p: &theme::Palette, a: &pwcheck::Analysis, reu
             painter.rect_filled(rect, egui::CornerRadius::same(4), p.raised);
             let filled = rect.width() * f32::from(a.score + 1) / 5.0;
             painter.rect_filled(egui::Rect::from_min_size(rect.min, egui::vec2(filled, rect.height())), egui::CornerRadius::same(4), color);
-            ui.label(RichText::new(a.level.label()).strong().color(color));
+            ui.label(RichText::new(format!("{} · {}/4", a.level.label(), a.score)).strong().color(color)).on_hover_text(pwcheck::CRITERIA);
             ui.label(RichText::new(format!("cassé en {}", a.crack_time)).small().color(p.muted))
                 .on_hover_text("Estimation hors ligne : attaque sur une base volée, hachage lent");
         });
-        if !reused.is_empty() {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(theme::icon(ic::WARNING, 11.0).color(p.danger));
-                ui.label(RichText::new(format!("Déjà utilisé par : {}", reused.join(", "))).small().color(p.danger));
-            });
-        }
         for advice in a.advice.iter().take(4) {
             ui.label(RichText::new(format!("• {advice}")).small().color(p.muted));
         }

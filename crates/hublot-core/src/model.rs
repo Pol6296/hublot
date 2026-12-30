@@ -9,10 +9,12 @@ pub enum Protocol {
     Vnc,
     Web,
     PowerShell,
+    /// Profil OpenVPN : `host` porte son nom, `port` ne sert pas.
+    OpenVpn,
 }
 
 impl Protocol {
-    pub const ALL: [Protocol; 5] = [Protocol::Rdp, Protocol::Ssh, Protocol::Vnc, Protocol::Web, Protocol::PowerShell];
+    pub const ALL: [Protocol; 6] = [Protocol::Rdp, Protocol::Ssh, Protocol::Vnc, Protocol::Web, Protocol::PowerShell, Protocol::OpenVpn];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -21,6 +23,7 @@ impl Protocol {
             Protocol::Vnc => "VNC",
             Protocol::Web => "Web",
             Protocol::PowerShell => "PowerShell",
+            Protocol::OpenVpn => "OpenVPN",
         }
     }
 
@@ -31,6 +34,7 @@ impl Protocol {
             Protocol::Vnc => 5900,
             Protocol::Web => 443,
             Protocol::PowerShell => 5985,
+            Protocol::OpenVpn => 0,
         }
     }
 }
@@ -190,7 +194,7 @@ impl Browser {
 }
 
 /// Types proposés à la création d'une fiche : protocole et nature web.
-pub const ENTRY_TYPES: [(Protocol, WebKind); 12] = [
+pub const ENTRY_TYPES: [(Protocol, WebKind); 13] = [
     (Protocol::Rdp, WebKind::Site),
     (Protocol::Ssh, WebKind::Site),
     (Protocol::Vnc, WebKind::Site),
@@ -203,6 +207,7 @@ pub const ENTRY_TYPES: [(Protocol, WebKind); 12] = [
     (Protocol::Web, WebKind::Synology),
     (Protocol::Web, WebKind::Qnap),
     (Protocol::PowerShell, WebKind::Site),
+    (Protocol::OpenVpn, WebKind::Site),
 ];
 
 /// Nom affiché d'un type de fiche.
@@ -347,6 +352,9 @@ impl Entry {
 
     /// Serveur et port de la fiche, joignables ou non depuis ce PC.
     pub fn address(&self) -> Option<(String, u16)> {
+        if self.protocol == Protocol::OpenVpn {
+            return None;
+        }
         let host = self.host.trim();
         if self.protocol == Protocol::Web {
             let url = crate::launch::web_url(self);
@@ -398,6 +406,14 @@ impl Entry {
             cert_sha256: None,
             accept_cert: false,
             via: None,
+        }
+    }
+
+    /// Ce que la fiche ouvre, en un coup d'œil : adresse, serveur et port, ou profil.
+    pub fn target_label(&self) -> String {
+        match self.protocol {
+            Protocol::Web | Protocol::OpenVpn => self.host.clone(),
+            _ => format!("{}:{}", self.host, self.port),
         }
     }
 

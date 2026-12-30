@@ -366,6 +366,7 @@ impl HublotApp {
         if restart {
             if let Ok(exe) = std::env::current_exe() {
                 let _ = RESTART.set(exe);
+                self.leaving = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
         }

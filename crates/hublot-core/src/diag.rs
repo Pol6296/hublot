@@ -31,7 +31,7 @@ pub struct Step {
     pub advice: Vec<String>,
 }
 
-fn step(name: &'static str, verdict: Verdict, text: impl Into<String>, advice: &[&str]) -> Step {
+pub(crate) fn step(name: &'static str, verdict: Verdict, text: impl Into<String>, advice: &[&str]) -> Step {
     Step { name, verdict, text: text.into(), advice: advice.iter().map(|a| a.to_string()).collect() }
 }
 
@@ -76,12 +76,13 @@ pub fn name_error(e: &std::io::Error) -> bool {
     matches!(e.raw_os_error(), Some(11001..=11004))
 }
 
-/// Déroule les étapes ; `tell` reçoit chacune dès qu'elle est finie. S'arrête à la première impasse.
-pub fn run(s: &Subject, tls: impl Fn(&Entry) -> Tls, mut tell: impl FnMut(Step)) {
+/// Déroule les étapes ; `tell` reçoit chacune dès qu'elle est finie et renvoie `false` pour arrêter.
+/// S'arrête à la première impasse.
+pub fn run(s: &Subject, tls: impl Fn(&Entry) -> Tls, mut tell: impl FnMut(Step) -> bool) {
     let mut failed = false;
     let mut say = |s: Step| {
         failed |= s.verdict == Verdict::Failed;
-        tell(s);
+        failed |= !tell(s);
         !failed
     };
     let e = &s.entry;
@@ -90,13 +91,17 @@ pub fn run(s: &Subject, tls: impl Fn(&Entry) -> Tls, mut tell: impl FnMut(Step))
             let text = format!(
                 "Cette fiche passe par « {name} » : c'est lui qui est vérifié ici. Le serveur final n'est joignable que depuis lui."
             );
-            say(step("Rebond SSH", Verdict::Unknown, text, &[]));
+            if !say(step("Rebond SSH", Verdict::Unknown, text, &[])) {
+                return;
+            }
             (Some((host.clone(), *port)), false)
         }
         (None, true) => {
             let (host, port) = host_port(&e.rdp.gateway_host, 443);
             let text = format!("Cette fiche passe par la passerelle {host} : c'est elle qui est vérifiée ici, pas le serveur final.");
-            say(step("Passerelle RDP", Verdict::Unknown, text, &[]));
+            if !say(step("Passerelle RDP", Verdict::Unknown, text, &[])) {
+                return;
+            }
             (Some((host, port)), false)
         }
         _ => (e.address(), true),
@@ -105,17 +110,13 @@ pub fn run(s: &Subject, tls: impl Fn(&Entry) -> Tls, mut tell: impl FnMut(Step))
         say(step("Adresse", Verdict::Failed, "La fiche n'a pas d'adresse utilisable.", &["Modifie la fiche et remplis « Hôte »."]));
         return;
     };
-    if s.vpn == Some(false) {
-        say(step(
-            "VPN",
-            Verdict::Warning,
-            "Ce client a un VPN, et Hublot ne l'a pas ouvert.",
-            &["Ouvre le VPN du client, puis relance le diagnostic."],
-        ));
+    let no_vpn = |hint| step("VPN", Verdict::Warning, "Ce client a un VPN, et Hublot ne l'a pas ouvert.", &[hint]);
+    if s.vpn == Some(false) && !say(no_vpn("Ouvre le VPN du client, puis relance le diagnostic.")) {
+        return;
     }
     let Some(ips) = resolve(&host, &mut say) else { return };
     let ping = ips.iter().any(|ip| matches!(icmp::ping(*ip, Duration::from_millis(1500)), Ok(Some(_))));
-    say(match ping {
+    if !say(match ping {
         true => step("Réseau", Verdict::Ok, "Le serveur répond au ping.", &[]),
         false => step(
             "Réseau",
@@ -123,7 +124,9 @@ pub fn run(s: &Subject, tls: impl Fn(&Entry) -> Tls, mut tell: impl FnMut(Step))
             "Pas de réponse au ping. Beaucoup de serveurs l'ignorent : ce n'est pas une preuve de panne.",
             &[],
         ),
-    });
+    }) {
+        return;
+    }
     let Some(stream) = port_step(&host, port, &ips, ping, &mut say) else { return };
     if direct && !service(s, stream, tls, &mut say) {
         return;
@@ -141,8 +144,8 @@ fn host_port(s: &str, default: u16) -> (String, u16) {
 fn resolve(host: &str, say: &mut dyn FnMut(Step) -> bool) -> Option<Vec<IpAddr>> {
     let bare = host.trim_matches(['[', ']']);
     if let Ok(ip) = bare.parse() {
-        say(step("Nom (DNS)", Verdict::Ok, format!("{ip} est une adresse : aucun nom à chercher."), &[]));
-        return Some(vec![ip]);
+        let go = say(step("Nom (DNS)", Verdict::Ok, format!("{ip} est une adresse : aucun nom à chercher."), &[]));
+        return go.then(|| vec![ip]);
     }
     let t = Instant::now();
     match (bare, 0u16).to_socket_addrs() {
@@ -150,8 +153,8 @@ fn resolve(host: &str, say: &mut dyn FnMut(Step) -> bool) -> Option<Vec<IpAddr>>
             let mut ips: Vec<IpAddr> = found.map(|a| a.ip()).collect();
             ips.dedup();
             let list = ips.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(", ");
-            say(step("Nom (DNS)", Verdict::Ok, format!("{bare} → {list} ({} ms)", t.elapsed().as_millis()), &[]));
-            Some(ips).filter(|v| !v.is_empty())
+            let go = say(step("Nom (DNS)", Verdict::Ok, format!("{bare} → {list} ({} ms)", t.elapsed().as_millis()), &[]));
+            Some(ips).filter(|v| go && !v.is_empty())
         }
         Err(e) => {
             let (text, first) = match e.raw_os_error() {
@@ -175,14 +178,20 @@ fn port_step(host: &str, port: u16, ips: &[IpAddr], ping: bool, say: &mut dyn Fn
         let t = Instant::now();
         match TcpStream::connect_timeout(&SocketAddr::new(*ip, port), TIMEOUT) {
             Ok(s) => {
-                say(step("Port", Verdict::Ok, format!("Le port {port} accepte la connexion ({} ms).", t.elapsed().as_millis()), &[]));
-                return Some(s);
+                let go =
+                    say(step("Port", Verdict::Ok, format!("Le port {port} accepte la connexion ({} ms).", t.elapsed().as_millis()), &[]));
+                return go.then_some(s);
             }
             Err(e) => last = Some(e),
         }
     }
+    say(port_failure(last.map(|e| e.kind()), host, port, ping));
+    None
+}
+
+fn port_failure(kind: Option<std::io::ErrorKind>, host: &str, port: u16, ping: bool) -> Step {
     use std::io::ErrorKind::*;
-    let found = match last.map(|e| e.kind()) {
+    match kind {
         Some(ConnectionRefused) => step(
             "Port",
             Verdict::Failed,
@@ -209,9 +218,7 @@ fn port_step(host: &str, port: u16, ips: &[IpAddr], ping: bool, say: &mut dyn Fn
             ),
             &["Vérifie que le VPN du client est ouvert.", "Essaie une autre machine du même réseau : si elle répond, le problème vient de ce serveur."],
         ),
-    };
-    say(found);
-    None
+    }
 }
 
 /// Le bon service répond-il, et présente-t-il la clé ou le certificat attendu ?
@@ -229,7 +236,9 @@ fn service(s: &Subject, mut stream: TcpStream, tls: impl Fn(&Entry) -> Tls, say:
             drop(stream);
             let line = String::from_utf8_lossy(&banner).lines().find(|l| l.starts_with("SSH-")).map(str::to_string);
             let Some(line) = line else { return say(other("un serveur SSH")) };
-            say(step("Service", Verdict::Ok, format!("Serveur SSH : {}", printable(&line)), &[]));
+            if !say(step("Service", Verdict::Ok, format!("Serveur SSH : {}", printable(&line)), &[])) {
+                return false;
+            }
             let target = ssh::Target::new(&e.host, e.port, &e.username, None);
             say(match ssh::host_key(&target, TIMEOUT) {
                 Ok(HostKey::Known) => step("Clé du serveur", Verdict::Ok, "C'est bien la clé que tu as acceptée.", &[]),
@@ -373,6 +382,9 @@ pub fn report(name: &str, steps: &[Step]) -> String {
             Verdict::Unknown => "NON VÉRIFIÉ",
         };
         out.push_str(&format!("[{mark}] {} : {}\r\n", s.name, s.text));
+        for a in &s.advice {
+            out.push_str(&format!("    à essayer : {a}\r\n"));
+        }
     }
     out + &conclusion(steps)
 }

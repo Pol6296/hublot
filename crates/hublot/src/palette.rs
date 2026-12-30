@@ -78,7 +78,7 @@ impl HublotApp {
         v.push((Cmd::Log, "Journal technique : actions, erreurs, plantages".into(), ic::WARNING));
         v.push((Cmd::Update, "Mises à jour : chercher une nouvelle version de Hublot".into(), ic::REFRESH));
         v.push((Cmd::Wiki, "Wiki : aide et mode d'emploi de chaque fonction".into(), ic::HELP));
-        v.push((Cmd::Report, "Bilan des mots de passe : faibles, réutilisés, anciens".into(), ic::KEY));
+        v.push((Cmd::Report, "Bilan des mots de passe : score et ancienneté de chacun".into(), ic::KEY));
         v.push((Cmd::Dashboard, "Tableau de bord : état de chaque client".into(), ic::BOARD));
         v.push((Cmd::Account, "Nouveau compte partagé".into(), ic::ADD));
         v

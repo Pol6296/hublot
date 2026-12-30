@@ -1,13 +1,16 @@
 //! Passe en revue chaque écran, sans fenêtre : éléments cliquables qui se chevauchent,
 //! textes superposés ou coupés, fenêtres qui sortent de l'écran.
 use eframe::egui::{self, Rect, Shape};
+use hublot_core::SidebarStyle;
 
 use crate::app::HublotApp;
 use crate::capture::Args;
 use crate::settings_ui::SettingsPage;
 use crate::theme::ic;
 
-const DIALOGS: [&str; 41] = [
+const DIALOGS: [&str; 43] = [
+    "colonne",
+    "openvpn",
     "maj",
     "maj-cours",
     "maj-echec",
@@ -114,8 +117,11 @@ fn screens() -> Vec<(String, Args)> {
         ("dossier-apparence".into(), Args { look: true, ..demo() }),
     ];
     v.extend(DIALOGS.map(|d| (format!("dialogue {d}"), Args { dialog: Some(d.into()), ..demo() })));
+    for style in [SidebarStyle::Compact, SidebarStyle::Confort] {
+        v.push((format!("colonne {}", style.label()), Args { sidebar: Some(style), dialog: Some("colonne".into()), ..demo() }));
+    }
     v.extend(SettingsPage::ALL.map(|p| (format!("réglages {}", p.label()), Args { settings: true, page: Some(p), ..demo() })));
-    for name in ["SRV-AD01", "pare-feu", "proxmox-01", "SRV-EXCH", "poste-labo", "Bureau RDS"] {
+    for name in ["SRV-AD01", "pare-feu", "proxmox-01", "SRV-EXCH", "poste-labo", "Bureau RDS", "VPN Chantier Naval"] {
         v.push((format!("éditeur {name}"), Args { edit: Some(name.into()), ..demo() }));
         v.push((format!("éditeur {name} interface"), Args { edit: Some(name.into()), look: true, ..demo() }));
     }
@@ -272,6 +278,37 @@ fn aucun_chevauchement() {
         runs.into_iter().flat_map(|r| r.join().unwrap()).collect()
     });
     assert!(report.is_empty(), "{} défauts\n{}", report.len(), report.join("\n"));
+}
+
+/// Un lecteur d'écran doit pouvoir nommer chaque bouton : une icône seule n'est pas un nom.
+#[test]
+fn boutons_nommes() {
+    use egui::accesskit::Role;
+    let size = egui::vec2(1180.0, 2400.0);
+    let all: Vec<_> = screens().into_iter().map(|(n, a)| (n, a, vec![])).chain(clicked_screens()).collect();
+    let mut found: Vec<String> = std::thread::scope(|s| {
+        let look = |(name, args, clicks): (String, Args, Clicks)| {
+            let ctx = egui::Context::default();
+            crate::theme::install_fonts(&ctx);
+            ctx.enable_accesskit();
+            let mut app = HublotApp::load(&ctx, args);
+            app.sysmon = crate::sysmon::SysMon::fixed();
+            clicks.iter().for_each(|(text, right)| click(&mut app, size, text, *right));
+            frame(&mut app, size, vec![]);
+            let tree = frame(&mut app, size, vec![]).platform_output.accesskit_update.expect("arbre d'accessibilité");
+            let nodes = tree.nodes.iter().map(|(_, n)| n);
+            let buttons = nodes.filter(|n| matches!(n.role(), Role::Button | Role::CheckBox | Role::RadioButton | Role::Link));
+            let mute = buttons.filter(|n| !n.label().is_some_and(|l| l.chars().any(char::is_alphanumeric)));
+            mute.map(|n| format!("{name} : {:?} « {} » en {:?}", n.role(), n.label().unwrap_or_default().escape_unicode(), n.bounds()))
+                .collect::<Vec<_>>()
+        };
+        let parts: Vec<Vec<_>> =
+            all.chunks(all.len().div_ceil(6)).map(|c| c.iter().map(|(n, a, k)| (n.clone(), a.clone(), k.clone())).collect()).collect();
+        let runs: Vec<_> = parts.into_iter().map(|part| s.spawn(move || part.into_iter().flat_map(look).collect::<Vec<_>>())).collect();
+        runs.into_iter().flat_map(|r| r.join().unwrap()).collect()
+    });
+    found.dedup();
+    assert!(found.is_empty(), "{} boutons sans nom\n{}", found.len(), found.join("\n"));
 }
 
 /// Barre d'onglets pleine : l'onglet qui vient de s'ouvrir doit être visible en entier.

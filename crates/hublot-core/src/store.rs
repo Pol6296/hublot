@@ -198,6 +198,47 @@ pub struct Settings {
     pub lock_with_windows: bool,
     /// Niveau de dossier d'un client dans le tableau de bord : 1 ou 2 ; 0 : deviné.
     pub client_level: u8,
+    /// Présentation de la colonne de gauche.
+    #[serde(deserialize_with = "sidebar_or_default")]
+    pub sidebar: SidebarStyle,
+    /// Demande avant de fermer l'onglet d'une session connectée.
+    pub confirm_close: bool,
+    /// Chemin d'`openvpn-gui.exe` ; vide = trouvé dans Windows.
+    pub openvpn_gui: String,
+    /// Dernier essai de restauration réussi (secondes Unix).
+    pub restore_tested: Option<u64>,
+}
+
+/// Présentation de la colonne de gauche.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SidebarStyle {
+    #[default]
+    Classique,
+    Compact,
+    Confort,
+}
+
+impl SidebarStyle {
+    pub const ALL: [SidebarStyle; 3] = [SidebarStyle::Classique, SidebarStyle::Compact, SidebarStyle::Confort];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            SidebarStyle::Classique => "Classique",
+            SidebarStyle::Compact => "Compact",
+            SidebarStyle::Confort => "Confort",
+        }
+    }
+
+    /// Nom court, pour la ligne de commande (`--sidebar compact`).
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.label().eq_ignore_ascii_case(key))
+    }
+}
+
+/// Une présentation inconnue ne doit pas rendre le carnet illisible.
+fn sidebar_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<SidebarStyle, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(v).unwrap_or_default())
 }
 
 /// Terminal de l'ouverture SSH externe.
@@ -242,6 +283,10 @@ impl Default for Settings {
             vault_lock_minutes: 15,
             lock_with_windows: true,
             client_level: 0,
+            sidebar: SidebarStyle::default(),
+            confirm_close: true,
+            openvpn_gui: String::new(),
+            restore_tested: None,
         }
     }
 }
@@ -778,5 +823,38 @@ mod tests {
         let path = dir.path().join("data.json");
         db.save(&path).unwrap();
         assert_eq!(Database::load(&path).unwrap(), db);
+    }
+
+    /// Enregistrement et relecture du carnet. À lancer en version optimisée :
+    /// `cargo test --release -p hublot-core mesure_carnet -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "mesure, sans critère de réussite"]
+    fn mesure_carnet() {
+        for n in [100, 1000, 5000, 20_000] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("data.json");
+            let mut db = Database::default();
+            for i in 0..n {
+                let mut e = Entry::new(format!("SRV-{i:05}"), crate::model::Protocol::ALL[i % 5]);
+                e.folder = format!("Clients/Client {:03}/Site {}", i / 40, i % 3);
+                e.host = format!("srv-{i:05}.exemple.lan");
+                db.entries.push(e);
+            }
+            let median = |f: &mut dyn FnMut()| {
+                let mut v: Vec<f64> = (0..15)
+                    .map(|_| {
+                        let t = std::time::Instant::now();
+                        f();
+                        t.elapsed().as_secs_f64() * 1000.0
+                    })
+                    .collect();
+                v.sort_by(f64::total_cmp);
+                v[7]
+            };
+            let save = median(&mut || db.save(&path).unwrap());
+            let load = median(&mut || drop(Database::load(&path).unwrap()));
+            let kb = std::fs::metadata(&path).unwrap().len() / 1024;
+            println!("{n:>6} fiches, {kb:>6} Ko : enregistrer {save:>7.2} ms, relire {load:>7.2} ms");
+        }
     }
 }

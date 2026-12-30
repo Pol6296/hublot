@@ -173,6 +173,7 @@ pub fn apply(loaded: Loaded, current: &Database, db_path: &Path, vault: &Path, i
     if !current.settings.backups.is_empty() {
         db.settings.backups = current.settings.backups.clone();
     }
+    db.settings.restore_tested = current.settings.restore_tested.max(db.settings.restore_tested);
     let scans = scandiff::path_for(db_path);
     // Le journal n'est pas restauré : il doit rester lisible avec la clé qui va servir.
     let previous = sealed::key_for(db_path);

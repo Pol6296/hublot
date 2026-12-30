@@ -687,8 +687,14 @@ pub fn icon_button(ui: &mut egui::Ui, glyph: &str, label: &str) -> egui::Respons
 /// Petit bouton icône seul, sans cadre, avec infobulle.
 pub fn ghost_icon(ui: &mut egui::Ui, glyph: &str, tip: &str) -> egui::Response {
     let p = palette(ui.ctx());
-    ui.add(egui::Button::new(icon(glyph, 14.0).color(p.muted)).frame_when_inactive(false).min_size(egui::vec2(28.0, 28.0)))
-        .on_hover_text(tip)
+    let r = ui.add(egui::Button::new(icon(glyph, 14.0).color(p.muted)).frame_when_inactive(false).min_size(egui::vec2(28.0, 28.0)));
+    named(r, tip)
+}
+
+/// Bouton sans texte : son nom, en infobulle et pour les lecteurs d'écran.
+pub fn named(r: egui::Response, name: &str) -> egui::Response {
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, r.enabled(), name));
+    r.on_hover_text(name)
 }
 
 /// Étiquette de protocole colorée (RDP, SSH…).
@@ -700,6 +706,7 @@ pub fn protocol_color(p: &Palette, proto: hublot_core::Protocol) -> Color32 {
         Vnc => Color32::from_rgb(0x7B, 0x8C, 0xDE),
         Web => Color32::from_rgb(0x4A, 0x9F, 0xD8),
         PowerShell => Color32::from_rgb(0x9C, 0x7B, 0xD8),
+        OpenVpn => Color32::from_rgb(0xEA, 0x7E, 0x20),
     }
 }
 
@@ -710,6 +717,7 @@ pub fn protocol_icon(proto: hublot_core::Protocol) -> &'static str {
         Rdp | Vnc => ic::DESKTOP,
         Ssh | PowerShell => ic::TERMINAL,
         Web => ic::GLOBE,
+        OpenVpn => ic::NETWORK,
     }
 }
 

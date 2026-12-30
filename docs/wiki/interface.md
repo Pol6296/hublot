@@ -26,6 +26,34 @@ Ctrl+K ouvre la palette. Tape quelques lettres dans l'ordre, sans te soucier des
 `client:acme type:ssh pare` combine deux filtres et une recherche. Le même filtre écrit deux fois vaut « ou ». Entre guillemets si la valeur contient un espace : `client:"acme lyon"`.
 - Les actions y sont aussi : tape « scanner », « sauvegarde », « thème » ou « wiki ».
 
+## Trois présentations de la colonne de gauche
+
+**Réglages › Apparence › Colonne de gauche**. Le choix s'applique tout de suite et reste au prochain démarrage.
+
+![Les trois présentations : Classique, Compact et Confort](img/colonnes.png)
+
+| Présentation | Pour quoi |
+|---|---|
+| Classique | Une ligne par fiche. Les dossiers des clients ressortent, des traits relient leurs sous-dossiers. C'est le choix de départ |
+| Compact | Le plus de fiches à l'écran : lignes serrées, nombre de fiches à côté du nom, dossiers sans icône |
+| Confort | Deux lignes par fiche, avec le type et l'adresse, et un bouton pour se connecter sur la ligne choisie ou survolée |
+
+Favoris, dossiers, recherche, clic droit et raccourcis sont les mêmes partout.
+
+## Repérer ce qui est ouvert
+
+| Repère | Sens |
+|---|---|
+| Petite fenêtre vide | La fiche est ouverte dans un onglet |
+| Petite fenêtre pleine et barre à gauche | C'est l'onglet affiché en ce moment |
+| Un nombre à côté | Le nombre d'onglets ouverts sur cette fiche |
+| Fond coloré | La fiche sélectionnée |
+| Contour | La ligne qui a le clavier |
+
+Un dossier replié montre aussi si l'une de ses fiches est ouverte. Laisse la souris sur une ligne pour lire son nom complet, son dossier et son état.
+
+> « Ouverte dans un onglet » ne veut pas dire « connectée » : l'onglet peut montrer la fiche, ou une session coupée. Le rond et la croix de l'[état en direct](clients.md) parlent du serveur, pas de tes onglets.
+
 ## L'arbre
 
 - **Un clic** montre la fiche, **un double-clic** se connecte. **Ctrl+clic** ou un clic molette ouvre un onglet de plus.
@@ -48,6 +76,8 @@ Tant qu'un filtre est actif, l'ordre ne se change pas : une partie des lignes es
 Glisse un onglet vers un bord de la zone centrale : une zone se crée. Les zones s'imbriquent, et leurs séparateurs se déplacent à la souris. Chaque zone garde son propre clavier.
 
 Les volets de gauche se déplacent de la même façon. Fermer un volet le masque ; **menu › Disposition** le réaffiche. La disposition est enregistrée dans `layout.json` et retrouvée au démarrage. Une session revient sous forme de fiche : rien ne se connecte tout seul.
+
+Fermer l'onglet d'une session connectée (RDP, SSH, VNC, PowerShell), ou Hublot avec des sessions ouvertes, demande une confirmation. Elle se coupe dans **Réglages › Connexions › Sessions**.
 
 **Menu › Disposition › Réinitialiser la disposition** remet tout à sa place d'origine.
 

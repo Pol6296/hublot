@@ -242,3 +242,24 @@ fn troubles_and_retries() {
     let hourly = Destination { path: "E:\\".into(), schedule: Schedule::Interval { minutes: 60 }, last_ok: Some(T0), ..Default::default() };
     assert_eq!((hourly.trouble(T0 + DAY), hourly.trouble(T0 + DAY + 1)), (None, Some(Trouble::Old(T0))));
 }
+
+/// Un disque absent ou un partage injoignable : l'échec est noté, l'historique garde les deux.
+#[test]
+fn unreachable_destination_is_kept_in_the_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let (snap, _) = snapshot(dir.path(), false);
+    // Un fichier à la place du dossier : rien ne peut y être écrit.
+    let blocked = dir.path().join("occupe");
+    fs::write(&blocked, "x").unwrap();
+    let why = format!("{:#}", run(&blocked, &snap, None, 3, 1_000).unwrap_err());
+    let good = dir.path().join("copies");
+    let mut d = Destination { path: good.display().to_string(), ..Default::default() };
+    d.record(BackupStatus { at: 1_000, ok: false, message: why.clone() });
+    d.record(BackupStatus { at: 2_000, ok: true, message: run(&good, &snap, None, 3, 2_000).unwrap() });
+    assert_eq!(d.history.iter().map(|s| (s.at, s.ok)).collect::<Vec<_>>(), [(2_000, true), (1_000, false)]);
+    assert_eq!((d.history[1].message.as_str(), d.last_ok), (why.as_str(), Some(2_000)));
+    for at in 0..HISTORY as u64 + 5 {
+        d.record(BackupStatus { at, ok: true, message: String::new() });
+    }
+    assert_eq!(d.history.len(), HISTORY);
+}

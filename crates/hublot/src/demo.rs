@@ -170,10 +170,12 @@ pub fn database() -> Database {
         board("iDRAC SRV-FICHIERS", "Clients/Chantier Naval", hublot_core::WebKind::Idrac, "10.30.0.110", "root"),
         board("NAS-SAUVEGARDE", "Clients/Chantier Naval", hublot_core::WebKind::Synology, "nas.chantier.lan", "admin"),
         board("Veeam Chantier", "Clients/Chantier Naval", hublot_core::WebKind::Veeam, "srv-veeam.chantier.lan", "CHANTIER\\sauvegarde"),
+        e("VPN Chantier Naval", "Clients/Chantier Naval", Protocol::OpenVpn, "Chantier Naval", "", false),
         e("SRV-FICHIERS", "Clients/Chantier Naval", Protocol::Rdp, "srv-fic.chantier.lan", "support", false),
         e("proxmox-01", "Infra/Hyperviseurs", Protocol::Ssh, "192.168.10.5", "root", true),
         e("proxmox-02", "Infra/Hyperviseurs", Protocol::Ssh, "192.168.10.6", "root", false),
         e("SRV-EXCH", "Infra/Messagerie", Protocol::PowerShell, "exch01.interne.lan", "adm-exch", false),
+        e("SW-ARUBA-01", "Infra/Réseau", Protocol::Ssh, "192.168.10.2", "admin", false),
         e("poste-labo", "Lab", Protocol::Vnc, "192.168.50.20", "", false),
         e("routeur-lab", "Lab", Protocol::Ssh, "192.168.50.1", "admin", false),
     ] {
@@ -197,21 +199,21 @@ signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server 
             path: "D:\\Sauvegardes\\Hublot".into(),
             schedule: Schedule::Daily { hour: 12, minute: 30 },
             keep: 14,
-            last: Some(BackupStatus { at: now - 3 * 3600, ok: true, message: hublot_core::backup::folder_name(now - 3 * 3600) }),
             ..Default::default()
         },
-        Destination {
-            path: "E:\\Hublot".into(),
-            schedule: Schedule::Interval { minutes: 240 },
-            keep: 5,
-            last: Some(BackupStatus { at: now - 600, ok: false, message: "dossier de destination inaccessible : E:\\Hublot".into() }),
-            ..Default::default()
-        },
+        Destination { path: "E:\\Hublot".into(), schedule: Schedule::Interval { minutes: 240 }, keep: 5, ..Default::default() },
     ];
+    for (i, day) in [(0, 2), (1, 2), (0, 1), (1, 1), (0, 0), (1, 0)] {
+        let at = now - day * 86_400 - if i == 0 { 3 * 3600 } else { 600 };
+        let ok = i == 0 || day > 0;
+        let message = if ok { hublot_core::backup::folder_name(at) } else { "dossier de destination inaccessible : E:\\Hublot".into() };
+        db.settings.backups[i].record(BackupStatus { at, ok, message });
+    }
     // Icônes et couleurs, pour montrer l'apparence personnalisée.
     let look = |icon: &str, color: &str| (Some(EntryIcon::Builtin(icon.into())), Some(color.to_string()));
     for e in &mut db.entries {
         let (icon, color) = match e.name.as_str() {
+            "SW-ARUBA-01" => (Some(EntryIcon::Builtin("logo-aruba".into())), None),
             "routeur-lab" => look("network", "#8E5CC4"),
             "pare-feu" => look("shield", "#D9534F"),
             _ => continue,

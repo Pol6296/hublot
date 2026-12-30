@@ -16,7 +16,9 @@ Quand une fiche ne se connecte pas, **Diagnostiquer** cherche où ça bloque. Le
 
 Chaque étape dit ce qui a été **constaté**. Quand Hublot suppose une cause, il écrit « probablement » et propose quoi vérifier.
 
+- **Arrêter** interrompt la recherche. Ce qui a déjà été constaté reste affiché.
+- Pour une fiche [OpenVPN](openvpn.md), les étapes sont le client, le profil, puis l'état lu dans le journal.
 - **Aucun mot de passe n'est envoyé.** Un essai de plus pourrait bloquer le compte. Un refus d'identifiants vient donc du dernier essai de connexion, pas du diagnostic.
 - Derrière un rebond SSH ou une passerelle RDP, seul ce premier serveur est testé. La machine finale n'est pas visible d'ici.
 - Un ping sans réponse ne prouve rien : beaucoup de pare-feu le bloquent.
-- **Copier le résultat** donne un texte sans mot de passe, à coller dans un ticket. Il contient le nom et l'adresse du serveur.
+- **Copier le résultat** donne un texte sans mot de passe, avec les actions proposées, à coller dans un ticket. Il contient le nom et l'adresse du serveur.

@@ -30,11 +30,13 @@ Tout est à côté de `hublot.exe`.
 - Les fichiers « Au choix » du tableau sont chiffrés avec XChaCha20-Poly1305, comme le coffre. Leur clé est tirée au hasard et rangée **dans le coffre**.
 - Hublot demande le mot de passe maître à chaque démarrage. Rien ne s'affiche avant.
 - Une copie vérifiée du carnet est faite juste avant, dans `avant-restauration/`. Elle est en clair : supprime-la depuis le même réglage une fois rassuré.
+- Hublot signale les copies encore en clair, à côté de l'exe et dans tes dossiers de sauvegarde. **Il ne supprime rien sans toi.**
 
 Les limites à connaître :
 
 - **Mot de passe maître oublié, ou `vault.bin` perdu : le carnet est perdu aussi.** Garde une sauvegarde planifiée, elle contient les deux.
-- Le journal technique, les profils des pages web et tes anciennes sauvegardes restent lisibles.
+- Le journal technique, les profils des pages web, tes anciennes sauvegardes et les fichiers que tu exportes (.rdp, CSV) restent lisibles.
+- Supprimer une copie en clair est une suppression ordinaire : un outil de récupération peut encore en retrouver des morceaux sur le disque. BitLocker protège mieux.
 - Verrouiller le coffre ne masque pas un carnet déjà ouvert à l'écran.
 - L'optimisation « carte graphique rapide » n'est pas appliquée : ce réglage se lit avant l'ouverture du carnet.
 - Une version de Hublot plus ancienne que la 0.15 ne lit pas un carnet chiffré. **Remettre en clair…** d'abord.
@@ -51,6 +53,7 @@ L'[état en direct](clients.md) est coupé au départ. Une fois activé, il test
 - **Rebond SSH** : clé de chaque serveur vérifiée ; tunnel ouvert sur ce PC seulement, le temps de l'onglet ; jamais de connexion directe à la place.
 - **Proxmox et vCenter** : certificat inconnu montré avant tout envoi ; certificat changé signalé.
 - **Web** : identifiants remplis seulement à l'adresse de la fiche ; certificat inconnu signalé, sauf si tu l'as accepté dans la [fiche](web.md).
+- **OpenVPN** : Hublot donne à OpenVPN GUI le nom du profil, jamais un identifiant, et lit son journal pour connaître l'état. Voir [OpenVPN](openvpn.md).
 - **Programmes externes** : hôte, utilisateur et domaine sont contrôlés, puis passés sans shell. Une fiche importée ne peut pas glisser une commande.
 
 ## Mettre Hublot à jour
@@ -69,4 +72,4 @@ Si une étape échoue, la version en place reste en service. Les préversions ne
 
 ## Revenir à une version précédente
 
-Une nouvelle version peut convertir le carnet. Elle garde l'ancien en `data.json.vN.bak`. Pour revenir en arrière, remets cette copie sous le nom `data.json` avec l'ancien `hublot.exe`. Une version trop ancienne refuse d'enregistrer un carnet plus récent, pour ne pas l'abîmer.
+Une nouvelle version peut convertir le carnet. Elle garde l'ancien en `data.json.vN.bak`. Pour revenir de la 0.18 à la 0.17 : ferme Hublot, garde `data.json` de côté, renomme `data.json.v16.bak` en `data.json`, puis remets l'exe de la 0.17, disponible dans les versions publiées sur GitHub. Tu retrouves le carnet d'avant la mise à jour ; `vault.bin` ne change pas. Une version trop ancienne refuse d'enregistrer un carnet plus récent, pour ne pas l'abîmer.

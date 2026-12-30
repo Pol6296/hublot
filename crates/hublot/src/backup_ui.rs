@@ -238,11 +238,37 @@ impl HublotApp {
             "Revenir en arrière",
             "Remplace le carnet et le coffre par ceux d'une sauvegarde, ou vérifie seulement qu'elle peut être restaurée.",
             |ui| {
+                let (text, late) = restore_test(self.db.settings.restore_tested, now_unix());
+                ui.horizontal_wrapped(|ui| {
+                    let (glyph, color) = if late { (ic::WARNING, p.warn) } else { (ic::CHECK, p.ok) };
+                    ui.label(theme::icon(glyph, 12.0).color(color));
+                    ui.label(text);
+                });
+                ui.add_space(theme::SPACE_M);
                 if theme::icon_button(ui, ic::RECENT, "Restaurer une sauvegarde…").clicked() {
                     self.open_restore();
                 }
             },
         );
+        let hint = "Une copie de chaque élément, dans un dossier daté.";
+        crate::settings_ui::block(ui, p, "Ce que contient une sauvegarde", hint, |ui| {
+            let sealed = !self.demo && hublot_core::sealed::is_sealed_file(&self.db_path);
+            egui::Grid::new("backup-content").num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
+                let (state, color) = if sealed { ("chiffré", p.ok) } else { ("lisible, sans aucun mot de passe", p.warn) };
+                for (what, state, color) in [
+                    ("Coffre des mots de passe", "toujours chiffré par ton mot de passe maître", p.ok),
+                    ("Carnet, journal des connexions et scans", state, color),
+                    ("Images d'icônes importées", "lisibles", p.muted),
+                ] {
+                    ui.label(what);
+                    ui.label(RichText::new(state).color(color));
+                    ui.end_row();
+                }
+            });
+            ui.add_space(theme::SPACE_S);
+            let text = "Pas inclus : le journal technique, la disposition des volets et les connexions gardées par les pages web.";
+            ui.add(egui::Label::new(RichText::new(text).color(p.muted)).wrap());
+        });
         if let Some(i) = remove {
             self.db.settings.backups.remove(i);
             changed = true;
@@ -357,6 +383,25 @@ fn destination_ui(
             ui.end_row();
         }
     });
+    if !d.history.is_empty() {
+        egui::CollapsingHeader::new(hublot_core::accord!("{} dernière(s) tentative(s)", d.history.len()))
+            .id_salt(("backup-history", i))
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical().id_salt(("backup-history-list", i)).max_height(180.0).auto_shrink([false, true]).show(
+                    ui,
+                    |ui| {
+                        egui::Grid::new(("backup-history-grid", i)).num_columns(2).spacing([16.0, 4.0]).show(ui, |ui| {
+                            for s in &d.history {
+                                let (word, color) = if s.ok { ("réussie", p.ok) } else { ("échec", p.danger) };
+                                ui.label(RichText::new(format!("{} : {word}", fmt_local(s.at))).color(color));
+                                ui.add(egui::Label::new(RichText::new(&s.message).color(p.muted)).truncate()).on_hover_text(&s.message);
+                                ui.end_row();
+                            }
+                        });
+                    },
+                );
+            });
+    }
     ui.add_space(theme::SPACE_M);
     ui.horizontal(|ui| {
         changed |= ui.checkbox(&mut d.enabled, "Activée").changed();
@@ -365,7 +410,7 @@ fn destination_ui(
             *run_now = Some(d.path.clone());
         }
         let idle = !running && !matches!(checked, Some(None)) && !d.path.trim().is_empty();
-        let tip = "Relit la dernière sauvegarde : fichiers présents, empreintes, carnet et coffre lisibles";
+        let tip = "Contrôle la dernière copie : fichiers présents et intacts. Pour prouver qu'elle se restaure, fais un essai plus bas.";
         if ui.add_enabled(idle, egui::Button::new("Vérifier")).on_hover_text(tip).clicked() {
             *check = Some(d.path.clone());
         }
@@ -376,6 +421,17 @@ fn destination_ui(
     changed
 }
 
+/// Dernier essai complet de restauration, et est-il à refaire ?
+fn restore_test(at: Option<u64>, now: u64) -> (String, bool) {
+    match at {
+        None => ("Aucun essai de restauration encore. Une sauvegarde n'est sûre qu'une fois essayée : cela prend une minute.".into(), true),
+        Some(at) if now.saturating_sub(at) > hublot_core::backup::RESTORE_TEST_DAYS * 86_400 => {
+            (format!("Dernier essai de restauration le {} : il est temps de le refaire.", fmt_local(at)), true)
+        }
+        Some(at) => (format!("Dernier essai de restauration réussi le {}.", fmt_local(at)), false),
+    }
+}
+
 /// Résultat d'un contrôle, en une phrase.
 pub fn check_text(i: &Inspection, p: &Palette) -> (String, egui::Color32) {
     if let Some(why) = &i.problem {
@@ -383,6 +439,7 @@ pub fn check_text(i: &Inspection, p: &Palette) -> (String, egui::Color32) {
     }
     let entries = i.entries.map_or("carnet présent".into(), |n| hublot_core::accord!("{n} fiche(s)"));
     let vault = if i.vault { "coffre présent" } else { "sans coffre" };
+    let sealed = if i.sealed { "carnet chiffré" } else { "carnet en clair" };
     let hashed = if i.hashed { "fichiers identiques à l'original" } else { "sauvegarde d'avant la 0.15, sans empreintes à comparer" };
-    (format!("Celle du {} : {entries}, {vault}, {hashed}", fmt_local(i.at)), p.ok)
+    (format!("Celle du {} : {entries}, {sealed}, {vault}, {hashed}", fmt_local(i.at)), p.ok)
 }

@@ -17,7 +17,7 @@
 | Échap | Oublier le choix |
 | Ctrl+F | Filtrer l'arbre |
 | Ctrl+Tab | Onglet suivant |
-| Ctrl+W | Fermer l'onglet, sauf un éditeur en cours |
+| Ctrl+W | Fermer l'onglet, sauf un éditeur en cours. Une session connectée demande confirmation |
 | Ctrl+S | Enregistrer dans l'éditeur |
 | Ctrl+L | Verrouiller le coffre |
 | Ctrl+, | Réglages |

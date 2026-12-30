@@ -124,7 +124,9 @@ impl HublotApp {
             return;
         }
         if let Some((id, since)) = self.launch_queue.current {
-            let waiting = self.tabs.iter().any(|t| matches!(t, Tab::Session(s) if s.entry_id == id && !Session::started(s)));
+            // Un VPN du groupe s'établit avant les connexions qui en ont besoin.
+            let vpn = self.db.get(id).is_some_and(|e| self.openvpn.connecting(e));
+            let waiting = vpn || self.tabs.iter().any(|t| matches!(t, Tab::Session(s) if s.entry_id == id && !Session::started(s)));
             if waiting && since.elapsed() < MAX_WAIT {
                 return;
             }

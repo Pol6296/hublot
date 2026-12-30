@@ -20,6 +20,7 @@ pub mod migrate;
 pub mod model;
 pub mod multiping;
 pub mod netscan;
+pub mod openvpn;
 pub mod overview;
 pub mod pwcheck;
 pub mod pwreport;
@@ -48,7 +49,8 @@ pub mod wincred;
 pub use model::{Browser, CredentialMode, Entry, EntryIcon, EntryStatus, OpenMode, Protocol, RdpOptions, WebKind};
 pub use shared::{Credential, FolderDefaults};
 pub use store::{
-    Database, FolderMeta, LaunchGroup, PerfSettings, PingTemplate, SavedCommand, ScanTemplate, Settings, SshTerminal, ThemeChoice,
+    Database, FolderMeta, LaunchGroup, PerfSettings, PingTemplate, SavedCommand, ScanTemplate, Settings, SidebarStyle, SshTerminal,
+    ThemeChoice,
 };
 pub use tree::{Item, Spot};
 pub use vault::Vault;

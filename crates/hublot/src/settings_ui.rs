@@ -1,6 +1,6 @@
 //! Réglages, rangés par catégories.
 use eframe::egui::{self, CornerRadius, FontId, RichText, Sense, Stroke};
-use hublot_core::{Protocol, SshTerminal, ThemeChoice};
+use hublot_core::{Protocol, SidebarStyle, SshTerminal, ThemeChoice};
 
 use crate::app::HublotApp;
 use crate::theme::{self, ic, Palette};
@@ -176,6 +176,24 @@ impl HublotApp {
                 }
             });
         });
+        let hint = "S'applique tout de suite. Favoris, dossiers, recherche et raccourcis restent les mêmes.";
+        block(ui, p, "Colonne de gauche", hint, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_ML, theme::SPACE_M);
+                for style in SidebarStyle::ALL {
+                    if crate::side_rows::preview(ui, p, style, s.sidebar == style).clicked() && s.sidebar != style {
+                        s.sidebar = style;
+                        changed = true;
+                    }
+                }
+            });
+            let what = match s.sidebar {
+                SidebarStyle::Classique => "Une ligne par fiche. Chaque client ressort, des traits relient ses sous-dossiers.",
+                SidebarStyle::Compact => "Le plus de fiches à l'écran : lignes serrées, dossiers sans icône.",
+                SidebarStyle::Confort => "Deux lignes par fiche, avec son adresse et un bouton pour se connecter.",
+            };
+            ui.label(RichText::new(what).color(p.muted));
+        });
         changed
     }
 
@@ -185,7 +203,12 @@ impl HublotApp {
         let hint = "Une coupure réseau ou un refus garde toujours l'onglet ouvert, avec la cause.";
         block(ui, p, "Sessions", hint, |ui| {
             changed |= ui.checkbox(&mut s.close_on_disconnect, "Fermer l'onglet quand je me déconnecte").changed();
+            changed |= ui.checkbox(&mut s.confirm_close, "Demander avant de fermer une session connectée").changed();
         });
+        let hint =
+            "Les fiches OpenVPN passent par OpenVPN GUI, installé sur ce PC. OpenVPN Connect ne permet pas d'ouvrir un profil précis.";
+        block(ui, p, "OpenVPN", hint, |ui| changed |= self.openvpn_settings_ui(ui, p));
+        let s = &mut self.db.settings;
         block(ui, p, "Terminal", "", |ui| {
             ui.horizontal(|ui| {
                 ui.label("SSH externe");
@@ -256,7 +279,7 @@ impl HublotApp {
                     Choisis-le dans une fiche, ou pour tout un dossier par un clic droit › Réglages du dossier.";
         block(ui, p, "Comptes partagés", hint, |ui| self.accounts_settings_ui(ui, p));
         let s = &mut self.db.settings;
-        block(ui, p, "Verrouillage du coffre", "Une session déjà ouverte continue quand le coffre se verrouille.", |ui| {
+        block(ui, p, "Verrouillage du coffre", "Une session ouverte continue quand le coffre se verrouille. Hublot redemande le mot de passe maître pour en ouvrir une autre, ou la rétablir.", |ui| {
             ui.horizontal(|ui| {
                 ui.label("Verrouiller après");
                 let field = egui::DragValue::new(&mut s.vault_lock_minutes).range(1..=480).suffix(" min");
@@ -265,7 +288,7 @@ impl HublotApp {
             });
             changed |= ui.checkbox(&mut s.lock_with_windows, "Verrouiller aussi quand je verrouille Windows").changed();
         });
-        block(ui, p, "Bilan", "Mots de passe faibles, réutilisés ou inchangés depuis plus d'un an.", |ui| {
+        block(ui, p, "Bilan", "Le score de chaque mot de passe, et ceux inchangés depuis plus d'un an.", |ui| {
             if theme::icon_button(ui, ic::KEY, "Faire le bilan").clicked() {
                 self.open_report();
             }

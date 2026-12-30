@@ -46,6 +46,7 @@ const SECTIONS: [(&str, &[Page]); 6] = [
             page!("vnc", "VNC et PowerShell", ic::EXTERNAL),
             page!("web", "Pages web, iLO, iDRAC", ic::GLOBE),
             page!("nas", "NAS Synology et QNAP", ic::DISK),
+            page!("openvpn", "OpenVPN", ic::NETWORK),
         ],
     ),
     (
@@ -111,6 +112,8 @@ images!(
     "proxmox",
     "reconnexion",
     "logos",
+    "colonnes",
+    "openvpn",
     "supprimer-dossier",
     "sauvegardes",
     "scanner",

@@ -60,6 +60,8 @@ double-clic la remplace par la session. « Ouvrir en externe » reste possible.
   fiche.
 - **NAS Synology et QNAP** : l'identifiant et le mot de passe sont saisis sur leurs
   deux pages, et envoyés une seule fois pour ne pas te faire bloquer.
+- **OpenVPN** : une fiche ouvre le profil du client par OpenVPN GUI et montre s'il est
+  vraiment connecté. Hublot ne connaît ni l'identifiant ni le contenu du profil.
 - **Navigateur au choix** pour chaque fiche web : Hublot, Chrome, Edge, Firefox ou
   celui de Windows.
 
@@ -118,8 +120,8 @@ sauvegardes en échec, machines éteintes, dernières visites. Chaque informatio
 ### Ne rien perdre
 
 Les sauvegardes planifiées sont relues et comparées à l'original. La barre du bas
-avertit si la dernière manque, échoue, date trop ou est abîmée. **Vérifier** essaie une
-restauration sans rien remplacer. Restaurer garde d'abord une copie de l'état actuel.
+avertit si la dernière manque, échoue, date trop ou est abîmée. **Faire un essai** relit
+tout, coffre compris, sans rien remplacer. Restaurer garde d'abord une copie de l'état actuel.
 
 ### Ajouter une fiche
 
@@ -136,6 +138,16 @@ supprimer ensemble. Un dossier entier se supprime après la liste de ce qui part
 
 <p align="center">
   <img src="docs/assets/fiche.gif" alt="Animation : création d'une fiche Synology, du menu Nouvelle à la fiche enregistrée" width="100%">
+</p>
+
+### Choisir sa colonne de gauche
+
+Trois présentations, dans **Réglages › Apparence** : **Classique**, **Compact** pour voir
+le plus de fiches, **Confort** avec l'adresse et un bouton pour se connecter. Un repère
+montre les fiches ouvertes dans un onglet, et lequel est affiché.
+
+<p align="center">
+  <img src="docs/wiki/img/colonnes.png" alt="Les trois présentations de la colonne de gauche, avec un carnet fictif" width="100%">
 </p>
 
 ### Régler un client une seule fois
@@ -205,11 +217,12 @@ Journal technique, filtre « Erreurs et plantages ».
 
 ### Garder ses secrets et ses données
 
-- **Bilan des mots de passe** : faibles, réutilisés ou inchangés depuis plus d'un an,
-  sur tout le carnet et sans rien envoyer.
+- **Bilan des mots de passe** : le score de chacun, et ceux inchangés depuis plus
+  d'un an, sur tout le carnet et sans rien envoyer.
 - **Coffre** chiffré par un mot de passe maître, verrouillé seul après le
   délai de ton choix et quand tu verrouilles Windows.
 - **Bitwarden** : identifiants fournis par la CLI officielle `bw`, gardés en mémoire.
+- **Mot de passe affiché** : sur demande, 30 secondes au plus, coffre ouvert.
 - **Mot de passe copié** : absent de l'historique Windows (Win+V), effacé après 30 s.
 - **Sauvegardes planifiées** vers un ou plusieurs dossiers, chacun avec sa fréquence
   et son nombre de copies.
@@ -469,5 +482,6 @@ tools/logos/     logos des constructeurs et fabrication de leur police
 MIT. Voir [LICENSE](LICENSE).
 
 Les logos des constructeurs viennent de [Simple Icons](https://simpleicons.org) (CC0),
-sauf SSH, VNC, iLO et Sophos, dessinés pour Hublot. Les marques appartiennent à leurs
+sauf SSH, VNC, iLO, HPE, Aruba, Sophos, vCenter, ESXi et Hyper-V, dessinés pour Hublot :
+ce ne sont pas les logos officiels. Les marques appartiennent à leurs
 propriétaires, qui ne sont pas liés à ce projet.

@@ -55,9 +55,9 @@ pub fn mark(painter: &egui::Painter, p: &Palette, at: egui::Pos2, h: Health) {
 /// Ligne ajoutée à l'infobulle de la fiche.
 pub fn label(h: Health) -> &'static str {
     match h {
-        Health::Up => "\nRépond",
-        Health::Down => "\nNe répond pas",
-        Health::Unknown => "\nÉtat inconnu",
+        Health::Up => "Répond",
+        Health::Down => "Ne répond pas",
+        Health::Unknown => "État inconnu",
     }
 }
 

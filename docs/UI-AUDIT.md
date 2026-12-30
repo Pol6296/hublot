@@ -139,6 +139,17 @@ Il parcourt 74 écrans (pages, boîtes de dialogue, menus ouverts, sous-onglets,
 | 41 | Barre de progression sans fond visible en thème clair. | Fond de la couleur des bordures. |
 | 42 | Fenêtre étroite : l'annonce d'une mise à jour poussait l'état du coffre hors de la barre du bas. | Annonce plus courte, et nombre de connexions masqué tant qu'elle est là. Le test des écrans utilise maintenant une barre toujours pleine. |
 
+## Colonne de gauche, noms accessibles (0.18.0)
+
+| # | Problème | Correction |
+|---|---|---|
+| 43 | Rien ne montrait qu'une fiche était déjà ouverte dans un onglet. | Petite fenêtre vide (ouverte) ou pleine avec une barre à gauche (affichée), et le nombre d'onglets. La forme change, pas seulement la couleur. |
+| 44 | Premier dessin du repère : il ressemblait à un dossier. | Redessiné en fenêtre avec sa barre de titre. |
+| 45 | Confort, colonne étroite : « Groupe · 5 connexions » coupé net au bord. | Seconde ligne raccourcie par « … », comme la première. |
+| 46 | Six boutons à icône seule n'avaient pas de nom pour un lecteur d'écran. | Nom ajouté. Le nouveau test `boutons_nommes` parcourt les écrans et refuse un bouton, une case ou un lien sans nom. |
+| 47 | Fiche OpenVPN : « Ping et ports », « Scanner » et « Copier le mot de passe » portaient sur un nom de profil. | Actions retirées pour ce type. |
+| 48 | Aucun contour sur la ligne de l'arbre qui a le clavier. | Contour visible dans les trois présentations. |
+
 ## Non vérifié ici
 
 Le test ne voit pas l'intérieur d'une vraie session (bureau RDP, page web, console), ni le scintillement pendant un redimensionnement.

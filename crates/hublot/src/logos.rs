@@ -1,6 +1,7 @@
 //! Logos des constructeurs et des produits, dessinés par la police `assets/logos.ttf`
 //! (fabriquée par `tools/logos/build.py`).
 use eframe::egui::Color32;
+use hublot_core::rdp_options::RdpType;
 use hublot_core::{Entry, Protocol, WebKind};
 
 use crate::theme::{self, Palette};
@@ -45,12 +46,18 @@ pub static ALL: &[Logo] = logos! {
     "logo-cisco" "\u{F0012}" "Cisco" 0x1BA0D7 ["cisco"]
     "logo-synology" "\u{F0013}" "Synology" 0xB5B5B6 ["synology" "syno"]
     "logo-veeam" "\u{F0014}" "Veeam" 0x00B336 ["veeam"]
-    "logo-vmware" "\u{F0015}" "VMware" 0x607078 ["vmware" "vcenter" "vsphere" "esxi" "esx"]
+    "logo-vmware" "\u{F0015}" "VMware" 0x607078 ["vmware"]
     "logo-qnap" "\u{F0016}" "QNAP" 0x0C2E82 ["qnap"]
     "logo-ssh" "\u{F0017}" "SSH" 0x2E8B57 []
     "logo-vnc" "\u{F0018}" "VNC" 0x7B8CDE []
     "logo-ilo" "\u{F0019}" "HPE iLO" 0x01A982 ["ilo"]
     "logo-sophos" "\u{F001A}" "Sophos" 0x2006F7 ["sophos" "xgs" "sfos"]
+    "logo-openvpn" "\u{F001B}" "OpenVPN" 0xEA7E20 ["openvpn"]
+    "logo-aruba" "\u{F001C}" "Aruba" 0xFF8300 ["aruba"]
+    "logo-hpe" "\u{F001D}" "HPE" 0x01A982 ["hpe" "proliant"]
+    "logo-vcenter" "\u{F001E}" "vCenter" 0x1D7FB5 ["vcenter" "vsphere"]
+    "logo-esxi" "\u{F001F}" "ESXi" 0x5C9A3A ["esxi" "esx"]
+    "logo-hyperv" "\u{F0020}" "Hyper-V" 0x0063B1 ["hyperv"]
 };
 
 pub fn by_key(key: &str) -> Option<&'static Logo> {
@@ -61,20 +68,33 @@ pub fn by_glyph(glyph: &str) -> Option<&'static Logo> {
     ALL.iter().find(|l| l.glyph == glyph)
 }
 
+const HYPERV: &str = "logo-hyperv";
+
 /// Port de la console d'administration d'un pare-feu Sophos.
 const SOPHOS_ADMIN: u16 = 4444;
 
 /// Logo d'une fiche selon son type ; un simple site est reconnu à son nom, ou au port de Sophos.
 pub fn of(e: &Entry) -> Option<&'static Logo> {
     by_key(match (e.protocol, e.web_kind) {
-        (Protocol::Rdp, _) => "logo-windows",
+        (Protocol::Rdp, _) => {
+            let hyperv = e.rdp.rdp_type == RdpType::HyperV || named(&e.name).is_some_and(|l| l.key == HYPERV);
+            if hyperv {
+                HYPERV
+            } else {
+                "logo-windows"
+            }
+        }
         (Protocol::Ssh, _) => "logo-ssh",
         (Protocol::Vnc, _) => "logo-vnc",
         (Protocol::PowerShell, _) => "logo-powershell",
+        (Protocol::OpenVpn, _) => "logo-openvpn",
         (Protocol::Web, WebKind::Ilo) => "logo-ilo",
         (Protocol::Web, WebKind::Idrac) => "logo-dell",
         (Protocol::Web, WebKind::Proxmox) => "logo-proxmox",
-        (Protocol::Web, WebKind::VCenter) => "logo-vmware",
+        // Un hôte seul s'administre comme un vCenter : son nom les distingue.
+        (Protocol::Web, WebKind::VCenter) => {
+            return named(&e.name).filter(|l| l.key == "logo-esxi").or_else(|| by_key("logo-vcenter"));
+        }
         (Protocol::Web, WebKind::Veeam) => "logo-veeam",
         (Protocol::Web, WebKind::Synology) => "logo-synology",
         (Protocol::Web, WebKind::Qnap) => "logo-qnap",
@@ -86,7 +106,7 @@ pub fn of(e: &Entry) -> Option<&'static Logo> {
 }
 
 fn named(name: &str) -> Option<&'static Logo> {
-    let name = name.to_lowercase();
+    let name = name.to_lowercase().replace("hyper-v", "hyperv").replace("hyper v", "hyperv");
     // « xgs136 » et « pve2 » comptent ; un mot court suivi de lettres, non.
     let is = |w: &str, k: &str| w.strip_prefix(k).is_some_and(|r| k.len() > 3 || r.chars().all(|c| c.is_ascii_digit()));
     let known = |w: &str| ALL.iter().find(|l| l.words.iter().any(|k| is(w, k)));
@@ -119,8 +139,19 @@ mod tests {
         let site = |name: &str| of(&Entry::new(name, Protocol::Web)).map(|l| l.label);
         assert_eq!(site("FortiGate siège"), Some("Fortinet"));
         assert_eq!(site("Console PVE"), Some("Proxmox"));
-        assert_eq!(site("vCenter (Lille)"), Some("VMware"));
-        assert_eq!((site("ESX2"), site("ILO ESX 1"), site("Essexport")), (Some("VMware"), Some("HPE iLO"), None));
+        assert_eq!((site("vCenter (Lille)"), site("Portail VMware")), (Some("vCenter"), Some("VMware")));
+        assert_eq!((site("ESX2"), site("ILO ESX 1"), site("Essexport")), (Some("ESXi"), Some("HPE iLO"), None));
+        assert_eq!((site("Switch Aruba 2930"), site("HPE baie"), site("Accès OpenVPN")), (Some("Aruba"), Some("HPE"), Some("OpenVPN")));
+        let of_kind = |name: &str, proto, kind| {
+            let mut e = Entry::new(name, proto);
+            e.web_kind = kind;
+            of(&e).map(|l| l.label)
+        };
+        assert_eq!(of_kind("ESXi 3", Protocol::Web, WebKind::VCenter), Some("ESXi"));
+        assert_eq!(of_kind("Lille", Protocol::Web, WebKind::VCenter), Some("vCenter"));
+        for (name, wanted) in [("Hyper-V 1", "Hyper-V"), ("SRV-HYPERV2", "Hyper-V"), ("SRV-AD sous VMware", "Windows")] {
+            assert_eq!(of_kind(name, Protocol::Rdp, WebKind::Site), Some(wanted), "{name}");
+        }
         assert_eq!((site("Pare-feu Sophos"), site("fw XGS136")), (Some("Sophos"), Some("Sophos")));
         let mut wall = Entry::new("Pare-feu siège", Protocol::Web);
         assert!(of(&wall).is_none());

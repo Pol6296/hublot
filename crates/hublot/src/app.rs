@@ -20,6 +20,9 @@ use crate::vault_ui::{Mode, Outcome, VaultDialog};
 use crate::welcome::{Page, Welcome};
 use crate::{capture, demo, theme};
 
+/// Durée d'affichage d'un mot de passe en clair, comme pour sa copie.
+pub const SECRET_SHOWN: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// Un onglet de la zone centrale.
 pub enum Tab {
     Entry(Uuid),
@@ -92,6 +95,9 @@ pub struct HublotApp {
     pub rdm: Option<crate::rdm_ui::RdmDialog>,
     /// Mot de passe à copier une fois le coffre ouvert.
     pub pending_copy: Option<Uuid>,
+    pub pending_show: Option<Uuid>,
+    /// Fiche dont le mot de passe est affiché en clair, et depuis quand.
+    pub shown_secret: Option<(Uuid, std::time::Instant)>,
     pub last_activity: Instant,
     /// Mode démo : rien n'est écrit sur disque ni lancé.
     pub demo: bool,
@@ -145,6 +151,10 @@ pub struct HublotApp {
     pub signature_prompt: Option<(Uuid, Vec<String>)>,
     /// Éditeur à fermer malgré une saisie en cours.
     pub unsaved_prompt: Option<Uuid>,
+    /// Fermeture à confirmer, case « Ne plus demander », et départ déjà accepté.
+    pub closing: Option<crate::closing::Closing>,
+    pub closing_never: bool,
+    pub leaving: bool,
     pub updates: crate::update_ui::UpdateState,
     /// Sauvegardes planifiées en cours et dernier contrôle.
     pub backups: crate::backup_ui::BackupState,
@@ -182,6 +192,7 @@ pub struct HublotApp {
     pub folder_settings: Option<crate::accounts_ui::FolderSettings>,
     /// Sessions en cours, pour le journal.
     pub vpn: crate::vpn_ui::VpnState,
+    pub openvpn: crate::openvpn_ui::OpenVpnState,
     /// « Effets d'animation » de Windows, lu au démarrage.
     os_animations: bool,
     /// Dossier qui vient d'être déplié : ses lignes apparaissent en fondu.
@@ -280,6 +291,22 @@ impl HublotApp {
             Some(d) if d.starts_with("wiki") => app.open_wiki(d.trim_start_matches("wiki").trim_start_matches('-')),
             Some(d @ ("hyper" | "hyper-fiches" | "hyper-snapshots")) => app.demo_hyper(d),
             Some(d @ ("veeam" | "veeam-historique" | "veeam-depots" | "veeam-confirmer")) => app.demo_veeam(d),
+            // Plusieurs onglets, dont deux sur la même fiche : les repères de la colonne de gauche.
+            Some("colonne") => {
+                let id = |name: &str| app.db.entries.iter().find(|e| e.name == name).map(|e| e.id);
+                for id in ["proxmox-01", "VPN Chantier Naval", "pare-feu"].map(id).into_iter().flatten() {
+                    app.open_tab(Tab::Entry(id));
+                }
+                if let Some(e) = app.db.entries.iter().find(|e| e.name == "proxmox-01").cloned() {
+                    app.open_tab(Tab::Editor(Box::new(Editor::new(e, false))));
+                }
+                app.active = 1;
+            }
+            Some("openvpn") => {
+                if let Some(id) = app.db.entries.iter().find(|e| e.protocol == Protocol::OpenVpn).map(|e| e.id) {
+                    app.show_entry(id);
+                }
+            }
             Some("volet-outils") => {
                 if let Some(path) = app.dock.find_tab(&crate::dock::Pane::Side(crate::sidebar::SidePane::Tools)) {
                     let _ = app.dock.set_active_tab(path);
@@ -360,6 +387,9 @@ impl HublotApp {
             }
         }
         theme::apply(ctx, args.theme.unwrap_or(app.db.settings.theme));
+        if let Some(style) = args.sidebar {
+            app.db.settings.sidebar = style;
+        }
         app
     }
 
@@ -382,6 +412,8 @@ impl HublotApp {
             pending_rdm: false,
             rdm: None,
             pending_copy: None,
+            pending_show: None,
+            shown_secret: None,
             last_activity: Instant::now(),
             demo: false,
             capture: None,
@@ -418,6 +450,9 @@ impl HublotApp {
             folder_look: None,
             signature_prompt: None,
             unsaved_prompt: None,
+            closing: None,
+            closing_never: false,
+            leaving: false,
             updates: Default::default(),
             backups: Default::default(),
             icon_cache: Default::default(),
@@ -446,6 +481,7 @@ impl HublotApp {
             overlay_seen: false,
             windows_locked: None,
             vpn: Default::default(),
+            openvpn: Default::default(),
             os_animations: crate::perf_ui::windows_animations(),
             unfolding: None,
             health: crate::live_ui::HealthState::new(ctx),
@@ -507,6 +543,7 @@ impl HublotApp {
     }
 
     pub fn lock(&mut self) {
+        self.shown_secret = None;
         if self.vault.take().is_some() {
             self.toasts.info("Coffre verrouillé");
         }
@@ -611,6 +648,7 @@ impl HublotApp {
             || self.broadcast.is_some()
             || self.signature_prompt.is_some()
             || self.unsaved_prompt.is_some()
+            || self.closing.is_some()
             || self.updates.open
             || self.bw.prompt.is_some()
             || self.rdm.is_some()
@@ -874,6 +912,9 @@ impl HublotApp {
             self.toasts.info(format!("Démo : connexion à {} simulée", entry.name));
             return;
         }
+        if entry.protocol == Protocol::OpenVpn {
+            return self.openvpn_order(id, hublot_core::openvpn::Order::Connect);
+        }
         // Session déjà ouverte : on y revient, sans se reconnecter.
         if !force_external {
             if let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::Session(s) if s.entry_id == id && !s.ended())) {
@@ -1038,6 +1079,30 @@ impl HublotApp {
                 self.ask_vault();
             }
         }
+    }
+
+    /// Montre le mot de passe d'une fiche, ou le remasque. Le coffre doit être ouvert.
+    pub fn toggle_secret(&mut self, id: Uuid) {
+        if self.shows_secret(id) {
+            self.shown_secret = None;
+            return;
+        }
+        let secret = self.db.get(id).map_or(id, |e| self.effective(e).secret_id());
+        match &self.vault {
+            Some(v) if v.get(secret).is_some() => self.shown_secret = Some((id, std::time::Instant::now())),
+            None if self.vault_exists() => {
+                self.pending_show = Some(id);
+                self.ask_vault();
+            }
+            _ => self.toasts.info("Aucun mot de passe enregistré pour cette connexion"),
+        }
+    }
+
+    /// Le mot de passe de cette fiche est-il affiché ? Il se remasque seul.
+    pub fn shows_secret(&self, id: Uuid) -> bool {
+        let Some((_, at)) = self.shown_secret.filter(|(s, at)| *s == id && at.elapsed() < SECRET_SHOWN) else { return false };
+        self.ctx.request_repaint_after(SECRET_SHOWN.saturating_sub(at.elapsed()));
+        true
     }
 
     pub fn edit(&mut self, id: Uuid) {
@@ -1265,7 +1330,7 @@ impl HublotApp {
                 self.vault_dialog = None;
                 self.protection.after_unlock = false;
                 self.pending_connect = None;
-                self.pending_copy = None;
+                (self.pending_copy, self.pending_show) = (None, None);
                 self.pending_rdm = false;
                 self.pending_regroup = false;
                 self.cancel_launch();
@@ -1302,6 +1367,9 @@ impl HublotApp {
                 }
                 if let Some(id) = self.pending_copy.take() {
                     self.copy_password(id);
+                }
+                if let Some(id) = self.pending_show.take() {
+                    self.toggle_secret(id);
                 }
             }
         }
@@ -1472,6 +1540,7 @@ impl HublotApp {
         self.poll_journal(ctx);
         self.poll_sessions(ctx);
         self.poll_vpn();
+        self.poll_openvpn(ctx);
         self.poll_health(ctx);
         self.save_readings(false);
         self.poll_clipboard(false);
@@ -1549,11 +1618,11 @@ impl HublotApp {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// Application hors démo, sur une base temporaire ; rien ne s'affiche ni ne se connecte.
-    fn app(dir: &std::path::Path) -> HublotApp {
+    pub(crate) fn app(dir: &std::path::Path) -> HublotApp {
         let mut app = HublotApp::open(&egui::Context::default(), Database::default(), dir.join("data.json"), None, dir.join("vault.bin"));
         for (name, proto) in [("SRV-HV-01", Protocol::Rdp), ("Portail", Protocol::Web)] {
             let mut e = Entry::new(name, proto);
@@ -1564,7 +1633,7 @@ mod tests {
     }
 
     /// Dessine une image avec ces événements, comme le ferait la fenêtre.
-    fn step(app: &mut HublotApp, events: Vec<egui::Event>) -> egui::FullOutput {
+    pub(crate) fn step(app: &mut HublotApp, events: Vec<egui::Event>) -> egui::FullOutput {
         let ctx = app.ctx.clone();
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
         let input = egui::RawInput { screen_rect: Some(screen), events, focused: true, ..Default::default() };
@@ -1578,7 +1647,7 @@ mod tests {
     }
 
     /// Application prête à dessiner (polices et thème chargés).
-    fn drawn_app(dir: &std::path::Path) -> HublotApp {
+    pub(crate) fn drawn_app(dir: &std::path::Path) -> HublotApp {
         let mut app = app(dir);
         theme::install_fonts(&app.ctx.clone());
         theme::apply(&app.ctx.clone(), app.db.settings.theme);
@@ -2652,7 +2721,7 @@ mod tests {
         }
         modal_click(&mut app, &date);
         // Essai seul : tout est lu, coffre compris, et rien ne change.
-        modal_click(&mut app, "Vérifier");
+        modal_click(&mut app, "Faire un essai");
         while !texts(&step(&mut app, vec![])).contains("Carnet lu en entier, 2 fiches ; coffre ouvert") {
             assert!(start.elapsed() < Duration::from_secs(20));
             std::thread::sleep(Duration::from_millis(5));
@@ -3054,5 +3123,52 @@ mod tests {
         assert!(shown.contains("rebond SSH à « Portail »") && shown.contains("« Régie »"), "{shown}");
         step(&mut app, vec![key(egui::Key::Escape, egui::Modifiers::NONE)]);
         assert!(app.confirm_delete.is_none() && app.db.get(a).is_some(), "Échap annule");
+    }
+
+    /// Le mot de passe ne se voit que sur demande, 30 secondes au plus, coffre ouvert.
+    #[test]
+    fn mot_de_passe_affiche_sur_demande() {
+        const SECRET: &str = "Mouette-de-test-7";
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        let (id, other) = (app.db.entries[0].id, app.db.entries[1].id);
+        let mut vault = Vault::create(&app.vault_path, "maitre-fictif").unwrap();
+        vault.set(id, SECRET).unwrap();
+        app.vault = Some(vault);
+        app.show_entry(id);
+        let seen = |app: &mut HublotApp| {
+            step(app, vec![]);
+            texts(&step(app, vec![])).contains(SECRET)
+        };
+        assert!(!seen(&mut app), "masqué au départ");
+        app.toggle_secret(id);
+        assert!(seen(&mut app));
+        app.toggle_secret(id);
+        assert!(!seen(&mut app), "remasqué à la demande");
+
+        app.toggle_secret(id);
+        app.shown_secret = Some((id, std::time::Instant::now() - SECRET_SHOWN));
+        assert!(!seen(&mut app), "remasqué tout seul");
+
+        // Dans l'éditeur, regarder n'est pas modifier.
+        app.edit(id);
+        assert!(!seen(&mut app));
+        app.toggle_secret(id);
+        assert!(seen(&mut app));
+        assert!(matches!(&app.tabs[app.active], Tab::Editor(ed) if !ed.unsaved()));
+        app.lock();
+        assert!(!seen(&mut app), "coffre verrouillé");
+        assert!(app.tabs.iter().all(|t| !matches!(t, Tab::Editor(ed) if !ed.password.is_empty())), "rien ne reste dans le champ");
+
+        // Coffre fermé : le mot de passe maître d'abord, puis l'affichage.
+        app.toggle_secret(id);
+        assert_eq!((app.pending_show, app.shown_secret), (Some(id), None));
+        app.vault_dialog = None;
+        app.vault = Some(Vault::open(&app.vault_path, "maitre-fictif").unwrap());
+        app.toggle_secret(other);
+        assert_eq!(app.shown_secret, None, "rien à montrer");
+        let log = std::fs::read_to_string(dir.path().join("data.json")).unwrap_or_default();
+        assert!(!log.contains(SECRET));
     }
 }

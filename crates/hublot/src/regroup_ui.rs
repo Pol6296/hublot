@@ -50,7 +50,7 @@ impl HublotApp {
             ui.set_width(560.0);
             ui.label(RichText::new("Regrouper les comptes répétés").heading());
             ui.add_space(theme::SPACE_S);
-            let help = "Chez un même client, ces fiches ont le même utilisateur et le même mot de passe. \
+            let help = "Chez un même client, ces fiches se connectent avec le même compte. \
                         Coche celles à relier à un compte partagé : son mot de passe se changera une seule fois.";
             ui.label(RichText::new(help).color(p.muted));
             ui.add_space(theme::SPACE_ML);
