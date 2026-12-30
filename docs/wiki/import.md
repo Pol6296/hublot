@@ -1,22 +1,34 @@
 # Venir de RDM ou de mRemoteNG
 
-D'abord Remote Desktop Manager, puis [mRemoteNG](import.md) plus bas.
+D'abord Remote Desktop Manager (RDM), puis [mRemoteNG](import.md) plus bas.
 
-L'assistant du premier démarrage fait tout à la suite. On le retrouve dans **menu › Migrer depuis RDM…**.
+Venir de RDM se fait en trois étapes, dans cet ordre. **Les mots de passe viennent en dernier, à part.**
 
-![L'assistant de migration](img/migration.png)
+1. Exporter depuis RDM, sans chiffrer le fichier.
+2. Importer ce fichier dans Hublot.
+3. Récupérer les mots de passe.
 
-## 1. Exporter depuis RDM
+Hublot montre ces trois étapes au premier démarrage, dans **menu › Migrer depuis RDM…**, dans **menu › Importer des connexions…** et dans **Réglages › Mots de passe**. Tu peux t'arrêter après l'étape 2 et reprendre plus tard.
 
-**Fichier › Exporter › Exporter toutes les entrées**, au format `.rdm` (XML) ou CSV.
+![Les trois étapes](img/migration.png)
 
-## 2. Importer dans Hublot
+## 1. Exporter depuis RDM, sans chiffrer le fichier
 
-**Menu › Importer des connexions…** accepte `.rdm`, `.xml`, `.csv`, `.rdp`, le `confCons.xml` de mRemoteNG et l'export JSON de Hublot.
+1. Dans RDM, ouvre **Fichier › Exporter › Exporter le coffre (.rdm)**.
+2. Coche **Inclure les identifiants**.
+3. **Ne coche pas « Chiffrer avec la clé maîtresse »** : Hublot ne pourrait rien lire.
+
+Ces noms peuvent varier un peu selon ta version de RDM. En anglais : **File › Export › Export vault (.rdm)**, **Include credentials** et **Encrypt with the master key**. **Exporter le coffre (.xml)** donne le même contenu et convient aussi.
+
+Le fichier n'est pas chiffré : supprime-le quand tu as fini.
+
+## 2. Importer ce fichier dans Hublot
+
+Clique sur **J'ai mon fichier : le choisir**. Rien n'est ajouté avant que tu cliques sur **Importer**.
 
 ![L'aperçu avant l'import](img/import.png)
 
-Rien n'est enregistré avant que tu cliques sur **Importer**. L'aperçu permet de décocher des entrées, de tout ranger dans un dossier et de choisir pour les doublons : les ignorer, compléter la fiche existante ou importer quand même.
+Depuis **menu › Importer des connexions…**, l'aperçu permet de décocher des entrées, de tout ranger dans un dossier et de choisir pour les doublons : les ignorer, compléter la fiche existante ou importer quand même. Cet onglet accepte aussi un fichier `.csv` ou `.rdp`, le `confCons.xml` de mRemoteNG et l'export JSON de Hublot.
 
 | Dans RDM | Dans Hublot |
 |---|---|
@@ -29,15 +41,36 @@ Rien n'est enregistré avant que tu cliques sur **Importer**. L'aperçu permet d
 
 Les identifiants, documents et autres types n'ont pas d'équivalent. Ils sont listés, puis laissés de côté.
 
+À la fin, Hublot dit ce qu'il reste à faire : « 12 fiches importées, 9 mots de passe à récupérer ».
+
 ## 3. Récupérer les mots de passe
 
-Un export `.rdm` contient des mots de passe **chiffrés par RDM**, illisibles ailleurs. Hublot les demande donc à RDM, sur le même PC :
+C'est une étape à part : l'export ne suffit pas, car RDM y chiffre les mots de passe. Hublot les demande directement à RDM, sur ce PC, et les range dans ton coffre.
 
-1. Il faut PowerShell 7 et le module officiel de Devolutions : `Install-Module -Name Devolutions.PowerShell -Scope CurrentUser -Force`.
-2. **Réglages › Mots de passe › Récupérer depuis Remote Desktop Manager**.
-3. Ouvre le coffre si Hublot le demande, puis **Récupérer**.
+Clique sur **Récupérer les mots de passe maintenant**. Hublot ouvre ton coffre, puis vérifie ce PC et dit ce qui manque :
+
+| Il faut | Pour l'installer |
+|---|---|
+| Remote Desktop Manager | Lance Hublot sur le PC où tu utilises RDM |
+| PowerShell 7.6 ou plus récent | Dans le Terminal : `winget install --id Microsoft.PowerShell --source winget` |
+| Le module Devolutions | Dans PowerShell 7 : `Install-Module -Name Devolutions.PowerShell -Scope CurrentUser -Force` |
+
+Installe ce qui manque, clique sur **Vérifier à nouveau**, puis sur **Récupérer**.
 
 Les mots de passe passent directement de RDM au coffre, sans fichier intermédiaire. Seules les fiches qui n'en ont pas sont complétées. Si plusieurs entrées du même nom ont des mots de passe différents, la fiche est laissée vide et signalée.
+
+Si la lecture s'arrête en route, ce qui est déjà dans le coffre y reste. **Réessayer** ne demande que ce qui manque.
+
+## Mes mots de passe manquent
+
+C'est normal juste après l'import : il reste l'étape 3.
+
+- **Hublot affiche « 9 mots de passe à récupérer »**, sur l'accueil et dans la barre d'état. Clique dessus et suis l'étape 3. Le rappel reste jusqu'au dernier mot de passe, même si tu fermes Hublot.
+- **Tu préfères les saisir toi-même** : clique sur **Je les saisirai moi-même**. Le rappel disparaît. Tu peux toujours changer d'avis dans **Réglages › Mots de passe**.
+- **« Ce fichier a l'air chiffré en entier »** : il a sans doute été exporté avec une clé maîtresse, et seul RDM sait l'ouvrir. Refais l'étape 1 en laissant **Chiffrer avec la clé maîtresse** décoché, puis clique sur **Choisir un autre fichier**.
+- **« Cet export a été fait sans les identifiants »** : tu peux continuer, l'étape 3 demandera les mots de passe à RDM.
+- **« Sans mot de passe trouvé dans RDM »** : aucune entrée de RDM ne porte ce nom avec un mot de passe lisible. Modifie la fiche et saisis-le.
+- **Le même compte sert partout** : un [compte partagé](clients.md) évite de le ressaisir fiche par fiche. Les fiches qu'il couvre quittent le rappel.
 
 ## Venir de mRemoteNG
 
