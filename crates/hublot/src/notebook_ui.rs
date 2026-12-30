@@ -29,6 +29,9 @@ pub struct Protection {
     error: Option<String>,
     /// Copies en clair laissées par Hublot, et heure de la recherche.
     copies: Option<(Instant, Vec<PathBuf>)>,
+    /// Sauvegardes planifiées encore en clair, par dossier.
+    old_backups: Option<(Instant, Vec<(usize, String)>)>,
+    searching: Option<std::sync::mpsc::Receiver<Vec<(usize, String)>>>,
 }
 
 impl Protection {
@@ -143,6 +146,12 @@ impl HublotApp {
             self.ask_protect();
         }
         if !on || self.demo {
+            if !on {
+                let text =
+                    "Le chiffrer demande un coffre et son mot de passe maître. Les mots de passe, eux, sont déjà chiffrés dans vault.bin.";
+                ui.add_space(theme::SPACE_S);
+                ui.add(egui::Label::new(RichText::new(text).small().color(p.muted)).wrap());
+            }
             return;
         }
         let stale = self.protection.copies.as_ref().is_none_or(|(t, _)| t.elapsed() > Duration::from_secs(5));
@@ -159,6 +168,37 @@ impl HublotApp {
             if ui.button("Les supprimer…").clicked() {
                 self.protection.asking = Some(Ask::DeleteCopies);
             }
+        }
+        self.clear_backups_ui(ui, p);
+        ui.add_space(theme::SPACE_M);
+        let text = "Restent aussi en clair : le journal technique, les fichiers que tu exportes (.rdp, CSV) et les exports RDM que tu as importés.";
+        ui.add(egui::Label::new(RichText::new(text).color(p.muted)).wrap());
+    }
+
+    /// Sauvegardes planifiées faites avant le chiffrement, encore en clair. Lues dans un fil : un partage peut être lent.
+    fn clear_backups_ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
+        let pr = &mut self.protection;
+        if let Some(found) = pr.searching.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            (pr.old_backups, pr.searching) = (Some((Instant::now(), found)), None);
+        }
+        let stale = pr.old_backups.as_ref().is_none_or(|(t, _)| t.elapsed() > Duration::from_secs(60));
+        if stale && pr.searching.is_none() {
+            let dirs: Vec<String> = self.db.settings.backups.iter().map(|d| d.path.trim().to_string()).filter(|d| !d.is_empty()).collect();
+            let (tx, rx) = std::sync::mpsc::channel();
+            let ctx = ui.ctx().clone();
+            std::thread::spawn(move || {
+                let count = |d: String| (sealed::clear_backups(Path::new(&d)).len(), d);
+                let _ = tx.send(dirs.into_iter().map(count).filter(|(n, _)| *n > 0).collect());
+                ctx.request_repaint();
+            });
+            pr.searching = Some(rx);
+        }
+        for (n, dir) in pr.old_backups.iter().flat_map(|(_, f)| f) {
+            ui.add_space(theme::SPACE_S);
+            let text = hublot_core::accord!(
+                "{n} sauvegarde(s) encore en clair dans {dir}. Hublot les remplace au fil des suivantes, sans rien supprimer d'avance."
+            );
+            ui.add(egui::Label::new(RichText::new(text).color(p.warn)).wrap());
         }
     }
 
@@ -188,7 +228,10 @@ impl HublotApp {
                 "Une copie vérifiée du carnet actuel est faite avant. Une version de Hublot plus ancienne que la 0.15 ne saura pas lire un carnet chiffré.",
             ],
             Ask::Unprotect => &["Noms, adresses, comptes et commandes redeviendront lisibles par quiconque ouvre le dossier de Hublot."],
-            Ask::DeleteCopies => &["Suppression définitive. Tu ne pourras plus revenir à ces états du carnet ; tes sauvegardes planifiées ne sont pas touchées."],
+            Ask::DeleteCopies => &[
+                "Tu ne pourras plus revenir à ces états du carnet ; tes sauvegardes planifiées ne sont pas touchées.",
+                "C'est une suppression ordinaire : sur le disque, un outil de récupération peut encore en retrouver des morceaux.",
+            ],
         };
         let (title, verb, glyph) = match ask {
             Ask::Protect => ("Chiffrer le carnet ?", "Chiffrer", ic::LOCK),
@@ -232,6 +275,7 @@ impl HublotApp {
                 }
             };
             self.protection.copies = None;
+            self.protection.old_backups = None;
             match done {
                 Ok(text) => {
                     self.toasts.ok(text);

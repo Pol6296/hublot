@@ -145,6 +145,10 @@ pub struct HublotApp {
     pub signature_prompt: Option<(Uuid, Vec<String>)>,
     /// Éditeur à fermer malgré une saisie en cours.
     pub unsaved_prompt: Option<Uuid>,
+    /// Fermeture à confirmer, case « Ne plus demander », et départ déjà accepté.
+    pub closing: Option<crate::closing::Closing>,
+    pub closing_never: bool,
+    pub leaving: bool,
     pub updates: crate::update_ui::UpdateState,
     /// Sauvegardes planifiées en cours et dernier contrôle.
     pub backups: crate::backup_ui::BackupState,
@@ -433,6 +437,9 @@ impl HublotApp {
             folder_look: None,
             signature_prompt: None,
             unsaved_prompt: None,
+            closing: None,
+            closing_never: false,
+            leaving: false,
             updates: Default::default(),
             backups: Default::default(),
             icon_cache: Default::default(),
@@ -627,6 +634,7 @@ impl HublotApp {
             || self.broadcast.is_some()
             || self.signature_prompt.is_some()
             || self.unsaved_prompt.is_some()
+            || self.closing.is_some()
             || self.updates.open
             || self.bw.prompt.is_some()
             || self.rdm.is_some()
@@ -1584,7 +1592,7 @@ pub(crate) mod tests {
     }
 
     /// Dessine une image avec ces événements, comme le ferait la fenêtre.
-    fn step(app: &mut HublotApp, events: Vec<egui::Event>) -> egui::FullOutput {
+    pub(crate) fn step(app: &mut HublotApp, events: Vec<egui::Event>) -> egui::FullOutput {
         let ctx = app.ctx.clone();
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
         let input = egui::RawInput { screen_rect: Some(screen), events, focused: true, ..Default::default() };
@@ -1598,7 +1606,7 @@ pub(crate) mod tests {
     }
 
     /// Application prête à dessiner (polices et thème chargés).
-    fn drawn_app(dir: &std::path::Path) -> HublotApp {
+    pub(crate) fn drawn_app(dir: &std::path::Path) -> HublotApp {
         let mut app = app(dir);
         theme::install_fonts(&app.ctx.clone());
         theme::apply(&app.ctx.clone(), app.db.settings.theme);
@@ -2672,7 +2680,7 @@ pub(crate) mod tests {
         }
         modal_click(&mut app, &date);
         // Essai seul : tout est lu, coffre compris, et rien ne change.
-        modal_click(&mut app, "Vérifier");
+        modal_click(&mut app, "Faire un essai");
         while !texts(&step(&mut app, vec![])).contains("Carnet lu en entier, 2 fiches ; coffre ouvert") {
             assert!(start.elapsed() < Duration::from_secs(20));
             std::thread::sleep(Duration::from_millis(5));

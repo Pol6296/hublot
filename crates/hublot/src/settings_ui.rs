@@ -279,7 +279,7 @@ impl HublotApp {
                     Choisis-le dans une fiche, ou pour tout un dossier par un clic droit › Réglages du dossier.";
         block(ui, p, "Comptes partagés", hint, |ui| self.accounts_settings_ui(ui, p));
         let s = &mut self.db.settings;
-        block(ui, p, "Verrouillage du coffre", "Une session déjà ouverte continue quand le coffre se verrouille.", |ui| {
+        block(ui, p, "Verrouillage du coffre", "Une session ouverte continue quand le coffre se verrouille. Hublot redemande le mot de passe maître pour en ouvrir une autre, ou la rétablir.", |ui| {
             ui.horizontal(|ui| {
                 ui.label("Verrouiller après");
                 let field = egui::DragValue::new(&mut s.vault_lock_minutes).range(1..=480).suffix(" min");

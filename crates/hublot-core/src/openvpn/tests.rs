@@ -147,3 +147,26 @@ fn reponses_d_openvpn_gui() {
     let missing = send(Path::new("C:/nulle/part/openvpn-gui.exe"), Order::Connect, "x").unwrap_err();
     assert!(missing.contains("ne se lance pas"));
 }
+
+#[test]
+fn diagnostic_d_une_fiche() {
+    let steps = |f: &Fake, name: &str| {
+        let mut out = Vec::new();
+        diagnose(&f.setup, "", name, None, &mut |s: Step| {
+            out.push(s);
+            true
+        });
+        out
+    };
+    let mut f = Fake::new(&["Client.ovpn"]);
+    let out = steps(&f, "Client");
+    assert!(out.len() == 1 && out[0].verdict == Verdict::Failed, "client absent : on s'arrête là");
+
+    let exe = f.dir.path().join("openvpn-gui.exe");
+    fs::write(&exe, "").unwrap();
+    f.setup.clients = vec![exe];
+    let out = steps(&f, "Inconnu");
+    assert_eq!((out.len(), &out[1].verdict), (2, &Verdict::Failed));
+    let out = steps(&f, "Client");
+    assert_eq!((out.len(), &out[2].verdict), (3, &Verdict::Unknown), "fermé n'est pas une panne");
+}

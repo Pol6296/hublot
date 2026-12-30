@@ -355,7 +355,8 @@ impl ToolsState {
             ui.checkbox(&mut s.upper, "A-Z");
             ui.checkbox(&mut s.lower, "a-z");
             ui.checkbox(&mut s.digits, "0-9");
-            ui.checkbox(&mut s.symbols, "!@#");
+            let symbols = ui.checkbox(&mut s.symbols, "!@#");
+            symbols.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, s.symbols, "Symboles !@#"));
             ui.checkbox(&mut s.no_ambiguous, "sans 0/O ni 1/l");
         });
         ui.add_space(theme::SPACE_M);

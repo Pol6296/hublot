@@ -84,10 +84,24 @@ impl HublotApp {
     }
 
     pub fn report_ui(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize) {
+        let mut protect = false;
         let Some(Tab::Report(st)) = self.tabs.get_mut(i) else { return };
         ui.label(RichText::new("Bilan des mots de passe").heading());
         ui.add_space(theme::SPACE_S);
         ui.label(RichText::new("Tous les mots de passe du coffre, examinés sur ce PC : rien n'est envoyé.").color(p.muted));
+        let sealed = !self.demo && hublot_core::sealed::is_sealed_file(&self.db_path);
+        ui.horizontal_wrapped(|ui| {
+            let (glyph, text, color) = if sealed {
+                (ic::LOCK, "Coffre et carnet chiffrés.", p.ok)
+            } else {
+                (ic::UNLOCK, "Coffre chiffré. Le carnet (noms, adresses, comptes) est lisible.", p.muted)
+            };
+            ui.label(theme::icon(glyph, 12.0).color(color));
+            ui.label(RichText::new(text).color(p.muted));
+            if !sealed && ui.link("Protection du carnet").clicked() {
+                protect = true;
+            }
+        });
         ui.add_space(theme::SPACE_L);
         if let Some(rows) = st.rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
             st.rows = Some(rows);
@@ -147,6 +161,10 @@ impl HublotApp {
                     None => {}
                 }
             }
+        }
+        if protect {
+            self.settings_page = crate::settings_ui::SettingsPage::Passwords;
+            self.open_tab(Tab::Settings);
         }
         if unlock {
             self.ask_vault();

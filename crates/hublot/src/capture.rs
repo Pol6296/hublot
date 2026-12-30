@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use eframe::egui;
 use hublot_core::{SidebarStyle, ThemeChoice};
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Args {
     /// Données fictives en mémoire, jamais enregistrées.
     pub demo: bool,

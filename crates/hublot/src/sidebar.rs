@@ -1002,6 +1002,8 @@ impl HublotApp {
         self.group_modal(ctx);
         self.signature_modal(ctx);
         self.unsaved_modal(ctx);
+        self.guard_window(ctx);
+        self.closing_modal(ctx);
         self.broadcast_modal(ctx);
         self.regroup_modal(ctx);
         self.restore_modal(ctx);

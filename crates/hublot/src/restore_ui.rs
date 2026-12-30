@@ -84,6 +84,11 @@ impl HublotApp {
                 Ok(loaded) if r.trial => {
                     let dir = r.chosen.clone().unwrap_or_default();
                     hublot_core::applog::info(&format!("Essai de restauration réussi : {}", dir.display()));
+                    // Le coffre n'a pas été ouvert : l'essai ne prouve pas tout.
+                    if loaded.complete() {
+                        self.db.settings.restore_tested = Some(now_unix());
+                        self.save();
+                    }
                     (r.tried, r.error) = (Some((dir, loaded.summary(), loaded.complete())), None);
                 }
                 Ok(loaded) => match self.apply_restore(loaded) {
@@ -200,7 +205,7 @@ impl HublotApp {
                         ui.label("Lecture…");
                     } else {
                         let tip = "Essai complet de restauration, sans rien remplacer";
-                        verify = ui.button("Vérifier").on_hover_text(tip).clicked();
+                        verify = ui.button("Faire un essai").on_hover_text(tip).clicked();
                     }
                 });
                 if let Some((_, text, complete)) = r.tried.as_ref().filter(|t| t.0 == f.dir) {

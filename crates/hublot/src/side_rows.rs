@@ -123,6 +123,12 @@ pub fn one_line(painter: &egui::Painter, text: &str, font: FontId, color: Color3
     painter.layout_job(job)
 }
 
+/// Seconde ligne d'une présentation Confort, coupée avant `right`.
+fn second_line(painter: &egui::Painter, p: &Palette, text: &str, at: egui::Pos2, right: f32) {
+    let line = one_line(painter, text, FontId::proportional(12.0), p.muted, right - at.x);
+    painter.galley(egui::pos2(at.x, at.y - line.size().y / 2.0), line, p.muted);
+}
+
 /// Identité d'une ligne, indépendante de sa position : un glisser survit au défilement.
 pub fn entry_id(ui: &egui::Ui, list: &str, id: Uuid) -> egui::Id {
     ui.scope_id().with((list, id))
@@ -254,9 +260,7 @@ pub fn entry_row(
         }
         if rows.roomy() {
             let what = format!("{} · {}", e.type_label(), e.target_label());
-            let width = if shown { button.left() } else { rect.right() } - 8.0 - left;
-            let line = one_line(painter, &what, FontId::proportional(12.0), p.muted, width);
-            painter.galley(egui::pos2(left, y2 - line.size().y / 2.0), line, p.muted);
+            second_line(painter, p, &what, egui::pos2(left, y2), if shown { button.left() } else { rect.right() } - 8.0);
         }
         focus_ring(ui, p, rect, &resp);
         if shown {
@@ -355,7 +359,7 @@ pub fn folder_row(ui: &mut egui::Ui, p: &Palette, rows: &Rows, icons: &IconCache
             SidebarStyle::Compact => drop(painter.text(egui::pos2(end + 6.0, y), Align2::LEFT_CENTER, f.count.to_string(), small, p.muted)),
             SidebarStyle::Confort => {
                 let text = hublot_core::accord!("{} connexion(s)", f.count);
-                painter.text(egui::pos2(left, y2), Align2::LEFT_CENTER, text, FontId::proportional(12.0), p.muted);
+                second_line(painter, p, &text, egui::pos2(left, y2), rect.right() - 6.0);
             }
         }
         focus_ring(ui, p, rect, &resp);
@@ -393,7 +397,7 @@ pub fn group_row(ui: &mut egui::Ui, p: &Palette, rows: &Rows, g: &LaunchGroup, d
     painter.galley(egui::pos2(left, y - galley.size().y / 2.0), galley, p.text);
     let count = hublot_core::accord!("{} connexion(s)", g.entries.len());
     if rows.roomy() {
-        painter.text(egui::pos2(left, y2), Align2::LEFT_CENTER, format!("Groupe · {count}"), FontId::proportional(12.0), p.muted);
+        second_line(painter, p, &format!("Groupe · {count}"), egui::pos2(left, y2), rect.right() - 6.0);
     } else {
         let at = egui::pos2(rect.right() - 10.0, y);
         painter.text(at, Align2::RIGHT_CENTER, g.entries.len().to_string(), FontId::proportional(11.5), p.muted);

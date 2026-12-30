@@ -11,6 +11,7 @@ mod bw_ui;
 mod capture;
 mod chrome;
 mod clip;
+mod closing;
 mod cursor;
 mod dashboard_ui;
 mod demo;

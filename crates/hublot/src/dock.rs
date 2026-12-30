@@ -344,10 +344,7 @@ impl HublotApp {
         for pane in closed {
             if let Pane::Doc(k) = pane {
                 if let Some(i) = self.tab_index(k) {
-                    match &self.tabs[i] {
-                        Tab::Editor(ed) if ed.unsaved() => self.unsaved_prompt = Some(ed.entry.id),
-                        _ => self.close_tab(i),
-                    }
+                    self.request_close(i);
                 }
             }
         }

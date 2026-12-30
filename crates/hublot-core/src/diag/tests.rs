@@ -131,3 +131,37 @@ fn report_has_no_account() {
     assert!(r.contains("[ÉCHEC] Port") && !r.to_lowercase().contains("secret"), "{r}");
     assert!(steps(&subject(Protocol::Ssh, " ", 22))[0].text.contains("pas d'adresse"));
 }
+
+#[test]
+fn silence_is_not_a_proof() {
+    use std::io::ErrorKind::{NetworkUnreachable, TimedOut};
+    let alone = port_failure(Some(TimedOut), "srv.exemple.lan", 3389, false);
+    assert!(alone.text.contains("impossible de trancher"), "{}", alone.text);
+    assert!(alone.advice[0].contains("VPN"));
+    let pinged = port_failure(Some(TimedOut), "srv.exemple.lan", 3389, true);
+    assert!(pinged.text.contains("en ligne") && pinged.text.contains("probablement"), "hypothèse présentée comme telle");
+    assert!(port_failure(Some(NetworkUnreachable), "srv.exemple.lan", 3389, false).text.contains("pas de route"));
+}
+
+#[test]
+fn stopping_ends_the_run() {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let s = subject(Protocol::Ssh, "127.0.0.1", l.local_addr().unwrap().port());
+    let mut heard = 0;
+    run(
+        &s,
+        |_| Tls::Trusted,
+        |_| {
+            heard += 1;
+            false
+        },
+    );
+    assert_eq!(heard, 1, "plus rien après l'arrêt");
+}
+
+#[test]
+fn report_keeps_the_advice() {
+    let steps = [step("Port", Verdict::Failed, "Refusé.", &["Vérifie le port."])];
+    let text = report("Essai", &steps);
+    assert!(text.contains("[ÉCHEC] Port : Refusé.") && text.contains("à essayer : Vérifie le port."), "{text}");
+}

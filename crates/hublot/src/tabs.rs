@@ -198,14 +198,9 @@ impl HublotApp {
                     });
                     theme::status_pill(ui, e.status);
                     let star = if e.favorite { ic::STAR_FILLED } else { ic::STAR };
-                    if ui
-                        .add(
-                            egui::Button::new(theme::icon(star, 15.0).color(if e.favorite { p.warn } else { p.muted }))
-                                .frame_when_inactive(false),
-                        )
-                        .on_hover_text(if e.favorite { "Retirer des favoris" } else { "Ajouter aux favoris" })
-                        .clicked()
-                    {
+                    let look = theme::icon(star, 15.0).color(if e.favorite { p.warn } else { p.muted });
+                    let tip = if e.favorite { "Retirer des favoris" } else { "Ajouter aux favoris" };
+                    if theme::named(ui.add(egui::Button::new(look).frame_when_inactive(false)), tip).clicked() {
                         self.toggle_favorite(id);
                     }
                 });

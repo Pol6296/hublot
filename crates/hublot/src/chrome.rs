@@ -63,7 +63,7 @@ impl HublotApp {
                     }
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.menu_button(theme::icon(ic::MENU, 14.0), |ui| {
+                        let menu = ui.menu_button(theme::icon(ic::MENU, 14.0), |ui| {
                             if ui.button("Importer des connexions…").clicked() {
                                 ui.close();
                                 self.start_import();
@@ -132,6 +132,7 @@ impl HublotApp {
                                 self.open_wiki("");
                             }
                         });
+                        theme::named(menu.response, "Menu");
                         let (lock_glyph, lock_tip) = match (&self.vault, self.vault_exists()) {
                             (Some(_), _) => (ic::UNLOCK, "Coffre ouvert : cliquer pour verrouiller (Ctrl+L)"),
                             (None, true) => (ic::LOCK, "Coffre verrouillé : cliquer pour l'ouvrir"),
@@ -297,6 +298,7 @@ impl HublotApp {
             || self.folder_look.is_some()
             || self.signature_prompt.is_some()
             || self.unsaved_prompt.is_some()
+            || self.closing.is_some()
             || self.bw.prompt.is_some()
             || self.rdm.is_some()
             || self.updates.open;
@@ -334,7 +336,7 @@ impl HublotApp {
         // Ctrl+W ne ferme pas un éditeur : on ne jette pas une saisie en cours.
         let editing = matches!(self.tabs.get(self.active), Some(Tab::Editor(_)));
         if pressed(Modifiers::CTRL, Key::W) && !self.tabs.is_empty() && !editing {
-            self.close_tab(self.active);
+            self.request_close(self.active);
         }
         if pressed(Modifiers::CTRL, Key::Tab) && !self.tabs.is_empty() {
             self.active = (self.active + 1) % self.tabs.len();

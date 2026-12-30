@@ -148,7 +148,7 @@ fn template_bar(ui: &mut egui::Ui, p: &Palette, items: &[(String, String)], draf
                 if run.on_hover_text(format!("Lancer tout de suite\n{tip}")).clicked() {
                     act = Some(Tpl::Run(i));
                 }
-                ui.menu_button(theme::icon(ic::CHEVRON_DOWN, 10.0).color(p.muted), |ui| {
+                let menu = ui.menu_button(theme::icon(ic::CHEVRON_DOWN, 10.0).color(p.muted), |ui| {
                     let mut item = |ui: &mut egui::Ui, on: bool, text: RichText, a: Tpl| {
                         if ui.add_enabled(on, egui::Button::new(text)).clicked() {
                             act = Some(a);
@@ -160,6 +160,7 @@ fn template_bar(ui: &mut egui::Ui, p: &Palette, items: &[(String, String)], draf
                     ui.separator();
                     item(ui, true, RichText::new("Supprimer le modèle").color(p.danger), Tpl::Delete(i));
                 });
+                theme::named(menu.response, "Actions sur ce modèle");
             });
         }
         ui.menu_button(format!("+ {}", if items.is_empty() { "Enregistrer ces champs comme modèle" } else { "Nouveau" }), |ui| {
@@ -1013,11 +1014,8 @@ impl HublotApp {
             } else if theme::primary_button(ui, ic::SEARCH, "Lancer le scan").clicked() {
                 st.launch(notify.clone());
             }
-            if ui
-                .add_enabled(!st.devices.is_empty(), egui::Button::new(theme::icon(SAVE, 13.0)).min_size(egui::vec2(32.0, 32.0)))
-                .on_hover_text("Exporter (CSV)")
-                .clicked()
-            {
+            let export = egui::Button::new(theme::icon(SAVE, 13.0)).min_size(egui::vec2(32.0, 32.0));
+            if theme::named(ui.add_enabled(!st.devices.is_empty(), export), "Exporter (CSV)").clicked() {
                 match save_csv("scan-reseau.csv", netscan::devices_csv(&st.sorted())) {
                     Some(Ok(m)) => toasts.ok(m),
                     Some(Err(m)) => toasts.error(m),
