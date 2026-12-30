@@ -192,7 +192,7 @@ pub struct Settings {
     pub ssh_commands: Vec<SavedCommand>,
     /// Ferme l'onglet d'une session que l'utilisateur a lui-même terminée.
     pub close_on_disconnect: bool,
-    /// Verrouillage du coffre après N minutes sans activité.
+    /// Verrouillage du coffre après N minutes sans activité ; 0 : jamais, il est demandé au lancement.
     pub vault_lock_minutes: u32,
     /// Verrouille le coffre quand la session Windows est verrouillée.
     pub lock_with_windows: bool,

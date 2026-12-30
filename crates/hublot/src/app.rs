@@ -243,6 +243,7 @@ impl HublotApp {
             app.windows_locked = Some(crate::winlock::watch(&app.ctx));
         }
         app.after_db_loaded();
+        app.ask_at_launch();
         if app.demo {
             app.bw.vault = demo::bitwarden();
             app.dashboard.readings = demo::readings(&app.db);
@@ -540,6 +541,14 @@ impl HublotApp {
         }
         let mode = if Vault::exists(&self.vault_path) { Mode::Unlock } else { Mode::Create };
         self.vault_dialog = Some(VaultDialog::new(mode));
+    }
+
+    /// « Seulement au lancement » : le coffre s'ouvre avec Hublot, puis le reste.
+    fn ask_at_launch(&mut self) {
+        let once = self.db.settings.vault_lock_minutes == 0;
+        if once && !self.demo && self.locked_notebook.is_none() && self.vault_exists() {
+            self.ask_vault();
+        }
     }
 
     pub fn lock(&mut self) {
@@ -1306,10 +1315,11 @@ impl HublotApp {
     }
 
     /// Verrouille le coffre après le délai sans activité, ou dès que Windows est verrouillé.
+    /// Sans délai (« Seulement au lancement »), ni l'un ni l'autre.
     fn auto_lock(&mut self, ctx: &egui::Context) {
         let locked = self.windows_locked.as_ref().is_some_and(|f| f.swap(false, std::sync::atomic::Ordering::Relaxed));
-        if self.vault.is_some() {
-            let minutes = self.db.settings.vault_lock_minutes.clamp(1, 480);
+        let minutes = self.db.settings.vault_lock_minutes.min(480);
+        if self.vault.is_some() && minutes > 0 {
             if locked && self.db.settings.lock_with_windows {
                 self.vault = None;
                 self.toasts.info("Coffre verrouillé avec Windows");
@@ -3170,5 +3180,37 @@ pub(crate) mod tests {
         assert_eq!(app.shown_secret, None, "rien à montrer");
         let log = std::fs::read_to_string(dir.path().join("data.json")).unwrap_or_default();
         assert!(!log.contains(SECRET));
+    }
+
+    /// « Seulement au lancement » : demandé au démarrage, puis ni délai ni Windows ne referme le coffre.
+    #[test]
+    fn mot_de_passe_maitre_seulement_au_lancement() {
+        use std::sync::atomic::AtomicBool;
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        app.ask_at_launch();
+        assert!(app.vault_dialog.is_none(), "pas encore de coffre");
+        let vault = vault(dir.path());
+        app.ask_at_launch();
+        assert!(app.vault_dialog.is_none(), "réglage par défaut : demandé quand il sert");
+        app.db.settings.vault_lock_minutes = 0;
+        app.ask_at_launch();
+        assert!(app.vault_dialog.take().is_some());
+
+        app.vault = Some(vault);
+        let ctx = app.ctx.clone();
+        // Dix minutes sans activité : assez pour un délai de 5 min, sans dépasser l'âge du PC.
+        let away = |app: &mut HublotApp| {
+            app.windows_locked = Some(std::sync::Arc::new(AtomicBool::new(true)));
+            app.last_activity = Instant::now() - Duration::from_secs(600);
+            app.auto_lock(&ctx);
+        };
+        away(&mut app);
+        assert!(app.vault.is_some(), "reste ouvert");
+        app.db.settings.vault_lock_minutes = 5;
+        app.db.settings.lock_with_windows = false;
+        away(&mut app);
+        assert!(app.vault.is_none(), "un délai le referme toujours");
     }
 }

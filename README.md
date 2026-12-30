@@ -388,7 +388,7 @@ flowchart LR
 - SSH : l'empreinte d'un serveur inconnu est affichée avant tout envoi de mot de
   passe ; un serveur dont la clé a changé est refusé.
 - Sans le mot de passe maître, le coffre est irrécupérable. Pas de porte dérobée.
-- Le coffre se verrouille seul après 15 minutes sans activité, délai réglable, et
+- Le coffre se verrouille seul après 15 minutes sans activité, délai réglable ou désactivable, et
   quand tu verrouilles Windows (<kbd>Ctrl</kbd>+<kbd>L</kbd> pour le faire tout de suite).
 - **Mise à jour** : le fichier téléchargé est contrôlé avec l'empreinte SHA-256 publiée par
   GitHub avant d'être installé, et jamais lancé s'il diffère. L'exe n'est pas signé : ce
