@@ -104,14 +104,27 @@ pub fn rail_item(ui: &mut egui::Ui, p: &Palette, glyph: &str, label: &str, selec
     resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
-/// Délais proposés avant de redemander le mot de passe maître ; 0 : seulement au lancement.
-const LOCK_MINUTES: [u32; 8] = [0, 5, 15, 30, 60, 120, 240, 480];
+/// Délais permis avant de redemander le mot de passe maître, en minutes.
+const LOCK_MINUTES: std::ops::RangeInclusive<u32> = 5..=480;
 
-fn lock_label(minutes: u32) -> String {
-    match minutes {
-        0 => "Seulement au lancement".into(),
-        m if m % 60 == 0 => format!("Après {} h sans activité", m / 60),
-        m => format!("Après {m} min sans activité"),
+/// « 45 min », « 3 h », « 2 h 30 ».
+pub fn lock_delay(minutes: u32) -> String {
+    match (minutes / 60, minutes % 60) {
+        (0, m) => tr!("{} min", m),
+        (h, 0) => tr!("{} h", h),
+        (h, m) => tr!("{h} h {m}", h = h, m = format_args!("{m:02}")),
+    }
+}
+
+/// Durée tapée à la main : « 90 », « 90 min », « 3 h », « 2 h 30 ».
+fn parse_delay(text: &str) -> Option<f64> {
+    let numbers: Vec<f64> = text.split(|c: char| !c.is_ascii_digit()).filter(|t| !t.is_empty()).filter_map(|t| t.parse().ok()).collect();
+    let hours = text.chars().any(|c| matches!(c, 'h' | 'H' | 'ч' | '時' | '时' | ':'));
+    match (numbers.as_slice(), hours) {
+        ([h], true) => Some(h * 60.0),
+        ([h, m], true) => Some(h * 60.0 + m),
+        ([m], false) => Some(*m),
+        _ => None,
     }
 }
 
@@ -291,15 +304,23 @@ impl HublotApp {
         block(ui, p, "Comptes partagés", hint, |ui| self.accounts_settings_ui(ui, p));
         let s = &mut self.db.settings;
         block(ui, p, "Verrouillage du coffre", "Une session ouverte continue quand le coffre se verrouille. Hublot redemande le mot de passe maître pour en ouvrir une autre, ou la rétablir.", |ui| {
-            ui.horizontal(|ui| {
-                ui.label("Demander le mot de passe maître");
-                egui::ComboBox::from_id_salt("vault_lock").selected_text(lock_label(s.vault_lock_minutes)).width(230.0).show_ui(ui, |ui| {
-                    for m in LOCK_MINUTES {
-                        changed |= ui.selectable_value(&mut s.vault_lock_minutes, m, lock_label(m)).changed();
-                    }
-                });
+            let mut once = s.vault_lock_minutes == 0;
+            if ui.checkbox(&mut once, tr!("Demander le mot de passe maître seulement au lancement")).changed() {
+                s.vault_lock_minutes = if once { 0 } else { hublot_core::store::VAULT_LOCK_MINUTES };
+                changed = true;
+            }
+            ui.add_enabled_ui(!once, |ui| {
+                ui.label(tr!("Sinon, le redemander après ce temps sans activité"));
+                // Le réglage reste à zéro tant que la case est cochée : la jauge montre alors le délai par défaut.
+                let mut minutes = if once { hublot_core::store::VAULT_LOCK_MINUTES } else { s.vault_lock_minutes };
+                ui.spacing_mut().slider_width = (ui.available_width() - 110.0).clamp(120.0, 320.0);
+                let gauge = egui::Slider::new(&mut minutes, LOCK_MINUTES).step_by(5.0).custom_formatter(|m, _| lock_delay(m as u32));
+                if ui.add(gauge.custom_parser(parse_delay)).changed() && !once {
+                    s.vault_lock_minutes = minutes;
+                    changed = true;
+                }
             });
-            if s.vault_lock_minutes == 0 {
+            if once {
                 let risk = "Le coffre reste ouvert tant que Hublot l'est, même quand Windows est verrouillé. \
                             Qui utilise ce PC peut se servir de tes mots de passe : verrouille-le avec Ctrl+L si tu le laisses.";
                 ui.label(RichText::new(risk).small().color(p.muted));
@@ -419,4 +440,19 @@ fn theme_card(ui: &mut egui::Ui, p: &Palette, choice: ThemeChoice, selected: boo
         );
     }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn delai_du_coffre_lu_et_ecrit() {
+        for (m, text) in [(5, "5 min"), (45, "45 min"), (60, "1 h"), (180, "3 h"), (155, "2 h 35"), (365, "6 h 05"), (480, "8 h")] {
+            assert_eq!(lock_delay(m), text);
+            assert_eq!(parse_delay(text), Some(f64::from(m)), "{text}");
+        }
+        assert_eq!(parse_delay("90"), Some(90.0));
+        assert_eq!(parse_delay("jamais"), None);
+    }
 }

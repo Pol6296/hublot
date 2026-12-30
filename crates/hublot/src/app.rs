@@ -511,6 +511,19 @@ impl HublotApp {
         theme::apply(&self.ctx.clone(), s.theme);
         self.apply_awake();
         self.load_readings();
+        self.tell_new_delay();
+    }
+
+    /// Ancien délai par défaut du coffre remplacé par le nouveau : dit une seule fois.
+    fn tell_new_delay(&mut self) {
+        if std::mem::take(&mut self.db.settings.vault_delay_notice) {
+            if self.vault_exists() {
+                self.toasts.info(tr!(
+                    "Le coffre se verrouille maintenant après 3 h sans activité, au lieu de 15 min : Réglages › Mots de passe pour changer"
+                ));
+            }
+            self.save();
+        }
     }
 
     // ---------- Données ----------
@@ -1325,7 +1338,7 @@ impl HublotApp {
                 self.toasts.info("Coffre verrouillé avec Windows");
             } else if self.last_activity.elapsed() >= Duration::from_secs(u64::from(minutes) * 60) {
                 self.vault = None;
-                self.toasts.info(format!("Coffre verrouillé après {minutes} min d'inactivité"));
+                self.toasts.info(tr!("Coffre verrouillé après {} sans activité", crate::settings_ui::lock_delay(minutes)));
             } else {
                 ctx.request_repaint_after(Duration::from_secs(30));
             }
@@ -3212,5 +3225,20 @@ pub(crate) mod tests {
         app.db.settings.lock_with_windows = false;
         away(&mut app);
         assert!(app.vault.is_none(), "un délai le referme toujours");
+    }
+
+    /// Ancien défaut remplacé : dit une fois, puis plus jamais, même après un redémarrage.
+    #[test]
+    fn nouveau_delai_du_coffre_annonce_une_fois() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        vault(dir.path());
+        app.db.settings.vault_delay_notice = true;
+        app.tell_new_delay();
+        assert!(app.toasts.last().is_some_and(|t| t.contains("après 3 h")), "{:?}", app.toasts.last());
+        assert!(!app.db.settings.vault_delay_notice);
+        let kept = hublot_core::Database::load(&app.db_path).unwrap();
+        assert!(!kept.settings.vault_delay_notice, "noté dans le carnet");
     }
 }

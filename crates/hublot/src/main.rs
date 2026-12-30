@@ -1,6 +1,9 @@
 // Pas de console derrière la fenêtre en release.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[macro_use]
+extern crate hublot_core;
+
 mod accounts_ui;
 mod app;
 mod awake;

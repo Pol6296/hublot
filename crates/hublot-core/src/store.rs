@@ -159,6 +159,9 @@ pub struct PerfSettings {
     pub slow_monitor: bool,
 }
 
+/// Délai par défaut avant que le coffre se referme.
+pub const VAULT_LOCK_MINUTES: u32 = 180;
+
 /// Réglages globaux de l'application.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -194,6 +197,8 @@ pub struct Settings {
     pub close_on_disconnect: bool,
     /// Verrouillage du coffre après N minutes sans activité ; 0 : jamais, il est demandé au lancement.
     pub vault_lock_minutes: u32,
+    /// Le délai vient de passer de 15 à 180 minutes : à dire une fois.
+    pub vault_delay_notice: bool,
     /// Verrouille le coffre quand la session Windows est verrouillée.
     pub lock_with_windows: bool,
     /// Niveau de dossier d'un client dans le tableau de bord : 1 ou 2 ; 0 : deviné.
@@ -207,6 +212,12 @@ pub struct Settings {
     pub openvpn_gui: String,
     /// Dernier essai de restauration réussi (secondes Unix).
     pub restore_tested: Option<u64>,
+    /// Profils de carte réseau créés par l'utilisateur.
+    pub net_profiles: Vec<crate::netprofile::NetProfile>,
+    /// Réglages d'une carte avant le dernier profil appliqué (identifiant de la carte → réglages).
+    pub net_previous: BTreeMap<String, crate::netprofile::NetConfig>,
+    /// Fiches importées de RDM dont le mot de passe n'est pas encore récupéré.
+    pub rdm_pending: Vec<Uuid>,
 }
 
 /// Présentation de la colonne de gauche.
@@ -280,13 +291,17 @@ impl Default for Settings {
             perf: PerfSettings::default(),
             ssh_commands: Vec::new(),
             close_on_disconnect: true,
-            vault_lock_minutes: 15,
+            vault_lock_minutes: VAULT_LOCK_MINUTES,
+            vault_delay_notice: false,
             lock_with_windows: true,
             client_level: 0,
             sidebar: SidebarStyle::default(),
             confirm_close: true,
             openvpn_gui: String::new(),
             restore_tested: None,
+            net_profiles: Vec::new(),
+            net_previous: BTreeMap::new(),
+            rdm_pending: Vec::new(),
         }
     }
 }

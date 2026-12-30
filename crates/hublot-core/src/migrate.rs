@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 /// Version de schéma produite par ce programme.
-pub const LATEST: u32 = 17;
+pub const LATEST: u32 = 18;
 
 /// Version d'un JSON brut (`1` si absente).
 pub fn version_of(v: &Value) -> u32 {
@@ -64,12 +64,28 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
             14 => migrate_14_to_15(value),
             15 => migrate_15_to_16(value),
             16 => migrate_16_to_17(value),
+            17 => migrate_17_to_18(value),
             _ => bail!("aucune migration depuis le schéma {v}"),
         }
         v += 1;
         value["version"] = json!(v);
     }
     Ok(())
+}
+
+/// v18 : profils de carte réseau, mots de passe RDM en attente, coffre fermé après 180 minutes par défaut.
+fn migrate_17_to_18(value: &mut Value) {
+    if let Some(s) = value.as_object_mut().and_then(|o| o.entry("settings").or_insert_with(|| json!({})).as_object_mut()) {
+        // 15 minutes était l'ancien défaut ; tout autre délai a été choisi.
+        let old_default = s.get("vault_lock_minutes").is_none_or(|m| *m == json!(15));
+        if old_default {
+            s.insert("vault_lock_minutes".into(), json!(180));
+        }
+        s.entry("vault_delay_notice").or_insert(json!(old_default));
+        for (k, v) in [("net_profiles", json!([])), ("net_previous", json!({})), ("rdm_pending", json!([]))] {
+            s.entry(k).or_insert(v);
+        }
+    }
 }
 
 /// v17 : fiches OpenVPN, présentation de la colonne, historique des sauvegardes.
@@ -474,6 +490,18 @@ mod tests {
     }
 
     #[test]
+    fn v17_vers_v18() {
+        for (before, after, told) in [(json!(15), 180, true), (json!(0), 0, false), (json!(30), 30, false), (json!(480), 480, false)] {
+            let mut v = json!({"version": 17, "entries": [], "settings": {"vault_lock_minutes": before}});
+            migrate_value(&mut v).unwrap();
+            assert_eq!(v["version"], LATEST);
+            let s = serde_json::from_value::<crate::Database>(v).unwrap().settings;
+            assert_eq!((s.vault_lock_minutes, s.vault_delay_notice), (after, told));
+            assert!(s.net_profiles.is_empty() && s.net_previous.is_empty() && s.rdm_pending.is_empty());
+        }
+    }
+
+    #[test]
     fn v14_vers_v15() {
         let mut v = json!({"version": 14, "entries": [], "settings": {"backups": [
             {"path": "D:\\a", "last": {"at": 7, "ok": true, "message": ""}},
@@ -496,7 +524,7 @@ mod tests {
         migrate_value(&mut v).unwrap();
         assert_eq!(v["version"], LATEST);
         assert_eq!(v["settings"]["close_on_disconnect"], true);
-        assert_eq!(v["settings"]["vault_lock_minutes"], 15);
+        assert_eq!(v["settings"]["vault_lock_minutes"], 180, "ancien défaut remplacé par le nouveau (v18)");
         assert_eq!(v["folders"]["A"]["defaults"]["live"], false);
         let db: crate::Database = serde_json::from_value(v).unwrap();
         assert_eq!(db.folders["A"].defaults.domain, "D");
