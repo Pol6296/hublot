@@ -40,6 +40,7 @@ mod notebook_ui;
 mod openvpn_ui;
 mod palette;
 mod perf_ui;
+mod rdm_steps;
 mod rdm_ui;
 mod rdp_embed;
 mod regroup_ui;

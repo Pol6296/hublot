@@ -48,6 +48,7 @@ pub fn parse_csv(text: &str) -> Result<ImportResult> {
             // Le mot de passe est repris tel quel : ses espaces en bordure comptent.
             password: Some(password.and_then(|c| record.get(c)).unwrap_or_default().to_string()),
             encrypted_password: false,
+            in_rdm: false,
             rdp: None,
         }
         .push_into(&mut out);

@@ -14,7 +14,7 @@ fn item(name: &str, protocol: Protocol, host: &str, user: &str) -> Imported {
     let mut entry = Entry::new(name, protocol);
     entry.host = host.into();
     entry.username = user.into();
-    Imported { entry, password: None, encrypted_password: false }
+    Imported { entry, password: None, encrypted_password: false, in_rdm: false }
 }
 
 #[test]
@@ -106,10 +106,8 @@ fn unknown_type_listed_unsupported() {
 
 #[test]
 fn invalid_xml_is_an_error() {
-    let err = parse_rdm_xml("<RDMExport><Connection><Name>x</Connection>").unwrap_err();
-    assert!(err.to_string().contains("XML invalide"), "{err}");
-    let err = parse_rdm_xml("<html><body>pas un export</body></html>").unwrap_err();
-    assert!(err.to_string().contains("aucune connexion"), "{err}");
+    assert_eq!(why(parse_rdm_xml("<RDMExport><Connection><Name>x</Connection>")), BadFile::Damaged);
+    assert_eq!(why(parse_rdm_xml("<html><body>pas un export</body></html>")), BadFile::Foreign);
 }
 
 #[test]
@@ -318,4 +316,169 @@ fn rdm_unknown_option_values_are_ignored() {
     assert_eq!(o.audio_mode, crate::rdp_options::AudioMode::Default);
     assert_eq!(o.desktop_size, crate::rdp_options::DesktopSize::Default);
     assert!(o.redirect_clipboard);
+}
+
+// ---------- Fichiers qui ne peuvent pas être importés ----------
+
+fn why(r: Result<ImportResult>) -> BadFile {
+    let e = r.expect_err("ce fichier doit être refusé");
+    *e.downcast_ref().unwrap_or_else(|| panic!("cause inconnue : {e:#}"))
+}
+
+fn read(name: &str, bytes: &[u8]) -> Result<ImportResult> {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(name);
+    std::fs::write(&path, bytes).unwrap();
+    parse_file(&path)
+}
+
+/// Octets sans ordre apparent, comme le contenu d'un fichier chiffré.
+fn noise(n: usize) -> Vec<u8> {
+    let mut x = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut next = || {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        (x >> 32) as u8
+    };
+    (0..n).map(|_| next()).collect()
+}
+
+/// Même apparence que du base64, sans en être un vrai.
+fn base64_like(n: usize) -> String {
+    const ABC: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    noise(n).iter().map(|b| ABC[*b as usize % 64] as char).collect()
+}
+
+#[test]
+fn fichier_chiffre_en_entier_reconnu() {
+    assert_eq!(why(read("a.rdm", &noise(300))), BadFile::Encrypted, "petit fichier binaire");
+    assert_eq!(why(read("a.xml", &noise(40_000))), BadFile::Encrypted, "gros fichier binaire");
+    let b64 = base64_like(4000);
+    assert_eq!(why(read("a.rdm", b64.as_bytes())), BadFile::Encrypted, "une seule ligne");
+    let lines: Vec<&str> = b64.as_bytes().chunks(76).map(|c| std::str::from_utf8(c).unwrap()).collect();
+    assert_eq!(why(read("a.rdm", lines.join("\r\n").as_bytes())), BadFile::Encrypted, "lignes de 76");
+    for xml in [
+        format!("<RDMExport><EncryptedData>{b64}</EncryptedData></RDMExport>"),
+        format!("<RDMExport><Connections>{b64}</Connections></RDMExport>"),
+        format!("<?xml version=\"1.0\"?><ArrayOfConnection><Connection>{b64}</Connection></ArrayOfConnection>"),
+        "<EncryptedData xmlns=\"http://www.w3.org/2001/04/xmlenc#\"><CipherData/></EncryptedData>".into(),
+    ] {
+        assert_eq!(why(read("a.rdm", xml.as_bytes())), BadFile::Encrypted, "{}", &xml[..60]);
+    }
+}
+
+#[test]
+fn fichier_d_un_autre_logiciel_reconnu() {
+    let zip = [b"PK\x03\x04".to_vec(), noise(5000)].concat();
+    let config = "<configuration><Connection server=\"x\"><Timeout>3</Timeout></Connection></configuration>";
+    let photo = format!("<album><image>{}</image></album>", base64_like(500));
+    let names = "srv01\nsrv02\nsrv-sauvegarde\nSRV3\n".repeat(20);
+    for (what, bytes) in [
+        ("archive zip", zip),
+        ("autre XML", b"<html><body>bonjour</body></html>".to_vec()),
+        ("autre XML avec une balise Connection", config.into()),
+        ("autre XML avec une image", photo.into()),
+        ("texte", b"Bonjour, ceci n'est pas un export.".to_vec()),
+        ("liste de noms", names.into()),
+    ] {
+        assert_eq!(why(read("a.xml", &bytes)), BadFile::Foreign, "{what}");
+    }
+}
+
+#[test]
+fn fichier_vide_ou_coupe_reconnu() {
+    for empty in [&b""[..], b" \r\n\t", b"\xEF\xBB\xBF", &[0; 4096]] {
+        assert_eq!(why(read("a.rdm", empty)), BadFile::Empty);
+    }
+    let cut = |at: usize| why(read("a.rdm", &RDM.as_bytes()[..at]));
+    assert_eq!(cut(RDM.len() / 2), BadFile::Damaged);
+    assert_eq!(cut(RDM.find("École").unwrap() + 1), BadFile::Damaged, "coupé au milieu d'une lettre accentuée");
+    assert_eq!(why(read("a.rdm", b"<RDMExport><Connections /></RDMExport>")), BadFile::NoEntries);
+}
+
+/// Un message d'erreur ne reprend jamais le contenu du fichier.
+#[test]
+fn refus_sans_contenu_du_fichier() {
+    let e = read("a.rdm", b"<RDMExport><Connection><Password>secret-fictif</Password>").unwrap_err();
+    assert!(!format!("{e:#} {e:?}").contains("secret-fictif"));
+}
+
+// ---------- Mots de passe à récupérer dans RDM ----------
+
+fn rdm_file(inner: &[&str]) -> Vec<Imported> {
+    let one = |(i, x): (usize, &&str)| {
+        format!("<Connection><ConnectionType>RDPConfigured</ConnectionType><Name>S{i}</Name><Url>192.0.2.{i}</Url>{x}</Connection>")
+    };
+    let xml: String = inner.iter().enumerate().map(one).collect();
+    parse_rdm_xml(&format!("<RDMExport><Connections>{xml}</Connections></RDMExport>")).unwrap().items
+}
+
+const SAFE: &str = "<RDP><SafePassword>zzzz</SafePassword></RDP>";
+const CLEAR: &str = "<RDP><Password>fictif-1</Password></RDP>";
+const LINKED: &str = "<CredentialConnectionID>00000000-0000-4000-8000-000000000009</CredentialConnectionID>";
+const UNLINKED: &str = "<CredentialConnectionID>00000000-0000-0000-0000-000000000000</CredentialConnectionID>";
+
+fn pending(db: &Database) -> Vec<&str> {
+    db.settings.rdm_pending.iter().map(|id| db.get(*id).unwrap().name.as_str()).collect()
+}
+
+#[test]
+fn fiches_en_attente_de_mot_de_passe() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut vault = Vault::create_with(&dir.path().join("vault.bin"), "maître-123", FAST).unwrap();
+    let mut db = Database::default();
+    let items = rdm_file(&[SAFE, CLEAR, "", LINKED, UNLINKED]);
+    let r = apply(&mut db, Some(&mut vault), items, DupPolicy::Skip).unwrap();
+    assert_eq!((r.added, r.passwords, r.to_recover), (5, 1, 2));
+    assert_eq!(pending(&db), ["S0", "S3"], "ni celle qui a son mot de passe, ni celles qui n'en ont pas dans RDM");
+}
+
+#[test]
+fn rien_en_attente_quand_tout_est_importe() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut vault = Vault::create_with(&dir.path().join("vault.bin"), "maître-123", FAST).unwrap();
+    let mut db = Database::default();
+    let r = apply(&mut db, Some(&mut vault), rdm_file(&[CLEAR, CLEAR]), DupPolicy::Skip).unwrap();
+    assert_eq!((r.passwords, r.to_recover), (2, 0));
+    assert!(db.settings.rdm_pending.is_empty());
+}
+
+/// Coffre fermé : les mots de passe lisibles ne sont rangés nulle part, il faut le dire.
+#[test]
+fn mots_de_passe_en_clair_sans_coffre_restent_en_attente() {
+    let mut db = Database::default();
+    let r = apply(&mut db, None, rdm_file(&[CLEAR, ""]), DupPolicy::Skip).unwrap();
+    assert_eq!((r.passwords, r.to_recover), (0, 1));
+    assert_eq!(pending(&db), ["S0"]);
+}
+
+#[test]
+fn export_sans_identifiants_signale() {
+    let xml =
+        "<RDMExport><Connection><ConnectionType>RDPConfigured</ConnectionType><Name>A</Name><Url>192.0.2.1</Url></Connection></RDMExport>";
+    let r = parse_rdm_xml(xml).unwrap();
+    assert!(r.rdm && r.without_credentials);
+    let mut db = Database::default();
+    assert_eq!(apply(&mut db, None, r.items, DupPolicy::Skip).unwrap().to_recover, 1);
+    assert_eq!(pending(&db), ["A"]);
+    let full = parse_rdm_xml(RDM).unwrap();
+    assert!(full.rdm && !full.without_credentials);
+    // Un CSV ne vient pas forcément de RDM : rien à y récupérer.
+    assert!(!parse_csv(CSV).unwrap().rdm);
+}
+
+/// Réimporter le même fichier ne cache pas les mots de passe manquants, et ne compte rien deux fois.
+#[test]
+fn second_import_garde_les_fiches_en_attente() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut vault = Vault::create_with(&dir.path().join("vault.bin"), "maître-123", FAST).unwrap();
+    let mut db = Database::default();
+    apply(&mut db, Some(&mut vault), rdm_file(&[SAFE, SAFE]), DupPolicy::Skip).unwrap();
+    vault.set(db.entries[0].id, "fictif-9").unwrap();
+    let again = apply(&mut db, Some(&mut vault), rdm_file(&[SAFE, SAFE]), DupPolicy::Skip).unwrap();
+    assert_eq!((again.added, again.skipped, again.to_recover), (0, 2, 1));
+    db.settings.rdm_pending.clear();
+    apply(&mut db, Some(&mut vault), rdm_file(&[SAFE, SAFE]), DupPolicy::Skip).unwrap();
+    assert_eq!(pending(&db), ["S1"]);
 }

@@ -251,8 +251,8 @@ impl HublotApp {
                             ui.spacing_mut().item_spacing.x = theme::SPACE_M;
                             ui.label(small(format!("v{}", crate::update_ui::CURRENT))).on_hover_text("Version de Hublot");
                             self.update_badge(ui, &p, full.width());
-                            // Fenêtre étroite : l'annonce d'une mise à jour prend la place du compte.
-                            if !(narrow && self.updates.found.is_some()) {
+                            // Fenêtre étroite : une mise à jour ou un rappel prend la place du compte.
+                            if !(narrow && (self.updates.found.is_some() || !self.db.settings.rdm_pending.is_empty())) {
                                 sep(ui, &p);
                                 ui.label(small(hublot_core::accord!("{} connexion(s)", self.db.entries.len())));
                             }
@@ -266,6 +266,21 @@ impl HublotApp {
                                 | ui.add(egui::Label::new(RichText::new(text).size(12.0).color(color)).sense(Sense::click()));
                             if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && self.vault.is_none() {
                                 self.ask_vault();
+                            }
+                            let left = self.db.settings.rdm_pending.len();
+                            if left > 0 {
+                                sep(ui, &p);
+                                let text = if narrow {
+                                    hublot_core::tr!("{} à récupérer", left)
+                                } else {
+                                    hublot_core::trn!("{} mot(s) de passe à récupérer", left)
+                                };
+                                let r = ui.add(egui::Label::new(theme::icon(ic::KEY, 11.0).color(p.warn)).sense(Sense::click()))
+                                    | ui.add(egui::Label::new(RichText::new(text).size(12.0).color(p.warn)).sense(Sense::click()));
+                                let tip = hublot_core::tr!("Fiches importées de RDM : récupérer leurs mots de passe");
+                                if r.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip).clicked() {
+                                    self.ask_rdm();
+                                }
                             }
                             if let Some((text, color)) = self.backup_alert(&p) {
                                 sep(ui, &p);

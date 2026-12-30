@@ -125,6 +125,7 @@ fn connection(n: Node, name: &str, folder: &str, out: &mut ImportResult) {
         favorite: on("Favorite"),
         password: None,
         encrypted_password: !get("Password").is_empty(),
+        in_rdm: false,
         rdp: Some(rdp(&get)),
     }
     .push_into(out);

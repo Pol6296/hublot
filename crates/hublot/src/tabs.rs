@@ -16,6 +16,7 @@ pub fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
         Tab::Editor(ed) => (ic::EDIT, if ed.is_new { "Nouvelle connexion".into() } else { format!("Modifier {}", ed.entry.name) }),
         Tab::Tools => (ic::TOOLS, "Outils réseau".into()),
         Tab::Settings => (ic::SETTINGS, "Réglages".into()),
+        Tab::Import(st) if st.path.is_none() => (ic::IMPORT, hublot_core::tr!("Importer des connexions").into()),
         Tab::Import(st) => (ic::IMPORT, format!("Import {}", st.file_name())),
         Tab::MultiPing(_) => (ic::NETWORK, "Multi-ping".into()),
         Tab::Scanner(_) => (ic::SEARCH, "Scanner réseau".into()),
@@ -108,6 +109,10 @@ impl HublotApp {
                         self.collapse_all();
                     }
                 });
+            }
+            if !self.db.settings.rdm_pending.is_empty() {
+                ui.add_space(theme::SPACE_XL);
+                self.rdm_reminder(ui, p);
             }
             ui.add_space(theme::SPACE_XL);
             for (keys, what) in [

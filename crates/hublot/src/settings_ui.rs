@@ -336,12 +336,11 @@ impl HublotApp {
         let hint = "Identifiants fournis par la CLI officielle bw : remplissage des pages web et identifiants des fiches liées. \
                     Rien n'est écrit sur le disque ; un compte doit être connecté une fois avec « bw login ».";
         block(ui, p, "Bitwarden", hint, |ui| changed |= self.bitwarden_settings_ui(ui, p));
-        let hint = "Un export RDM ne contient que des mots de passe chiffrés. Hublot peut les relire dans RDM, installé sur ce PC.";
-        block(ui, p, "Remote Desktop Manager", hint, |ui| {
-            if theme::icon_button(ui, ic::KEY, "Récupérer depuis Remote Desktop Manager").clicked() {
-                self.ask_rdm();
-            }
-        });
+        let mut act = None;
+        block(ui, p, "Remote Desktop Manager", "", |ui| act = crate::rdm_steps::steps_ui(ui, p, None, self.rdm_progress()));
+        if let Some(act) = act {
+            self.rdm_step(act);
+        }
         let hint = "Facultatif : personne ne lit la liste de tes serveurs dans data.json sans ton mot de passe maître.";
         block(ui, p, "Protection du carnet", hint, |ui| self.protection_ui(ui, p));
         changed
