@@ -249,7 +249,7 @@ impl HublotApp {
                             ui.spacing_mut().item_spacing.x = theme::SPACE_M;
                             ui.label(small(format!("v{}", env!("CARGO_PKG_VERSION")))).on_hover_text("Version de Hublot");
                             sep(ui, &p);
-                            ui.label(small(format!("{} connexions", self.db.entries.len())));
+                            ui.label(small(hublot_core::accord!("{} connexion(s)", self.db.entries.len())));
                             sep(ui, &p);
                             let (glyph, text, color) = match &self.vault {
                                 Some(v) => (ic::UNLOCK, hublot_core::accord!("Coffre ouvert · {} mot(s) de passe", v.len()), p.ok),

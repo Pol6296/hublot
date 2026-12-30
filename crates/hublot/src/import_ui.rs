@@ -113,6 +113,8 @@ pub fn pick_file() -> Option<PathBuf> {
 /// Carte chiffre + libellé. Taille connue d'avance : la rangée passe à la
 /// ligne au lieu de déborder quand la fenêtre est étroite.
 fn stat(ui: &mut egui::Ui, p: &Palette, value: usize, label: &str, color: egui::Color32) {
+    let label = hublot_core::accord!("{value} {label}");
+    let label = label.split_once(' ').map_or("", |(_, l)| l);
     let painter = ui.painter();
     let number = painter.layout_no_wrap(value.to_string(), egui::FontId::new(22.0, theme::semibold()), color);
     let text = painter.layout_no_wrap(label.to_owned(), egui::FontId::proportional(11.5), p.muted);
@@ -188,12 +190,12 @@ impl HublotApp {
             });
             ui.add_space(theme::SPACE_M);
             ui.horizontal_wrapped(|ui| {
-                stat(ui, p, r.added, "ajoutées", p.ok);
-                stat(ui, p, r.merged, "complétées", p.text);
-                stat(ui, p, r.skipped, "doublons ignorés", p.muted);
-                stat(ui, p, r.passwords, "mots de passe au coffre", p.ok);
+                stat(ui, p, r.added, "ajoutée(s)", p.ok);
+                stat(ui, p, r.merged, "complétée(s)", p.text);
+                stat(ui, p, r.skipped, "doublon(s) ignoré(s)", p.muted);
+                stat(ui, p, r.passwords, "mot(s) de passe au coffre", p.ok);
                 if r.passwords_skipped > 0 {
-                    stat(ui, p, r.passwords_skipped, "mots de passe non importés", p.warn);
+                    stat(ui, p, r.passwords_skipped, "mot(s) de passe non importé(s)", p.warn);
                 }
             });
             let encrypted = st.encrypted;
@@ -247,18 +249,18 @@ impl HublotApp {
             folders.entry(it.entry.folder.clone()).or_default().push(i);
         }
         ui.horizontal_wrapped(|ui| {
-            stat(ui, p, selected.len(), "connexions à importer", p.text);
-            stat(ui, p, folders.len(), "dossiers", p.text);
-            stat(ui, p, n_pw, "mots de passe en clair", p.ok);
-            stat(ui, p, n_dup, "doublons", if n_dup > 0 { p.warn } else { p.muted });
+            stat(ui, p, selected.len(), "connexion(s) cochée(s)", p.text);
+            stat(ui, p, folders.len(), "dossier(s)", p.text);
+            stat(ui, p, n_pw, "mot(s) de passe en clair", p.ok);
+            stat(ui, p, n_dup, "doublon(s)", if n_dup > 0 { p.warn } else { p.muted });
             if n_enc > 0 {
-                stat(ui, p, n_enc, "mots de passe chiffrés", p.warn);
+                stat(ui, p, n_enc, "mot(s) de passe chiffré(s)", p.warn);
             }
             if n_remote > 0 {
                 stat(ui, p, n_remote, "avec programme distant ou passerelle", p.warn);
             }
             if !res.unsupported.is_empty() {
-                stat(ui, p, res.unsupported.len(), "non reconnues", p.muted);
+                stat(ui, p, res.unsupported.len(), "non reconnue(s)", p.muted);
             }
         });
         ui.add_space(theme::SPACE_L);
@@ -305,8 +307,10 @@ impl HublotApp {
         }
         ui.add_space(theme::SPACE_L);
         ui.horizontal(|ui| {
-            let label = hublot_core::accord!("Importer {} connexion(s)", selected.len());
-            if ui.add_enabled_ui(!selected.is_empty(), |ui| theme::primary_button(ui, ic::IMPORT, &label)).inner.clicked() {
+            // Un doublon ignoré n'est pas importé, même coché.
+            let n = selected.len() - if st.policy == DupPolicy::Skip { n_dup } else { 0 };
+            let label = hublot_core::accord!("Importer {n} connexion(s)");
+            if ui.add_enabled_ui(n > 0, |ui| theme::primary_button(ui, ic::IMPORT, &label)).inner.clicked() {
                 run = true;
             }
             if ui.button("Annuler").clicked() {

@@ -104,9 +104,8 @@ pub fn load(dir: &Path, access: &Access) -> Result<Loaded> {
     if key.is_some() && vault.is_none() {
         bail!("ce carnet est chiffré et son coffre manque : la sauvegarde est inutilisable");
     }
-    // La clé du coffre (carnet chiffré) n'est pas un mot de passe de fiche.
     let passwords = match (&opened, &access.checker, &vault) {
-        (Some(v), ..) => Some(v.len() - usize::from(v.get(sealed::KEY_ID).is_some())),
+        (Some(v), ..) => Some(v.len()),
         (None, Some(c), Some(raw)) => c.verify(raw).ok(),
         _ => None,
     };

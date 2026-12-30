@@ -46,6 +46,8 @@ impl Toast {
 #[derive(Default)]
 pub struct Toasts {
     items: Vec<Toast>,
+    /// Un enregistrement vient d'échouer : pas de « ✓ » dans la même image.
+    unsaved: bool,
 }
 
 const LIFE: Duration = Duration::from_millis(3500);
@@ -68,7 +70,14 @@ impl Toasts {
     }
 
     pub fn ok(&mut self, text: impl Into<String>) {
-        self.push(Kind::Ok, text);
+        if !self.unsaved {
+            self.push(Kind::Ok, text);
+        }
+    }
+
+    pub fn not_saved(&mut self, text: impl Into<String>) {
+        self.unsaved = true;
+        self.push(Kind::Error, text);
     }
 
     pub fn info(&mut self, text: impl Into<String>) {
@@ -84,6 +93,7 @@ impl Toasts {
     }
 
     pub fn show(&mut self, ctx: &egui::Context) {
+        self.unsaved = false;
         let now = Instant::now();
         self.items.retain_mut(|t| now - *t.born.get_or_insert(now) < t.life());
         if self.items.is_empty() {
@@ -150,5 +160,17 @@ mod tests {
         assert!(at(3450).0 < 0.5);
         let off = Toast { text: String::new(), kind: Kind::Ok, born: Some(now) }.motion(now, 0.0, 0.0);
         assert_eq!(off.0, 1.0, "animations coupées : affiché tout de suite");
+    }
+
+    #[test]
+    fn pas_de_reussite_annoncee_apres_un_echec() {
+        let mut t = Toasts::default();
+        t.not_saved("Échec de l'enregistrement");
+        t.ok("Renommée");
+        assert_eq!(t.items.len(), 1);
+        t.items.clear();
+        egui::Context::default().run_ui(Default::default(), |ui| t.show(ui.ctx())).textures_delta.clear();
+        t.ok("Renommée");
+        assert_eq!(t.items.len(), 1, "l'action suivante est annoncée");
     }
 }

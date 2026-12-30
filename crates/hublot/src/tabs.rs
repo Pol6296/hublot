@@ -93,7 +93,7 @@ impl HublotApp {
             } else {
                 ui.label(RichText::new("Où veux-tu aller ?").size(24.0).family(theme::semibold()));
                 ui.add_space(theme::SPACE_M);
-                ui.label(RichText::new(format!("{} connexions dans ton carnet.", self.db.entries.len())).color(p.muted));
+                ui.label(RichText::new(hublot_core::accord!("{} connexion(s) dans ton carnet.", self.db.entries.len())).color(p.muted));
                 ui.add_space(theme::SPACE_L);
                 ui.horizontal(|ui| {
                     let w = 330.0;

@@ -96,10 +96,15 @@ impl VaultDialog {
                 if self.mode != Mode::Unlock {
                     ui.label("Confirmation");
                     let r2 = ui.add(egui::TextEdit::singleline(&mut *self.pw2).password(true).desired_width(280.0));
-                    enter = r2.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    let first = std::mem::replace(&mut enter, r2.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
+                    // Entrée mène à la confirmation ; une confirmation fausse se ressaisit aussitôt.
+                    let retype = !self.error.is_empty() && !self.pw1.is_empty() && ui.memory(|m| m.focused().is_none());
+                    if first || retype {
+                        r2.request_focus();
+                    }
                 }
                 if !self.error.is_empty() {
-                    ui.colored_label(p.danger, &self.error);
+                    ui.colored_label(p.danger, theme::sentence(&self.error));
                 }
                 ui.add_space(theme::SPACE_M);
                 if self.pending.is_some() {
@@ -132,6 +137,7 @@ impl VaultDialog {
     fn submit(&mut self, ctx: &egui::Context, path: &Path, vault: Option<&mut Vault>) -> Option<Outcome> {
         if self.mode != Mode::Unlock && *self.pw1 != *self.pw2 {
             self.error = "Les deux saisies ne correspondent pas.".into();
+            self.pw2.clear();
             return None;
         }
         if self.mode != Mode::ChangeMaster {

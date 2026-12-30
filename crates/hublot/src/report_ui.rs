@@ -176,7 +176,7 @@ fn rows_ui(ui: &mut egui::Ui, p: &Palette, rows: &[Row], show: Show) -> Option<(
                     };
                     let folder = if r.shared { "Compte partagé" } else { &r.folder };
                     let same = r.same.join(", ");
-                    let days = r.days.map(|d| format!("{d} jours")).unwrap_or_else(|| "date inconnue".into());
+                    let days = r.days.map(|d| hublot_core::accord!("{d} jour(s)")).unwrap_or_else(|| "date inconnue".into());
                     let cells = [
                         (r.name.as_str(), 0.26, p.text),
                         (folder, 0.24, p.muted),

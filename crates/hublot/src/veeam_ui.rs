@@ -204,6 +204,15 @@ impl VeeamHost {
         self.confirm.is_some()
     }
 
+    /// Liste vide : une lecture ratée ne dit rien du serveur.
+    fn none(&self, text: &'static str) -> &'static str {
+        if self.stale.is_some() {
+            "Liste indisponible."
+        } else {
+            text
+        }
+    }
+
     /// Onglet caché : les travaux ne sont plus relus.
     pub fn set_visible(&self, on: bool) {
         self.visible.store(on, Ordering::Relaxed);
@@ -218,7 +227,11 @@ impl VeeamHost {
                     self.state = match e {
                         Error::Certificate(sha) => State::Certificate(sha, false),
                         Error::CertificateChanged(sha) => State::Certificate(sha, true),
-                        Error::Login(_) => State::Login(e.to_string()),
+                        Error::Login(_) => {
+                            // Un champ encore plein ferait taper le nouveau à la suite.
+                            self.password = Default::default();
+                            State::Login(e.to_string())
+                        }
                         e => State::Failed(e.to_string()),
                     }
                 }
@@ -344,7 +357,7 @@ impl VeeamHost {
         let w = if narrow { [0.3, 0.0, 0.2, 0.24, 0.26, 0.0, 0.0] } else { [0.24, 0.16, 0.13, 0.14, 0.12, 0.12, 0.09] };
         head(ui, p, &["Travail", "Type", "État", "Dernier résultat", "Dernier passage", "Prochain", "Objets"], &w);
         if rows.is_empty() {
-            return empty(ui, p, self.data.jobs.is_empty(), "Aucun travail visible avec ce compte.");
+            return empty(ui, p, self.data.jobs.is_empty(), self.none("Aucun travail visible avec ce compte."));
         }
         egui::ScrollArea::vertical().id_salt("veeam-jobs").auto_shrink(false).show_rows(ui, ROW_H, rows.len(), |ui, range| {
             for j in &rows[range] {
@@ -390,7 +403,7 @@ impl VeeamHost {
         let w = if narrow { [0.3, 0.0, 0.24, 0.22, 0.0, 0.24] } else { [0.24, 0.16, 0.14, 0.12, 0.12, 0.22] };
         head(ui, p, &["Travail", "Type", "Résultat", "Début", "Fin", "Message"], &w);
         if rows.is_empty() {
-            return empty(ui, p, self.data.sessions.is_empty(), "Aucun passage récent visible avec ce compte.");
+            return empty(ui, p, self.data.sessions.is_empty(), self.none("Aucun passage récent visible avec ce compte."));
         }
         egui::ScrollArea::vertical().id_salt("veeam-history").auto_shrink(false).show_rows(ui, ROW_H, rows.len(), |ui, range| {
             for s in &rows[range] {
@@ -417,7 +430,7 @@ impl VeeamHost {
         let w = [0.24, 0.18, 0.26, 0.2, 0.12];
         head(ui, p, &["Dépôt", "Serveur", "Chemin", "Occupation", "État"], &w);
         if rows.is_empty() {
-            return empty(ui, p, self.data.repositories.is_empty(), "Aucun dépôt visible avec ce compte.");
+            return empty(ui, p, self.data.repositories.is_empty(), self.none("Aucun dépôt visible avec ce compte."));
         }
         egui::ScrollArea::vertical().id_salt("veeam-repos").auto_shrink(false).show_rows(ui, ROW_H, rows.len(), |ui, range| {
             for r in &rows[range] {

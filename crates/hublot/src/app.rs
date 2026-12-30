@@ -465,12 +465,12 @@ impl HublotApp {
             return;
         }
         if self.read_only {
-            self.toasts.error("Carnet illisible au démarrage : modifications non enregistrées pour ne pas l'écraser");
+            self.toasts.not_saved("Carnet illisible au démarrage : modifications non enregistrées pour ne pas l'écraser");
             return;
         }
         match self.db.save(&self.db_path) {
             Ok(()) => applog::info(&hublot_core::accord!("Carnet enregistré : {} fiche(s)", self.db.entries.len())),
-            Err(e) => self.toasts.error(format!("Échec de l'enregistrement : {e:#}")),
+            Err(e) => self.toasts.not_saved(format!("Échec de l'enregistrement : {e:#}")),
         }
     }
 

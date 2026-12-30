@@ -241,6 +241,8 @@ fn card_ui(ui: &mut egui::Ui, p: &Palette, c: &Card, now: u64, open: &mut Option
                 ui.label(RichText::new(count(c.entries, "connexion", "connexions")).color(p.muted));
             });
             ui.add_space(theme::SPACE_S);
+            // Hauteur d'une ligne de texte : l'intitulé et son contenu restent alignés.
+            ui.spacing_mut().interact_size.y = 20.0;
             egui::Grid::new(("carte", &c.name)).num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
                 let head = |ui: &mut egui::Ui, t: &str| {
                     ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {

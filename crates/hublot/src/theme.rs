@@ -436,6 +436,12 @@ pub fn wrapped(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     });
 }
 
+/// Les messages du cœur s'enchaînent après « : » et commencent en minuscule ; seuls à l'écran, non.
+pub fn sentence(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().into_iter().flat_map(char::to_uppercase).chain(chars).collect()
+}
+
 /// Message d'erreur dans une page, noté au journal technique à son apparition.
 pub fn error_text(ui: &mut egui::Ui, text: impl Into<String>) {
     let text = text.into();
@@ -446,10 +452,7 @@ pub fn error_text(ui: &mut egui::Ui, text: impl Into<String>) {
     }
     ui.data_mut(|d| d.insert_temp(id, frame));
     let danger = palette(ui.ctx()).danger;
-    // Les messages du cœur s'enchaînent après « : » et commencent en minuscule ; seuls à l'écran, non.
-    let mut chars = text.chars();
-    let shown: String = chars.next().into_iter().flat_map(char::to_uppercase).chain(chars).collect();
-    ui.add(egui::Label::new(egui::RichText::new(shown).color(danger)).selectable(true));
+    ui.add(egui::Label::new(egui::RichText::new(sentence(&text)).color(danger)).selectable(true));
 }
 
 /// Texte sur une ligne, coupé par « … » au-delà de `width`.

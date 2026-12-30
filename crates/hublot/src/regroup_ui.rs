@@ -66,7 +66,7 @@ impl HublotApp {
                         ui.push_id(i, |ui| {
                             ui.separator();
                             let client = if g.client.is_empty() { "Racine" } else { &g.client };
-                            ui.checkbox(on, RichText::new(format!("{client} : {} fiches", g.entries.len())).strong());
+                            ui.checkbox(on, RichText::new(hublot_core::accord!("{client} : {} fiche(s)", g.entries.len())).strong());
                             ui.horizontal(|ui| {
                                 ui.add_space(theme::SPACE_XL);
                                 ui.label(RichText::new(g.full_username()).monospace());

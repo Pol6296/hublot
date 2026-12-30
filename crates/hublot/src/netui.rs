@@ -862,8 +862,8 @@ impl HublotApp {
         };
         ui.horizontal(|ui| {
             ui.label(RichText::new(format!("{} hôtes", rows.len())).color(p.muted));
-            ui.label(RichText::new(format!("· {up} joignables")).color(p.ok));
-            ui.label(RichText::new(format!("· {down} injoignables")).color(if down > 0 { p.danger } else { p.muted }));
+            ui.label(RichText::new(hublot_core::accord!("· {up} joignable(s)")).color(p.ok));
+            ui.label(RichText::new(hublot_core::accord!("· {down} injoignable(s)")).color(if down > 0 { p.danger } else { p.muted }));
             ui.label(RichText::new(format!("· surveillance {state}")).color(p.muted));
         });
         ui.add_space(theme::SPACE_S);

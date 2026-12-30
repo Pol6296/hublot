@@ -409,7 +409,7 @@ pub fn door(
                 }
                 State::Failed(why) => {
                     title(ui, "Connexion impossible");
-                    ui.label(why);
+                    ui.label(theme::sentence(why));
                     ui.add_space(theme::SPACE_ML);
                     if theme::primary_button(ui, ic::REFRESH, "Réessayer").clicked() {
  act = Some(Door::Restart);
@@ -576,7 +576,14 @@ impl HyperHost {
                     self.state = match e {
                         Error::Certificate(sha) => State::Certificate(sha, false),
                         Error::CertificateChanged(sha) => State::Certificate(sha, true),
-                        Error::Login(_) => State::Login(e.to_string()),
+                        Error::Login(_) => {
+                            // Un champ encore plein ferait taper le nouveau à la suite. Un code
+                            // refusé ne met pas le mot de passe en cause.
+                            if self.code.is_empty() {
+                                self.password = Default::default();
+                            }
+                            State::Login(e.to_string())
+                        }
                         e => State::Failed(e.to_string()),
                     }
                 }
@@ -828,7 +835,9 @@ impl HyperHost {
         if rows.is_empty() {
             ui.add_space(theme::SPACE_L);
             ui.label(
-                RichText::new(if total == 0 {
+                RichText::new(if self.stale.is_some() && total == 0 {
+                    "Liste indisponible."
+                } else if total == 0 {
                     "Aucune machine visible avec ce compte."
                 } else {
                     "Aucune machine ne correspond au filtre."

@@ -45,6 +45,8 @@ fn net_error(code: u32) -> Error {
         ERROR_WINHTTP_NAME_NOT_RESOLVED => Error::Unreachable("nom introuvable".into()),
         ERROR_WINHTTP_CANNOT_CONNECT => Error::Unreachable("connexion refusée".into()),
         ERROR_WINHTTP_CONNECTION_ERROR => Error::Unreachable("connexion interrompue".into()),
+        ERROR_WINHTTP_INVALID_SERVER_RESPONSE => Error::Unreachable("il a coupé sans réponse valable".into()),
+        ERROR_WINHTTP_RESPONSE_DRAIN_OVERFLOW => Error::Unreachable("réponse trop volumineuse".into()),
         c => Error::Unreachable(format!("erreur réseau {c}")),
     }
 }

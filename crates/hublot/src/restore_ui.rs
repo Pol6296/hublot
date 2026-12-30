@@ -168,7 +168,7 @@ impl HublotApp {
                                     ui.label(RichText::new("inutilisable").color(p.danger)).on_hover_text(why);
                                     ui.label(RichText::new(shorten(why)).color(p.danger)).on_hover_text(why);
                                 } else {
-                                    ui.label(f.info.entries.map_or_else(|| "chiffrée".into(), |n| format!("{n} fiches")));
+                                    ui.label(f.info.entries.map_or_else(|| "chiffrée".into(), |n| hublot_core::accord!("{n} fiche(s)")));
                                     let vault = match (f.info.vault, f.info.sealed) {
                                         (true, true) => "chiffrée, avec coffre",
                                         (true, false) => "avec coffre",
