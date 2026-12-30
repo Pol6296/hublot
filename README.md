@@ -126,6 +126,13 @@ restauration sans rien remplacer. Restaurer garde d'abord une copie de l'état a
 **+ Nouvelle**, choisis le type, remplis l'adresse et le compte, puis
 <kbd>Ctrl</kbd>+<kbd>S</kbd>. La fiche apparaît dans le dossier du client. Un clic
 droit dans le vide de l'arbre permet aussi d'ajouter une connexion ou un dossier.
+Chaque fiche porte le logo de son type ou de son constructeur, sans rien régler.
+
+### Ranger l'arbre à ton idée
+
+Glisse une fiche ou un dossier au-dessus, en dessous ou dedans : un trait montre où
+il se posera. <kbd>Maj</kbd>+clic choisit plusieurs fiches, à déplacer, ouvrir ou
+supprimer ensemble. Un dossier entier se supprime après la liste de ce qui part.
 
 <p align="center">
   <img src="docs/assets/fiche.gif" alt="Animation : création d'une fiche Synology, du menu Nouvelle à la fiche enregistrée" width="100%">
@@ -239,6 +246,8 @@ sans connexion) et [sur GitHub](docs/wiki/README.md), avec le même texte.
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> / <kbd>F2</kbd> | Modifier / renommer |
 | <kbd>Ctrl</kbd>+<kbd>D</kbd> | Dupliquer |
 | <kbd>Suppr</kbd> | Supprimer (avec confirmation) |
+| <kbd>Maj</kbd>+clic | Choisir plusieurs fiches ; <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+clic en ajoute ou en retire une |
+| <kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>Alt</kbd>+<kbd>↓</kbd> | Monter / descendre la fiche dans l'arbre |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> | Filtrer l'arbre |
 | <kbd>Ctrl</kbd>+<kbd>W</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | Fermer l'onglet / onglet suivant |
 | <kbd>Ctrl</kbd>+<kbd>L</kbd> | Verrouiller le coffre |
@@ -423,6 +432,7 @@ Si le chemin du projet est très long, Windows (limite de 260 caractères) fait
 Outils de développement :
 
 - `cargo run -p icongen` régénère `assets/hublot.ico` et les PNG à partir des SVG du logo.
+- `python tools/logos/build.py` (avec `fonttools`) régénère `assets/logos.ttf`, la police des logos.
 - `hublot.exe --demo --theme dark|light --screenshot fichier.png` produit les
   captures de ce README (`--palette "texte"`, `--import fichier`, `--tools`,
   `--dialog groupe`… pour les autres écrans).
@@ -431,9 +441,10 @@ Outils de développement :
 crates/
   hublot-core/   logique sans interface : modèle, carnet, coffre, import, recherche, lanceurs, outils
   hublot/        interface egui/eframe, produit hublot.exe
-assets/          logo (SVG), icône .ico
+assets/          logo (SVG), icône .ico, police des logos
 docs/            wiki (embarqué dans l'exe), captures, plans et audit de l'interface
 tools/icongen/   rendu des icônes
+tools/logos/     logos des constructeurs et fabrication de leur police
 ```
 
 ## Feuille de route
@@ -444,3 +455,7 @@ tools/icongen/   rendu des icônes
 ## Licence
 
 MIT. Voir [LICENSE](LICENSE).
+
+Les logos des constructeurs viennent de [Simple Icons](https://simpleicons.org) (CC0),
+sauf SSH, VNC, iLO et Sophos, dessinés pour Hublot. Les marques appartiennent à leurs
+propriétaires, qui ne sont pas liés à ce projet.

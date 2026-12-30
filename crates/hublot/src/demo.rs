@@ -212,7 +212,6 @@ signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server 
     let look = |icon: &str, color: &str| (Some(EntryIcon::Builtin(icon.into())), Some(color.to_string()));
     for e in &mut db.entries {
         let (icon, color) = match e.name.as_str() {
-            "NAS-SAUVEGARDE" => look("storage", "#1FA2B8"),
             "routeur-lab" => look("network", "#8E5CC4"),
             "pare-feu" => look("shield", "#D9534F"),
             _ => continue,

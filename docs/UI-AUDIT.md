@@ -124,6 +124,13 @@ Il parcourt 74 écrans (pages, boîtes de dialogue, menus ouverts, sous-onglets,
 | 36 | « ✓ Renommée » affiché alors que l'enregistrement avait échoué. | Seul l'échec s'affiche. Test `pas_de_reussite_annoncee_apres_un_echec`. |
 | 37 | « 1 résultat(s) », « 1 connexions ». | Accord au nombre, partout. Test `singulier_et_pluriel`. |
 
+## Arbre et logos (0.16.0)
+
+| # | Problème | Correction |
+|---|---|---|
+| 38 | « Icône et couleur » d'un dossier : avec les logos en plus, la fenêtre dépassait un écran de 440 points de haut. | Le choix défile, les boutons restent visibles. |
+| 39 | Logos : une couleur de marque très sombre ou très claire se perdait dans certains thèmes. | Couleur rapprochée du texte jusqu'à un contraste de 3, vérifié sur tous les thèmes. |
+
 ## Non vérifié ici
 
 Le test ne voit pas l'intérieur d'une vraie session (bureau RDP, page web, console), ni le scintillement pendant un redimensionnement.

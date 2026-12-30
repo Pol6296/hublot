@@ -1879,6 +1879,20 @@ mod tests {
         assert_eq!(app.marks.len(), 3);
         step(&mut app, vec![key(egui::Key::Escape, egui::Modifiers::NONE)]);
         assert!(app.marks.is_empty());
+        // Échap ferme d'abord le menu du clic droit, sans oublier le choix.
+        click_with(&mut app, "fb", egui::Modifiers::NONE);
+        click_with(&mut app, "fc", shift);
+        let pos = row_at(&mut app, "fc");
+        step(&mut app, vec![egui::Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            let modifiers = egui::Modifiers::NONE;
+            step(&mut app, vec![egui::Event::PointerButton { pos, button: egui::PointerButton::Secondary, pressed, modifiers }]);
+        }
+        assert!(texts(&step(&mut app, vec![])).contains("2 connexions choisies"));
+        step(&mut app, vec![key(egui::Key::Escape, egui::Modifiers::NONE)]);
+        step(&mut app, vec![]);
+        assert!(!texts(&step(&mut app, vec![])).contains("connexions choisies"), "menu resté ouvert");
+        assert_eq!(named(&app, &app.marks), "bc");
         // Suppr sur plusieurs : Entrée ne valide pas, le bouton si.
         click_with(&mut app, "fb", egui::Modifiers::NONE);
         click_with(&mut app, "fc", shift);

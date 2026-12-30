@@ -43,13 +43,14 @@ pub static ALL: &[Logo] = logos! {
     "logo-citrix" "\u{F0010}" "Citrix" 0x452170 ["citrix"]
     "logo-nutanix" "\u{F0011}" "Nutanix" 0x024DA1 ["nutanix"]
     "logo-cisco" "\u{F0012}" "Cisco" 0x1BA0D7 ["cisco"]
-    "logo-synology" "\u{F0013}" "Synology" 0xB5B5B6 ["synology"]
+    "logo-synology" "\u{F0013}" "Synology" 0xB5B5B6 ["synology" "syno"]
     "logo-veeam" "\u{F0014}" "Veeam" 0x00B336 ["veeam"]
-    "logo-vmware" "\u{F0015}" "VMware" 0x607078 ["vmware" "vcenter" "vsphere" "esxi"]
+    "logo-vmware" "\u{F0015}" "VMware" 0x607078 ["vmware" "vcenter" "vsphere" "esxi" "esx"]
     "logo-qnap" "\u{F0016}" "QNAP" 0x0C2E82 ["qnap"]
     "logo-ssh" "\u{F0017}" "SSH" 0x2E8B57 []
     "logo-vnc" "\u{F0018}" "VNC" 0x7B8CDE []
     "logo-ilo" "\u{F0019}" "HPE iLO" 0x01A982 ["ilo"]
+    "logo-sophos" "\u{F001A}" "Sophos" 0x2006F7 ["sophos" "xgs" "sfos"]
 };
 
 pub fn by_key(key: &str) -> Option<&'static Logo> {
@@ -60,7 +61,10 @@ pub fn by_glyph(glyph: &str) -> Option<&'static Logo> {
     ALL.iter().find(|l| l.glyph == glyph)
 }
 
-/// Logo d'une fiche selon son type ; un simple site est reconnu à son nom.
+/// Port de la console d'administration d'un pare-feu Sophos.
+const SOPHOS_ADMIN: u16 = 4444;
+
+/// Logo d'une fiche selon son type ; un simple site est reconnu à son nom, ou au port de Sophos.
 pub fn of(e: &Entry) -> Option<&'static Logo> {
     by_key(match (e.protocol, e.web_kind) {
         (Protocol::Rdp, _) => "logo-windows",
@@ -74,13 +78,18 @@ pub fn of(e: &Entry) -> Option<&'static Logo> {
         (Protocol::Web, WebKind::Veeam) => "logo-veeam",
         (Protocol::Web, WebKind::Synology) => "logo-synology",
         (Protocol::Web, WebKind::Qnap) => "logo-qnap",
-        (Protocol::Web, WebKind::Site) => return named(&e.name),
+        (Protocol::Web, WebKind::Site) => {
+            let sophos = e.port == SOPHOS_ADMIN || e.host.trim_end_matches('/').ends_with(&format!(":{SOPHOS_ADMIN}"));
+            return named(&e.name).or_else(|| by_key("logo-sophos").filter(|_| sophos));
+        }
     })
 }
 
 fn named(name: &str) -> Option<&'static Logo> {
     let name = name.to_lowercase();
-    let known = |w: &str| ALL.iter().find(|l| l.words.iter().any(|k| w == *k || (k.len() > 3 && w.starts_with(k))));
+    // « xgs136 » et « pve2 » comptent ; un mot court suivi de lettres, non.
+    let is = |w: &str, k: &str| w.strip_prefix(k).is_some_and(|r| k.len() > 3 || r.chars().all(|c| c.is_ascii_digit()));
+    let known = |w: &str| ALL.iter().find(|l| l.words.iter().any(|k| is(w, k)));
     name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).find_map(known)
 }
 
@@ -111,6 +120,12 @@ mod tests {
         assert_eq!(site("FortiGate siège"), Some("Fortinet"));
         assert_eq!(site("Console PVE"), Some("Proxmox"));
         assert_eq!(site("vCenter (Lille)"), Some("VMware"));
+        assert_eq!((site("ESX2"), site("ILO ESX 1"), site("Essexport")), (Some("VMware"), Some("HPE iLO"), None));
+        assert_eq!((site("Pare-feu Sophos"), site("fw XGS136")), (Some("Sophos"), Some("Sophos")));
+        let mut wall = Entry::new("Pare-feu siège", Protocol::Web);
+        assert!(of(&wall).is_none());
+        wall.host = "https://192.0.2.1:4444/".into();
+        assert_eq!(of(&wall).map(|l| l.label), Some("Sophos"));
         assert_eq!((site("Silo à grains"), site("Pilotage"), site("ilot central")), (None, None, None), "« ilo » seulement en entier");
     }
 

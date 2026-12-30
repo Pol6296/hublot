@@ -338,6 +338,10 @@ impl HublotApp {
             self.open_tab(Tab::Settings);
         }
         if self.marks.len() > 1 && self.renaming.is_none() {
+            // Menu ouvert : Échap le ferme, sans oublier le choix.
+            if egui::Popup::is_any_open(ctx) {
+                return;
+            }
             if pressed(Modifiers::NONE, Key::Enter) {
                 self.launch_all(self.marks.clone());
             }

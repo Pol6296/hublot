@@ -4,7 +4,7 @@
     python tools/logos/build.py
 
 Tracés : Simple Icons (CC0). Les marques restent à leurs propriétaires.
-SSH, VNC et iLO n'ont pas de logo libre : leurs pastilles sont dessinées ici.
+SSH, VNC, iLO et Sophos n'ont pas de logo libre : leurs pastilles sont dessinées ici.
 Un logo ajouté se déclare aussi dans crates/hublot/src/logos.rs.
 """
 import pathlib
@@ -146,6 +146,17 @@ def glyphs():
         rect(13.8, 7.0, 21, 17, hole=True),
         rect(15.8, 8.9, 19, 15.1),
     ]
+    shield = [
+        ("moveTo", ((1.5, 1),)),
+        ("lineTo", ((22.5, 1),)),
+        ("lineTo", ((22.5, 12.5),)),
+        ("curveTo", ((22.5, 18), (17.5, 21.5), (12, 23.5))),
+        ("curveTo", ((6.5, 21.5), (1.5, 18), (1.5, 12.5))),
+        ("closePath", ()),
+    ]
+    s = [(7, 4.6), (17.2, 4.6), (17.2, 7.2), (9.8, 7.2), (9.8, 9.9), (17.2, 9.9), (17.2, 17.8)]
+    s += [(6.8, 17.8), (6.8, 15.2), (14.4, 15.2), (14.4, 12.5), (7, 12.5)]
+    yield "sophos", [shield, poly(*s, hole=True)]
 
 
 def main():

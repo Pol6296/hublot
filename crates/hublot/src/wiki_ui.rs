@@ -109,6 +109,8 @@ images!(
     "palette",
     "proxmox",
     "reconnexion",
+    "logos",
+    "supprimer-dossier",
     "sauvegardes",
     "scanner",
     "scans",
