@@ -1,7 +1,7 @@
 //! État du poste pour la barre du bas : CPU (et température si Windows
 //! l'expose), RAM, disque système, débit réseau. Mesuré dans un thread.
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
@@ -39,7 +39,7 @@ const PERIOD_BACK: Duration = Duration::from_secs(6);
 impl SysMon {
     pub fn start(ctx: &egui::Context) -> Self {
         let latest = Arc::new(Mutex::new(None));
-        let out = latest.clone();
+        let out = Arc::downgrade(&latest);
         let ctx = ctx.clone();
         let seen = Arc::new(AtomicBool::new(true));
         let shown = seen.clone();
@@ -129,7 +129,7 @@ fn plausible_tenths(t: u32) -> Option<f32> {
     (1..1250).contains(&t).then_some(t as f32 / 10.0)
 }
 
-fn run(out: Arc<Mutex<Option<Snapshot>>>, seen: Arc<AtomicBool>, slow: Arc<AtomicBool>, ctx: egui::Context) {
+fn run(out: Weak<Mutex<Option<Snapshot>>>, seen: Arc<AtomicBool>, slow: Arc<AtomicBool>, ctx: egui::Context) {
     let Ok(mut sys) = System::new() else { return };
     let mut networks = Networks::new_with_refreshed_list().ok();
     // La température passe par WMI, souvent refusé sans droits admin : on n'insiste pas.
@@ -143,6 +143,8 @@ fn run(out: Arc<Mutex<Option<Snapshot>>>, seen: Arc<AtomicBool>, slow: Arc<Atomi
     let mut wait = Duration::from_millis(500);
     loop {
         std::thread::sleep(wait);
+        // Fenêtre fermée : le fil la garderait en mémoire.
+        let Some(out) = out.upgrade() else { return };
         // Barre masquée ou fenêtre réduite : personne ne lit la mesure.
         if !seen.swap(false, Ordering::Relaxed) {
             wait = PERIOD;
@@ -225,6 +227,19 @@ mod tests {
         assert_eq!((plausible_tenths(0), plausible_tenths(9999)), (None, None));
         // Lecture réelle : une valeur plausible ou rien, sans planter.
         assert!(gpu_temperature().is_none_or(|t| t > 0.0 && t < 125.0));
+    }
+
+    /// Les mesures s'arrêtent avec la fenêtre : sinon elles la gardent entière en mémoire.
+    #[test]
+    fn mesures_arretees_avec_la_fenetre() {
+        let mon = SysMon::start(&egui::Context::default());
+        let seen = mon.seen.clone();
+        drop(mon);
+        let t = Instant::now();
+        while Arc::strong_count(&seen) > 1 {
+            assert!(t.elapsed() < Duration::from_secs(20), "le fil des mesures tourne encore");
+            std::thread::sleep(Duration::from_millis(50));
+        }
     }
 
     #[test]
