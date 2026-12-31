@@ -10,6 +10,7 @@ mod awake;
 mod backup_ui;
 mod bench_ui;
 mod broadcast;
+mod bulk_ui;
 mod bw_ui;
 mod capture;
 mod chrome;

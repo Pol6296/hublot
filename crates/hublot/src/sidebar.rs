@@ -31,6 +31,8 @@ enum Act {
     Health(Uuid),
     Move(Vec<Uuid>, String),
     Delete(Vec<Uuid>),
+    EditMany(Vec<Uuid>),
+    UndoMany,
     /// Maj+clic : tout ce qui sépare de la dernière fiche cliquée ; Ctrl+Maj+clic : une de plus ou de moins.
     MarkTo(Uuid),
     MarkOne(Uuid),
@@ -356,6 +358,10 @@ fn marks_menu(ui: &mut egui::Ui, ids: &[Uuid], folder: &str, folders: &[String],
     }
     group_menu(ui, ids, folder, groups, act);
     move_menu(ui, ids, None, folders, act);
+    if ui.button(tr!("Modifier les {} connexions…", ids.len())).clicked() {
+        *act = Some(Act::EditMany(ids.to_vec()));
+        ui.close();
+    }
     ui.separator();
     let label = RichText::new(tr!("Supprimer les {} connexions…", ids.len())).color(ui.visuals().error_fg_color);
     if ui.add(egui::Button::new(label).shortcut_text(tr!("Suppr"))).clicked() {
@@ -596,11 +602,18 @@ impl HublotApp {
             ui.set_min_size(ui.available_size());
             // Sous les lignes : le clic droit dans le vide ajoute à la racine.
             let empty = ui.interact(ui.max_rect().expand2(egui::vec2(8.0, 12.0)), ui.scope_id().with("vide"), Sense::click());
+            let undoable = self.bulk_undo.as_ref().map(hublot_core::bulk::Undo::touched);
             empty.context_menu(|ui| {
                 new_entry_menu(ui, tr!("Nouvelle connexion"), "", &mut act);
                 if ui.button(tr!("Nouveau dossier…")).clicked() {
                     act = Some(Act::NewFolder(String::new()));
                     ui.close();
+                }
+                if let Some(n) = undoable {
+                    if ui.button(trn!("Annuler la modification de {n} fiche(s)", n = n)).clicked() {
+                        act = Some(Act::UndoMany);
+                        ui.close();
+                    }
                 }
                 if self.db.is_arranged("") && ui.button(tr!("Ranger par nom")).clicked() {
                     act = Some(Act::SortByName(String::new()));
@@ -843,6 +856,11 @@ impl HublotApp {
                             act = Some(Act::FolderSettings(f.clone()));
                             ui.close();
                         }
+                        let inside = self.db.entries_in(f);
+                        if inside.len() > 1 && ui.button(tr!("Modifier les {} connexions…", inside.len())).clicked() {
+                            act = Some(Act::EditMany(inside));
+                            ui.close();
+                        }
                         if ui.button(tr!("Renommer le dossier…")).clicked() {
                             act = Some(Act::RenameFolder(f.clone()));
                             ui.close();
@@ -949,6 +967,8 @@ impl HublotApp {
                 let items: Vec<Item> = ids.into_iter().map(Item::Entry).collect();
                 self.place(&items, &folder, Spot::Auto);
             }
+            Some(Act::EditMany(ids)) => self.edit_many(ids),
+            Some(Act::UndoMany) => self.undo_bulk(),
             Some(Act::Delete(ids)) => self.confirm_delete = Some(Removal { entries: ids, folder: None }),
             Some(Act::NewIn(proto, kind, folder)) => self.new_entry(proto, kind, Some(folder)),
             Some(Act::NewFolder(parent)) => {
@@ -1040,6 +1060,7 @@ impl HublotApp {
         self.closing_modal(ctx);
         self.broadcast_modal(ctx);
         self.regroup_modal(ctx);
+        self.bulk_modal(ctx);
         self.restore_modal(ctx);
         self.protection_modal(ctx);
         self.diagnosis_modal(ctx);

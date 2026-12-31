@@ -1,6 +1,7 @@
 //! Sous-onglets RDP de l'éditeur, calqués sur Remote Desktop Manager.
 //! « Par défaut » laisse mstsc décider (la propriété n'est pas écrite).
 use eframe::egui::{self, RichText};
+use hublot_core::bulk::RdpField;
 use hublot_core::rdp_options::*;
 use hublot_core::Entry;
 
@@ -141,19 +142,16 @@ pub fn page_ui(ui: &mut egui::Ui, page: Page, e: &mut Entry) {
         }
         Page::Display => grid(ui, "rdp-display", |ui| {
             tri(ui, tr!("Mode de calibrage d'écran (smart sizing)"), &mut r.smart_sizing);
-            size_combo(ui, r);
+            ui.label(tr!("Taille du bureau"));
+            size_combo(ui, r, 300.0);
+            ui.end_row();
             if r.desktop_size == DesktopSize::Custom {
                 ui.label(tr!("Largeur × hauteur"));
-                ui.horizontal(|ui| {
-                    ui.add(egui::DragValue::new(&mut r.desktop_width).range(200..=8192));
-                    ui.label("×");
-                    ui.add(egui::DragValue::new(&mut r.desktop_height).range(200..=8192));
-                });
+                custom_size(ui, r);
                 ui.end_row();
             }
             check(ui, tr!("Utiliser tous les écrans (multi-écran)"), &mut r.multimon);
             ui.label(tr!("Zoom"));
-            let zoom_label = |z: u32| if z == 0 { tr!("Par défaut").to_string() } else { format!("{z} %") };
             egui::ComboBox::from_id_salt("rdp-zoom").selected_text(zoom_label(r.desktop_scale)).width(300.0).show_ui(ui, |ui| {
                 for z in ZOOMS {
                     ui.selectable_value(&mut r.desktop_scale, z, zoom_label(z));
@@ -274,7 +272,7 @@ pub fn page_ui(ui: &mut egui::Ui, page: Page, e: &mut Entry) {
 
 /// « Taille du bureau » façon RDM : plein écran, fenêtre ajustée, résolutions
 /// courantes ou personnalisée.
-fn size_combo(ui: &mut egui::Ui, r: &mut RdpOptions) {
+fn size_combo(ui: &mut egui::Ui, r: &mut RdpOptions, width: f32) {
     let current = if r.fullscreen {
         tr!("Plein écran").to_string()
     } else {
@@ -288,8 +286,7 @@ fn size_combo(ui: &mut egui::Ui, r: &mut RdpOptions) {
         }
     };
     let custom_default = (r.desktop_width == 0 || r.desktop_height == 0).then_some((1280, 800));
-    ui.label(tr!("Taille du bureau"));
-    egui::ComboBox::from_id_salt("rdp-size").selected_text(current).width(300.0).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt("rdp-size").selected_text(current).width(width).truncate().show_ui(ui, |ui| {
         let mut set = |ui: &mut egui::Ui, label: &str, full: bool, size: DesktopSize, wh: Option<(u32, u32)>| {
             if ui.selectable_label(false, label).clicked() {
                 r.fullscreen = full;
@@ -308,5 +305,78 @@ fn size_combo(ui: &mut egui::Ui, r: &mut RdpOptions) {
         }
         set(ui, tr!("Personnalisée"), false, DesktopSize::Custom, custom_default);
     });
-    ui.end_row();
+}
+
+fn custom_size(ui: &mut egui::Ui, r: &mut RdpOptions) {
+    ui.horizontal(|ui| {
+        ui.add(egui::DragValue::new(&mut r.desktop_width).range(200..=8192));
+        ui.label("×");
+        ui.add(egui::DragValue::new(&mut r.desktop_height).range(200..=8192));
+    });
+}
+
+fn zoom_label(z: u32) -> String {
+    if z == 0 {
+        tr!("Par défaut").to_string()
+    } else {
+        format!("{z} %")
+    }
+}
+
+/// Une seule option, sans son libellé (modification de plusieurs fiches).
+pub fn field_ui(ui: &mut egui::Ui, field: RdpField, r: &mut RdpOptions, width: f32) {
+    fn pick<T: Copy + PartialEq>(ui: &mut egui::Ui, width: f32, v: &mut T, all: &[T], shown: fn(T) -> &'static str) {
+        egui::ComboBox::from_id_salt("option").selected_text(shown(*v)).width(width).truncate().show_ui(ui, |ui| {
+            for x in all {
+                ui.selectable_value(v, *x, shown(*x));
+            }
+        });
+    }
+    let tri = |ui: &mut egui::Ui, v: &mut Tri| pick(ui, width, v, Tri::ALL, Tri::label);
+    let check = |ui: &mut egui::Ui, v: &mut bool| {
+        ui.horizontal(|ui| {
+            ui.selectable_value(v, true, tr!("Oui"));
+            ui.selectable_value(v, false, tr!("Non"));
+        });
+    };
+    let text =
+        |ui: &mut egui::Ui, v: &mut String, hint: &str| _ = ui.add(egui::TextEdit::singleline(v).hint_text(hint).desired_width(width));
+    match field {
+        RdpField::SmartSizing => tri(ui, &mut r.smart_sizing),
+        RdpField::Size => {
+            _ = ui.vertical(|ui| {
+                size_combo(ui, r, width);
+                if r.desktop_size == DesktopSize::Custom && !r.fullscreen {
+                    custom_size(ui, r);
+                }
+            })
+        }
+        RdpField::Multimon => check(ui, &mut r.multimon),
+        RdpField::Zoom => {
+            _ = egui::ComboBox::from_id_salt("zoom").selected_text(zoom_label(r.desktop_scale)).width(width).show_ui(ui, |ui| {
+                for z in ZOOMS {
+                    ui.selectable_value(&mut r.desktop_scale, z, zoom_label(z));
+                }
+            })
+        }
+        RdpField::ColorDepth => pick(ui, width, &mut r.color_depth, ColorDepth::ALL, ColorDepth::label),
+        RdpField::HideBar => check(ui, &mut r.hide_connection_bar),
+        RdpField::PinBar => tri(ui, &mut r.pin_connection_bar),
+        RdpField::Audio => pick(ui, width, &mut r.audio_mode, AudioMode::ALL, AudioMode::label),
+        RdpField::AudioQuality => pick(ui, width, &mut r.audio_quality, AudioQuality::ALL, AudioQuality::label),
+        RdpField::AudioCapture => tri(ui, &mut r.audio_capture),
+        RdpField::KeyboardHook => pick(ui, width, &mut r.keyboard_hook, KeyboardHook::ALL, KeyboardHook::label),
+        RdpField::KeyboardLayout => text(ui, &mut r.keyboard_layout, tr!("ex. 0000040C ; vide = par défaut")),
+        RdpField::Clipboard => check(ui, &mut r.redirect_clipboard),
+        RdpField::Printers => tri(ui, &mut r.redirect_printers),
+        RdpField::ComPorts => tri(ui, &mut r.redirect_com_ports),
+        RdpField::SmartCards => tri(ui, &mut r.redirect_smartcards),
+        RdpField::Location => tri(ui, &mut r.redirect_location),
+        RdpField::WebAuthn => tri(ui, &mut r.redirect_webauthn),
+        RdpField::Cameras => check(ui, &mut r.redirect_cameras),
+        RdpField::Devices => check(ui, &mut r.redirect_devices),
+        RdpField::Drives => check(ui, &mut r.redirect_drives),
+        RdpField::DriveList => text(ui, &mut r.drives, tr!("* = tous, ou C:;D: ; vide = selon la case")),
+        RdpField::Usb => check(ui, &mut r.redirect_usb),
+    }
 }

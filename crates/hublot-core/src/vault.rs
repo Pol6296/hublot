@@ -23,6 +23,8 @@ use zeroize::{Zeroize, Zeroizing};
 
 const MAGIC: &[u8; 4] = b"RLVT";
 const VERSION: u8 = 1;
+/// Distingue ce qui est chiffré en mémoire du fichier du coffre.
+const MEMORY: &[u8] = b"hublot-memoire";
 const SALT_LEN: usize = 16;
 const NONCE_LEN: usize = 24;
 const HEADER_LEN: usize = 4 + 1 + 12 + SALT_LEN;
@@ -187,6 +189,49 @@ impl Vault {
             }
         }
         self.save()
+    }
+
+    /// Remplace plusieurs mots de passe (vide = aucun) en une écriture, et rend les anciens.
+    /// Si elle échoue, rien ne change, en mémoire non plus.
+    pub fn replace(&mut self, items: Vec<(Uuid, Zeroizing<String>)>) -> Result<Vec<(Uuid, Zeroizing<String>)>> {
+        let old = self.swap(items);
+        match self.save() {
+            Ok(()) => Ok(old),
+            Err(e) => {
+                self.swap(old);
+                Err(e)
+            }
+        }
+    }
+
+    fn swap(&mut self, items: Vec<(Uuid, Zeroizing<String>)>) -> Vec<(Uuid, Zeroizing<String>)> {
+        let mut old: Vec<_> = items
+            .into_iter()
+            .map(|(id, p)| {
+                let before = if p.is_empty() { self.secrets.remove(&id) } else { self.secrets.insert(id, p.to_string()) };
+                (id, Zeroizing::new(before.unwrap_or_default()))
+            })
+            .collect();
+        // Remis dans l'autre sens : un identifiant répété retrouve sa première valeur.
+        old.reverse();
+        old
+    }
+
+    /// Chiffre des données gardées en mémoire, lisibles seulement coffre ouvert.
+    pub(crate) fn seal(&self, plain: &[u8]) -> Result<Vec<u8>> {
+        let nonce = random::<NONCE_LEN>()?;
+        let sealed = XChaCha20Poly1305::new(&Key::from(*self.key))
+            .encrypt(&XNonce::from(nonce), Payload { msg: plain, aad: MEMORY })
+            .map_err(|_| anyhow::anyhow!(tr!("chiffrement impossible")))?;
+        Ok([&nonce[..], &sealed].concat())
+    }
+
+    pub(crate) fn unseal(&self, raw: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
+        let (nonce, msg) = raw.split_first_chunk::<NONCE_LEN>().context(tr!("contenu du coffre illisible"))?;
+        XChaCha20Poly1305::new(&Key::from(*self.key))
+            .decrypt(&XNonce::from(*nonce), Payload { msg, aad: MEMORY })
+            .map(Zeroizing::new)
+            .map_err(|_| anyhow::anyhow!(tr!("contenu du coffre illisible")))
     }
 
     pub fn remove(&mut self, id: Uuid) -> Result<()> {

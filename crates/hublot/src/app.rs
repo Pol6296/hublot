@@ -176,6 +176,10 @@ pub struct HublotApp {
     /// Dernières sessions notées dans la disposition.
     pub sessions_kept: Vec<Uuid>,
     /// Anciennes copies du carnet proposées à la suppression.
+    /// Modification de plusieurs fiches, et de quoi annuler la dernière.
+    pub bulk: Option<crate::bulk_ui::BulkEdit>,
+    pub bulk_undo: Option<hublot_core::bulk::Undo>,
+    pub pending_undo: bool,
     pub cleanup: Option<Vec<hublot_core::copies::OldCopy>>,
     pub copies_seen: Option<(Instant, Vec<hublot_core::copies::OldCopy>)>,
     /// Dossier dont on modifie l'icône et la couleur.
@@ -326,6 +330,8 @@ impl HublotApp {
             Some("groupee") => app.demo_broadcast(),
             Some("reprise") => app.demo_resume(),
             Some("copies") => app.demo_cleanup(),
+            Some("plusieurs") => app.demo_bulk(false),
+            Some("plusieurs-apercu") => app.demo_bulk(true),
             Some("dossier") => app.open_folder_settings("Clients/Armateur du Nord"),
             Some("journal") => app.open_journal(),
             Some("scans") => app.open_scans(),
@@ -499,6 +505,9 @@ impl HublotApp {
             launch_queue: Default::default(),
             resume: None,
             sessions_kept: Vec::new(),
+            bulk: None,
+            bulk_undo: None,
+            pending_undo: false,
             cleanup: None,
             copies_seen: None,
             folder_look: None,
@@ -725,6 +734,7 @@ impl HublotApp {
             || self.group_editor.is_some()
             || self.resume_asking()
             || self.cleanup.is_some()
+            || self.bulk.is_some()
             || self.folder_look.is_some()
             || self.folder_settings.is_some()
             || self.account_editor.is_some()
@@ -1469,7 +1479,7 @@ impl HublotApp {
                 self.pending_connect = None;
                 (self.pending_copy, self.pending_show) = (None, None);
                 self.pending_rdm = false;
-                self.pending_regroup = false;
+                (self.pending_regroup, self.pending_undo) = (false, false);
                 self.cancel_launch();
             }
             Some(Outcome::Changed) => {
@@ -1506,6 +1516,9 @@ impl HublotApp {
                 }
                 if std::mem::take(&mut self.pending_regroup) {
                     self.open_regroup();
+                }
+                if std::mem::take(&mut self.pending_undo) {
+                    self.undo_bulk();
                 }
                 if let Some(id) = self.pending_copy.take() {
                     self.copy_password(id);
