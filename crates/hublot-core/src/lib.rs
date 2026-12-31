@@ -9,6 +9,7 @@ pub mod applog;
 pub mod backup;
 pub mod bench;
 pub mod bitwarden;
+pub mod copies;
 pub mod diag;
 pub mod external;
 pub mod fuzzy;

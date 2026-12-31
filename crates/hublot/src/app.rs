@@ -171,6 +171,13 @@ pub struct HublotApp {
     pub folder_rename: Option<(String, String)>,
     pub group_editor: Option<crate::groups::GroupEditor>,
     pub launch_queue: crate::groups::LaunchQueue,
+    /// Sessions de la dernière fois, proposées au démarrage.
+    pub resume: Option<crate::resume_ui::Resume>,
+    /// Dernières sessions notées dans la disposition.
+    pub sessions_kept: Vec<Uuid>,
+    /// Anciennes copies du carnet proposées à la suppression.
+    pub cleanup: Option<Vec<hublot_core::copies::OldCopy>>,
+    pub copies_seen: Option<(Instant, Vec<hublot_core::copies::OldCopy>)>,
     /// Dossier dont on modifie l'icône et la couleur.
     pub folder_look: Option<(String, hublot_core::FolderMeta)>,
     /// Fiche dont l'enregistrement ferait perdre la signature du `.rdp`, et clés en cause.
@@ -317,6 +324,8 @@ impl HublotApp {
             Some("regrouper") => app.demo_regroup(),
             Some("restaurer") => app.demo_restore(),
             Some("groupee") => app.demo_broadcast(),
+            Some("reprise") => app.demo_resume(),
+            Some("copies") => app.demo_cleanup(),
             Some("dossier") => app.open_folder_settings("Clients/Armateur du Nord"),
             Some("journal") => app.open_journal(),
             Some("scans") => app.open_scans(),
@@ -432,7 +441,7 @@ impl HublotApp {
         app
     }
 
-    fn open(ctx: &egui::Context, db: Database, db_path: PathBuf, error: Option<String>, vault_path: PathBuf) -> Self {
+    pub(crate) fn open(ctx: &egui::Context, db: Database, db_path: PathBuf, error: Option<String>, vault_path: PathBuf) -> Self {
         let gpu_at_start = db.settings.perf.fast_gpu;
         let vault_dialog = Vault::exists(&vault_path).then(|| VaultDialog::new(Mode::Unlock));
         let (bw_exe, bw_minutes) = (db.settings.bitwarden_exe.clone(), db.settings.bitwarden_lock_minutes);
@@ -488,6 +497,10 @@ impl HublotApp {
             folder_rename: None,
             group_editor: None,
             launch_queue: Default::default(),
+            resume: None,
+            sessions_kept: Vec::new(),
+            cleanup: None,
+            copies_seen: None,
             folder_look: None,
             signature_prompt: None,
             unsaved_prompt: None,
@@ -710,6 +723,8 @@ impl HublotApp {
             || self.confirm_delete.is_some()
             || self.folder_rename.is_some()
             || self.group_editor.is_some()
+            || self.resume_asking()
+            || self.cleanup.is_some()
             || self.folder_look.is_some()
             || self.folder_settings.is_some()
             || self.account_editor.is_some()
@@ -1449,6 +1464,7 @@ impl HublotApp {
             None => {}
             Some(Outcome::Closed) => {
                 self.vault_dialog = None;
+                self.resume_after_vault(false);
                 self.protection.after_unlock = false;
                 self.pending_connect = None;
                 (self.pending_copy, self.pending_show) = (None, None);
@@ -1474,6 +1490,7 @@ impl HublotApp {
                     self.save();
                 }
                 self.vault = Some(vault);
+                self.resume_after_vault(true);
                 match purged {
                     0 => self.toasts.ok(tr!("Coffre ouvert")),
                     n => self.toasts.ok(trn!("Coffre ouvert, {n} mot(s) de passe orphelin(s) supprimé(s)", n = n)),
@@ -1711,6 +1728,8 @@ impl HublotApp {
             self.welcome_ui(ui);
         } else {
             self.shortcuts(&ctx);
+            self.poll_resume();
+            self.offer_cleanup();
             self.poll_launch_queue();
             self.top_bar(ui);
             if self.show_status_bar {
@@ -1727,6 +1746,8 @@ impl HublotApp {
         self.rdm_window(&ctx);
         self.poll_bitwarden(&ctx);
         self.confirm_delete_modal(&ctx);
+        self.resume_modal(&ctx);
+        self.cleanup_modal(&ctx);
         self.update_modal(&ctx);
         // Menu ouvert ou fermé après le dessin des sessions : elles s'y adaptent à l'image suivante.
         let overlay = self.overlay_open();

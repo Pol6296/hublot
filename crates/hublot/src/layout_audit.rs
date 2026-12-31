@@ -9,7 +9,7 @@ use crate::capture::Args;
 use crate::settings_ui::SettingsPage;
 use crate::theme::ic;
 
-const DIALOGS: [&str; 67] = [
+const DIALOGS: [&str; 69] = [
     "colonne",
     "openvpn",
     "maj",
@@ -63,6 +63,8 @@ const DIALOGS: [&str; 67] = [
     "bilan",
     "groupe",
     "supprimer",
+    "reprise",
+    "copies",
     "supprimer-dossier",
     "renommer",
     "hyper",
