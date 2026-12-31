@@ -332,6 +332,11 @@ impl HublotApp {
             Some("regrouper") => app.demo_regroup(),
             Some("restaurer") => app.demo_restore(),
             Some("groupee") => app.demo_broadcast(),
+            Some("sante") => {
+                if let Some(id) = app.db.entries.iter().find(|e| e.is_board()).map(|e| e.id) {
+                    app.open_health(id);
+                }
+            }
             Some("telnet") => app.demo_line(Protocol::Telnet),
             Some("serie") => app.demo_line(Protocol::Serial),
             Some("reprise") => app.demo_resume(),
@@ -345,7 +350,8 @@ impl HublotApp {
             Some("reconnexion") => app.demo_retry(),
             Some("vpn") => app.demo_vpn(),
             Some(d) if d.starts_with("wiki") => app.open_wiki(d.trim_start_matches("wiki").trim_start_matches('-')),
-            Some(d @ ("hyper" | "hyper-fiches" | "hyper-snapshots")) => app.demo_hyper(d),
+            Some(d @ ("hyper" | "hyper-fiches" | "hyper-snapshots")) => app.demo_hyper(hublot_core::WebKind::Proxmox, d),
+            Some(d @ ("hyperv" | "hyperv-fiches" | "hyperv-snapshots")) => app.demo_hyper(hublot_core::WebKind::HyperV, d),
             Some(d @ ("veeam" | "veeam-historique" | "veeam-depots" | "veeam-confirmer")) => app.demo_veeam(d),
             // Plusieurs onglets, dont deux sur la même fiche : les repères de la colonne de gauche.
             Some("colonne") => {
@@ -868,6 +874,10 @@ impl HublotApp {
 
     /// Onglet Telnet ou série fictif, pour la démo et les captures.
     fn demo_line(&mut self, protocol: Protocol) {
+        // Une session fictive n'a rien à perdre : elle ne retient pas la fenêtre.
+        self.leaving = true;
+        let command = |name: &str, command: &str| hublot_core::SavedCommand { name: name.into(), command: command.into() };
+        self.db.settings.ssh_commands = vec![command("Version", "show version"), command("Interfaces", "show interfaces status")];
         let Some(e) = self.db.entries.iter().find(|e| e.protocol == protocol).cloned() else { return };
         let screen = match protocol {
             Protocol::Serial => "Press any key to continue\n\nSW-ARUBA-01# show version\n Image stamp : ArubaOS-CX 10.13\n Boot Image  : Primary\n\nSW-ARUBA-01# ",
@@ -879,11 +889,11 @@ impl HublotApp {
     }
 
     /// Onglet d'hyperviseur fictif, pour la démo et les captures.
-    fn demo_hyper(&mut self, dialog: &str) {
-        let Some(e) = self.db.entries.iter().find(|e| e.is_hypervisor()).cloned() else { return };
-        let mut h = crate::hyper_ui::HyperHost::demo(e.clone(), demo::machines());
-        if dialog != "hyper" {
-            h.demo_dialog(&self.db, (dialog == "hyper-snapshots").then(demo::snapshots));
+    fn demo_hyper(&mut self, kind: hublot_core::WebKind, dialog: &str) {
+        let Some(e) = self.db.entries.iter().find(|e| e.is_hypervisor() && e.web_kind == kind).cloned() else { return };
+        let mut h = crate::hyper_ui::HyperHost::demo(e.clone(), demo::machines(kind));
+        if dialog.contains('-') {
+            h.demo_dialog(&self.db, dialog.ends_with("-snapshots").then(demo::snapshots));
         }
         let record = hublot_core::journal::Record::new(&e, false);
         let kind = crate::session::SessionKind::Hyper(Box::new(h));

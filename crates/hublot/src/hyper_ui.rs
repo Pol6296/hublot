@@ -401,6 +401,8 @@ pub fn door(
                     let hint = match entry.web_kind {
  WebKind::Proxmox => "root@pam",
  WebKind::Veeam | WebKind::HyperV => "SERVEUR\\administrateur",
+ WebKind::Ilo => "Administrator",
+ WebKind::Idrac => "root",
  _ => "administrator@vsphere.local",
 };
                     ui.add(egui::TextEdit::singleline(&mut entry.username).hint_text(hint).desired_width(300.0));
@@ -885,7 +887,12 @@ impl HyperHost {
             for n in &self.inv.nodes {
                 let cpu = n.cpu.map_or("—".into(), |c| percent(c * 100.0));
                 let mem = if n.mem_max > 0 { percent(n.mem as f64 / n.mem_max as f64 * 100.0) } else { "—".into() };
-                let text = if n.online { format!("{}  CPU {cpu}  RAM {mem}", n.name) } else { format!("{}  hors ligne", n.name) };
+                let text = match n.online {
+                    false => format!("{}  hors ligne", n.name),
+                    // Hyper-V ne donne pas la charge de l'hôte.
+                    true if n.cpu.is_none() && n.mem_max == 0 => n.name.clone(),
+                    true => format!("{}  CPU {cpu}  RAM {mem}", n.name),
+                };
                 ui.label(RichText::new(text).small().color(if n.online { p.muted } else { p.danger }));
             }
             for s in &self.inv.storages {
@@ -936,7 +943,8 @@ impl HyperHost {
                 let lock = (!vm.lock.is_empty()).then(|| tr!("Verrou : {}", vm.lock));
                 let state = busy.or(lock).unwrap_or_else(|| vm.power.label().into());
                 let state_color = if vm.power == Power::On { p.ok } else { p.muted };
-                let name = format!("{}  {}", vm.name, vm.number());
+                // Le GUID d'une machine Hyper-V n'aide personne à la reconnaître.
+                let name = if self.entry.is_hyperv() { vm.name.clone() } else { format!("{}  {}", vm.name, vm.number()) };
                 let cpu = vm.cpu.map_or("—".into(), |c| percent(c * 100.0));
                 let mem = vm.mem.map_or(fmt_bytes(vm.mem_max), |m| format!("{} / {}", fmt_bytes(m), fmt_bytes(vm.mem_max)));
                 let addr = vm.ips.first().cloned().unwrap_or_else(|| "—".into());
@@ -1372,7 +1380,7 @@ mod tests {
             if *self.logins.lock().unwrap() < 2 {
                 return Err(Error::Expired);
             }
-            Ok(Inventory { storages: vec![Storage { name: "s".into(), used: 1, total: 2 }], ..crate::demo::machines() })
+            Ok(Inventory { storages: vec![Storage { name: "s".into(), used: 1, total: 2 }], ..crate::demo::machines(WebKind::Proxmox) })
         }
         fn details(&mut self, _: &Vm) -> Option<Result<Details, Error>> {
             None
@@ -1480,7 +1488,7 @@ mod tests {
         theme::install_fonts(&ctx);
         theme::apply(&ctx, hublot_core::ThemeChoice::Dark);
         let entry = Entry { web_kind: WebKind::Proxmox, ..Entry::new("pve", Protocol::Web) };
-        let mut h = HyperHost::demo(entry, crate::demo::machines());
+        let mut h = HyperHost::demo(entry, crate::demo::machines(WebKind::Proxmox));
         let (tx, rx) = channel();
         (h.tx, h.demo) = (tx, false);
         click(&ctx, &mut h, "Forcer l'arrêt");
@@ -1514,7 +1522,7 @@ mod tests {
     #[test]
     fn hyperv_sans_interface_web() {
         let ctx = themed();
-        let mut inv = crate::demo::machines();
+        let mut inv = crate::demo::machines(WebKind::Proxmox);
         inv.vms[0].id = "11111111-AAAA-4000-8000-000000000001".into();
         let mut h = HyperHost::demo(hyperv(), inv);
         let shown = texts(&ctx, &mut h);
@@ -1556,7 +1564,7 @@ mod tests {
     #[test]
     fn hyperv_cree_les_fiches() {
         let ctx = themed();
-        let inv = crate::demo::machines();
+        let inv = crate::demo::machines(WebKind::Proxmox);
         let mut h = HyperHost::demo(hyperv(), inv);
         h.open_create(&Database::default());
         let shown = texts(&ctx, &mut h);
@@ -1588,7 +1596,7 @@ mod tests {
     #[test]
     fn action_finie_apres_un_changement_de_langue() {
         let entry = Entry { web_kind: WebKind::Proxmox, ..Entry::new("pve", Protocol::Web) };
-        let machines = crate::demo::machines();
+        let machines = crate::demo::machines(WebKind::Proxmox);
         let vm = machines.vms[0].clone();
         let mut h = HyperHost::demo(entry, machines);
         let (tx, rx) = channel();

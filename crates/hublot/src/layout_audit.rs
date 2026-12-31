@@ -9,7 +9,7 @@ use crate::capture::Args;
 use crate::settings_ui::SettingsPage;
 use crate::theme::ic;
 
-const DIALOGS: [&str; 74] = [
+const DIALOGS: [&str; 78] = [
     "colonne",
     "openvpn",
     "maj",
@@ -68,6 +68,10 @@ const DIALOGS: [&str; 74] = [
     "hello",
     "telnet",
     "serie",
+    "sante",
+    "hyperv",
+    "hyperv-fiches",
+    "hyperv-snapshots",
     "plusieurs",
     "plusieurs-apercu",
     "supprimer-dossier",
@@ -169,6 +173,7 @@ fn screens() -> Vec<(String, Args)> {
         "Bureau RDS",
         "VPN Chantier Naval",
         "Commutateur atelier",
+        "Hyper-V Atelier",
         "Console SW-ARUBA-01",
     ] {
         v.push((format!("éditeur {name}"), Args { edit: Some(name.into()), ..demo() }));

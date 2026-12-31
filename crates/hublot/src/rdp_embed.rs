@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, RichText};
 use hublot_core::model::Entry;
-use hublot_core::rdp_options::Tri;
+use hublot_core::rdp_options::{RdpType, Tri, HYPERV_PORT};
 use hublot_core::rdpfile;
 use hublot_core::session_end::{rdp_end, End};
 use windows::core::{s, w, IUnknown, IUnknown_Vtbl, Interface, BOOL, BSTR, GUID, HRESULT, PCWSTR};
@@ -400,6 +400,14 @@ impl RdpHost {
             put(&adv, "ClearTextPassword", v_str(pw))?;
         }
         let _ = put(&adv, "EnableCredSspSupport", v_bool(int("enablecredsspsupport").unwrap_or(1) != 0));
+        // Console d'une machine Hyper-V : l'hôte attend CredSSP d'emblée, et le GUID de la machine.
+        if e.rdp.rdp_type == RdpType::HyperV {
+            put(&adv, "RDPPort", v_i4(HYPERV_PORT.into()))?;
+            put(&adv, "PCB", v_str(e.rdp.vm_id.trim()))?;
+            put(&adv, "AuthenticationServiceClass", v_str("Microsoft Virtual Console Service"))?;
+            put(&adv, "EnableCredSspSupport", v_bool(true))?;
+            put(&adv, "NegotiateSecurityLayer", v_bool(false))?;
+        }
         if let Some(v) = int("authentication level") {
             let _ = put(&adv, "AuthenticationLevel", v_i4(v));
         }
