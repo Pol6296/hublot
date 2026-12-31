@@ -204,8 +204,8 @@ impl HublotApp {
 
 fn fields_ui(ui: &mut egui::Ui, p: &Palette, b: &mut BulkEdit, db: &Database) {
     let rows = |ui: &mut egui::Ui, id: &str, b: &mut BulkEdit, fields: &mut dyn Iterator<Item = Field>| {
+        let label_w = (ui.available_width() * 0.5).min(290.0);
         egui::Grid::new(id).num_columns(2).spacing([theme::SPACE_ML, theme::SPACE_M]).show(ui, |ui| {
-            let label_w = (ui.available_width() * 0.45).min(270.0);
             for f in fields {
                 let mut on = b.changes.fields.contains(&f);
                 ui.vertical(|ui| {
