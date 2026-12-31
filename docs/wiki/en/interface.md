@@ -24,7 +24,7 @@ Ctrl+K opens the palette. Type a few letters in order, without worrying about ac
 | `state:down` | up, down, unknown, favorite, maintenance, retired, locked |
 
 `client:acme type:ssh pare` combines two filters and a search. The same filter written twice means “or”. Use quotes if the value contains a space: `client:"acme lyon"`. The French names work too: `nom:`, `hote:`, `compte:`, `etat:injoignable`.
-- Actions are there too: type “scanner”, “backup”, “theme” or “wiki”.
+- Actions are there too: type “scanner”, “log”, “theme” or “wiki”.
 
 ## Three layouts for the left column
 

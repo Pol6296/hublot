@@ -24,7 +24,7 @@ Ctrl+K abre a paleta. Digite algumas letras em ordem, sem se preocupar com acent
 | `state:down` | up, down, unknown, favorite, maintenance, retired, locked |
 
 `client:acme type:ssh pare` combina dois filtros e uma busca. O mesmo filtro escrito duas vezes significa “ou”. Use aspas se o valor tiver um espaço: `client:"acme lyon"`. Os nomes em francês também funcionam: `nom:`, `hote:`, `compte:`, `etat:injoignable`.
-- As ações também estão lá: digite “scanner”, “backup”, “tema” ou “wiki”.
+- As ações também estão lá: digite “scanner”, “registro”, “tema” ou “wiki”.
 
 ## Três layouts para a coluna da esquerda
 

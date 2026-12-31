@@ -24,7 +24,7 @@ Ctrl+K 打开命令面板。按顺序输入几个字母即可，不用考虑重�
 | `state:down` | up（可达）、down（不可达）、unknown（未知）、favorite（收藏）、maintenance（维护中）、retired（停用）、locked（已锁定） |
 
 `client:acme type:ssh pare` 组合了两个筛选器和一个搜索词。同一个筛选器写两次表示“或”。如果值中含有空格，请加引号：`client:"acme lyon"`。法语名称同样有效：`nom:`、`hote:`、`compte:`、`etat:injoignable`。
-- 操作也在其中：输入“scanner”、“备份”、“主题”或“wiki”。
+- 操作也在其中：输入“扫描”、“日志”、“主题”或“wiki”。
 
 ## 左侧栏的三种布局
 

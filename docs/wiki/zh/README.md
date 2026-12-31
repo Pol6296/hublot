@@ -46,4 +46,4 @@
 - [文件和安全](securite.md)
 - [诊断](diagnostic.md)
 - [故障排除](depannage.md)
-- [已尝试过的操作](fiabilite.md)
+- [测试情况](fiabilite.md)

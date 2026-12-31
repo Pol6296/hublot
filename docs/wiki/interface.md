@@ -24,7 +24,7 @@ Ctrl+K ouvre la palette. Tape quelques lettres dans l'ordre, sans te soucier des
 | `etat:injoignable` | joignable, injoignable, inconnu, favori, maintenance, hors service, verrouillé |
 
 `client:acme type:ssh pare` combine deux filtres et une recherche. Le même filtre écrit deux fois vaut « ou ». Entre guillemets si la valeur contient un espace : `client:"acme lyon"`. Les noms anglais marchent aussi : `name:`, `host:`, `account:`, `state:down`.
-- Les actions y sont aussi : tape « scanner », « sauvegarde », « thème » ou « wiki ».
+- Les actions y sont aussi : tape « scanner », « journal », « thème » ou « wiki ».
 
 ## Trois présentations de la colonne de gauche
 
