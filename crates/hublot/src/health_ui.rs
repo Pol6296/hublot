@@ -18,7 +18,8 @@ use crate::theme::{self, ic, Palette};
 
 /// Une carte de gestion répond lentement, surtout pour ses disques.
 const TIMEOUT_MS: i32 = 30_000;
-const STATE_W: f32 = 110.0;
+/// Première colonne : état d'un composant ou intitulé.
+const FIRST_W: f32 = 130.0;
 const GAUGE: egui::Vec2 = egui::vec2(80.0, 4.0);
 
 /// Onglet fermé : plus rien n'est lu, seule la fermeture de la session part encore.
@@ -244,7 +245,7 @@ fn families(r: &Report) -> Vec<(&'static str, Vec<Row<'_>>)> {
 fn identity(ui: &mut egui::Ui, p: &Palette, title: &str, value: &str, out: &mut Vec<HyperAction>) {
     ui.horizontal(|ui| {
         ui.set_min_height(28.0);
-        ui.add_sized([STATE_W, 20.0], egui::Label::new(RichText::new(title).color(p.muted)).halign(egui::Align::Min).truncate());
+        first(ui, title, p.muted);
         if value.is_empty() {
             ui.label(RichText::new(Condition::Unknown.label()).color(p.muted));
             return;
@@ -253,6 +254,13 @@ fn identity(ui: &mut egui::Ui, p: &Palette, title: &str, value: &str, out: &mut 
             out.push(HyperAction::Copy(value.to_string()));
         }
         ui.add(egui::Label::new(value).wrap());
+    });
+}
+
+fn first(ui: &mut egui::Ui, text: &str, color: Color32) {
+    ui.allocate_ui_with_layout(egui::vec2(FIRST_W, 20.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.set_width(FIRST_W);
+        ui.add(egui::Label::new(RichText::new(text).color(color)).truncate());
     });
 }
 
@@ -265,10 +273,9 @@ fn family(ui: &mut egui::Ui, p: &Palette, title: &str, rows: &[Row]) {
     }
     for (c, gauge) in rows {
         ui.horizontal_top(|ui| {
-            ui.vertical(|ui| {
-                ui.set_width(STATE_W);
-                ui.add(egui::Label::new(RichText::new(c.state.label()).color(color(p, c.state))).wrap());
-            });
+            // Hauteur d'une ligne de texte : l'état et le nom restent alignés.
+            ui.spacing_mut().interact_size.y = 20.0;
+            first(ui, c.state.label(), color(p, c.state));
             theme::wrapped(ui, |ui| {
                 ui.label(if c.name.is_empty() { tr!("Sans nom") } else { &c.name });
                 if let Some(part) = gauge {
@@ -549,6 +556,8 @@ mod tests {
             let shown = draw(&ctx, &mut h, SIZE, vec![]).0;
             let y = |text: &str| shown.iter().find(|(t, _)| t == text).unwrap_or_else(|| panic!("« {text} » absent")).1.center().y;
             assert!(y("Disque 3") < y("Disque 1"), "le disque en panne passe devant");
+            let aligned = |(t, r): &(String, egui::Rect)| t == "En panne" && (r.center().y - y("Disque 3")).abs() < 4.0;
+            assert!(shown.iter().any(aligned), "l'état se lit sur la ligne du disque");
             assert!(y("54 °C, critique à 90 °C") > y("Absent"));
         }
         let shown = draw(&ctx, &mut h, SIZE, vec![]).0;
