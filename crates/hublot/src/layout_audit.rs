@@ -129,7 +129,10 @@ fn frame(app: &mut HublotApp, size: egui::Vec2, events: Vec<egui::Event>) -> egu
     let ctx = app.ctx.clone();
     let screen = Rect::from_min_size(egui::Pos2::ZERO, size);
     let time = ctx.input(|i| i.time) + 0.2;
-    let input = egui::RawInput { screen_rect: Some(screen), time: Some(time), events, focused: true, ..Default::default() };
+    let mut input = egui::RawInput { screen_rect: Some(screen), time: Some(time), events, focused: true, ..Default::default() };
+    // `HUBLOT_TEST_SCALE=1.5` : comme Windows à 150 %.
+    let scale = std::env::var("HUBLOT_TEST_SCALE").ok().and_then(|f| f.parse().ok());
+    input.viewports.entry(input.viewport_id).or_default().native_pixels_per_point = scale;
     let mut out = ctx.run_ui(input, |ui| app.draw(ui));
     out.textures_delta.clear();
     out
@@ -283,10 +286,6 @@ fn audit(size: egui::Vec2, long: bool) -> Vec<String> {
         app.sysmon = crate::sysmon::SysMon::fixed();
         // Une notification à moitié apparue laisserait voir le texte dessous.
         app.db.settings.perf.no_animations = true;
-        // `HUBLOT_TEST_SCALE=1.5` : comme Windows à 150 %.
-        if let Some(f) = std::env::var("HUBLOT_TEST_SCALE").ok().and_then(|f| f.parse().ok()) {
-            ctx.set_zoom_factor(f);
-        }
         if long {
             long_names(&mut app);
         }
@@ -299,7 +298,10 @@ fn audit(size: egui::Vec2, long: bool) -> Vec<String> {
             click(&mut app, size, text, right);
         }
         let mode = if long { " noms longs" } else { "" };
-        report.extend(check(&mut app, size).into_iter().map(|f| format!("{}x{}{mode} {name} : {f}", size.x, size.y)));
+        // Le tableau du scanner défile de côté : ce qui dépasse à droite s'atteint.
+        let slides = |f: &String| name == "scanner" && f.starts_with("coupé");
+        report
+            .extend(check(&mut app, size).into_iter().filter(|f| !slides(f)).map(|f| format!("{}x{}{mode} {name} : {f}", size.x, size.y)));
     }
     report
 }

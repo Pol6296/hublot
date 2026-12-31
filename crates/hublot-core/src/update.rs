@@ -72,7 +72,7 @@ pub fn check(json: &str, current: &str) -> Result<Option<Release>> {
     let version = new.map(|n| n.to_string()).join(".");
     let file = l.assets.into_iter().find(|a| a.name == FILE);
     let file = file.with_context(|| tr!("la version {version} est publiée sans {FILE}", version = version, FILE = FILE))?;
-    ensure!((1..=MAX_SIZE).contains(&file.size), tr!("la taille annoncée pour la version {version} est anormale"));
+    ensure!((1..=MAX_SIZE).contains(&file.size), tr!("la taille annoncée pour la version {version} est anormale", version = version));
     let sha256 = file.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")).map(str::to_lowercase);
     let sha256 = sha256.filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()));
     let sha256 = sha256.with_context(|| tr!("la version {version} n'a pas d'empreinte : impossible de la contrôler", version = version))?;
@@ -202,7 +202,7 @@ mod tests {
         let e = check(r#"{"tag_name":"v0.17.0","assets":[]}"#, "0.16.0").unwrap_err();
         assert!(e.to_string().contains("sans hublot.exe"));
         let e = check(&good("v0.17.0").replace("\"size\":3", "\"size\":999999999999"), "0.16.0").unwrap_err();
-        assert!(e.to_string().contains("taille"));
+        assert!(e.to_string().contains("taille") && e.to_string().contains("0.17.0"), "{e}");
         assert!(check("<html>", "0.16.0").is_err() && check(r#"{"message":"Not Found"}"#, "0.16.0").is_err());
     }
 

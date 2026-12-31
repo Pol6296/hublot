@@ -130,9 +130,10 @@ pub fn lock_delay(minutes: u32) -> String {
     }
 }
 
-/// Durée tapée à la main : « 90 », « 90 min », « 3 h », « 2 h 30 ».
+/// Durée tapée à la main : « 90 », « 90 min », « 3 h », « 2 h 30 », « 1,5 h ».
 fn parse_delay(text: &str) -> Option<f64> {
-    let numbers: Vec<f64> = text.split(|c: char| !c.is_ascii_digit()).filter(|t| !t.is_empty()).filter_map(|t| t.parse().ok()).collect();
+    let text = text.replace(',', ".");
+    let numbers: Vec<f64> = text.split(|c: char| !c.is_ascii_digit() && c != '.').filter_map(|t| t.parse().ok()).collect();
     let hours = text.chars().any(|c| matches!(c, 'h' | 'H' | 'ч' | '時' | '时' | ':'));
     match (numbers.as_slice(), hours) {
         ([h], true) => Some(h * 60.0),
@@ -468,7 +469,9 @@ mod tests {
             assert_eq!(lock_delay(m), text);
             assert_eq!(parse_delay(text), Some(f64::from(m)), "{text}");
         }
-        assert_eq!(parse_delay("90"), Some(90.0));
+        for (text, m) in [("90", 90.0), ("1,5 h", 90.0), ("1.5 h", 90.0), ("2:30", 150.0), ("2 時間 30 分", 150.0)] {
+            assert_eq!(parse_delay(text), Some(m), "{text}");
+        }
         assert_eq!(parse_delay("jamais"), None);
     }
 }

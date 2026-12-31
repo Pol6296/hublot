@@ -291,7 +291,7 @@ pub struct HyperHost {
     details: std::collections::HashMap<String, Details>,
     matches: std::collections::HashMap<String, Matches>,
     matched: Option<Instant>,
-    busy: Vec<(String, String)>,
+    busy: Vec<(String, Act)>,
     filter: String,
     only_on: bool,
     selected: Option<String>,
@@ -605,7 +605,7 @@ impl HyperHost {
                     self.apply_details();
                 }
                 Event::Done { vm, act, result } => {
-                    self.busy.retain(|(id, l)| !(*id == vm.id && *l == act.label()));
+                    self.busy.retain(|(id, l)| !(*id == vm.id && *l == act));
                     match result {
                         Ok(()) => out.push(HyperAction::Ok(tr!("{} : {}, c'est fait", vm.name, act.label().to_lowercase()))),
                         Err(e) => out.push(HyperAction::Error(tr!("{} : {}. {e}", vm.name, act.label().to_lowercase(), e = e))),
@@ -849,7 +849,7 @@ impl HyperHost {
         }
         egui::ScrollArea::vertical().auto_shrink(false).show_rows(ui, ROW_H, rows.len(), |ui, range| {
             for vm in &rows[range] {
-                let busy = self.busy.iter().find(|(id, _)| *id == vm.id).map(|(_, l)| format!("{l}…"));
+                let busy = self.busy.iter().find(|(id, _)| *id == vm.id).map(|(_, l)| format!("{}…", l.label()));
                 let lock = (!vm.lock.is_empty()).then(|| tr!("Verrou : {}", vm.lock));
                 let state = busy.or(lock).unwrap_or_else(|| vm.power.label().into());
                 let state_color = if vm.power == Power::On { p.ok } else { p.muted };
@@ -1081,7 +1081,7 @@ impl HyperHost {
     fn snaps_ui(&mut self, ctx: &egui::Context, p: &Palette) {
         let kind = self.entry.web_kind;
         let Some(d) = &mut self.snaps else { return };
-        let busy = self.busy.iter().find(|(id, _)| *id == d.vm.id).map(|(_, l)| l.clone());
+        let busy = self.busy.iter().find(|(id, _)| *id == d.vm.id).map(|(_, l)| l.label());
         let mut close = false;
         let mut ask = None;
         let resp = egui::Modal::new(egui::Id::unique("hyper-snaps")).show(ctx, |ui| {
@@ -1240,7 +1240,7 @@ impl HyperHost {
             Some(true) => {
                 if let Some((vm, act)) = self.confirm.take() {
                     if !self.demo {
-                        self.busy.push((vm.id.clone(), act.label()));
+                        self.busy.push((vm.id.clone(), act.clone()));
                     }
                     self.send(Cmd::Do(vm, act), out);
                 }
@@ -1395,6 +1395,20 @@ mod tests {
         click(&ctx, &mut h, "Forcer l'arrêt");
         assert!(matches!(rx.try_recv(), Ok(Cmd::Do(vm, Act::Power(PowerOp::Stop))) if vm.name == "SRV-AD01"));
         assert!(rx.try_recv().is_err(), "une seule fois");
+    }
+
+    #[test]
+    fn action_finie_apres_un_changement_de_langue() {
+        let entry = Entry { web_kind: WebKind::Proxmox, ..Entry::new("pve", Protocol::Web) };
+        let machines = crate::demo::machines();
+        let vm = machines.vms[0].clone();
+        let mut h = HyperHost::demo(entry, machines);
+        let (tx, rx) = channel();
+        h.rx = rx;
+        h.busy.push((vm.id.clone(), Act::Power(PowerOp::Shutdown)));
+        tx.send(Event::Done { vm, act: Act::Power(PowerOp::Shutdown), result: Ok(()) }).unwrap();
+        hublot_core::lang::with(hublot_core::lang::Lang::En, || h.poll(&mut Vec::new()));
+        assert!(h.busy.is_empty(), "la machine redevient disponible");
     }
 
     #[test]

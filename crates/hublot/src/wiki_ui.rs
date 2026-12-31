@@ -657,7 +657,8 @@ mod tests {
                                 && !(c.chars().count() == 10 && c.chars().nth(4) == Some('-'))
                                 && c.contains(['.', '/', '\\', '-', '_']) =>
                         {
-                            code.push(c.to_string())
+                            // Seule la forme de date change de langue en langue.
+                            code.push(c.replace("AAAAMMJJ", "YYYYMMDD"))
                         }
                         _ => {}
                     }
@@ -691,7 +692,7 @@ mod tests {
         let settings = SettingsPage::ALL.iter().map(|s| s.label());
         let status = hublot_core::EntryStatus::ALL.iter().map(|s| s.label());
         let bench = hublot_core::bench::STAGES.iter().map(|s| lang::tr(s.1));
-        for label in types.chain(settings).chain(status).chain(bench).chain(crate::perf_ui::titles()) {
+        for label in types.chain(settings).chain(status).chain(bench).chain(crate::perf_ui::titles().map(lang::tr)) {
             let label = label.split(['(', '（']).next().unwrap().trim_end();
             assert!(all.contains(label), "« {label} » n'est pas dans le wiki ({})", l.code());
         }

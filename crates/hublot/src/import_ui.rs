@@ -359,7 +359,7 @@ impl HublotApp {
             ui.horizontal_wrapped(|ui| {
                 ui.label(theme::icon(ic::LOCK, 13.0).color(p.warn));
                 ui.label(RichText::new(tr!("Le coffre est fermé : sans lui, les mots de passe ne seront pas importés.")).color(p.warn));
-                if ui.link("Ouvrir le coffre").clicked() {
+                if ui.link(tr!("Ouvrir le coffre")).clicked() {
                     ask_vault = true;
                 }
             });

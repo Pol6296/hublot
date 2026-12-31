@@ -32,7 +32,7 @@ Só o teste prova que você conseguirá voltar atrás. O Hublot mostra a data do
 
 ## Conteúdo
 
-Cada cópia é uma pasta `hublot-AAAAMMJJ-HHMMSS` com o caderno, o cofre sempre criptografado, o registro de conexões, as varreduras salvas, os ícones importados e o hash SHA-256 de cada arquivo. Se o [caderno estiver criptografado](securite.md), a cópia dele também está. Ela é gravada com um nome temporário, verificada e depois renomeada. A página de configurações lembra o que é criptografado e o que não é.
+Cada cópia é uma pasta `hublot-YYYYMMDD-HHMMSS` com o caderno, o cofre sempre criptografado, o registro de conexões, as varreduras salvas, os ícones importados e o hash SHA-256 de cada arquivo. Se o [caderno estiver criptografado](securite.md), a cópia dele também está. Ela é gravada com um nome temporário, verificada e depois renomeada. A página de configurações lembra o que é criptografado e o que não é.
 
 Não são copiados: o registro técnico, o layout dos painéis e os logins mantidos pelas páginas web.
 

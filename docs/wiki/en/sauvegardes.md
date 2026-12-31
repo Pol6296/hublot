@@ -32,7 +32,7 @@ Only the test proves that you will be able to go back. Hublot shows the date of 
 
 ## Content
 
-Each copy is a `hublot-AAAAMMJJ-HHMMSS` folder with the notebook, the vault still encrypted, the connection log, the saved scans, the imported icons and the SHA-256 fingerprint of each file. If the [notebook is encrypted](securite.md), its copy is too. It is written under a temporary name, verified, then renamed. The settings page reminds you what is encrypted and what isn't.
+Each copy is a `hublot-YYYYMMDD-HHMMSS` folder with the notebook, the vault still encrypted, the connection log, the saved scans, the imported icons and the SHA-256 fingerprint of each file. If the [notebook is encrypted](securite.md), its copy is too. It is written under a temporary name, verified, then renamed. The settings page reminds you what is encrypted and what isn't.
 
 Not copied: the technical log, the pane layout and the sign-ins kept by web pages.
 

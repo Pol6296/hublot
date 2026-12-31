@@ -1187,10 +1187,14 @@ fn tool_card(ui: &mut egui::Ui, p: &Palette, width: f32, glyph: &str, title: &st
     painter.text(badge.center(), egui::Align2::CENTER_CENTER, glyph, icons, p.accent);
     let x = badge.right() + 14.0;
     let bold = egui::FontId::new(15.0, theme::semibold());
-    painter.text(egui::pos2(x, rect.center().y - 10.0), egui::Align2::LEFT_CENTER, title, bold, p.text);
-    painter.text(egui::pos2(x, rect.center().y + 11.0), egui::Align2::LEFT_CENTER, sub, egui::FontId::proportional(13.0), p.muted);
+    let room = rect.right() - theme::SPACE_M - x;
+    let line = |y: f32, text: &str, font, color| {
+        theme::text_elided(&painter, egui::pos2(x, rect.center().y + y), egui::Align2::LEFT_CENTER, text, font, color, room);
+    };
+    line(-10.0, title, bold, p.text);
+    line(11.0, sub, egui::FontId::proportional(13.0), p.muted);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+    resp.on_hover_text(sub).on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
 /// Pastille d'un port ouvert, colorée selon le protocole de connexion.

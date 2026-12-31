@@ -32,7 +32,7 @@ Nur der Test beweist, dass du zurückkehren kannst. Hublot zeigt das Datum des l
 
 ## Inhalt
 
-Jede Kopie ist ein Ordner `hublot-AAAAMMJJ-HHMMSS` mit dem Notizbuch, dem stets verschlüsselten Tresor, dem Verbindungsprotokoll, den gespeicherten Scans, den importierten Symbolen und der SHA-256-Prüfsumme jeder Datei. Ist das [Notizbuch verschlüsselt](securite.md), ist es auch seine Kopie. Sie wird unter einem temporären Namen geschrieben, geprüft und dann umbenannt. Die Einstellungsseite zeigt an, was verschlüsselt ist und was nicht.
+Jede Kopie ist ein Ordner `hublot-YYYYMMDD-HHMMSS` mit dem Notizbuch, dem stets verschlüsselten Tresor, dem Verbindungsprotokoll, den gespeicherten Scans, den importierten Symbolen und der SHA-256-Prüfsumme jeder Datei. Ist das [Notizbuch verschlüsselt](securite.md), ist es auch seine Kopie. Sie wird unter einem temporären Namen geschrieben, geprüft und dann umbenannt. Die Einstellungsseite zeigt an, was verschlüsselt ist und was nicht.
 
 Nicht kopiert werden: das technische Protokoll, das Layout der Bereiche und die von den Webseiten gespeicherten Anmeldungen.
 

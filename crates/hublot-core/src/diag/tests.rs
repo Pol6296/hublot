@@ -180,6 +180,13 @@ fn refus_reconnu_dans_chaque_langue() {
             }
             let crate::session_end::End::Network(m) = crate::session_end::rdp_end(true, 2308, 0) else { panic!() };
             assert!(!says(&m, &ACCOUNT_REFUSALS) && !says(&m, &LOGIN_REFUSALS), "{l:?} : {m}");
+            // Refus sans rapport avec le compte.
+            for reason in 7..=9 {
+                let crate::session_end::End::Other(m) = crate::session_end::rdp_end(false, 0, reason) else { panic!("{reason}") };
+                assert!(!says(&m, &ACCOUNT_REFUSALS) && !says(&m, &LOGIN_REFUSALS), "{l:?} : {m}");
+            }
+            let ssh = tr!("authentification refusée après {MAX_PROMPTS} essais", MAX_PROMPTS = 3);
+            assert!(says(&ssh, &LOGIN_REFUSALS), "{l:?} : {ssh}");
         });
     }
 }

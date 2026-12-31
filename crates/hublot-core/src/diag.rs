@@ -355,12 +355,12 @@ const LOGIN_REFUSALS: [&str; 10] = [
     msg!("La session a expiré"),
 ];
 
-/// L'erreur contient-elle un de ces messages ? Comparés dans la langue affichée, jusqu'à leur première valeur.
+/// L'erreur contient-elle un de ces messages ? Comparés dans la langue affichée, sur leur plus long passage sans valeur.
 fn says(error: &str, messages: &[&'static str]) -> bool {
     let error = error.to_lowercase();
     messages.iter().any(|m| {
-        let known = crate::lang::tr(m);
-        let known = known.split('{').next().unwrap_or(known).trim().to_lowercase();
+        let fixed = crate::lang::tr(m).split('{').enumerate().map(|(i, t)| if i == 0 { t } else { t.split_once('}').map_or("", |s| s.1) });
+        let known = fixed.map(str::trim).max_by_key(|t| t.chars().count()).unwrap_or_default().to_lowercase();
         !known.is_empty() && error.contains(&known)
     })
 }

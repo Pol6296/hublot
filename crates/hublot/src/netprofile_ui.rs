@@ -68,6 +68,8 @@ pub struct NetState {
     confirm: Option<Order>,
     job: Option<Job>,
     result: Option<(Tone, String)>,
+    /// Cartes laissées dans un état non voulu : leur configuration précédente reste la dernière bonne.
+    adrift: Vec<Uuid>,
     /// Dernière image où l'outil a été dessiné.
     frame: u64,
 }
@@ -522,7 +524,9 @@ impl NetState {
     fn launch(&mut self, ctx: &egui::Context, order: Order, card: Card, settings: &mut Settings) {
         let Some(backend) = self.backend.clone() else { return };
         // Gardée avant de commencer : même si Hublot s'arrête en route, elle est là.
-        let kept = settings.net_previous.insert(card.id.to_string(), card.config.clone());
+        let key = card.id.to_string();
+        let good = settings.net_previous.get(&key).filter(|_| self.adrift.contains(&card.id)).cloned();
+        let kept = good.or_else(|| settings.net_previous.insert(key, card.config.clone()));
         applog::info(&format!("Profil réseau « {} » demandé sur la carte « {} »", order.name, card.name));
         // SAFETY : simple appel Win32, depuis le fil de l'interface.
         let window = unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow() }.0 as isize;
@@ -563,10 +567,19 @@ impl NetState {
             Some(c) if outcome != Outcome::Late => c.config != job.before,
             _ => outcome.may_have_changed(),
         };
-        if moved {
-            return false;
-        }
         let key = job.order.card.to_string();
+        if moved {
+            self.adrift.retain(|id| *id != job.order.card);
+            if outcome == Outcome::Applied {
+                return false;
+            }
+            self.adrift.push(job.order.card);
+            // Un retour raté : la configuration à remettre reste proposée.
+            return match job.kept {
+                Some(old) if job.order.restoring => settings.net_previous.insert(key, old).is_some(),
+                _ => false,
+            };
+        }
         match job.kept {
             Some(old) => settings.net_previous.insert(key, old),
             None => settings.net_previous.remove(&key),

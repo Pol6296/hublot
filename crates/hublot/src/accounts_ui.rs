@@ -129,7 +129,7 @@ impl HublotApp {
             });
         }
         ui.add_space(theme::SPACE_M);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if theme::icon_button(ui, ic::ADD, tr!("Nouveau compte")).clicked() {
                 self.new_account();
             }

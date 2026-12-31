@@ -196,6 +196,24 @@ fn retour_rate_garde_la_configuration_d_avant() {
 }
 
 #[test]
+fn deux_echecs_de_suite_gardent_la_bonne_configuration() {
+    let (mut b, backend) = Bench::new(Fake { answer: Some(Outcome::Late), ..fake() });
+    b.apply("DHCP + DNS Google");
+    let broken = vec![[9, 9, 9, 9].into()];
+    backend.cards.lock().unwrap()[0].config.dns = broken.clone();
+    b.state.read_at = None;
+    b.until(|b| b.state.cards[0].config.dns == broken);
+    // Le retour échoue à son tour.
+    b.click("Rétablir la configuration précédente", 0);
+    b.click("Rétablir", 0);
+    b.until(|b| b.state.job.is_none());
+    assert_eq!(b.previous(), Some(&NetConfig::default()), "retour raté");
+    // Un autre profil échoue aussi.
+    b.apply("DHCP + DNS Cloudflare");
+    assert_eq!(b.previous(), Some(&NetConfig::default()), "autre profil");
+}
+
+#[test]
 fn carte_retiree_pendant_la_question() {
     let (mut b, backend) = Bench::new(fake());
     let profile = b.settings.net_profiles[0].clone();

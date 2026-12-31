@@ -32,7 +32,7 @@ Solo la prueba demuestra que podrás volver atrás. Hublot muestra la fecha de l
 
 ## Contenido
 
-Cada copia es una carpeta `hublot-AAAAMMJJ-HHMMSS` con la libreta, la bóveda siempre cifrada, el registro de conexiones, los escaneos guardados, los iconos importados y la huella SHA-256 de cada archivo. Si la [libreta está cifrada](securite.md), su copia también. Se escribe con un nombre temporal, se verifica y después se renombra. La página de ajustes recuerda qué está cifrado y qué no.
+Cada copia es una carpeta `hublot-YYYYMMDD-HHMMSS` con la libreta, la bóveda siempre cifrada, el registro de conexiones, los escaneos guardados, los iconos importados y la huella SHA-256 de cada archivo. Si la [libreta está cifrada](securite.md), su copia también. Se escribe con un nombre temporal, se verifica y después se renombra. La página de ajustes recuerda qué está cifrado y qué no.
 
 No se copian: el registro técnico, la disposición de los paneles ni los inicios de sesión que guardan las páginas web.
 

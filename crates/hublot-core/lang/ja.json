@@ -914,7 +914,7 @@
 "Le serveur n'a pas de licence Bureau à distance disponible": "サーバーに利用可能なリモート デスクトップ ライセンスがありません",
 "Le serveur ne répond pas": "サーバーが応答しません",
 "Le serveur refuse ces identifiants enregistrés": "保存された資格情報がサーバーに拒否されました",
-"Le serveur refuse la connexion": "サーバーが接続を拒否しました",
+"Le serveur refuse la connexion": "サーバーが接続を受け付けていません",
 "Le serveur répond au ping.": "サーバーは ping に応答しています。",
 "Le serveur répond déjà : VPN {} non lancé": "サーバーがすでに応答しているため、VPN {} は起動していません",
 "Le serveur répond « service indisponible » (503) : ses services démarrent peut-être encore": "サーバーが「サービス利用不可」（503）を返しました。サービスがまだ起動中の可能性があります",
