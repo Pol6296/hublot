@@ -24,7 +24,7 @@ Ctrl+K でパレットが開きます。文字を順番にいくつか入力す�
 | `state:down` | up、down、unknown、favorite、maintenance、retired、locked |
 
 `client:acme type:ssh pare` は、2つのフィルターと検索の組み合わせです。同じフィルターを2回書くと「または」になります。値に空白がある場合は引用符で囲みます：`client:"acme lyon"`。フランス語の名前も使えます：`nom:`、`hote:`、`compte:`、`etat:injoignable`。
-- 操作もここから実行できます。「scanner」「バックアップ」「テーマ」「wiki」などと入力してください。
+- 操作もここから実行できます。「スキャナー」「バックアップ」「テーマ」「wiki」などと入力してください。
 
 ## 左の列の3つの表示形式
 
