@@ -571,7 +571,7 @@ impl HublotApp {
             });
         }
         ui.add_space(theme::SPACE_L);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             // Un doublon ignoré n'est pas importé, même coché.
             let n = selected.len() - if st.policy == DupPolicy::Skip { n_dup } else { 0 };
             let label = trn!("Importer {n} connexion(s)", n = n);
@@ -779,6 +779,49 @@ mod tests {
         assert_eq!(of(&app, "Routeur"), (Protocol::Ssh, "Clients|routeur.exemple:2022|root".into(), "fictif-2".into()));
         assert!(!std::fs::read_to_string(&app.db_path).unwrap().contains("fictif-"));
         assert!(screen(&mut app).contains("Non importé : 1 champ personnalisé."));
+    }
+
+    /// De la plus petite fenêtre à la plus grande, aucun texte n'est coupé sur le côté ni posé sur un autre.
+    #[test]
+    fn rien_de_coupe_ni_de_superpose() {
+        fn walk(shape: &egui::Shape, clip: egui::Rect, out: &mut Vec<(egui::Rect, egui::Rect, String)>) {
+            match shape {
+                egui::Shape::Text(t) => out.push((t.visual_bounding_rect(), clip, t.galley.text().to_string())),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, clip, out)),
+                _ => {}
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = with_base(dir.path(), BASE);
+        let check = |app: &mut HublotApp, what: &str| {
+            for size in [(760.0, 440.0), (760.0, 2400.0), (1180.0, 740.0), (1900.0, 1000.0)] {
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size.into());
+                let ctx = app.ctx.clone();
+                let mut texts = vec![];
+                for _ in 0..4 {
+                    let input = egui::RawInput { screen_rect: Some(screen), focused: true, ..Default::default() };
+                    let mut out = ctx.run_ui(input, |ui| app.draw(ui));
+                    out.textures_delta.clear();
+                    texts.clear();
+                    out.shapes.iter().for_each(|s| walk(&s.shape, s.clip_rect, &mut texts));
+                }
+                texts.retain(|(r, clip, t)| !t.trim().is_empty() && r.intersect(*clip).is_positive() && clip.height() > 26.0);
+                for (i, (r, clip, t)) in texts.iter().enumerate() {
+                    assert!(r.left() >= clip.left() - 2.0 && r.right() <= clip.right() + 2.0, "{what} {size:?} coupé : {t}");
+                    for (s, other, u) in &texts[i + 1..] {
+                        let both = r.shrink(2.0).intersect(s.shrink(2.0)).intersect(*clip).intersect(*other);
+                        assert!(!both.is_positive(), "{what} {size:?} superposés : {t} / {u}");
+                    }
+                }
+            }
+        };
+        check(&mut app, "mot de passe");
+        unlock(&mut app, "autre");
+        state(&mut app).locked.as_mut().unwrap().key_file = Some(format!("{}.keyx", "un-nom-de-fichier-cle-".repeat(6)).into());
+        check(&mut app, "erreur");
+        state(&mut app).locked.as_mut().unwrap().key_file = None;
+        unlock(&mut app, KEY);
+        check(&mut app, "aperçu");
     }
 
     /// Une entrée décochée n'a pas besoin de type.
