@@ -11,6 +11,18 @@
 </p>
 
 <p align="center">
+  Wiki :
+  <a href="docs/wiki/README.md">français</a> ·
+  <a href="docs/wiki/en/README.md">English</a> ·
+  <a href="docs/wiki/de/README.md">Deutsch</a> ·
+  <a href="docs/wiki/es/README.md">español</a> ·
+  <a href="docs/wiki/pt/README.md">português</a> ·
+  <a href="docs/wiki/ru/README.md">русский</a> ·
+  <a href="docs/wiki/ja/README.md">日本語</a> ·
+  <a href="docs/wiki/zh/README.md">中文</a>
+</p>
+
+<p align="center">
   <a href="../../actions/workflows/ci.yml"><img src="../../actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
@@ -177,7 +189,8 @@ ouvre ensuite les bureaux, les pages web et les terminaux d'un coup.
 
 ### Surveiller et explorer le réseau
 
-Tout est intégré, sans logiciel tiers ni droits administrateur.
+Tout est intégré, sans logiciel tiers. Seule l'application d'un profil réseau demande
+les droits administrateur, au moment voulu.
 
 - **Multi-ping** : temps, TTL, pourcentage d'échec et courbe pour chaque hôte.
   Export CSV.
@@ -189,6 +202,9 @@ Tout est intégré, sans logiciel tiers ni droits administrateur.
   dossier par dossier.
 - **Modèles** : enregistre un réglage, relance-le d'un clic.
 - **Outils rapides**, dans un onglet à côté des connexions : ping, ports, DNS, Wake-on-LAN, sous-réseau, mot de passe.
+- **Profils réseau** : adresse, passerelle et DNS d'une carte changés en un clic, avec DHCP, DNS
+  Google et DNS Cloudflare déjà prêts. Hublot montre l'avant et l'après, vérifie le résultat
+  et sait revenir en arrière.
 
 <p align="center">
   <img src="docs/assets/outils.gif" alt="Animation : onglet Outils, scanner réseau avec les ports les plus utilisés, puis multi-ping" width="100%">
@@ -248,6 +264,12 @@ qu'elles coûtent avant que tu les coches.
   <img src="docs/assets/benchmark.png" alt="Réglages, Performances : score du benchmark expliqué" width="49%">
 </p>
 
+### Dans ta langue
+
+Français, anglais, allemand, espagnol, portugais, russe, japonais et chinois : les
+écrans et tout le wiki. Hublot demande la langue au premier démarrage, puis elle se
+change dans Réglages › Apparence, sans redémarrer.
+
 ### Apprendre à s'en servir
 
 Le **wiki** explique chaque fonction, captures à l'appui. Il est dans Hublot (F1,
@@ -282,21 +304,23 @@ sans connexion) et [sur GitHub](docs/wiki/README.md), avec le même texte.
 
 ## Venir de Remote Desktop Manager
 
-1. Dans RDM : **Fichier › Exporter › Exporter toutes les entrées**, format
-   `.rdm` (XML) ou CSV.
-2. Dans Hublot : **≡ › Importer des connexions…** (ou <kbd>Ctrl</kbd>+<kbd>K</kbd> « importer »).
-3. Vérifie l'aperçu : arborescence, doublons, mots de passe, entrées non reconnues.
-   Choisis quoi faire des doublons et, si tu veux, un dossier où tout ranger.
-4. **Importer**.
-5. Récupère les mots de passe (ci-dessous).
+Trois étapes, que Hublot affiche au premier démarrage et dans **≡ › Migrer depuis RDM…** :
+
+1. **Exporter depuis RDM, sans chiffrer le fichier** : **Fichier › Exporter › Exporter
+   le coffre (.rdm)**, « Inclure les identifiants » coché, « Chiffrer avec la clé
+   maîtresse » **décoché**. Supprime ce fichier une fois l'import fini.
+2. **Importer ce fichier dans Hublot** : vérifie l'aperçu, puis **Importer**. Hublot
+   reconnaît un fichier chiffré et dit quoi refaire.
+3. **Récupérer les mots de passe** (ci-dessous). C'est une étape à part : l'export ne
+   suffit pas. Hublot la rappelle jusqu'au dernier mot de passe manquant.
 
 ### Récupérer les mots de passe
 
-Un export `.rdm` ne contient que des mots de passe **chiffrés par RDM**
+Même avec les identifiants, un export `.rdm` ne contient que des mots de passe **chiffrés par RDM**
 (`SafePassword`), illisibles hors de RDM. Hublot les demande donc à RDM, sur le
 même PC, avec le module officiel `Devolutions.PowerShell` :
 
-1. Dans PowerShell 7, installe le module :
+1. Dans PowerShell 7.6 ou plus récent, installe le module :
    `Install-Module -Name Devolutions.PowerShell -Scope CurrentUser -Force`
 2. Dans Hublot : <kbd>Ctrl</kbd>+<kbd>K</kbd> « mots de passe », ou **Réglages › Mots
    de passe**, puis **Récupérer**.
@@ -388,7 +412,7 @@ flowchart LR
 - SSH : l'empreinte d'un serveur inconnu est affichée avant tout envoi de mot de
   passe ; un serveur dont la clé a changé est refusé.
 - Sans le mot de passe maître, le coffre est irrécupérable. Pas de porte dérobée.
-- Le coffre se verrouille seul après 15 minutes sans activité, délai réglable ou désactivable, et
+- Le coffre se verrouille seul après 3 heures sans activité, délai réglable ou désactivable, et
   quand tu verrouilles Windows (<kbd>Ctrl</kbd>+<kbd>L</kbd> pour le faire tout de suite).
 - **Mise à jour** : le fichier téléchargé est contrôlé avec l'empreinte SHA-256 publiée par
   GitHub avant d'être installé, et jamais lancé s'il diffère. L'exe n'est pas signé : ce

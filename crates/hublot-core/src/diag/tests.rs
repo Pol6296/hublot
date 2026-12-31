@@ -107,6 +107,8 @@ fn last_refusal_is_read_without_guessing() {
     // Un port fermé n'est pas un mot de passe refusé.
     assert_eq!(read(Some("srv refuse la connexion sur le port 22"), Credentials::Ready).verdict, Verdict::Unknown);
     assert_eq!(read(Some("Connexion coupée"), Credentials::Ready).verdict, Verdict::Unknown);
+    let ssh = tr!("authentification refusée après {MAX_PROMPTS} essais", MAX_PROMPTS = 3);
+    assert_eq!(read(Some(&ssh), Credentials::Ready).verdict, Verdict::Failed);
     assert!(read(None, Credentials::VaultLocked).text.contains("verrouillé"));
     assert_eq!(read(None, Credentials::Missing).verdict, Verdict::Warning);
 }
@@ -164,4 +166,27 @@ fn report_keeps_the_advice() {
     let steps = [step("Port", Verdict::Failed, "Refusé.", &["Vérifie le port."])];
     let text = report("Essai", &steps);
     assert!(text.contains("[ÉCHEC] Port : Refusé.") && text.contains("à essayer : Vérifie le port."), "{text}");
+}
+
+/// Le refus d'une session est reconnu dans la langue où il s'affiche.
+#[test]
+fn refus_reconnu_dans_chaque_langue() {
+    for l in crate::lang::Lang::ALL {
+        crate::lang::with(l, || {
+            for (reason, account) in [(2055, false), (3335, true), (2823, true), (3079, true), (3591, true), (3847, true), (5639, false)] {
+                let crate::session_end::End::Other(m) = crate::session_end::rdp_end(false, reason, 0) else { panic!("{reason}") };
+                assert_eq!(says(&m, &ACCOUNT_REFUSALS), account, "{l:?} : {m}");
+                assert_eq!(says(&m, &LOGIN_REFUSALS), !account, "{l:?} : {m}");
+            }
+            let crate::session_end::End::Network(m) = crate::session_end::rdp_end(true, 2308, 0) else { panic!() };
+            assert!(!says(&m, &ACCOUNT_REFUSALS) && !says(&m, &LOGIN_REFUSALS), "{l:?} : {m}");
+            // Refus sans rapport avec le compte.
+            for reason in 7..=9 {
+                let crate::session_end::End::Other(m) = crate::session_end::rdp_end(false, 0, reason) else { panic!("{reason}") };
+                assert!(!says(&m, &ACCOUNT_REFUSALS) && !says(&m, &LOGIN_REFUSALS), "{l:?} : {m}");
+            }
+            let ssh = tr!("authentification refusée après {MAX_PROMPTS} essais", MAX_PROMPTS = 3);
+            assert!(says(&ssh, &LOGIN_REFUSALS), "{l:?} : {ssh}");
+        });
+    }
 }

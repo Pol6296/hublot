@@ -1,6 +1,9 @@
 // Pas de console derrière la fenêtre en release.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[macro_use]
+extern crate hublot_core;
+
 mod accounts_ui;
 mod app;
 mod awake;
@@ -19,6 +22,7 @@ mod diag_ui;
 mod dock;
 mod editor;
 mod editor_rdp;
+mod elevate;
 mod groups;
 mod http;
 mod hyper_ui;
@@ -26,17 +30,22 @@ mod icon_ui;
 mod import_ui;
 mod jiggler;
 mod journal_ui;
+mod lang_ui;
 mod layout;
 #[cfg(test)]
 mod layout_audit;
 mod live_ui;
 mod log_ui;
 mod logos;
+mod netcard;
+mod netprofile_ui;
 mod netui;
 mod notebook_ui;
 mod openvpn_ui;
 mod palette;
 mod perf_ui;
+mod quit;
+mod rdm_steps;
 mod rdm_ui;
 mod rdp_embed;
 mod regroup_ui;
@@ -87,7 +96,11 @@ fn graphics(fast: bool) -> eframe::egui_wgpu::WgpuConfiguration {
     config
 }
 
-fn main() -> eframe::Result<()> {
+fn main() {
+    // Avant tout le reste : lancé avec les droits d'administrateur, Hublot n'ouvre ni fenêtre, ni carnet, ni journal.
+    if let Some(code) = elevate::entry() {
+        std::process::exit(code);
+    }
     let args = capture::Args::parse();
     let abrupt = !args.demo && hublot_core::Database::default_path().is_ok_and(|p| log_ui::start(&p));
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon-256.png")).expect("icône PNG valide");
@@ -110,15 +123,17 @@ fn main() -> eframe::Result<()> {
             }
             let mut app = app::HublotApp::load(&cc.egui_ctx, args);
             if abrupt {
-                app.toasts.warn("Hublot ne s'est pas fermé normalement la dernière fois : détails dans le menu, « Journal technique »");
+                app.toasts
+                    .warn(tr!("Hublot ne s'est pas fermé normalement la dernière fois : détails dans le menu, « Journal technique »"));
             }
             Ok(Box::new(app))
         }),
     );
     if let Err(e) = &result {
         hublot_core::applog::error(&format!("Fenêtre impossible à ouvrir : {e}"));
+        eprintln!("{e}");
     }
     hublot_core::applog::stop();
     update_ui::restart_if_asked();
-    result
+    quit::now(result.is_err().into())
 }

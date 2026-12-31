@@ -25,8 +25,9 @@ pub fn resolve(host: &str) -> Result<IpAddr> {
     if let Ok(ip) = host.trim_matches(['[', ']']).parse::<IpAddr>() {
         return Ok(ip);
     }
-    let addrs: Vec<IpAddr> = (host, 0).to_socket_addrs().with_context(|| format!("nom introuvable : {host}"))?.map(|a| a.ip()).collect();
-    addrs.iter().find(|a| a.is_ipv4()).or(addrs.first()).copied().with_context(|| format!("aucune adresse pour {host}"))
+    let addrs: Vec<IpAddr> =
+        (host, 0).to_socket_addrs().with_context(|| tr!("nom introuvable : {host}", host = host))?.map(|a| a.ip()).collect();
+    addrs.iter().find(|a| a.is_ipv4()).or(addrs.first()).copied().with_context(|| tr!("aucune adresse pour {host}", host = host))
 }
 
 /// Envoie un écho ICMP. `Ok(None)` : pas de réponse dans le délai (ou hôte
@@ -172,7 +173,7 @@ mod sys {
             }
         };
         if h.is_null() || h == INVALID_HANDLE_VALUE {
-            bail!("pile ICMP de Windows indisponible");
+            bail!(tr!("pile ICMP de Windows indisponible"));
         }
         Ok(Icmp(h))
     }
@@ -308,10 +309,10 @@ mod sys {
     use std::net::Ipv6Addr;
 
     pub fn ping4(_: Ipv4Addr, _: u32) -> Result<Option<Echo>> {
-        bail!("ping ICMP disponible uniquement sous Windows")
+        bail!(tr!("ping ICMP disponible uniquement sous Windows"))
     }
     pub fn ping6(_: Ipv6Addr, _: u32) -> Result<Option<Echo>> {
-        bail!("ping ICMP disponible uniquement sous Windows")
+        bail!(tr!("ping ICMP disponible uniquement sous Windows"))
     }
     pub fn send_arp(_: Ipv4Addr) -> Option<[u8; 6]> {
         None

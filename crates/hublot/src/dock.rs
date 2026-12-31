@@ -276,7 +276,7 @@ impl HublotApp {
         self.side_sizes.clear();
         self.dock_synced = None;
         self.show_status_bar = true;
-        self.toasts.info("Disposition réinitialisée");
+        self.toasts.info(tr!("Disposition réinitialisée"));
     }
 
     /// Zone principale : le dock entier.
@@ -288,8 +288,8 @@ impl HublotApp {
         }
         let p = theme::palette(ui.ctx());
         let mut dock = std::mem::replace(&mut self.dock, DockState::new(Vec::new()));
-        dock.translations.tab_context_menu.close_button = "Fermer".into();
-        dock.translations.accessibility.close_button = "Fermer l'onglet".into();
+        dock.translations.tab_context_menu.close_button = tr!("Fermer").into();
+        dock.translations.accessibility.close_button = tr!("Fermer l'onglet").into();
         let mut style = egui_dock::Style::from_egui(ui.style());
         style.tab_bar.bg_fill = p.sidebar;
         style.tab.active.bg_fill = p.bg;
@@ -383,13 +383,13 @@ impl TabViewer for Viewer<'_> {
 
     fn title(&mut self, tab: &mut Pane) -> WidgetText {
         let (glyph, title) = match *tab {
-            Pane::Side(SidePane::Tree) => (ic::DESKTOP, "Connexions".to_string()),
-            Pane::Side(SidePane::Tools) => (ic::TOOLS, "Outils".to_string()),
-            Pane::Side(SidePane::Favorites) => (ic::STAR, "Favoris".to_string()),
-            Pane::Home => (ic::INFO, "Accueil".to_string()),
+            Pane::Side(SidePane::Tree) => (ic::DESKTOP, tr!("Connexions").to_string()),
+            Pane::Side(SidePane::Tools) => (ic::TOOLS, tr!("Outils").to_string()),
+            Pane::Side(SidePane::Favorites) => (ic::STAR, tr!("Favoris").to_string()),
+            Pane::Home => (ic::INFO, tr!("Accueil").to_string()),
             Pane::Doc(k) => match self.app.tab_index(k).and_then(|i| self.app.tabs.get(i)) {
                 Some(t) => crate::tabs::tab_title(self.app, t),
-                None => (ic::CLOSE, "(fermé)".into()),
+                None => (ic::CLOSE, tr!("(fermé)").into()),
             },
         };
         let title: String = if title.chars().count() > 26 { title.chars().take(25).collect::<String>() + "…" } else { title };
@@ -441,7 +441,7 @@ impl TabViewer for Viewer<'_> {
             }
             Pane::Doc(k) => {
                 let Some(i) = self.app.tab_index(k) else {
-                    ui.label(RichText::new("Onglet fermé").color(p.muted));
+                    ui.label(RichText::new(tr!("Onglet fermé")).color(p.muted));
                     return;
                 };
                 if self.app.tabs[i].is_session() {
@@ -494,7 +494,7 @@ impl TabViewer for Viewer<'_> {
 
     fn context_menu(&mut self, ui: &mut egui::Ui, tab: &mut Pane, _path: egui_dock::NodePath) {
         if let Pane::Side(_) = tab {
-            ui.label(RichText::new("Fermer le volet le masque ; le menu le réaffiche.").small());
+            ui.label(RichText::new(tr!("Fermer le volet le masque ; le menu le réaffiche.")).small());
         }
     }
 }

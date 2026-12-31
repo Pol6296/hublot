@@ -1,0 +1,41 @@
+# Páginas web, iLO e iDRAC
+
+## Página web
+
+La página se abre en una pestaña, con WebView2, el motor de Edge que ofrece Windows. Los botones permiten volver atrás, recargar, rellenar las credenciales o abrir la página en el navegador.
+
+Las cookies y la caché están en `webview/`, junto a `hublot.exe`. Por eso una sesión web sigue abierta de una vez a otra.
+
+## Relleno automático
+
+Hublot rellena la página con el elemento [Bitwarden](bitwarden.md) vinculado y, si no, con la contraseña de la ficha. Solo lo hace si:
+
+- la página está en la dirección de la ficha: mismo protocolo, mismo host, mismo puerto. Se acepta el paso de `http` a `https` en el mismo host;
+- los campos están vacíos;
+- es una página de inicio de sesión, con un solo campo de contraseña.
+
+Hublot rellena, pero eres tú quien confirma, salvo en un [NAS](nas.md), donde inicia sesión hasta el final. El botón **Rellenar** repite la operación.
+
+## La conexión no es privada
+
+Esta advertencia aparece cuando Windows no reconoce el certificado del sitio. Es habitual en los iLO, iDRAC, routers e impresoras, cuyo certificado es autofirmado.
+
+Para no volver a verla, abre la ficha con **Editar** y marca **Certificado › Abrir sin la advertencia**. La opción viene desactivada y se configura ficha por ficha.
+
+- Hublot lee el certificado del sitio en cada apertura y acepta solo ese. Otro sitio con un certificado no válido sigue bloqueado.
+- La página tiene su propio perfil en `webview/cert-…`: hay que iniciar sesión en él una primera vez.
+- Un navegador externo mantiene su advertencia.
+
+> La identidad del sitio ya no se verifica: alguien que desvíe la red podría recibir la contraseña rellenada. Reserva la opción para una red de confianza o una VPN.
+
+## Detrás de otro servidor
+
+Elige un servidor SSH en **Pasar por**: la página se abre como desde ese servidor, consulta [SSH](ssh.md). Tiene su propio perfil en `webview/via-…`: hay que iniciar sesión en él una primera vez.
+
+## iLO e iDRAC
+
+Estos dos tipos abren la página de una tarjeta de gestión HPE o Dell. Los formularios que aparecen tarde o dentro de un marco se esperan durante 20 segundos.
+
+## Elegir el navegador
+
+En la ficha, **Navegador** ofrece Hublot, Predeterminado de Windows, Chrome, Edge o Firefox. Fuera de Hublot el relleno es imposible: la contraseña se copia durante 30 segundos para que la pegues.

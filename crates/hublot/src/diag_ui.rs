@@ -109,7 +109,7 @@ impl HublotApp {
         let (mut close, mut again, mut copy, mut edit) = (false, false, false, false);
         let resp = egui::Modal::new(egui::Id::unique("diagnostic")).show(ctx, |ui| {
             ui.set_width((ctx.content_rect().width() - 64.0).min(600.0));
-            ui.add(egui::Label::new(RichText::new(format!("Diagnostic de {}", d.name)).heading()).truncate());
+            ui.add(egui::Label::new(RichText::new(tr!("Diagnostic de {}", d.name)).heading()).truncate());
             ui.add_space(theme::SPACE_M);
             egui::ScrollArea::vertical().max_height(height).min_scrolled_height(height).auto_shrink([false, true]).show(ui, |ui| {
                 for s in &d.steps {
@@ -125,7 +125,7 @@ impl HublotApp {
                             ui.label(RichText::new(s.name).strong());
                             ui.add(egui::Label::new(&s.text).wrap());
                             for a in &s.advice {
-                                ui.add(egui::Label::new(RichText::new(format!("À essayer : {a}")).color(p.muted)).wrap());
+                                ui.add(egui::Label::new(RichText::new(tr!("À essayer : {a}", a = a)).color(p.muted)).wrap());
                             }
                         });
                     });
@@ -134,10 +134,10 @@ impl HublotApp {
                 if d.rx.is_some() {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label("Vérification…");
+                        ui.label(tr!("Vérification…"));
                     });
                 } else if d.stopped {
-                    ui.label(RichText::new("Diagnostic arrêté avant la fin.").strong());
+                    ui.label(RichText::new(tr!("Diagnostic arrêté avant la fin.")).strong());
                 } else {
                     ui.separator();
                     ui.add_space(theme::SPACE_S);
@@ -146,21 +146,21 @@ impl HublotApp {
             });
             ui.add_space(theme::SPACE_ML);
             ui.horizontal_wrapped(|ui| {
-                if d.rx.is_some() && theme::icon_button(ui, ic::CLOSE, "Arrêter").clicked() {
+                if d.rx.is_some() && theme::icon_button(ui, ic::CLOSE, tr!("Arrêter")).clicked() {
                     (d.rx, d.stopped) = (None, true);
                 }
-                close = theme::primary_button(ui, ic::CHECK, "Fermer").clicked();
+                close = theme::primary_button(ui, ic::CHECK, tr!("Fermer")).clicked();
                 if d.rx.is_none() {
-                    again = theme::icon_button(ui, ic::REFRESH, "Relancer").clicked();
-                    copy = theme::icon_button(ui, ic::COPY, "Copier le résultat").clicked();
-                    edit = theme::icon_button(ui, ic::EDIT, "Modifier la fiche").clicked();
+                    again = theme::icon_button(ui, ic::REFRESH, tr!("Relancer")).clicked();
+                    copy = theme::icon_button(ui, ic::COPY, tr!("Copier le résultat")).clicked();
+                    edit = theme::icon_button(ui, ic::EDIT, tr!("Modifier la fiche")).clicked();
                 }
             });
         });
         let id = d.id;
         if copy {
             ctx.copy_text(diag::report(&d.name, &d.steps));
-            self.toasts.ok("Résultat copié");
+            self.toasts.ok(tr!("Résultat copié"));
         }
         if again {
             self.diagnose(id);

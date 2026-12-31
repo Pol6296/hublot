@@ -13,6 +13,8 @@ pub struct Args {
     /// Données fictives en mémoire, jamais enregistrées.
     pub demo: bool,
     pub theme: Option<ThemeChoice>,
+    /// Langue de la démo (`--lang de`).
+    pub lang: Option<hublot_core::lang::Lang>,
     /// Présentation de la colonne de gauche (`--sidebar compact`).
     pub sidebar: Option<SidebarStyle>,
     pub screenshot: Option<PathBuf>,
@@ -56,6 +58,7 @@ impl Args {
                 "--demo" => a.demo = true,
                 "--bench" => a.bench = true,
                 "--theme" => a.theme = it.next().as_deref().and_then(ThemeChoice::from_key),
+                "--lang" => a.lang = it.next().as_deref().and_then(hublot_core::lang::Lang::from_code),
                 "--sidebar" => a.sidebar = it.next().as_deref().and_then(SidebarStyle::from_key),
                 "--screenshot" => a.screenshot = it.next().map(PathBuf::from),
                 "--import" => a.import = it.next().map(PathBuf::from),

@@ -58,9 +58,9 @@ impl CredentialMode {
 
     pub fn label(self) -> &'static str {
         match self {
-            CredentialMode::Stored => "Mot de passe enregistré",
-            CredentialMode::AskEachTime => "Toujours demander le mot de passe",
-            CredentialMode::None => "Aucun",
+            CredentialMode::Stored => tr!("Mot de passe enregistré"),
+            CredentialMode::AskEachTime => tr!("Toujours demander le mot de passe"),
+            CredentialMode::None => tr!("Aucun"),
         }
     }
 }
@@ -81,10 +81,10 @@ impl EntryStatus {
 
     pub fn label(self) -> &'static str {
         match self {
-            EntryStatus::Normal => "Normal",
-            EntryStatus::Maintenance => "En maintenance",
-            EntryStatus::OutOfService => "Hors service",
-            EntryStatus::Locked => "Verrouillé",
+            EntryStatus::Normal => tr!("Normal"),
+            EntryStatus::Maintenance => tr!("En maintenance"),
+            EntryStatus::OutOfService => tr!("Hors service"),
+            EntryStatus::Locked => tr!("Verrouillé"),
         }
     }
 }
@@ -142,8 +142,8 @@ impl OpenMode {
 
     pub fn label(self) -> &'static str {
         match self {
-            OpenMode::Integrated => "Intégrée",
-            OpenMode::External => "Externe",
+            OpenMode::Integrated => tr!("Intégrée"),
+            OpenMode::External => tr!("Externe"),
         }
     }
 }
@@ -185,7 +185,7 @@ impl Browser {
 
     pub fn label(self) -> &'static str {
         match self {
-            Browser::System => "Par défaut de Windows",
+            Browser::System => tr!("Par défaut de Windows"),
             Browser::Chrome => "Chrome",
             Browser::Edge => "Edge",
             Browser::Firefox => "Firefox",
@@ -463,7 +463,7 @@ impl Entry {
 
     /// Copie avec un nouvel identifiant (le mot de passe n'est pas copié).
     pub fn duplicate(&self) -> Self {
-        Self { id: Uuid::new_v4(), name: format!("{} (copie)", self.name), last_used: None, ..self.clone() }
+        Self { id: Uuid::new_v4(), name: tr!("{} (copie)", self.name), last_used: None, ..self.clone() }
     }
 
     /// `DOMAINE\utilisateur` ou `utilisateur`.

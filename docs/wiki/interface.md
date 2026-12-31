@@ -23,8 +23,8 @@ Ctrl+K ouvre la palette. Tape quelques lettres dans l'ordre, sans te soucier des
 | `nom:srv` `hote:10.0` `compte:admin` `tag:prod` | Un champ précis |
 | `etat:injoignable` | joignable, injoignable, inconnu, favori, maintenance, hors service, verrouillé |
 
-`client:acme type:ssh pare` combine deux filtres et une recherche. Le même filtre écrit deux fois vaut « ou ». Entre guillemets si la valeur contient un espace : `client:"acme lyon"`.
-- Les actions y sont aussi : tape « scanner », « sauvegarde », « thème » ou « wiki ».
+`client:acme type:ssh pare` combine deux filtres et une recherche. Le même filtre écrit deux fois vaut « ou ». Entre guillemets si la valeur contient un espace : `client:"acme lyon"`. Les noms anglais marchent aussi : `name:`, `host:`, `account:`, `state:down`.
+- Les actions y sont aussi : tape « scanner », « journal », « thème » ou « wiki ».
 
 ## Trois présentations de la colonne de gauche
 

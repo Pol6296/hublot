@@ -26,11 +26,11 @@ pub const HOST_THREADS: usize = 256;
 
 /// Préréglages de ports (libellé, liste).
 pub const PRESETS: [(&str, &str); 5] = [
-    ("Rapide", "21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443"),
-    ("Ports les plus utilisés", COMMON),
-    ("Web", "80, 443, 8000, 8008, 8080, 8443, 8888, 9443"),
-    ("Windows", "135, 139, 445, 3389, 5985, 5986"),
-    ("Tous les ports", "1-65535"),
+    (msg!("Rapide"), "21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443"),
+    (msg!("Ports les plus utilisés"), COMMON),
+    (msg!("Web"), "80, 443, 8000, 8008, 8080, 8443, 8888, 9443"),
+    (msg!("Windows"), "135, 139, 445, 3389, 5985, 5986"),
+    (msg!("Tous les ports"), "1-65535"),
 ];
 
 /// Services courants des systèmes, serveurs, bases de données, NAS, sauvegardes,
@@ -49,7 +49,7 @@ pub fn default_ports() -> &'static str {
 // ---------- Plages ----------
 
 fn parse_ip(s: &str, line: usize) -> Result<Ipv4Addr> {
-    s.trim().parse().with_context(|| format!("ligne {line} : adresse IPv4 invalide « {} »", s.trim()))
+    s.trim().parse().with_context(|| tr!("ligne {line} : adresse IPv4 invalide « {} »", s.trim(), line = line))
 }
 
 /// Lit les plages, une par ligne (virgules et points-virgules acceptés aussi) :
@@ -70,13 +70,13 @@ pub fn parse_ranges(text: &str) -> Result<Vec<Ipv4Addr>> {
                 let end = if b.contains('.') {
                     parse_ip(b, line)?
                 } else {
-                    let last: u8 = b.parse().with_context(|| format!("ligne {line} : fin de plage invalide « {b} »"))?;
+                    let last: u8 = b.parse().with_context(|| tr!("ligne {line} : fin de plage invalide « {b} »", line = line, b = b))?;
                     let o = start.octets();
                     Ipv4Addr::new(o[0], o[1], o[2], last)
                 };
                 let (a, b) = (u32::from(start), u32::from(end));
                 if b < a {
-                    bail!("ligne {line} : plage inversée « {part} »");
+                    bail!(tr!("ligne {line} : plage inversée « {part} »", line = line, part = part));
                 }
                 (a, b)
             } else {
@@ -85,13 +85,17 @@ pub fn parse_ranges(text: &str) -> Result<Vec<Ipv4Addr>> {
             };
             total += (b - a) as u64 + 1;
             if total > MAX_ADDRESSES as u64 {
-                bail!("plage trop grande : plus de {MAX_ADDRESSES} adresses (ligne {line})");
+                bail!(tr!(
+                    "plage trop grande : plus de {MAX_ADDRESSES} adresses (ligne {line})",
+                    MAX_ADDRESSES = MAX_ADDRESSES,
+                    line = line
+                ));
             }
             spans.push((a, b));
         }
     }
     if spans.is_empty() {
-        bail!("aucune plage à scanner");
+        bail!(tr!("aucune plage à scanner"));
     }
     let mut seen = HashSet::new();
     Ok(spans.into_iter().flat_map(|(a, b)| a..=b).filter(|ip| seen.insert(*ip)).map(Ipv4Addr::from).collect())
@@ -275,11 +279,11 @@ pub fn service(port: u16) -> Option<&'static str> {
         143 => "IMAP",
         389 => "LDAP",
         502 => "Modbus",
-        515 => "Impression (LPD)",
-        554 => "Vidéo (RTSP)",
-        587 | 465 => "Envoi d'e-mails",
+        515 => tr!("Impression (LPD)"),
+        554 => tr!("Vidéo (RTSP)"),
+        587 | 465 => tr!("Envoi d'e-mails"),
         623 => "IPMI",
-        631 => "Impression (IPP)",
+        631 => tr!("Impression (IPP)"),
         636 => "LDAPS",
         873 => "rsync",
         902 => "VMware",
@@ -291,15 +295,15 @@ pub fn service(port: u16) -> Option<&'static str> {
         2049 => "NFS",
         2179 => "Hyper-V",
         3260 => "iSCSI",
-        3268 | 3269 => "Catalogue global AD",
+        3268 | 3269 => tr!("Catalogue global AD"),
         3306 => "MySQL / MariaDB",
-        5000 | 5001 => "Synology DSM, ou autre",
-        5060 | 5061 => "Téléphonie (SIP)",
+        5000 | 5001 => tr!("Synology DSM, ou autre"),
+        5060 | 5061 => tr!("Téléphonie (SIP)"),
         5432 => "PostgreSQL",
         6379 => "Redis",
         8006 => "Proxmox",
         8291 => "MikroTik (Winbox)",
-        9100 => "Impression directe",
+        9100 => tr!("Impression directe"),
         9392 | 9398 | 9401 | 9419 => "Veeam",
         10050 | 10051 => "Zabbix",
         3389 => "RDP",
@@ -343,7 +347,7 @@ impl Device {
             Protocol::Web => format!("http://{}", self.ip),
             _ => self.ip.to_string(),
         };
-        let mut notes = format!("Découvert par le scanner réseau. Ports ouverts : {}.", fmt_ports(&self.open_ports));
+        let mut notes = tr!("Découvert par le scanner réseau. Ports ouverts : {}.", fmt_ports(&self.open_ports));
         if let Some(mac) = &self.mac {
             notes.push_str(&format!(" MAC : {}", icmp::fmt_mac(mac)));
             if let Some(v) = self.vendor {
@@ -358,7 +362,7 @@ impl Device {
 
 pub fn fmt_ports(ports: &[u16]) -> String {
     if ports.is_empty() {
-        return "aucun".into();
+        return tr!("aucun").into();
     }
     ports.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(", ")
 }
@@ -375,7 +379,7 @@ pub(crate) fn csv_text(s: &str) -> String {
 /// Export CSV (séparateur `;` pour Excel en français).
 pub fn devices_csv(devices: &[Device]) -> Result<String> {
     let mut w = csv::WriterBuilder::new().delimiter(b';').from_writer(Vec::new());
-    w.write_record(["IP", "Nom", "MAC", "Fabricant", "Temps (ms)", "Ports ouverts", "Services"])?;
+    w.write_record(["IP", tr!("Nom"), "MAC", tr!("Fabricant"), tr!("Temps (ms)"), tr!("Ports ouverts"), tr!("Services")])?;
     for d in devices {
         w.write_record([
             d.ip.to_string(),

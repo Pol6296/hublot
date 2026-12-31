@@ -238,7 +238,7 @@ pub enum SidePane {
 
 impl SidePane {
     pub const ALL: [(SidePane, &'static str); 3] =
-        [(SidePane::Tree, "Volet Connexions"), (SidePane::Tools, "Volet Outils"), (SidePane::Favorites, "Volet Favoris")];
+        [(SidePane::Tree, msg!("Volet Connexions")), (SidePane::Tools, msg!("Volet Outils")), (SidePane::Favorites, msg!("Volet Favoris"))];
 }
 
 fn favs_empty_hint(db: &hublot_core::Database) -> bool {
@@ -251,7 +251,7 @@ fn section(ui: &mut egui::Ui, p: &Palette, glyph: &str, title: &str) -> egui::Re
         .horizontal(|ui| {
             ui.add_space(theme::SPACE_M);
             ui.label(theme::icon(glyph, 12.0).color(p.muted));
-            ui.label(RichText::new(title).small().strong().color(p.muted));
+            ui.add(egui::Label::new(RichText::new(title).small().strong().color(p.muted)).truncate());
             ui.allocate_space(egui::vec2(ui.available_width(), 1.0));
         })
         .response;
@@ -280,7 +280,7 @@ fn group_row(
         *act = Some(Act::LaunchGroup(g.id));
     }
     resp.context_menu(|ui| {
-        for (label, a) in [("Tout lancer", Act::LaunchGroup(g.id)), ("Modifier le groupe…", Act::EditGroup(g.id))] {
+        for (label, a) in [(tr!("Tout lancer"), Act::LaunchGroup(g.id)), (tr!("Modifier le groupe…"), Act::EditGroup(g.id))] {
             if ui.button(label).clicked() {
                 *act = Some(a);
                 ui.close();
@@ -290,13 +290,13 @@ fn group_row(
             shift_menu(ui, &Item::Group(g.id), act);
         }
         ui.separator();
-        if ui.button(RichText::new("Supprimer le groupe").color(ui.visuals().error_fg_color)).clicked() {
+        if ui.button(RichText::new(tr!("Supprimer le groupe")).color(ui.visuals().error_fg_color)).clicked() {
             *act = Some(Act::DeleteGroup(g.id));
             ui.close();
         }
     });
     resp.on_hover_ui(|ui| {
-        ui.label("Double-clic : tout lancer");
+        ui.label(tr!("Double-clic : tout lancer"));
         for e in g.entries.iter().filter_map(|id| db.get(*id)).take(15) {
             ui.label(RichText::new(&e.name).small().color(p.muted));
         }
@@ -305,7 +305,7 @@ fn group_row(
 
 /// « Monter » et « Descendre » parmi les voisins.
 fn shift_menu(ui: &mut egui::Ui, item: &Item, act: &mut Option<Act>) {
-    for (label, hint, up) in [("Monter", "Alt+↑", true), ("Descendre", "Alt+↓", false)] {
+    for (label, hint, up) in [(tr!("Monter"), "Alt+↑", true), (tr!("Descendre"), "Alt+↓", false)] {
         let hint = if matches!(item, Item::Entry(_)) { hint } else { "" };
         if ui.add(egui::Button::new(label).shortcut_text(hint)).clicked() {
             *act = Some(Act::Shift(item.clone(), up));
@@ -316,9 +316,9 @@ fn shift_menu(ui: &mut egui::Ui, item: &Item, act: &mut Option<Act>) {
 
 /// Dossiers où ranger une ou plusieurs fiches ; `current` est grisé.
 fn move_menu(ui: &mut egui::Ui, ids: &[Uuid], current: Option<&str>, folders: &[String], act: &mut Option<Act>) {
-    ui.menu_button("Déplacer vers", |ui| {
+    ui.menu_button(tr!("Déplacer vers"), |ui| {
         egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-            for (label, f) in std::iter::once(("(racine)", "")).chain(folders.iter().map(|f| (f.as_str(), f.as_str()))) {
+            for (label, f) in std::iter::once((tr!("(racine)"), "")).chain(folders.iter().map(|f| (f.as_str(), f.as_str()))) {
                 if ui.add_enabled(current != Some(f), egui::Button::new(label)).clicked() {
                     *act = Some(Act::Move(ids.to_vec(), f.to_string()));
                     ui.close();
@@ -330,7 +330,7 @@ fn move_menu(ui: &mut egui::Ui, ids: &[Uuid], current: Option<&str>, folders: &[
 
 /// Groupes où ajouter une ou plusieurs fiches ; `folder` accueille un nouveau groupe.
 fn group_menu(ui: &mut egui::Ui, ids: &[Uuid], folder: &str, groups: &[LaunchGroup], act: &mut Option<Act>) {
-    ui.menu_button("Ajouter à un groupe", |ui| {
+    ui.menu_button(tr!("Ajouter à un groupe"), |ui| {
         for g in groups {
             let new = ids.iter().any(|id| !g.entries.contains(id));
             if ui.add_enabled(new, egui::Button::new(&g.name)).on_hover_text(&g.folder).clicked() {
@@ -338,7 +338,7 @@ fn group_menu(ui: &mut egui::Ui, ids: &[Uuid], folder: &str, groups: &[LaunchGro
                 ui.close();
             }
         }
-        if ui.button("Nouveau groupe…").clicked() {
+        if ui.button(tr!("Nouveau groupe…")).clicked() {
             *act = Some(Act::NewGroup(folder.to_string(), ids.to_vec()));
             ui.close();
         }
@@ -347,17 +347,17 @@ fn group_menu(ui: &mut egui::Ui, ids: &[Uuid], folder: &str, groups: &[LaunchGro
 
 /// Menu de plusieurs fiches choisies avec Maj.
 fn marks_menu(ui: &mut egui::Ui, ids: &[Uuid], folder: &str, folders: &[String], groups: &[LaunchGroup], act: &mut Option<Act>) {
-    ui.label(RichText::new(format!("{} connexions choisies", ids.len())).strong());
+    ui.label(RichText::new(tr!("{} connexions choisies", ids.len())).strong());
     ui.separator();
-    if ui.add(egui::Button::new("Tout ouvrir").shortcut_text("Entrée")).clicked() {
+    if ui.add(egui::Button::new(tr!("Tout ouvrir")).shortcut_text(tr!("Entrée"))).clicked() {
         *act = Some(Act::ConnectAll(ids.to_vec()));
         ui.close();
     }
     group_menu(ui, ids, folder, groups, act);
     move_menu(ui, ids, None, folders, act);
     ui.separator();
-    let label = RichText::new(format!("Supprimer les {} connexions…", ids.len())).color(ui.visuals().error_fg_color);
-    if ui.add(egui::Button::new(label).shortcut_text("Suppr")).clicked() {
+    let label = RichText::new(tr!("Supprimer les {} connexions…", ids.len())).color(ui.visuals().error_fg_color);
+    if ui.add(egui::Button::new(label).shortcut_text(tr!("Suppr"))).clicked() {
         *act = Some(Act::Delete(ids.to_vec()));
         ui.close();
     }
@@ -384,7 +384,7 @@ fn drag_over(
 ) {
     let Some(pos) = ui.ctx().pointer_interact_pos() else { return };
     let name = match (&dragged.source, dragged.items.len()) {
-        (_, n) if n > 1 => format!("{n} connexions"),
+        (_, n) if n > 1 => tr!("{n} connexions", n = n),
         (Item::Entry(id), _) => db.get(*id).map(|e| e.name.clone()).unwrap_or_default(),
         (Item::Group(id), _) => db.group(*id).map(|g| g.name.clone()).unwrap_or_default(),
         (Item::Folder(path), _) => path.rsplit('/').next().unwrap_or(path).to_string(),
@@ -516,32 +516,32 @@ fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], groups: &[Launch
             ui.close();
         }
     };
-    item(ui, ic::PLAY, "Se connecter", "Entrée", Act::Connect(e.id));
+    item(ui, ic::PLAY, tr!("Se connecter"), tr!("Entrée"), Act::Connect(e.id));
     // Le profil s'ouvre toujours dans OpenVPN GUI, qui garde ses identifiants.
     let vpn = e.protocol == Protocol::OpenVpn;
     if !vpn {
-        item(ui, ic::EXPORT, "Ouvrir en externe", "", Act::External(e.id));
+        item(ui, ic::EXPORT, tr!("Ouvrir en externe"), "", Act::External(e.id));
     }
-    item(ui, ic::INFO, "Ouvrir dans un nouvel onglet", "Ctrl+clic", Act::OpenNewTab(e.id));
-    item(ui, ic::EDIT, "Modifier", "Ctrl+E", Act::Edit(e.id));
-    item(ui, ic::RENAME, "Renommer", "F2", Act::Rename(e.id));
-    item(ui, ic::DUPLICATE, "Dupliquer", "Ctrl+D", Act::Duplicate(e.id));
+    item(ui, ic::INFO, tr!("Ouvrir dans un nouvel onglet"), tr!("Ctrl+clic"), Act::OpenNewTab(e.id));
+    item(ui, ic::EDIT, tr!("Modifier"), "Ctrl+E", Act::Edit(e.id));
+    item(ui, ic::RENAME, tr!("Renommer"), "F2", Act::Rename(e.id));
+    item(ui, ic::DUPLICATE, tr!("Dupliquer"), "Ctrl+D", Act::Duplicate(e.id));
     item(
         ui,
         if e.favorite { ic::STAR } else { ic::STAR_FILLED },
-        if e.favorite { "Retirer des favoris" } else { "Ajouter aux favoris" },
+        if e.favorite { tr!("Retirer des favoris") } else { tr!("Ajouter aux favoris") },
         "",
         Act::Favorite(e.id),
     );
     ui.separator();
-    item(ui, ic::COPY, if vpn { "Copier le nom du profil" } else { "Copier l'hôte" }, "", Act::CopyHost(e.id));
+    item(ui, ic::COPY, if vpn { tr!("Copier le nom du profil") } else { tr!("Copier l'hôte") }, "", Act::CopyHost(e.id));
     if e.protocol == Protocol::Rdp {
-        item(ui, ic::EXPORT, "Exporter en .rdp…", "", Act::ExportRdp(e.id));
+        item(ui, ic::EXPORT, tr!("Exporter en .rdp…"), "", Act::ExportRdp(e.id));
     }
     if !vpn {
-        item(ui, ic::KEY, "Copier le mot de passe", "", Act::CopyPassword(e.id));
+        item(ui, ic::KEY, tr!("Copier le mot de passe"), "", Act::CopyPassword(e.id));
     }
-    item(ui, ic::HELP, "Diagnostiquer", "", Act::Diagnose(e.id));
+    item(ui, ic::HELP, tr!("Diagnostiquer"), "", Act::Diagnose(e.id));
     group_menu(ui, &[e.id], &e.folder, groups, act);
     move_menu(ui, &[e.id], Some(&e.folder), folders, act);
     if ordered {
@@ -549,7 +549,10 @@ fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], groups: &[Launch
     }
     ui.separator();
     let danger = ui.visuals().error_fg_color;
-    if ui.add(egui::Button::new(RichText::new("Supprimer…").color(danger)).shortcut_text("Suppr").frame_when_inactive(false)).clicked() {
+    if ui
+        .add(egui::Button::new(RichText::new(tr!("Supprimer…")).color(danger)).shortcut_text(tr!("Suppr")).frame_when_inactive(false))
+        .clicked()
+    {
         *act = Some(Act::Delete(vec![e.id]));
         ui.close();
     }
@@ -585,12 +588,12 @@ impl HublotApp {
             // Sous les lignes : le clic droit dans le vide ajoute à la racine.
             let empty = ui.interact(ui.max_rect().expand2(egui::vec2(8.0, 12.0)), ui.scope_id().with("vide"), Sense::click());
             empty.context_menu(|ui| {
-                new_entry_menu(ui, "Nouvelle connexion", "", &mut act);
-                if ui.button("Nouveau dossier…").clicked() {
+                new_entry_menu(ui, tr!("Nouvelle connexion"), "", &mut act);
+                if ui.button(tr!("Nouveau dossier…")).clicked() {
                     act = Some(Act::NewFolder(String::new()));
                     ui.close();
                 }
-                if self.db.is_arranged("") && ui.button("Ranger par nom").clicked() {
+                if self.db.is_arranged("") && ui.button(tr!("Ranger par nom")).clicked() {
                     act = Some(Act::SortByName(String::new()));
                     ui.close();
                 }
@@ -608,16 +611,18 @@ impl HublotApp {
                             );
                             theme::named(r, tip).clicked()
                         };
-                        if small(ui, ic::COLLAPSE_ALL, "Tout replier") {
+                        if small(ui, ic::COLLAPSE_ALL, tr!("Tout replier")) {
                             tree_toggle = Some(false);
                         }
-                        if small(ui, ic::EXPAND_ALL, "Tout déplier") {
+                        if small(ui, ic::EXPAND_ALL, tr!("Tout déplier")) {
                             tree_toggle = Some(true);
                         }
                         ui.add_space(theme::SPACE_S);
                         r = Some(
-                            ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Filtrer").desired_width(ui.available_width()))
-                                .on_hover_text(query::HELP),
+                            ui.add(
+                                egui::TextEdit::singleline(&mut self.filter).hint_text(tr!("Filtrer")).desired_width(ui.available_width()),
+                            )
+                            .on_hover_text(hublot_core::lang::tr(query::HELP)),
                         );
                     });
                     let Some(r) = r else { return };
@@ -693,8 +698,8 @@ impl HublotApp {
             if self.db.entries.is_empty() && (pane == SidePane::Favorites || folders.is_empty() && self.db.groups.is_empty()) {
                 ui.add_space(theme::SPACE_XXL);
                 ui.vertical_centered(|ui| {
-                    ui.label(RichText::new("Ton carnet est vide").strong());
-                    ui.label(RichText::new("Clic droit ici, ou Ctrl+N, pour ajouter une connexion.").small().color(p.muted));
+                    ui.label(RichText::new(tr!("Ton carnet est vide")).strong());
+                    ui.label(RichText::new(tr!("Clic droit ici, ou Ctrl+N, pour ajouter une connexion.")).small().color(p.muted));
                 });
                 return;
             }
@@ -704,7 +709,7 @@ impl HublotApp {
                     ui.spacing_mut().item_spacing.y = rows.gap;
                     let favs: Vec<&Entry> = self.db.entries.iter().filter(|e| e.favorite).collect();
                     if !favs.is_empty() {
-                        section(ui, &p, ic::STAR, "Favoris");
+                        section(ui, &p, ic::STAR, tr!("Favoris"));
                         for e in favs {
                             // Le renommage sur place ne s'affiche que dans l'arbre (une seule ligne éditable).
                             row(ui, e, 0, "favoris", &mut None, &mut act);
@@ -712,14 +717,14 @@ impl HublotApp {
                     }
                     let recent: Vec<&Entry> = self.db.recent(5);
                     if !recent.is_empty() {
-                        section(ui, &p, ic::RECENT, "Récents");
+                        section(ui, &p, ic::RECENT, tr!("Récents"));
                         for e in recent {
                             row(ui, e, 0, "recents", &mut None, &mut act);
                         }
                     }
                     if favs_empty_hint(&self.db) {
                         ui.add_space(theme::SPACE_L);
-                        ui.label(RichText::new("Ajoute des favoris avec l'étoile d'une fiche.").small().color(p.muted));
+                        ui.label(RichText::new(tr!("Ajoute des favoris avec l'étoile d'une fiche.")).small().color(p.muted));
                     }
                 });
                 return;
@@ -727,7 +732,7 @@ impl HublotApp {
 
             if self.filter.trim().is_empty() {
                 // Racine : cible de dépôt pour sortir une fiche de son dossier.
-                let root = section(ui, &p, ic::DESKTOP, "Connexions");
+                let root = section(ui, &p, ic::DESKTOP, tr!("Connexions"));
                 if root.dnd_hover_payload::<Dragged>().is_some() {
                     ui.painter().rect_stroke(root.rect, CornerRadius::same(5), Stroke::new(1.0, p.accent), egui::StrokeKind::Inside);
                 }
@@ -735,12 +740,12 @@ impl HublotApp {
                     act = Some(Act::Place(d.items.clone(), String::new(), Spot::Auto));
                 }
             } else {
-                section(ui, &p, ic::SEARCH, &hublot_core::accord!("{} résultat(s)", tree.rows.len()));
+                section(ui, &p, ic::SEARCH, &trn!("{} résultat(s)", tree.rows.len()));
                 if tree.rows.is_empty() {
                     ui.add_space(theme::SPACE_L);
                     ui.vertical_centered(|ui| {
-                        ui.label(RichText::new("Aucune connexion ne correspond.").color(p.muted));
-                        ui.label(RichText::new(query::HELP).small().color(p.muted));
+                        ui.label(RichText::new(tr!("Aucune connexion ne correspond.")).color(p.muted));
+                        ui.label(RichText::new(hublot_core::lang::tr(query::HELP)).small().color(p.muted));
                     });
                 }
             }
@@ -812,36 +817,42 @@ impl HublotApp {
                         folder_click = Some(f.clone());
                     }
                     resp.context_menu(|ui| {
-                        new_entry_menu(ui, "Nouvelle connexion ici", f, &mut act);
-                        if ui.button("Nouveau sous-dossier…").clicked() {
+                        new_entry_menu(ui, tr!("Nouvelle connexion ici"), f, &mut act);
+                        if ui.button(tr!("Nouveau sous-dossier…")).clicked() {
                             act = Some(Act::NewFolder(f.clone()));
                             ui.close();
                         }
-                        if ui.button("Nouveau groupe de lancement…").clicked() {
+                        if ui.button(tr!("Nouveau groupe de lancement…")).clicked() {
                             act = Some(Act::NewGroup(f.clone(), Vec::new()));
                             ui.close();
                         }
-                        if ui.button("Réglages du dossier…").on_hover_text("Compte, domaine et options RDP repris par ses fiches").clicked()
+                        if ui
+                            .button(tr!("Réglages du dossier…"))
+                            .on_hover_text(tr!("Compte, domaine et options RDP repris par ses fiches"))
+                            .clicked()
                         {
                             act = Some(Act::FolderSettings(f.clone()));
                             ui.close();
                         }
-                        if ui.button("Renommer le dossier…").clicked() {
+                        if ui.button(tr!("Renommer le dossier…")).clicked() {
                             act = Some(Act::RenameFolder(f.clone()));
                             ui.close();
                         }
-                        if ui.button("Icône et couleur…").clicked() {
+                        if ui.button(tr!("Icône et couleur…")).clicked() {
                             act = Some(Act::FolderLook(f.clone()));
                             ui.close();
                         }
                         shift_menu(ui, &Item::Folder(f.clone()), &mut act);
-                        if self.db.is_arranged(f) && ui.button("Ranger son contenu par nom").clicked() {
+                        if self.db.is_arranged(f) && ui.button(tr!("Ranger son contenu par nom")).clicked() {
                             act = Some(Act::SortByName(f.clone()));
                             ui.close();
                         }
                         ui.separator();
-                        let label =
-                            if self.db.folder_is_empty(f) { "Supprimer le dossier vide" } else { "Supprimer le dossier et son contenu…" };
+                        let label = if self.db.folder_is_empty(f) {
+                            tr!("Supprimer le dossier vide")
+                        } else {
+                            tr!("Supprimer le dossier et son contenu…")
+                        };
                         if ui.button(RichText::new(label).color(ui.visuals().error_fg_color)).clicked() {
                             act = Some(Act::DeleteFolder(f.clone()));
                             ui.close();
@@ -919,7 +930,7 @@ impl HublotApp {
             Some(Act::CopyHost(id)) => {
                 if let Some(e) = self.db.get(id) {
                     ui.ctx().copy_text(e.host.clone());
-                    self.toasts.ok("Hôte copié");
+                    self.toasts.ok(tr!("Hôte copié"));
                 }
             }
             Some(Act::CopyPassword(id)) => self.copy_password(id),
@@ -937,7 +948,7 @@ impl HublotApp {
             Some(Act::DeleteFolder(f)) => {
                 if self.db.remove_empty_folder(&f) {
                     self.save();
-                    self.toasts.ok(format!("Dossier « {f} » supprimé"));
+                    self.toasts.ok(tr!("Dossier « {f} » supprimé", f = f));
                 } else {
                     self.confirm_delete = Some(Removal { entries: self.db.entries_in(&f), folder: Some(f) });
                 }
@@ -967,15 +978,22 @@ impl HublotApp {
                     Some(Tab::Tools) => tools = true,
                     _ => {}
                 }
-                section(ui, p, ic::NETWORK, "Surveiller et scanner");
-                if tool_row(ui, p, &rows, ic::NETWORK, "Multi-ping", "Surveiller plusieurs hôtes en continu", multiping) {
+                section(ui, p, ic::NETWORK, tr!("Surveiller et scanner"));
+                if tool_row(ui, p, &rows, ic::NETWORK, tr!("Multi-ping"), tr!("Surveiller plusieurs hôtes en continu"), multiping) {
                     self.open_multiping();
                 }
-                if tool_row(ui, p, &rows, ic::SEARCH, "Scanner réseau et ports", "Trouver les équipements et leurs ports ouverts", scanner)
-                {
+                if tool_row(
+                    ui,
+                    p,
+                    &rows,
+                    ic::SEARCH,
+                    tr!("Scanner réseau et ports"),
+                    tr!("Trouver les équipements et leurs ports ouverts"),
+                    scanner,
+                ) {
                     self.open_scanner();
                 }
-                section(ui, p, ic::TOOLS, "Outils");
+                section(ui, p, ic::TOOLS, tr!("Outils"));
                 for (i, (glyph, name, tip)) in crate::tools_ui::ToolsState::list().enumerate() {
                     if tool_row(ui, p, &rows, glyph, name, tip, tools && self.tools.current() == i) {
                         self.tools.open(i);
@@ -1023,9 +1041,9 @@ impl HublotApp {
         let mut done = None;
         // Sans nom de départ : création.
         let (title, hint, glyph, verb) = if from.is_empty() {
-            ("Nouveau dossier", "Utilise / pour créer un dossier dans un autre.", ic::ADD, "Créer")
+            (tr!("Nouveau dossier"), tr!("Utilise / pour créer un dossier dans un autre."), ic::ADD, tr!("Créer"))
         } else {
-            ("Renommer le dossier", "Les sous-dossiers suivent. Utilise / pour changer de niveau.", ic::RENAME, "Renommer")
+            (tr!("Renommer le dossier"), tr!("Les sous-dossiers suivent. Utilise / pour changer de niveau."), ic::RENAME, tr!("Renommer"))
         };
         let resp = egui::Modal::new(egui::Id::unique("folder-rename")).show(ctx, |ui| {
             ui.set_width(360.0);
@@ -1040,7 +1058,7 @@ impl HublotApp {
                 if theme::primary_button(ui, glyph, verb).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     done = Some(true);
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(tr!("Annuler")).clicked() {
                     done = Some(false);
                 }
             });

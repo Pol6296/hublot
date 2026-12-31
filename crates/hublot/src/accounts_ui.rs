@@ -47,9 +47,9 @@ impl FolderSettings {
 
 /// Liste déroulante des comptes partagés.
 fn account_combo(ui: &mut egui::Ui, accounts: &[Credential], value: &mut Option<Uuid>) {
-    let name = |id: Uuid| accounts.iter().find(|c| c.id == id).map_or("Aucun", |c| c.name.as_str());
-    egui::ComboBox::from_id_salt("folder-account").selected_text(value.map_or("Aucun", name)).width(300.0).show_ui(ui, |ui| {
-        ui.selectable_value(value, None, "Aucun");
+    let name = |id: Uuid| accounts.iter().find(|c| c.id == id).map_or(tr!("Aucun"), |c| c.name.as_str());
+    egui::ComboBox::from_id_salt("folder-account").selected_text(value.map_or(tr!("Aucun"), name)).width(300.0).show_ui(ui, |ui| {
+        ui.selectable_value(value, None, tr!("Aucun"));
         for c in accounts {
             ui.selectable_value(value, Some(c.id), &c.name).on_hover_text(c.full_username());
         }
@@ -111,7 +111,7 @@ impl HublotApp {
     pub fn accounts_settings_ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
         let mut open = None;
         if self.db.credentials.is_empty() {
-            ui.label(RichText::new("Aucun compte pour l'instant.").color(p.muted));
+            ui.label(RichText::new(tr!("Aucun compte pour l'instant.")).color(p.muted));
         } else {
             let mut list: Vec<&Credential> = self.db.credentials.iter().collect();
             list.sort_by_cached_key(|c| c.name.to_lowercase());
@@ -120,8 +120,8 @@ impl HublotApp {
                     ui.label(&c.name);
                     ui.label(RichText::new(c.full_username()).monospace().color(p.muted));
                     let n = self.db.credential_uses(c.id, |id| self.own_password(id));
-                    ui.label(RichText::new(hublot_core::accord!("{n} fiche(s)")).color(p.muted));
-                    if theme::ghost_icon(ui, ic::EDIT, "Modifier ce compte").clicked() {
+                    ui.label(RichText::new(trn!("{n} fiche(s)", n = n)).color(p.muted));
+                    if theme::ghost_icon(ui, ic::EDIT, tr!("Modifier ce compte")).clicked() {
                         open = Some(c.id);
                     }
                     ui.end_row();
@@ -129,11 +129,11 @@ impl HublotApp {
             });
         }
         ui.add_space(theme::SPACE_M);
-        ui.horizontal(|ui| {
-            if theme::icon_button(ui, ic::ADD, "Nouveau compte").clicked() {
+        ui.horizontal_wrapped(|ui| {
+            if theme::icon_button(ui, ic::ADD, tr!("Nouveau compte")).clicked() {
                 self.new_account();
             }
-            if theme::icon_button(ui, ic::LAYERS, "Regrouper les comptes répétés…").clicked() {
+            if theme::icon_button(ui, ic::LAYERS, tr!("Regrouper les comptes répétés…")).clicked() {
                 self.open_regroup();
             }
         });
@@ -149,50 +149,48 @@ impl HublotApp {
         let uses = if ed.is_new { 0 } else { self.db.credential_uses(ed.account.id, |id| self.own_password(id)) };
         let resp = egui::Modal::new(egui::Id::unique("account")).show(ctx, |ui| {
             ui.set_width(460.0);
-            ui.label(RichText::new(if ed.is_new { "Nouveau compte partagé" } else { "Modifier le compte partagé" }).heading());
+            ui.label(RichText::new(if ed.is_new { tr!("Nouveau compte partagé") } else { tr!("Modifier le compte partagé") }).heading());
             ui.add_space(theme::SPACE_S);
-            let help = "Change le mot de passe ici : toutes les fiches qui utilisent ce compte suivent.";
+            let help = tr!("Change le mot de passe ici : toutes les fiches qui utilisent ce compte suivent.");
             ui.label(RichText::new(help).color(p.muted));
             ui.add_space(theme::SPACE_ML);
             egui::Grid::new("account-fields").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
                 let c = &mut ed.account;
                 for (label, value, hint) in
-                    [("Nom", &mut c.name, "Admin Exemple"), ("Utilisateur", &mut c.username, ""), ("Domaine", &mut c.domain, "")]
+                    [(tr!("Nom"), &mut c.name, "Admin Exemple"), (tr!("Utilisateur"), &mut c.username, ""), (tr!("Domaine"), &mut c.domain, "")]
                 {
                     ui.label(label);
                     ui.add(egui::TextEdit::singleline(value).hint_text(hint).desired_width(320.0));
                     ui.end_row();
                 }
-                ui.label("Mot de passe");
-                let hint = if ed.is_new { "" } else { "inchangé" };
+                ui.label(tr!("Mot de passe"));
+                let hint = if ed.is_new { "" } else { tr!("inchangé") };
                 ed.touched |=
                     ui.add(egui::TextEdit::singleline(&mut *ed.password).password(true).hint_text(hint).desired_width(320.0)).changed();
                 ui.end_row();
             });
             ui.add_space(theme::SPACE_L);
             if ed.confirm_delete {
-                let text = hublot_core::accord!(
-                    "Supprimer ce compte et son mot de passe ? {uses} fiche(s) (l'utilise et reprendra le sien, ou le demandera|l'utilisent et reprendront le leur, ou le demanderont)."
-                );
+                let text = trn!("Supprimer ce compte et son mot de passe ? {uses} fiche(s) (l'utilise et reprendra le sien, ou le demandera|l'utilisent et reprendront le leur, ou le demanderont).", uses = uses);
                 theme::error_text(ui, text);
                 ui.add_space(theme::SPACE_M);
             }
             ui.horizontal(|ui| {
                 if ed.confirm_delete {
-                    delete = ui.add(egui::Button::new(RichText::new("Supprimer").color(p.on_accent)).fill(p.danger)).clicked();
-                    if ui.button("Garder le compte").clicked() {
+                    delete = ui.add(egui::Button::new(RichText::new(tr!("Supprimer")).color(p.on_accent)).fill(p.danger)).clicked();
+                    if ui.button(tr!("Garder le compte")).clicked() {
                         ed.confirm_delete = false;
                     }
                     return;
                 }
                 let ready = !ed.account.name.trim().is_empty() && !ed.account.username.trim().is_empty();
-                if ui.add_enabled_ui(ready, |ui| theme::primary_button(ui, ic::CHECK, "Enregistrer")).inner.clicked() {
+                if ui.add_enabled_ui(ready, |ui| theme::primary_button(ui, ic::CHECK, tr!("Enregistrer"))).inner.clicked() {
                     done = Some(true);
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(tr!("Annuler")).clicked() {
                     done = Some(false);
                 }
-                if !ed.is_new && ui.button(RichText::new("Supprimer…").color(p.danger)).clicked() {
+                if !ed.is_new && ui.button(RichText::new(tr!("Supprimer…")).color(p.danger)).clicked() {
                     ed.confirm_delete = true;
                 }
             });
@@ -213,7 +211,7 @@ impl HublotApp {
                 }
             }
             self.save();
-            self.toasts.ok(format!("Compte « {} » supprimé", ed.account.name));
+            self.toasts.ok(tr!("Compte « {} » supprimé", ed.account.name));
             return;
         }
         match done {
@@ -225,7 +223,7 @@ impl HublotApp {
 
     fn save_account(&mut self, mut ed: AccountEditor) {
         if ed.touched && self.vault.is_none() && !self.demo {
-            self.toasts.info("Ouvre ou crée le coffre pour enregistrer le mot de passe");
+            self.toasts.info(tr!("Ouvre ou crée le coffre pour enregistrer le mot de passe"));
             self.ask_vault();
             self.account_editor = Some(ed);
             return;
@@ -236,7 +234,7 @@ impl HublotApp {
         }
         if ed.touched {
             if let Some(Err(err)) = self.vault.as_mut().map(|v| v.set(c.id, &ed.password)) {
-                self.toasts.error(format!("Le coffre a refusé le mot de passe : {err:#}"));
+                self.toasts.error(tr!("Le coffre a refusé le mot de passe : {err}", err = format_args!("{err:#}")));
                 self.account_editor = Some(ed);
                 return;
             }
@@ -255,7 +253,7 @@ impl HublotApp {
             }
         }
         self.save();
-        self.toasts.ok(format!("Compte « {name} » enregistré"));
+        self.toasts.ok(tr!("Compte « {name} » enregistré", name = name));
     }
 
     pub fn open_folder_settings(&mut self, folder: &str) {
@@ -278,28 +276,29 @@ impl HublotApp {
         let resp = egui::Modal::new(egui::Id::unique("folder-settings")).show(ctx, |ui| {
             ui.set_width((screen.x - 80.0).clamp(420.0, 640.0));
             let name = st.folder.rsplit('/').next().unwrap_or(&st.folder);
-            ui.label(RichText::new(format!("Réglages du dossier « {name} »")).heading());
+            ui.label(RichText::new(tr!("Réglages du dossier « {name} »", name = name)).heading());
             ui.add_space(theme::SPACE_S);
-            let help = "Repris par ses fiches et ses sous-dossiers, pour ce que la fiche ne précise pas elle-même.";
+            let help = tr!("Repris par ses fiches et ses sous-dossiers, pour ce que la fiche ne précise pas elle-même.");
             ui.label(RichText::new(help).color(p.muted));
             ui.add_space(theme::SPACE_ML);
             egui::ScrollArea::vertical().max_height((screen.y - 260.0).clamp(140.0, 420.0)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 editor_rdp::grid(ui, "folder-common", |ui| {
-                    ui.label("Compte partagé").on_hover_text("Pour les fiches RDP, SSH et PowerShell sans utilisateur ni mot de passe");
+                    ui.label(tr!("Compte partagé"))
+                        .on_hover_text(tr!("Pour les fiches RDP, SSH et PowerShell sans utilisateur ni mot de passe"));
                     account_combo(ui, &self.db.credentials, &mut st.credential);
                     ui.end_row();
-                    ui.label("Domaine").on_hover_text("Pour les fiches RDP et PowerShell qui ont un utilisateur sans domaine");
+                    ui.label(tr!("Domaine")).on_hover_text(tr!("Pour les fiches RDP et PowerShell qui ont un utilisateur sans domaine"));
                     ui.add(egui::TextEdit::singleline(&mut st.form.domain).desired_width(300.0));
                     ui.end_row();
                     st.vpn.rows(ui, &p);
-                    ui.label("État en direct")
-                        .on_hover_text("Hublot teste le port de chaque fiche toutes les 30 secondes, fenêtre ouverte");
-                    ui.checkbox(&mut st.live, "Montrer si les serveurs répondent");
+                    ui.label(tr!("État en direct"))
+                        .on_hover_text(tr!("Hublot teste le port de chaque fiche toutes les 30 secondes, fenêtre ouverte"));
+                    ui.checkbox(&mut st.live, tr!("Montrer si les serveurs répondent"));
                     ui.end_row();
                 });
                 ui.add_space(theme::SPACE_L);
-                ui.label(RichText::new("Options RDP").family(theme::semibold()));
+                ui.label(RichText::new(tr!("Options RDP")).family(theme::semibold()));
                 ui.add_space(theme::SPACE_S);
                 ui.horizontal_wrapped(|ui| {
                     for page in PAGES {
@@ -311,13 +310,13 @@ impl HublotApp {
             });
             ui.add_space(theme::SPACE_L);
             ui.horizontal(|ui| {
-                if theme::primary_button(ui, ic::CHECK, "Enregistrer").clicked() {
+                if theme::primary_button(ui, ic::CHECK, tr!("Enregistrer")).clicked() {
                     done = Some(true);
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(tr!("Annuler")).clicked() {
                     done = Some(false);
                 }
-                if ui.button("Nouveau compte…").clicked() {
+                if ui.button(tr!("Nouveau compte…")).clicked() {
                     self.new_account();
                 }
             });
@@ -335,7 +334,7 @@ impl HublotApp {
                 meta.defaults = st.defaults();
                 self.db.set_folder_meta(&st.folder, meta);
                 self.save();
-                self.toasts.ok(format!("Réglages de « {} » enregistrés", st.folder));
+                self.toasts.ok(tr!("Réglages de « {} » enregistrés", st.folder));
             }
         }
     }

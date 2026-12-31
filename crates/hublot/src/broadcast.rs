@@ -75,7 +75,7 @@ impl HublotApp {
             ui.set_width(480.0);
             let n = b.chosen.len();
             if b.confirm {
-                ui.label(RichText::new(hublot_core::accord!("Exécuter sur {n} serveur(s) ?")).heading());
+                ui.label(RichText::new(trn!("Exécuter sur {n} serveur(s) ?", n = n)).heading());
                 ui.add_space(theme::SPACE_M);
                 egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
@@ -89,20 +89,20 @@ impl HublotApp {
                     }
                 });
                 ui.add_space(theme::SPACE_M);
-                let warning = "Chaque terminal doit attendre une commande : dans un éditeur ou un menu, le texte y serait tapé.";
+                let warning = tr!("Chaque terminal doit attendre une commande : dans un éditeur ou un menu, le texte y serait tapé.");
                 ui.label(RichText::new(warning).color(p.warn));
                 ui.add_space(theme::SPACE_L);
                 ui.horizontal(|ui| {
-                    send = ui.add_enabled_ui(n > 0, |ui| theme::primary_button(ui, ic::PLAY, "Exécuter")).inner.clicked();
-                    if ui.button("Retour").clicked() {
+                    send = ui.add_enabled_ui(n > 0, |ui| theme::primary_button(ui, ic::PLAY, tr!("Exécuter"))).inner.clicked();
+                    if ui.button(tr!("Retour")).clicked() {
                         b.confirm = false;
                     }
                 });
                 return;
             }
-            ui.label(RichText::new("Envoyer à plusieurs serveurs").heading());
+            ui.label(RichText::new(tr!("Envoyer à plusieurs serveurs")).heading());
             ui.add_space(theme::SPACE_M);
-            ui.label("Commande");
+            ui.label(tr!("Commande"));
             ui.add(egui::TextEdit::multiline(&mut b.command).code_editor().desired_rows(2).desired_width(f32::INFINITY));
             let saved: Vec<&SavedCommand> = self.db.settings.ssh_commands.iter().filter(|c| !c.keys().is_empty()).collect();
             if !saved.is_empty() {
@@ -118,9 +118,9 @@ impl HublotApp {
             }
             ui.add_space(theme::SPACE_ML);
             ui.horizontal(|ui| {
-                ui.label("Sessions SSH ouvertes");
+                ui.label(tr!("Sessions SSH ouvertes"));
                 let ready: BTreeSet<Uuid> = targets.iter().filter(|t| t.ready).map(|t| t.id).collect();
-                if ready.len() > 1 && ui.link(if b.chosen == ready { "Tout décocher" } else { "Tout cocher" }).clicked() {
+                if ready.len() > 1 && ui.link(if b.chosen == ready { tr!("Tout décocher") } else { tr!("Tout cocher") }).clicked() {
                     b.chosen = if b.chosen == ready { BTreeSet::new() } else { ready };
                 }
             });
@@ -128,7 +128,7 @@ impl HublotApp {
                 ui.set_width(ui.available_width());
                 for t in &targets {
                     ui.horizontal(|ui| {
-                        target_row(ui, &p, if t.ready { &t.who } else { "non connectée" }, |ui| {
+                        target_row(ui, &p, if t.ready { &t.who } else { tr!("non connectée") }, |ui| {
                             let mut on = b.chosen.contains(&t.id);
                             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
                             if ui.add_enabled(t.ready, egui::Checkbox::new(&mut on, &t.name)).changed() {
@@ -145,10 +145,10 @@ impl HublotApp {
             ui.add_space(theme::SPACE_L);
             ui.horizontal(|ui| {
                 let ok = !b.command.trim().is_empty() && n > 0;
-                if ui.add_enabled_ui(ok, |ui| theme::primary_button(ui, ic::FORWARD, "Continuer")).inner.clicked() {
+                if ui.add_enabled_ui(ok, |ui| theme::primary_button(ui, ic::FORWARD, tr!("Continuer"))).inner.clicked() {
                     b.confirm = true;
                 }
-                close = ui.button("Annuler").clicked();
+                close = ui.button(tr!("Annuler")).clicked();
             });
         });
         if send {
@@ -170,6 +170,6 @@ impl HublotApp {
                 }
             }
         }
-        self.toasts.ok(hublot_core::accord!("Commande envoyée à {sent} serveur(s)"));
+        self.toasts.ok(trn!("Commande envoyée à {sent} serveur(s)", sent = sent));
     }
 }

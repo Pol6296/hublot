@@ -10,7 +10,7 @@ use crate::launch::one_line;
 /// Énumération à choix multiple, avec libellé français et liste complète.
 /// La première variante est la valeur par défaut.
 macro_rules! choice {
-    ($(#[$m:meta])* $name:ident { $first:ident => $fl:literal $(, $v:ident => $l:literal)* $(,)? }) => {
+    ($(#[$m:meta])* $name:ident { $first:ident => tr!($fl:literal) $(, $v:ident => tr!($l:literal))* $(,)? }) => {
         $(#[$m])*
         #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
         pub enum $name {
@@ -22,8 +22,8 @@ macro_rules! choice {
             pub const ALL: &'static [$name] = &[$name::$first $(, $name::$v)*];
             pub fn label(self) -> &'static str {
                 match self {
-                    $name::$first => $fl,
-                    $($name::$v => $l),*
+                    $name::$first => tr!($fl),
+                    $($name::$v => tr!($l)),*
                 }
             }
         }
@@ -32,48 +32,48 @@ macro_rules! choice {
 
 choice!(
     /// Case à trois états : non écrite, activée, désactivée.
-    Tri { Default => "Par défaut", On => "Oui", Off => "Non" }
+    Tri { Default => tr!("Par défaut"), On => tr!("Oui"), Off => tr!("Non") }
 );
 choice!(
     /// Type de connexion RDP.
-    RdpType { Normal => "Normal", HyperV => "Console Hyper-V" }
+    RdpType { Normal => tr!("Normal"), HyperV => tr!("Console Hyper-V") }
 );
 choice!(
     /// Taille du bureau distant (le plein écran reste `fullscreen`).
-    DesktopSize { Default => "Par défaut", FitWindow => "Ajuster à la fenêtre", Custom => "Personnalisée" }
+    DesktopSize { Default => tr!("Par défaut"), FitWindow => tr!("Ajuster à la fenêtre"), Custom => tr!("Personnalisée") }
 );
 choice!(
-    ColorDepth { Default => "Par défaut", Bpp15 => "15 bits", Bpp16 => "16 bits", Bpp24 => "24 bits", Bpp32 => "32 bits" }
+    ColorDepth { Default => tr!("Par défaut"), Bpp15 => tr!("15 bits"), Bpp16 => tr!("16 bits"), Bpp24 => tr!("24 bits"), Bpp32 => tr!("32 bits") }
 );
 choice!(
-    AudioMode { Default => "Par défaut", Local => "Lire sur cet ordinateur", Remote => "Lire sur l'ordinateur distant", Off => "Ne pas lire" }
+    AudioMode { Default => tr!("Par défaut"), Local => tr!("Lire sur cet ordinateur"), Remote => tr!("Lire sur l'ordinateur distant"), Off => tr!("Ne pas lire") }
 );
 choice!(
-    AudioQuality { Default => "Par défaut", Dynamic => "Dynamique", Medium => "Moyenne", High => "Haute" }
+    AudioQuality { Default => tr!("Par défaut"), Dynamic => tr!("Dynamique"), Medium => tr!("Moyenne"), High => tr!("Haute") }
 );
 choice!(
-    KeyboardHook { Default => "Par défaut", Local => "Sur l'ordinateur local", Remote => "Sur l'ordinateur distant", FullScreen => "En plein écran seulement" }
+    KeyboardHook { Default => tr!("Par défaut"), Local => tr!("Sur l'ordinateur local"), Remote => tr!("Sur l'ordinateur distant"), FullScreen => tr!("En plein écran seulement") }
 );
 choice!(
     ConnectionType {
-        Default => "Par défaut",
-        Modem => "Modem (56 kbit/s)",
-        LowBroadband => "Haut débit faible (256 kbit/s – 2 Mbit/s)",
-        Satellite => "Satellite (2 – 16 Mbit/s, latence élevée)",
-        HighBroadband => "Haut débit élevé (2 – 10 Mbit/s)",
-        Wan => "Réseau étendu (10 Mbit/s et plus, latence élevée)",
-        Lan => "Réseau local (10 Mbit/s et plus)",
-        Auto => "Détection automatique",
+        Default => tr!("Par défaut"),
+        Modem => tr!("Modem (56 kbit/s)"),
+        LowBroadband => tr!("Haut débit faible (256 kbit/s – 2 Mbit/s)"),
+        Satellite => tr!("Satellite (2 – 16 Mbit/s, latence élevée)"),
+        HighBroadband => tr!("Haut débit élevé (2 – 10 Mbit/s)"),
+        Wan => tr!("Réseau étendu (10 Mbit/s et plus, latence élevée)"),
+        Lan => tr!("Réseau local (10 Mbit/s et plus)"),
+        Auto => tr!("Détection automatique"),
     }
 );
 choice!(
-    AuthLevel { Default => "Par défaut", Connect => "Se connecter sans m'avertir", Warn => "M'avertir", DontConnect => "Ne pas se connecter" }
+    AuthLevel { Default => tr!("Par défaut"), Connect => tr!("Se connecter sans m'avertir"), Warn => tr!("M'avertir"), DontConnect => tr!("Ne pas se connecter") }
 );
 choice!(
-    GatewayUsage { Default => "Par défaut", Detect => "Détecter automatiquement", Use => "Utiliser ces paramètres", DontUse => "Ne pas utiliser de passerelle" }
+    GatewayUsage { Default => tr!("Par défaut"), Detect => tr!("Détecter automatiquement"), Use => tr!("Utiliser ces paramètres"), DontUse => tr!("Ne pas utiliser de passerelle") }
 );
 choice!(
-    GatewayCredentials { Default => "Par défaut", Ask => "Me demander plus tard", Password => "Demander un mot de passe (NTLM)", SmartCard => "Carte à puce" }
+    GatewayCredentials { Default => tr!("Par défaut"), Ask => tr!("Me demander plus tard"), Password => tr!("Demander un mot de passe (NTLM)"), SmartCard => tr!("Carte à puce") }
 );
 
 /// Options propres aux sessions RDP.
@@ -337,7 +337,7 @@ impl RdpOptions {
         w.flag("disableudptransport", self.disable_udp);
         w.text("server name", &self.server_name);
         w.text("workspace id", &self.workspace_id);
-        w.tri("use redirection server name", self.redirection_server_name, false);
+        w.tri(tr!("use redirection server name"), self.redirection_server_name, false);
         w.text("alternate full address", &self.alternate_address);
         w.text("loadbalanceinfo", &self.load_balance_info);
         w.0

@@ -84,9 +84,9 @@ impl Bitwarden {
     }
 
     fn run(&self, mut c: Command, what: &str) -> Result<Zeroizing<Vec<u8>>> {
-        let out = c.output().with_context(|| format!("lancement de {}", self.exe.display()))?;
+        let out = c.output().with_context(|| tr!("lancement de {}", self.exe.display()))?;
         if !out.status.success() {
-            bail!("{what} : bw a échoué (code {})", out.status.code().unwrap_or(-1));
+            bail!(tr!("{what} : bw a échoué (code {})", out.status.code().unwrap_or(-1), what = what));
         }
         Ok(Zeroizing::new(out.stdout))
     }
@@ -97,12 +97,12 @@ impl Bitwarden {
         if let Some(s) = &self.session {
             c.env("BW_SESSION", s.as_str());
         }
-        let out = self.run(c, "état")?;
+        let out = self.run(c, tr!("état"))?;
         #[derive(Deserialize)]
         struct S {
             status: String,
         }
-        let s: S = serde_json::from_slice(&out).context("réponse de bw status illisible")?;
+        let s: S = serde_json::from_slice(&out).context(tr!("réponse de bw status illisible"))?;
         Ok(match s.status.as_str() {
             "unauthenticated" => Status::Unauthenticated,
             "unlocked" if self.session.is_some() => Status::Unlocked,
@@ -114,10 +114,10 @@ impl Bitwarden {
     pub fn unlock(&mut self, master: &str) -> Result<usize> {
         let mut c = self.command();
         c.args(["unlock", "--passwordenv", "HUBLOT_BW_MASTER", "--raw"]).env("HUBLOT_BW_MASTER", master);
-        let out = self.run(c, "déverrouillage")?;
+        let out = self.run(c, tr!("déverrouillage"))?;
         let key = Zeroizing::new(String::from_utf8_lossy(&out).trim().to_string());
         if key.is_empty() {
-            bail!("déverrouillage : bw n'a renvoyé aucune clé de session");
+            bail!(tr!("déverrouillage : bw n'a renvoyé aucune clé de session"));
         }
         self.session = Some(key);
         self.last_use = Instant::now();
@@ -132,10 +132,10 @@ impl Bitwarden {
 
     /// Relit les éléments « identifiant » du coffre local de `bw`.
     pub fn reload(&mut self) -> Result<usize> {
-        let Some(session) = &self.session else { bail!("coffre Bitwarden verrouillé") };
+        let Some(session) = &self.session else { bail!(tr!("coffre Bitwarden verrouillé")) };
         let mut c = self.command();
         c.args(["list", "items"]).env("BW_SESSION", session.as_str());
-        let out = self.run(c, "lecture du coffre")?;
+        let out = self.run(c, tr!("lecture du coffre"))?;
         self.items = parse_items(&out)?;
         Ok(self.items.len())
     }
@@ -223,7 +223,7 @@ pub fn parse_items(json: &[u8]) -> Result<Vec<Item>> {
         kind: u8,
         login: Option<Login>,
     }
-    let raw: Vec<Raw> = serde_json::from_slice(json).context("réponse de bw list illisible")?;
+    let raw: Vec<Raw> = serde_json::from_slice(json).context(tr!("réponse de bw list illisible"))?;
     Ok(raw
         .into_iter()
         .filter(|r| r.kind == 1)

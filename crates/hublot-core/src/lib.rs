@@ -1,6 +1,9 @@
 //! Cœur de Hublot : modèle de données, stockage, coffre chiffré,
 //! lancement des connexions et outils réseau. Aucune dépendance à l'UI.
 
+// En premier : ses macros servent dans tous les autres modules.
+#[macro_use]
+pub mod lang;
 pub mod accord;
 pub mod applog;
 pub mod backup;
@@ -14,11 +17,14 @@ pub mod icmp;
 pub mod icons;
 pub mod import;
 pub mod journal;
+#[cfg(test)]
+mod lang_tests;
 pub mod launch;
 pub mod live;
 pub mod migrate;
 pub mod model;
 pub mod multiping;
+pub mod netprofile;
 pub mod netscan;
 pub mod openvpn;
 pub mod overview;

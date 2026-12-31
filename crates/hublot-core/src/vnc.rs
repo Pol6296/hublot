@@ -52,7 +52,7 @@ pub struct Frame {
 impl Frame {
     fn resize(&mut self, width: usize, height: usize) -> Result<()> {
         if width == 0 || height == 0 || width * height > MAX_PIXELS {
-            bail!("taille d'écran refusée : {width} × {height}");
+            bail!(tr!("taille d'écran refusée : {width} × {height}", width = width, height = height));
         }
         self.width = width;
         self.height = height;
@@ -63,7 +63,7 @@ impl Frame {
 
     fn check(&self, x: usize, y: usize, w: usize, h: usize) -> Result<()> {
         if x + w > self.width || y + h > self.height {
-            bail!("rectangle hors de l'écran");
+            bail!(tr!("rectangle hors de l'écran"));
         }
         Ok(())
     }
@@ -241,7 +241,7 @@ impl Reader {
     fn text(&mut self) -> Result<String> {
         let n = self.u32()? as usize;
         if n > MAX_TEXT {
-            bail!("texte trop long annoncé par le serveur");
+            bail!(tr!("texte trop long annoncé par le serveur"));
         }
         Ok(self.bytes(n)?.into_iter().map(char::from).collect())
     }
@@ -249,21 +249,21 @@ impl Reader {
 
 /// `Some` = fin décidée pendant l'authentification.
 fn run(host: &str, port: u16, password: Option<Zeroizing<String>>, shared: &Shared) -> Result<Option<Status>> {
-    let addrs = (host, port).to_socket_addrs().with_context(|| format!("adresse de {host}"))?;
+    let addrs = (host, port).to_socket_addrs().with_context(|| tr!("adresse de {host}", host = host))?;
     let mut last = None;
-    let stream = addrs
-        .into_iter()
-        .find_map(|a| TcpStream::connect_timeout(&a, CONNECT_TIMEOUT).map_err(|e| last = Some(e)).ok())
-        .with_context(|| format!("connexion à {host}:{port}{}", last.map(|e| format!(" : {e}")).unwrap_or_default()))?;
+    let stream =
+        addrs.into_iter().find_map(|a| TcpStream::connect_timeout(&a, CONNECT_TIMEOUT).map_err(|e| last = Some(e)).ok()).with_context(
+            || tr!("connexion à {host}:{port}{}", last.map(|e| format!(" : {e}")).unwrap_or_default(), host = host, port = port),
+        )?;
     let _ = stream.set_nodelay(true);
     stream.set_read_timeout(Some(CONNECT_TIMEOUT))?;
     stream.set_write_timeout(Some(WRITE_TIMEOUT))?;
     let mut w = stream.try_clone()?;
     let mut r = Reader(BufReader::with_capacity(1 << 16, stream));
 
-    let hello = r.array::<12>().context("ce port ne parle pas VNC")?;
+    let hello = r.array::<12>().context(tr!("ce port ne parle pas VNC"))?;
     if !hello.starts_with(b"RFB ") {
-        bail!("ce port ne parle pas VNC");
+        bail!(tr!("ce port ne parle pas VNC"));
     }
     let minor = std::str::from_utf8(&hello[8..11]).ok().and_then(|m| m.parse::<u32>().ok()).unwrap_or(3);
     let minor = match minor {
@@ -281,7 +281,7 @@ fn run(host: &str, port: u16, password: Option<Zeroizing<String>>, shared: &Shar
             (_, true) => 1,
             (true, _) => 2,
             _ if n == 0 => 0,
-            _ => bail!("authentification VNC non gérée (types {kinds:?})"),
+            _ => bail!(tr!("authentification VNC non gérée (types {kinds})", kinds = format_args!("{kinds:?}"))),
         };
         if kind != 0 {
             w.write_all(&[kind])?;
@@ -289,20 +289,20 @@ fn run(host: &str, port: u16, password: Option<Zeroizing<String>>, shared: &Shar
         kind
     };
     match kind {
-        0 => bail!("connexion refusée par le serveur : {}", r.text()?),
+        0 => bail!(tr!("connexion refusée par le serveur : {}", r.text()?)),
         1 => {}
         2 => {
             let Some(pw) = password else { return Ok(Some(Status::NeedPassword { refused: false })) };
             let challenge = r.array::<16>()?;
             w.write_all(&vnc_auth(&pw, &challenge))?;
         }
-        k => bail!("authentification VNC non gérée (type {k})"),
+        k => bail!(tr!("authentification VNC non gérée (type {k})", k = k)),
     }
     if (kind == 2 || minor == 8) && r.u32()? != 0 {
         if kind == 2 {
             return Ok(Some(Status::NeedPassword { refused: true }));
         }
-        bail!("connexion refusée par le serveur");
+        bail!(tr!("connexion refusée par le serveur"));
     }
 
     w.write_all(&[1])?; // Session partagée : ne déconnecte personne.
@@ -351,7 +351,7 @@ fn run(host: &str, port: u16, password: Option<Zeroizing<String>>, shared: &Shar
                 *shared.clipboard.lock().unwrap() = Some(t);
                 (shared.notify)();
             }
-            k => bail!("message VNC inconnu ({k})"),
+            k => bail!(tr!("message VNC inconnu ({k})", k = k)),
         }
     }
 }
@@ -393,7 +393,7 @@ fn rect(r: &mut Reader, shared: &Shared, inflate: &mut flate2::Decompress) -> Re
         ZLIB => {
             let n = r.u32()? as usize;
             if n > size + 1024 + size / 100 {
-                bail!("bloc compressé trop grand");
+                bail!(tr!("bloc compressé trop grand"));
             }
             let packed = r.bytes(n)?;
             let mut px = Vec::with_capacity(size);
@@ -401,22 +401,26 @@ fn rect(r: &mut Reader, shared: &Shared, inflate: &mut flate2::Decompress) -> Re
             while px.len() < size {
                 let used = (inflate.total_in() - start) as usize;
                 let before = px.len();
-                inflate.decompress_vec(&packed[used..], &mut px, flate2::FlushDecompress::Sync).context("image compressée illisible")?;
+                inflate
+                    .decompress_vec(&packed[used..], &mut px, flate2::FlushDecompress::Sync)
+                    .context(tr!("image compressée illisible"))?;
                 if px.len() == before && (inflate.total_in() - start) as usize == used {
-                    bail!("image compressée incomplète");
+                    bail!(tr!("image compressée incomplète"));
                 }
             }
             // Fin de bloc sans pixel : à consommer pour garder le flux en phase.
             let used = (inflate.total_in() - start) as usize;
             if used < n {
                 let mut rest = Vec::with_capacity(64);
-                inflate.decompress_vec(&packed[used..], &mut rest, flate2::FlushDecompress::Sync).context("image compressée illisible")?;
+                inflate
+                    .decompress_vec(&packed[used..], &mut rest, flate2::FlushDecompress::Sync)
+                    .context(tr!("image compressée illisible"))?;
             }
             if size > 0 {
                 shared.frame.lock().unwrap().blit(x, y, w, &px);
             }
         }
-        e => bail!("encodage VNC non demandé ({e})"),
+        e => bail!(tr!("encodage VNC non demandé ({e})", e = e)),
     }
     Ok(false)
 }

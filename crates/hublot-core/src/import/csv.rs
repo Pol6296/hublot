@@ -22,14 +22,14 @@ pub fn parse_csv(text: &str) -> Result<ImportResult> {
     let headers: Vec<String> = reader.headers().context("CSV illisible")?.iter().map(|h| h.trim().to_lowercase()).collect();
     let col = |aliases: &[&str]| headers.iter().position(|h| aliases.contains(&h.as_str()));
     let (Some(name), Some(host)) = (col(NAME), col(HOST)) else {
-        bail!("CSV non reconnu : il faut au moins les colonnes « Name » (ou « Nom ») et « Host » (ou « Url »)");
+        bail!(tr!("CSV non reconnu : il faut au moins les colonnes « Name » (ou « Nom ») et « Host » (ou « Url »)"));
     };
     let (folder, port, user, domain, password, notes, kind) =
         (col(FOLDER), col(PORT), col(USER), col(DOMAIN), col(PASSWORD), col(NOTES), col(KIND));
 
     let mut out = ImportResult::default();
     for (i, record) in reader.records().enumerate() {
-        let record = record.with_context(|| format!("CSV illisible à la ligne {}", i + 2))?;
+        let record = record.with_context(|| tr!("CSV illisible à la ligne {}", i + 2))?;
         let get = |c: Option<usize>| c.and_then(|c| record.get(c)).unwrap_or_default().trim().to_string();
         if record.iter().all(|f| f.trim().is_empty()) {
             continue;
@@ -48,6 +48,7 @@ pub fn parse_csv(text: &str) -> Result<ImportResult> {
             // Le mot de passe est repris tel quel : ses espaces en bordure comptent.
             password: Some(password.and_then(|c| record.get(c)).unwrap_or_default().to_string()),
             encrypted_password: false,
+            in_rdm: false,
             rdp: None,
         }
         .push_into(&mut out);

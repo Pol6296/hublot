@@ -30,7 +30,7 @@ impl Vpn {
                     let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
                     (!stem.is_empty()).then(|| stem.to_string())
                 })
-                .unwrap_or_else(|| "commande".into()),
+                .unwrap_or_else(|| tr!("commande").into()),
         }
     }
 
@@ -47,12 +47,12 @@ impl Vpn {
 /// Aucun shell n'est impliqué. L'erreur ne cite jamais la commande.
 pub fn split_command(cmd: &str) -> Result<(String, Vec<String>)> {
     if !cmd.matches('"').count().is_multiple_of(2) {
-        bail!("commande invalide : guillemet non fermé");
+        bail!(tr!("commande invalide : guillemet non fermé"));
     }
     let mut args = crate::launch::split_args(cmd).into_iter();
     match args.next() {
         Some(program) if !program.trim().is_empty() => Ok((program, args.collect())),
-        _ => bail!("commande vide"),
+        _ => bail!(tr!("commande vide")),
     }
 }
 

@@ -37,11 +37,11 @@ pub fn normalize_folder(folder: &str) -> String {
 /// Écrit `tmp`, attend que le disque l'ait reçu, puis le renomme en `path` :
 /// une coupure de courant laisse l'ancien fichier ou le nouveau, jamais un fichier vide.
 pub fn write_durable(tmp: &Path, path: &Path, bytes: &[u8]) -> Result<()> {
-    let mut f = fs::File::create(tmp).with_context(|| format!("écriture de {}", tmp.display()))?;
+    let mut f = fs::File::create(tmp).with_context(|| tr!("écriture de {}", tmp.display()))?;
     std::io::Write::write_all(&mut f, bytes)?;
     f.sync_all()?;
     drop(f);
-    fs::rename(tmp, path).with_context(|| format!("écriture de {}", path.display()))
+    fs::rename(tmp, path).with_context(|| tr!("écriture de {}", path.display()))
 }
 
 pub(crate) fn now_secs() -> u64 {
@@ -51,8 +51,8 @@ pub(crate) fn now_secs() -> u64 {
 /// Mode portable : les données vivent à côté de `hublot.exe`, pour que le
 /// dossier puisse être copié tel quel (clé USB, autre poste).
 pub fn portable_dir() -> Result<PathBuf> {
-    let exe = std::env::current_exe().context("chemin de l'exécutable introuvable")?;
-    Ok(exe.parent().context("dossier de l'exécutable introuvable")?.to_path_buf())
+    let exe = std::env::current_exe().context(tr!("chemin de l'exécutable introuvable"))?;
+    Ok(exe.parent().context(tr!("dossier de l'exécutable introuvable"))?.to_path_buf())
 }
 
 /// Thème de l'interface. Les valeurs ajoutées après `Dark` n'existent pas dans
@@ -92,17 +92,17 @@ impl ThemeChoice {
 
     pub fn label(self) -> &'static str {
         match self {
-            ThemeChoice::System => "Comme Windows",
-            ThemeChoice::Light => "Clair",
-            ThemeChoice::Dark => "Sombre",
+            ThemeChoice::System => tr!("Comme Windows"),
+            ThemeChoice::Light => tr!("Clair"),
+            ThemeChoice::Dark => tr!("Sombre"),
             ThemeChoice::Oled => "OLED",
-            ThemeChoice::Lagon => "Lagon",
-            ThemeChoice::Corail => "Corail",
-            ThemeChoice::Algue => "Algue",
-            ThemeChoice::NuitPolaire => "Nuit polaire",
-            ThemeChoice::RetroAmbre => "Rétro ambre",
-            ThemeChoice::RetroVert => "Rétro vert",
-            ThemeChoice::Contraste => "Contraste élevé",
+            ThemeChoice::Lagon => tr!("Lagon"),
+            ThemeChoice::Corail => tr!("Corail"),
+            ThemeChoice::Algue => tr!("Algue"),
+            ThemeChoice::NuitPolaire => tr!("Nuit polaire"),
+            ThemeChoice::RetroAmbre => tr!("Rétro ambre"),
+            ThemeChoice::RetroVert => tr!("Rétro vert"),
+            ThemeChoice::Contraste => tr!("Contraste élevé"),
         }
     }
 
@@ -159,6 +159,9 @@ pub struct PerfSettings {
     pub slow_monitor: bool,
 }
 
+/// Délai par défaut avant que le coffre se referme.
+pub const VAULT_LOCK_MINUTES: u32 = 180;
+
 /// Réglages globaux de l'application.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -194,6 +197,8 @@ pub struct Settings {
     pub close_on_disconnect: bool,
     /// Verrouillage du coffre après N minutes sans activité ; 0 : jamais, il est demandé au lancement.
     pub vault_lock_minutes: u32,
+    /// Le délai vient de passer de 15 à 180 minutes : à dire une fois.
+    pub vault_delay_notice: bool,
     /// Verrouille le coffre quand la session Windows est verrouillée.
     pub lock_with_windows: bool,
     /// Niveau de dossier d'un client dans le tableau de bord : 1 ou 2 ; 0 : deviné.
@@ -207,6 +212,12 @@ pub struct Settings {
     pub openvpn_gui: String,
     /// Dernier essai de restauration réussi (secondes Unix).
     pub restore_tested: Option<u64>,
+    /// Profils de carte réseau créés par l'utilisateur.
+    pub net_profiles: Vec<crate::netprofile::NetProfile>,
+    /// Réglages d'une carte avant le dernier profil appliqué (identifiant de la carte → réglages).
+    pub net_previous: BTreeMap<String, crate::netprofile::NetConfig>,
+    /// Fiches importées de RDM dont le mot de passe n'est pas encore récupéré.
+    pub rdm_pending: Vec<Uuid>,
 }
 
 /// Présentation de la colonne de gauche.
@@ -223,15 +234,15 @@ impl SidebarStyle {
 
     pub fn label(self) -> &'static str {
         match self {
-            SidebarStyle::Classique => "Classique",
-            SidebarStyle::Compact => "Compact",
-            SidebarStyle::Confort => "Confort",
+            SidebarStyle::Classique => tr!("Classique"),
+            SidebarStyle::Compact => tr!("Compact"),
+            SidebarStyle::Confort => tr!("Confort"),
         }
     }
 
     /// Nom court, pour la ligne de commande (`--sidebar compact`).
     pub fn from_key(key: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|s| s.label().eq_ignore_ascii_case(key))
+        Self::ALL.into_iter().find(|s| crate::lang::with(crate::lang::Lang::Fr, || s.label()).eq_ignore_ascii_case(key))
     }
 }
 
@@ -280,13 +291,17 @@ impl Default for Settings {
             perf: PerfSettings::default(),
             ssh_commands: Vec::new(),
             close_on_disconnect: true,
-            vault_lock_minutes: 15,
+            vault_lock_minutes: VAULT_LOCK_MINUTES,
+            vault_delay_notice: false,
             lock_with_windows: true,
             client_level: 0,
             sidebar: SidebarStyle::default(),
             confirm_close: true,
             openvpn_gui: String::new(),
             restore_tested: None,
+            net_profiles: Vec::new(),
+            net_previous: BTreeMap::new(),
+            rdm_pending: Vec::new(),
         }
     }
 }
@@ -364,11 +379,10 @@ impl Database {
         if !path.exists() {
             return Ok(Self::default());
         }
-        let raw = crate::sealed::decode(path, fs::read(path).with_context(|| format!("lecture de {}", path.display()))?)?;
-        let mut value: serde_json::Value =
-            serde_json::from_slice(&raw).with_context(|| format!("JSON invalide dans {}", path.display()))?;
+        let raw = crate::sealed::decode(path, fs::read(path).with_context(|| tr!("lecture de {}", path.display()))?)?;
+        let mut value: serde_json::Value = serde_json::from_slice(&raw).with_context(|| tr!("JSON invalide dans {}", path.display()))?;
         let migrated = crate::migrate::upgrade(path, &mut value)?;
-        let db: Database = serde_json::from_value(value).with_context(|| format!("JSON invalide dans {}", path.display()))?;
+        let db: Database = serde_json::from_value(value).with_context(|| tr!("JSON invalide dans {}", path.display()))?;
         if migrated {
             db.save(path)?;
         }

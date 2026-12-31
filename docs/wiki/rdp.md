@@ -26,7 +26,7 @@ Certains cas s'ouvrent toujours dans `mstsc`, parce que le composant ne les gèr
 - La même règle vaut pour [SSH](ssh.md). Un onglet [VNC](vnc.md) reste toujours ouvert : ce protocole ne dit pas qui a coupé.
 - Si le [VPN du client](clients.md) est tombé, Hublot le rétablit avec le premier essai, pour un VPN de Windows qu'il a ouvert.
 - Pour garder l'onglet après une déconnexion, décoche **Réglages › Connexions › Fermer l'onglet quand je me déconnecte**.
-- **Reconnexion** désactivée dans la page Expérience d'une fiche coupe aussi les essais automatiques.
+- **Rétablir la connexion si elle est interrompue**, mise sur **Non** dans la page **Expérience** d'une fiche, coupe aussi les essais automatiques.
 
 ![Une session coupée, en attente du prochain essai](img/reconnexion.png)
 

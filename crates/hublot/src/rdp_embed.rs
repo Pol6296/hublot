@@ -45,17 +45,17 @@ const CLSIDS: [&str; 3] = [
 pub fn external_only(e: &Entry) -> Option<&'static str> {
     let o = &e.rdp;
     if rdpfile::is_signed(e) {
-        Some("fichier .rdp signé : ouvert dans mstsc pour garder la signature")
+        Some(tr!("fichier .rdp signé : ouvert dans mstsc pour garder la signature"))
     } else if o.remote_app {
-        Some("RemoteApp : ouvert dans mstsc")
+        Some(tr!("RemoteApp : ouvert dans mstsc"))
     } else if o.multimon {
-        Some("plusieurs écrans : ouvert dans mstsc")
+        Some(tr!("plusieurs écrans : ouvert dans mstsc"))
     } else if o.azure_ad || o.remote_guard || o.restricted_admin {
-        Some("authentification Azure AD, Remote Guard ou admin restreint : ouverte dans mstsc")
+        Some(tr!("authentification Azure AD, Remote Guard ou admin restreint : ouverte dans mstsc"))
     } else if !o.vm_id.trim().is_empty() {
-        Some("console Hyper-V : ouverte dans mstsc")
+        Some(tr!("console Hyper-V : ouverte dans mstsc"))
     } else if !o.kdc_proxy.trim().is_empty() {
-        Some("proxy KDC : ouvert dans mstsc")
+        Some(tr!("proxy KDC : ouvert dans mstsc"))
     } else {
         None
     }
@@ -161,7 +161,7 @@ impl RdpHost {
             Ok(()) => State::Connecting,
             Err(e) => {
                 self.destroy();
-                State::Ended(End::Other(format!("Impossible d'ouvrir le bureau intégré : {e}")))
+                State::Ended(End::Other(tr!("Impossible d'ouvrir le bureau intégré : {e}", e = e)))
             }
         };
     }
@@ -203,7 +203,7 @@ impl RdpHost {
         match &self.state {
             State::Ended(end) => {
                 let msg = match end {
-                    End::ByUser => "Tu t'es déconnecté".to_string(),
+                    End::ByUser => tr!("Tu t'es déconnecté").to_string(),
                     End::Network(m) | End::Other(m) => m.clone(),
                 };
                 let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(40.0)));
@@ -211,7 +211,7 @@ impl RdpHost {
                     ui.add_space(rect.height() * 0.25);
                     ui.label(RichText::new(&msg).size(16.0).color(p.text));
                     ui.add_space(theme::SPACE_M);
-                    if theme::primary_button(ui, theme::ic::PLAY, "Reconnecter").clicked() {
+                    if theme::primary_button(ui, theme::ic::PLAY, tr!("Reconnecter")).clicked() {
                         reconnect = true;
                     }
                 });
@@ -220,7 +220,7 @@ impl RdpHost {
                 ui.painter().text(
                     rect.center(),
                     egui::Align2::CENTER_CENTER,
-                    format!("Connexion à {host}…"),
+                    tr!("Connexion à {host}…", host = host),
                     egui::FontId::proportional(15.0),
                     p.muted,
                 );
@@ -322,7 +322,7 @@ impl RdpHost {
 
     fn create(&mut self, ctx: &egui::Context, parent: HWND, x: i32, y: i32, wd: i32, ht: i32) -> Result<(), String> {
         let atl = Atl::load()?;
-        let mut last = String::from("contrôle introuvable");
+        let mut last = String::from(tr!("contrôle introuvable"));
         for clsid in CLSIDS {
             let name: Vec<u16> = clsid.encode_utf16().chain(Some(0)).collect();
             let child = unsafe {
@@ -359,11 +359,11 @@ impl RdpHost {
         if self.control.is_none() {
             return Err(last);
         }
-        self.configure().map_err(|e| format!("réglages refusés : {e}"))?;
+        self.configure().map_err(|e| tr!("réglages refusés : {e}", e = e))?;
         let control = self.control.as_ref().unwrap();
         // Sans événements, l'état relu régulièrement suffit : seule la cause exacte manque.
         self.events = Events::listen(control, self.reason.clone(), ctx.clone()).ok();
-        call(control, "Connect", &mut []).map_err(|e| format!("Connect : {e}"))?;
+        call(control, "Connect", &mut []).map_err(|e| tr!("Connect : {e}", e = e))?;
         Ok(())
     }
 
@@ -498,12 +498,12 @@ impl Atl {
         unsafe {
             // L'appartement du fil d'interface est déjà initialisé par winit (OLE) ; l'appel est sans effet dans ce cas.
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-            let lib = LoadLibraryW(w!("atl.dll")).map_err(|e| format!("atl.dll : {e}"))?;
+            let lib = LoadLibraryW(w!("atl.dll")).map_err(|e| tr!("atl.dll : {e}", e = e))?;
             let init = GetProcAddress(lib, s!("AtlAxWinInit")).ok_or("AtlAxWinInit absent")?;
             let get = GetProcAddress(lib, s!("AtlAxGetControl")).ok_or("AtlAxGetControl absent")?;
             let init: AxWinInit = std::mem::transmute(init);
             if !init().as_bool() {
-                return Err("AtlAxWinInit a échoué".into());
+                return Err(tr!("AtlAxWinInit a échoué").into());
             }
             Ok(Self { get_control: std::mem::transmute::<unsafe extern "system" fn() -> isize, AxGetControl>(get) })
         }
@@ -514,7 +514,7 @@ impl Atl {
         unsafe {
             (self.get_control)(child, &mut raw).ok().map_err(|e| e.to_string())?;
             if raw.is_null() {
-                return Err("contrôle RDP non créé".into());
+                return Err(tr!("contrôle RDP non créé").into());
             }
             let unk = windows::core::IUnknown::from_raw(raw);
             unk.cast::<IDispatch>().map_err(|e| e.to_string())

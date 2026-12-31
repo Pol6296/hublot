@@ -41,7 +41,7 @@ impl Tunnel {
     /// Écoute tout de suite, sur `prefer` s'il est libre ; les connexions attendent que le rebond soit prêt.
     pub fn start(via: Target, route: Route, prefer: u16, notify: Notify) -> Result<Self> {
         let bind = |p: u16| std::net::TcpListener::bind(("127.0.0.1", p));
-        let listener = bind(prefer).or_else(|_| bind(0)).context("aucun port local disponible")?;
+        let listener = bind(prefer).or_else(|_| bind(0)).context(tr!("aucun port local disponible"))?;
         listener.set_nonblocking(true)?;
         let port = listener.local_addr()?.port();
         let shared = Shared::new(notify);
@@ -50,14 +50,14 @@ impl Tunnel {
         let task = runtime().spawn(async move {
             let listener = match TcpListener::from_std(listener) {
                 Ok(l) => l,
-                Err(e) => return s.set_status(Status::Failed(format!("port local : {e}"))),
+                Err(e) => return s.set_status(Status::Failed(tr!("port local : {e}", e = e))),
             };
             loop {
                 let end = match open(via.clone(), s.clone()).await {
                     Ok(conn) => {
                         s.set_status(Status::Ready);
                         serve(&listener, conn.handle.clone(), &via.host, &route).await;
-                        Status::Lost(format!("Connexion à {} coupée", via.host))
+                        Status::Lost(tr!("Connexion à {} coupée", via.host))
                     }
                     Err(e) => failure(e),
                 };
@@ -159,14 +159,14 @@ async fn socks_request(s: &mut TcpStream) -> Result<(String, u16)> {
     s.read_exact(&mut methods).await?;
     if head[0] != 5 || !methods.contains(&0) {
         s.write_all(&[5, 0xFF]).await?;
-        bail!("client SOCKS non géré");
+        bail!(tr!("client SOCKS non géré"));
     }
     s.write_all(&[5, 0]).await?;
     let mut req = [0u8; 4];
     s.read_exact(&mut req).await?;
     if req[1] != 1 {
         s.write_all(&socks_reply(7)).await?;
-        bail!("commande SOCKS non gérée");
+        bail!(tr!("commande SOCKS non gérée"));
     }
     let host = match req[3] {
         1 => {
@@ -178,7 +178,7 @@ async fn socks_request(s: &mut TcpStream) -> Result<(String, u16)> {
             let n = s.read_u8().await?;
             let mut name = vec![0u8; n.into()];
             s.read_exact(&mut name).await?;
-            String::from_utf8(name).context("nom d'hôte illisible")?
+            String::from_utf8(name).context(tr!("nom d'hôte illisible"))?
         }
         4 => {
             let mut a = [0u8; 16];
@@ -187,7 +187,7 @@ async fn socks_request(s: &mut TcpStream) -> Result<(String, u16)> {
         }
         _ => {
             s.write_all(&socks_reply(8)).await?;
-            bail!("adresse SOCKS non gérée");
+            bail!(tr!("adresse SOCKS non gérée"));
         }
     };
     Ok((host, s.read_u16().await?))

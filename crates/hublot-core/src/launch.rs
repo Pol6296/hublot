@@ -28,7 +28,7 @@ impl Plan {
     }
 
     fn spawn(&self) -> Result<()> {
-        Command::new(&self.program).args(&self.args).spawn().with_context(|| format!("impossible de lancer {}", self.program))?;
+        Command::new(&self.program).args(&self.args).spawn().with_context(|| tr!("impossible de lancer {}", self.program))?;
         Ok(())
     }
 }
@@ -112,10 +112,10 @@ pub fn post_launch_plan(e: &Entry) -> Result<Option<Plan>> {
     let path = std::path::Path::new(program);
     let is_exe = path.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe"));
     if !is_exe || !path.is_absolute() {
-        bail!("programme local refusé : indique le chemin complet d'un .exe ({program})");
+        bail!(tr!("programme local refusé : indique le chemin complet d'un .exe ({program})", program = program));
     }
     if !path.is_file() {
-        bail!("programme local introuvable : {program}");
+        bail!(tr!("programme local introuvable : {program}", program = program));
     }
     Ok(Some(Plan { program: program.to_string(), args: split_args(&one_line(&e.rdp.post_args)) }))
 }
@@ -169,12 +169,12 @@ pub fn template_plan(template: &str, e: &Entry) -> Result<Plan> {
     let host = if e.protocol == Protocol::Web { web_url(e) } else { e.host.trim().to_string() };
     let user = e.username.trim().to_string();
     if !template_value_ok(&host) || !template_value_ok(&user) {
-        bail!("hôte ou utilisateur refusé pour un modèle de commande (caractère spécial ou « - » en tête)");
+        bail!(tr!("hôte ou utilisateur refusé pour un modèle de commande (caractère spécial ou « - » en tête)"));
     }
     let mut parts = split_args(template).into_iter();
-    let Some(program) = parts.next() else { bail!("modèle de commande vide") };
+    let Some(program) = parts.next() else { bail!(tr!("modèle de commande vide")) };
     if program.contains('{') {
-        bail!("le programme du modèle ne peut pas être une variable");
+        bail!(tr!("le programme du modèle ne peut pas être une variable"));
     }
     let args = parts.map(|a| a.replace("{host}", &host).replace("{port}", &e.port.to_string()).replace("{user}", &user)).collect();
     Ok(Plan { program, args })
@@ -183,7 +183,7 @@ pub fn template_plan(template: &str, e: &Entry) -> Result<Plan> {
 /// Commande à lancer pour tout protocole autre que RDP (qui passe par un fichier).
 pub fn plan(e: &Entry, settings: &Settings) -> Result<Plan> {
     if e.host.trim().is_empty() {
-        bail!("aucun hôte renseigné");
+        bail!(tr!("aucun hôte renseigné"));
     }
     if e.protocol == Protocol::Web && e.browser != Browser::System {
         return browser_plan(&web_url(e), e.browser);
@@ -204,9 +204,9 @@ pub fn plan(e: &Entry, settings: &Settings) -> Result<Plan> {
         }
         Protocol::Web => browser_plan(&web_url(e), Browser::System)?,
         Protocol::Vnc => {
-            bail!("VNC s'ouvre dans Hublot ; pour un autre client, indique sa commande dans les Réglages")
+            bail!(tr!("VNC s'ouvre dans Hublot ; pour un autre client, indique sa commande dans les Réglages"))
         }
-        Protocol::OpenVpn => bail!("un profil OpenVPN s'ouvre depuis sa fiche, par OpenVPN GUI"),
+        Protocol::OpenVpn => bail!(tr!("un profil OpenVPN s'ouvre depuis sa fiche, par OpenVPN GUI")),
         Protocol::Rdp => Plan::new("mstsc.exe", &[]),
     })
 }
@@ -214,7 +214,7 @@ pub fn plan(e: &Entry, settings: &Settings) -> Result<Plan> {
 /// Commande de session PowerShell à distance. L'appelant a validé la fiche
 /// avec `safe_target` : aucune valeur ne peut sortir de sa place.
 pub fn pssession(e: &Entry) -> String {
-    let mut cmd = format!("Enter-PSSession -ComputerName {} -Port {}", e.host, e.port);
+    let mut cmd = tr!("Enter-PSSession -ComputerName {} -Port {}", e.host, e.port);
     if !e.username.is_empty() {
         cmd.push_str(&format!(" -Credential '{}'", e.full_username()));
     }
@@ -239,12 +239,12 @@ fn browser_exe(b: Browser) -> Option<PathBuf> {
 /// Commande d'ouverture d'une page http(s) dans le navigateur choisi.
 pub fn browser_plan(url: &str, browser: Browser) -> Result<Plan> {
     if crate::bitwarden::origin(url).is_none() || !url.starts_with("http") || url.chars().any(|c| c.is_control() || c == '"') {
-        bail!("adresse web refusée");
+        bail!(tr!("adresse web refusée"));
     }
     if browser == Browser::System {
         return Ok(Plan::new("rundll32.exe", &["url.dll,FileProtocolHandler", url]));
     }
-    let exe = browser_exe(browser).with_context(|| format!("{} n'est pas installé sur ce PC", browser.label()))?;
+    let exe = browser_exe(browser).with_context(|| tr!("{} n'est pas installé sur ce PC", browser.label()))?;
     Ok(Plan { program: exe.to_string_lossy().into_owned(), args: vec![url.to_string()] })
 }
 
@@ -283,7 +283,7 @@ pub fn launch(e: &Entry, settings: &Settings, password: Option<&str>) -> Result<
         return Ok(None);
     }
     if e.host.trim().is_empty() {
-        bail!("aucun hôte renseigné");
+        bail!(tr!("aucun hôte renseigné"));
     }
     // Validé avant d'ouvrir mstsc : une erreur de chemin ne laisse rien à moitié lancé.
     let post = post_launch_plan(e)?;
@@ -301,8 +301,8 @@ pub fn launch(e: &Entry, settings: &Settings, password: Option<&str>) -> Result<
     };
     let path = std::env::temp_dir().join(format!("hublot-{}.rdp", uuid::Uuid::new_v4()));
     let spawned = std::fs::write(&path, &bytes)
-        .context("impossible d'écrire le fichier .rdp temporaire")
-        .and_then(|_| Command::new("mstsc.exe").args(mstsc_flags(e)).arg(&path).spawn().context("impossible de lancer mstsc"));
+        .context(tr!("impossible d'écrire le fichier .rdp temporaire"))
+        .and_then(|_| Command::new("mstsc.exe").args(mstsc_flags(e)).arg(&path).spawn().context(tr!("impossible de lancer mstsc")));
     let child = match spawned {
         Ok(child) => child,
         Err(err) => {

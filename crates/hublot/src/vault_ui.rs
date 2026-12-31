@@ -61,9 +61,9 @@ impl VaultDialog {
             None => {}
         }
         let title = match self.mode {
-            Mode::Unlock => "Déverrouiller le coffre",
-            Mode::Create => "Créer le coffre",
-            Mode::ChangeMaster => "Changer le mot de passe maître",
+            Mode::Unlock => tr!("Déverrouiller le coffre"),
+            Mode::Create => tr!("Créer le coffre"),
+            Mode::ChangeMaster => tr!("Changer le mot de passe maître"),
         };
         // Même présentation que les autres fenêtres : modale, titre, explication en gris.
         let p = theme::palette(ctx);
@@ -74,18 +74,22 @@ impl VaultDialog {
             {
                 match self.mode {
                     Mode::Unlock => {
-                        ui.label(RichText::new("Les mots de passe sont chiffrés dans vault.bin, à côté de hublot.exe.").color(p.muted));
+                        ui.label(
+                            RichText::new(tr!("Les mots de passe sont chiffrés dans vault.bin, à côté de hublot.exe.")).color(p.muted),
+                        );
                     }
                     Mode::Create => {
-                        ui.label(RichText::new("Le coffre chiffre tes mots de passe dans vault.bin, à côté de hublot.exe.").color(p.muted));
-                        ui.label(RichText::new("Sans le mot de passe maître, ils sont irrécupérables.").strong());
+                        ui.label(
+                            RichText::new(tr!("Le coffre chiffre tes mots de passe dans vault.bin, à côté de hublot.exe.")).color(p.muted),
+                        );
+                        ui.label(RichText::new(tr!("Sans le mot de passe maître, ils sont irrécupérables.")).strong());
                     }
                     Mode::ChangeMaster => {
-                        ui.label(RichText::new("Le coffre sera rechiffré avec le nouveau mot de passe.").color(p.muted));
+                        ui.label(RichText::new(tr!("Le coffre sera rechiffré avec le nouveau mot de passe.")).color(p.muted));
                     }
                 }
                 ui.add_space(theme::SPACE_M);
-                let label = if self.mode == Mode::ChangeMaster { "Nouveau mot de passe" } else { "Mot de passe maître" };
+                let label = if self.mode == Mode::ChangeMaster { tr!("Nouveau mot de passe") } else { tr!("Mot de passe maître") };
                 ui.label(label);
                 let r1 = ui.add(egui::TextEdit::singleline(&mut *self.pw1).password(true).desired_width(280.0));
                 let first = self.mode == Mode::Unlock || ui.memory(|m| m.focused().is_none());
@@ -94,7 +98,7 @@ impl VaultDialog {
                 }
                 let mut enter = r1.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 if self.mode != Mode::Unlock {
-                    ui.label("Confirmation");
+                    ui.label(tr!("Confirmation"));
                     let r2 = ui.add(egui::TextEdit::singleline(&mut *self.pw2).password(true).desired_width(280.0));
                     let first = std::mem::replace(&mut enter, r2.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
                     // Entrée mène à la confirmation ; une confirmation fausse se ressaisit aussitôt.
@@ -110,15 +114,15 @@ impl VaultDialog {
                 if self.pending.is_some() {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label(if self.mode == Mode::Create { "Création du coffre…" } else { "Déchiffrement…" });
+                        ui.label(if self.mode == Mode::Create { tr!("Création du coffre…") } else { tr!("Déchiffrement…") });
                     });
                 } else {
                     ui.horizontal(|ui| {
-                        let go = theme::primary_button(ui, theme::ic::CHECK, "Valider").clicked() || enter;
+                        let go = theme::primary_button(ui, theme::ic::CHECK, tr!("Valider")).clicked() || enter;
                         if go {
                             outcome = self.submit(ui.ctx(), path, vault);
                         }
-                        if ui.button("Annuler").clicked() {
+                        if ui.button(tr!("Annuler")).clicked() {
                             open = false;
                         }
                     });
@@ -136,7 +140,7 @@ impl VaultDialog {
 
     fn submit(&mut self, ctx: &egui::Context, path: &Path, vault: Option<&mut Vault>) -> Option<Outcome> {
         if self.mode != Mode::Unlock && *self.pw1 != *self.pw2 {
-            self.error = "Les deux saisies ne correspondent pas.".into();
+            self.error = tr!("Les deux saisies ne correspondent pas.").into();
             self.pw2.clear();
             return None;
         }
@@ -156,7 +160,7 @@ impl VaultDialog {
             Mode::Unlock | Mode::Create => unreachable!(),
             Mode::ChangeMaster => match vault {
                 Some(v) => v.change_master(&self.pw1).map(|()| Outcome::Changed),
-                None => Err(anyhow::anyhow!("le coffre est verrouillé")),
+                None => Err(anyhow::anyhow!(tr!("le coffre est verrouillé"))),
             },
         };
         match res {

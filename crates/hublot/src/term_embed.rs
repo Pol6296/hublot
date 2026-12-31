@@ -189,7 +189,7 @@ impl Terminal {
         use hublot_core::session_end::End;
         self.exited().then(|| {
             if self.failed.load(Ordering::Relaxed) {
-                End::Other("Programme arrêté sur une erreur".into())
+                End::Other(tr!("Programme arrêté sur une erreur").into())
             } else {
                 End::ByUser
             }
@@ -349,7 +349,7 @@ impl Terminal {
             painter.text(
                 rect.right_bottom() - egui::vec2(12.0, 10.0),
                 egui::Align2::RIGHT_BOTTOM,
-                "Session terminée",
+                tr!("Session terminée"),
                 FontId::proportional(12.0),
                 Color32::from_gray(160),
             );

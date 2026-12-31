@@ -77,8 +77,7 @@ fn append(path: &Path, line: &Line) -> Result<()> {
     let _writing = lock();
     let mut text = crate::sealed::encode_line(path, &serde_json::to_string(line)?)?;
     text.push('\n');
-    let mut f =
-        std::fs::OpenOptions::new().create(true).append(true).open(path).with_context(|| format!("écriture de {}", path.display()))?;
+    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).with_context(|| tr!("écriture de {}", path.display()))?;
     Ok(f.write_all(text.as_bytes())?)
 }
 
@@ -117,7 +116,7 @@ pub fn load(path: &Path) -> Result<Vec<Record>> {
     match std::fs::read(path) {
         Ok(raw) => Ok(parse(&crate::sealed::decode_lines(path, &String::from_utf8_lossy(&raw)))),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(e) => Err(e).with_context(|| format!("lecture de {}", path.display())),
+        Err(e) => Err(e).with_context(|| tr!("lecture de {}", path.display())),
     }
 }
 
@@ -133,7 +132,17 @@ pub fn duration(seconds: u64) -> String {
 
 pub fn to_csv<'a>(records: impl IntoIterator<Item = &'a Record>) -> Result<String> {
     let mut w = csv::WriterBuilder::new().delimiter(b';').from_writer(Vec::new());
-    w.write_record(["Dossier", "Connexion", "Type", "Adresse", "Compte", "Utilisateur Windows", "Début", "Fin", "Durée"])?;
+    w.write_record([
+        tr!("Dossier"),
+        tr!("Connexion"),
+        tr!("Type"),
+        tr!("Adresse"),
+        tr!("Compte"),
+        tr!("Utilisateur Windows"),
+        tr!("Début"),
+        tr!("Fin"),
+        tr!("Durée"),
+    ])?;
     for r in records {
         w.write_record([
             csv_text(&r.folder),

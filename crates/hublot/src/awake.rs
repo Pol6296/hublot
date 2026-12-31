@@ -53,7 +53,7 @@ fn active() -> Result<GUID> {
     let mut p = std::ptr::null_mut();
     // SAFETY : Windows alloue le GUID ; il est copié puis libéré ici.
     unsafe {
-        PowerGetActiveScheme(None, &mut p).ok().context("mode d'alimentation illisible")?;
+        PowerGetActiveScheme(None, &mut p).ok().context(tr!("mode d'alimentation illisible"))?;
         let g = *p;
         LocalFree(Some(HLOCAL(p.cast())));
         Ok(g)
@@ -107,12 +107,12 @@ fn block(scheme: &GUID, file: &Path) -> Result<()> {
     let saved = Saved { scheme: Uuid::from_u128(scheme.to_u128()), values };
     // Écriture durable : une coupure de courant ne doit pas perdre les valeurs d'origine.
     hublot_core::store::write_durable(&file.with_extension("json.tmp"), file, &serde_json::to_vec(&saved)?)
-        .with_context(|| format!("écriture de {}", file.display()))?;
+        .with_context(|| tr!("écriture de {}", file.display()))?;
     let refused = saved.values.iter().filter(|(i, ac, _)| !write(scheme, *i, *ac, 0)).count();
     refresh(scheme);
     // Une stratégie d'entreprise peut l'emporter : la valeur est relue.
     if refused > 0 || saved.values.iter().any(|(i, ac, _)| read(scheme, *i, *ac) != Some(0)) {
-        bail!("Windows refuse de changer le capot ou les boutons ; ils peuvent encore endormir le PC");
+        bail!(tr!("Windows refuse de changer le capot ou les boutons ; ils peuvent encore endormir le PC"));
     }
     Ok(())
 }
@@ -122,7 +122,7 @@ fn unblock(file: &Path) -> Result<()> {
     let Ok(raw) = std::fs::read(file) else { return Ok(()) };
     // Illisible : rien à en tirer, et le garder bloquerait chaque démarrage.
     let Ok(saved) = serde_json::from_slice::<Saved>(&raw) else {
-        return std::fs::remove_file(file).with_context(|| format!("suppression de {}", file.display()));
+        return std::fs::remove_file(file).with_context(|| tr!("suppression de {}", file.display()));
     };
     let scheme = GUID::from_u128(saved.scheme.as_u128());
     let mut ok = true;
@@ -133,9 +133,9 @@ fn unblock(file: &Path) -> Result<()> {
     }
     refresh(&scheme);
     if !ok {
-        bail!("réglages du capot et des boutons non remis");
+        bail!(tr!("réglages du capot et des boutons non remis"));
     }
-    std::fs::remove_file(file).with_context(|| format!("suppression de {}", file.display()))
+    std::fs::remove_file(file).with_context(|| tr!("suppression de {}", file.display()))
 }
 
 fn hold(on: bool) {

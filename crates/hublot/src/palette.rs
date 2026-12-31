@@ -49,38 +49,38 @@ enum Item {
 impl HublotApp {
     fn commands(&self) -> Vec<(Cmd, String, &'static str)> {
         let mut v: Vec<(Cmd, String, &'static str)> =
-            ENTRY_TYPES.iter().map(|&(p, k)| (Cmd::New(p, k), format!("Nouvelle connexion {}", type_label(p, k)), ic::ADD)).collect();
+            ENTRY_TYPES.iter().map(|&(p, k)| (Cmd::New(p, k), tr!("Nouvelle connexion {}", type_label(p, k)), ic::ADD)).collect();
         let group = |g: &hublot_core::LaunchGroup| {
             let at = if g.folder.is_empty() { String::new() } else { format!("  ·  {}", g.folder) };
-            (Cmd::Group(g.id), format!("Lancer {} ({}){at}", g.name, g.entries.len()), ic::PLAY)
+            (Cmd::Group(g.id), tr!("Lancer {} ({}){at}", g.name, g.entries.len(), at = at), ic::PLAY)
         };
         v.splice(0..0, self.db.groups.iter().map(group));
-        v.push((Cmd::Import, "Importer des connexions (Remote Desktop Manager, mRemoteNG, CSV, JSON)".into(), ic::IMPORT));
-        v.push((Cmd::Migrate, "Migrer depuis Remote Desktop Manager : connexions et mots de passe".into(), ic::IMPORT));
-        v.push((Cmd::Export, "Exporter le carnet (JSON, sans mots de passe)".into(), ic::EXPORT));
-        v.push((Cmd::Tools, "Outils réseau : ping, ports, DNS, Wake-on-LAN".into(), ic::NETWORK));
-        v.push((Cmd::MultiPing, "Multi-ping : surveiller plusieurs hôtes".into(), ic::NETWORK));
-        v.push((Cmd::Scanner, "Scanner réseau : équipements et ports ouverts d'une plage".into(), ic::SEARCH));
-        v.push((Cmd::Settings, "Réglages".into(), ic::SETTINGS));
-        v.push((Cmd::Theme, "Basculer thème clair / sombre".into(), ic::SUN));
-        v.push((Cmd::ExpandAll, "Tout déplier l'arbre des connexions".into(), ic::EXPAND_ALL));
-        v.push((Cmd::CollapseAll, "Tout replier l'arbre des connexions".into(), ic::COLLAPSE_ALL));
+        v.push((Cmd::Import, tr!("Importer des connexions (Remote Desktop Manager, mRemoteNG, CSV, JSON)").into(), ic::IMPORT));
+        v.push((Cmd::Migrate, tr!("Migrer depuis Remote Desktop Manager : connexions et mots de passe").into(), ic::IMPORT));
+        v.push((Cmd::Export, tr!("Exporter le carnet (JSON, sans mots de passe)").into(), ic::EXPORT));
+        v.push((Cmd::Tools, tr!("Outils réseau : ping, ports, DNS, Wake-on-LAN").into(), ic::NETWORK));
+        v.push((Cmd::MultiPing, tr!("Multi-ping : surveiller plusieurs hôtes").into(), ic::NETWORK));
+        v.push((Cmd::Scanner, tr!("Scanner réseau : équipements et ports ouverts d'une plage").into(), ic::SEARCH));
+        v.push((Cmd::Settings, tr!("Réglages").into(), ic::SETTINGS));
+        v.push((Cmd::Theme, tr!("Basculer thème clair / sombre").into(), ic::SUN));
+        v.push((Cmd::ExpandAll, tr!("Tout déplier l'arbre des connexions").into(), ic::EXPAND_ALL));
+        v.push((Cmd::CollapseAll, tr!("Tout replier l'arbre des connexions").into(), ic::COLLAPSE_ALL));
         let vault = if self.vault.is_some() {
-            "Verrouiller le coffre"
+            tr!("Verrouiller le coffre")
         } else if self.vault_exists() {
-            "Déverrouiller le coffre"
+            tr!("Déverrouiller le coffre")
         } else {
-            "Créer le coffre"
+            tr!("Créer le coffre")
         };
         v.push((Cmd::Vault, vault.into(), ic::LOCK));
-        v.push((Cmd::RdmPasswords, "Récupérer les mots de passe depuis Remote Desktop Manager".into(), ic::KEY));
-        v.push((Cmd::Journal, "Journal des connexions : qui, quand, combien de temps".into(), ic::RECENT));
-        v.push((Cmd::Log, "Journal technique : actions, erreurs, plantages".into(), ic::WARNING));
-        v.push((Cmd::Update, "Mises à jour : chercher une nouvelle version de Hublot".into(), ic::REFRESH));
-        v.push((Cmd::Wiki, "Wiki : aide et mode d'emploi de chaque fonction".into(), ic::HELP));
-        v.push((Cmd::Report, "Bilan des mots de passe : score et ancienneté de chacun".into(), ic::KEY));
-        v.push((Cmd::Dashboard, "Tableau de bord : état de chaque client".into(), ic::BOARD));
-        v.push((Cmd::Account, "Nouveau compte partagé".into(), ic::ADD));
+        v.push((Cmd::RdmPasswords, tr!("Récupérer les mots de passe depuis Remote Desktop Manager").into(), ic::KEY));
+        v.push((Cmd::Journal, tr!("Journal des connexions : qui, quand, combien de temps").into(), ic::RECENT));
+        v.push((Cmd::Log, tr!("Journal technique : actions, erreurs, plantages").into(), ic::WARNING));
+        v.push((Cmd::Update, tr!("Mises à jour : chercher une nouvelle version de Hublot").into(), ic::REFRESH));
+        v.push((Cmd::Wiki, tr!("Wiki : aide et mode d'emploi de chaque fonction").into(), ic::HELP));
+        v.push((Cmd::Report, tr!("Bilan des mots de passe : score et ancienneté de chacun").into(), ic::KEY));
+        v.push((Cmd::Dashboard, tr!("Tableau de bord : état de chaque client").into(), ic::BOARD));
+        v.push((Cmd::Account, tr!("Nouveau compte partagé").into(), ic::ADD));
         v
     }
 
@@ -149,7 +149,7 @@ impl HublotApp {
                     ui.label(theme::icon(ic::SEARCH, 16.0).color(p.accent));
                     let r = ui.add(
                         egui::TextEdit::singleline(&mut state.query)
-                            .hint_text("Chercher une connexion ou une action…")
+                            .hint_text(tr!("Chercher une connexion ou une action…"))
                             .font(FontId::proportional(17.0))
                             .frame(egui::Frame::NONE)
                             .desired_width(f32::INFINITY),
@@ -164,8 +164,8 @@ impl HublotApp {
                 if items.is_empty() {
                     ui.add_space(theme::SPACE_ML);
                     ui.vertical_centered(|ui| {
-                        ui.label(RichText::new("Rien ne correspond. Essaie le nom, l'IP ou le dossier.").color(p.muted));
-                        ui.label(RichText::new(query::HELP).small().color(p.muted));
+                        ui.label(RichText::new(tr!("Rien ne correspond. Essaie le nom, l'IP ou le dossier.")).color(p.muted));
+                        ui.label(RichText::new(hublot_core::lang::tr(query::HELP)).small().color(p.muted));
                     });
                     ui.add_space(theme::SPACE_ML);
                 }
@@ -238,7 +238,11 @@ impl HublotApp {
                             );
                         }
                         if selected {
-                            let hint = if matches!(it, Item::Entry(_)) { "Entrée  connecter    Ctrl+Entrée  fiche" } else { "Entrée" };
+                            let hint = if matches!(it, Item::Entry(_)) {
+                                tr!("Entrée  connecter    Ctrl+Entrée  fiche")
+                            } else {
+                                tr!("Entrée")
+                            };
                             painter.text(
                                 egui::pos2(rect.right() - 12.0, rect.center().y),
                                 Align2::RIGHT_CENTER,

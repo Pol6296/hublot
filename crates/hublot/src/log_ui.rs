@@ -20,9 +20,9 @@ impl Show {
 
     fn label(self) -> &'static str {
         match self {
-            Show::All => "Tout",
-            Show::Facts => "Sans les clics",
-            Show::Problems => "Erreurs et plantages",
+            Show::All => tr!("Tout"),
+            Show::Facts => tr!("Sans les clics"),
+            Show::Problems => tr!("Erreurs et plantages"),
         }
     }
 
@@ -70,14 +70,14 @@ impl LogState {
     fn demo() -> Self {
         let line = |at: &str, level, text: &str| Line { at: format!("2026-12-23 {at}"), level, text: text.into() };
         let all = vec![
-            line("08:58:02", Level::Info, "Démarrage de Hublot, processus 4120"),
+            line("08:58:02", Level::Info, tr!("Démarrage de Hublot, processus 4120")),
             line("08:58:09", Level::Info, "Coffre ouvert"),
-            line("08:58:14", Level::Action, "Clic : Se connecter"),
-            line("08:58:14", Level::Info, "SRV-AD01 (RDP, srv-ad01.armateur.lan) : connexion demandée"),
-            line("08:58:16", Level::Info, "SRV-AD01 : session connectée"),
-            line("09:41:30", Level::Warn, "SRV-AD01 : Connexion coupée"),
-            line("09:41:32", Level::Info, "SRV-AD01 : session connectée"),
-            line("10:05:47", Level::Error, "proxmox-01 : Serveur injoignable (délai dépassé)"),
+            line("08:58:14", Level::Action, tr!("Clic : Se connecter")),
+            line("08:58:14", Level::Info, tr!("SRV-AD01 (RDP, srv-ad01.armateur.lan) : connexion demandée")),
+            line("08:58:16", Level::Info, tr!("SRV-AD01 : session connectée")),
+            line("09:41:30", Level::Warn, tr!("SRV-AD01 : Connexion coupée")),
+            line("09:41:32", Level::Info, tr!("SRV-AD01 : session connectée")),
+            line("10:05:47", Level::Error, tr!("proxmox-01 : Serveur injoignable (délai dépassé)")),
         ];
         let mut st = Self { all, ..Default::default() };
         st.filter();
@@ -104,7 +104,7 @@ fn click_text(e: &OutputEvent) -> Option<String> {
         Some(false) => " (décoché)",
         None => "",
     };
-    (!label.is_empty()).then(|| format!("Clic : {label}{state}"))
+    (!label.is_empty()).then(|| tr!("Clic : {label}{state}", label = label, state = state))
 }
 
 impl HublotApp {
@@ -121,10 +121,10 @@ impl HublotApp {
             st.refresh(&path);
             ui.ctx().request_repaint_after(std::time::Duration::from_secs(1));
         }
-        ui.label(RichText::new("Journal technique").heading());
+        ui.label(RichText::new(tr!("Journal technique")).heading());
         ui.add_space(theme::SPACE_S);
-        let hint = "Actions, erreurs et plantages, pour comprendre un problème. Aucun mot de passe n'y figure, \
-                    mais des noms et adresses de serveurs, si : relis-le avant de le transmettre.";
+        let hint = tr!("Actions, erreurs et plantages, pour comprendre un problème. Aucun mot de passe n'y figure, \
+                    mais des noms et adresses de serveurs, si : relis-le avant de le transmettre.");
         ui.label(RichText::new(hint).color(p.muted));
         ui.add_space(theme::SPACE_L);
         let (mut save, mut folder) = (false, false);
@@ -135,29 +135,29 @@ impl HublotApp {
                     ui.selectable_value(&mut st.show, s, s.label());
                 }
             });
-            let search = egui::TextEdit::singleline(&mut st.query).hint_text("Serveur, message…").desired_width(200.0);
+            let search = egui::TextEdit::singleline(&mut st.query).hint_text(tr!("Serveur, message…")).desired_width(200.0);
             if ui.add(search).changed() | (before != st.show) {
                 st.filter();
             }
-            save = theme::icon_button(ui, ic::EXPORT, "Enregistrer une copie…").on_hover_text("Les lignes affichées").clicked();
-            folder = theme::icon_button(ui, ic::FOLDER, "Ouvrir le dossier").on_hover_text(path.display().to_string()).clicked();
+            save = theme::icon_button(ui, ic::EXPORT, tr!("Enregistrer une copie…")).on_hover_text(tr!("Les lignes affichées")).clicked();
+            folder = theme::icon_button(ui, ic::FOLDER, tr!("Ouvrir le dossier")).on_hover_text(path.display().to_string()).clicked();
         });
         ui.add_space(theme::SPACE_M);
         if let Some(e) = &st.error {
             theme::error_text(ui, e);
         }
         let problems = st.all.iter().filter(|l| Show::Problems.accepts(l.level)).count();
-        let count = hublot_core::accord!("{} ligne(s) affichée(s), {problems} problème(s) en tout", st.shown.len());
+        let count = trn!("{} ligne(s) affichée(s), {problems} problème(s) en tout", st.shown.len(), problems = problems);
         ui.label(RichText::new(count).small().color(p.muted));
         ui.add_space(theme::SPACE_S);
         let mut copy = None;
         if st.shown.is_empty() {
             ui.add_space(theme::SPACE_L);
-            ui.label(RichText::new("Aucune ligne à montrer.").color(p.muted));
+            ui.label(RichText::new(tr!("Aucune ligne à montrer.")).color(p.muted));
         } else {
             let w = if ui.available_width() < 700.0 { [0.28, 0.18, 0.54] } else { [0.17, 0.11, 0.72] };
             let m = p.muted;
-            table_row(ui, p, &[("Date", w[0], m), ("Type", w[1], m), ("Message", w[2], m)], true);
+            table_row(ui, p, &[(tr!("Date"), w[0], m), (tr!("Type"), w[1], m), (tr!("Message"), w[2], m)], true);
             let height = (ui.ctx().content_rect().bottom() - ui.cursor().top() - 60.0).max(200.0);
             ui.spacing_mut().item_spacing.y = 0.0;
             let list = egui::ScrollArea::vertical().id_salt("log").max_height(height).auto_shrink([false, true]);
@@ -165,14 +165,14 @@ impl HublotApp {
                 for i in &st.shown[range] {
                     let l = &st.all[*i];
                     let (kind, color) = match l.level {
-                        Level::Action => ("Action", p.muted),
-                        Level::Info => ("Info", p.muted),
-                        Level::Warn => ("Attention", p.warn),
-                        Level::Error => ("Erreur", p.danger),
-                        Level::Crash => ("Plantage", p.danger),
+                        Level::Action => (tr!("Action"), p.muted),
+                        Level::Info => (tr!("Info"), p.muted),
+                        Level::Warn => (tr!("Attention"), p.warn),
+                        Level::Error => (tr!("Erreur"), p.danger),
+                        Level::Crash => (tr!("Plantage"), p.danger),
                     };
                     let row = table_row(ui, p, &[(&l.at, w[0], m), (kind, w[1], color), (&l.text, w[2], p.text)], false);
-                    if row.on_hover_text(format!("{}\nClic : copier la ligne", l.text)).clicked() {
+                    if row.on_hover_text(tr!("{}\nClic : copier la ligne", l.text)).clicked() {
                         copy = Some(applog::to_text([l]));
                     }
                 }
@@ -182,8 +182,8 @@ impl HublotApp {
             let text = applog::to_text(st.shown.iter().rev().map(|i| &st.all[*i]));
             if let Some(to) = rfd::FileDialog::new().set_file_name("hublot-journal.txt").save_file() {
                 match std::fs::write(&to, text) {
-                    Ok(()) => self.toasts.ok(format!("Copie enregistrée : {}", to.display())),
-                    Err(e) => self.toasts.error(format!("Copie impossible : {e}")),
+                    Ok(()) => self.toasts.ok(tr!("Copie enregistrée : {}", to.display())),
+                    Err(e) => self.toasts.error(tr!("Copie impossible : {e}", e = e)),
                 }
             }
         }
@@ -191,12 +191,12 @@ impl HublotApp {
             let mut arg = std::ffi::OsString::from("/select,");
             arg.push(&path);
             if let Err(e) = std::process::Command::new("explorer.exe").arg(arg).spawn() {
-                self.toasts.error(format!("Dossier impossible à ouvrir : {e}"));
+                self.toasts.error(tr!("Dossier impossible à ouvrir : {e}", e = e));
             }
         }
         if let Some(text) = copy {
             self.ctx.copy_text(text.trim_end().into());
-            self.toasts.info("Ligne copiée");
+            self.toasts.info(tr!("Ligne copiée"));
         }
     }
 }
@@ -255,7 +255,8 @@ mod native {
                 GetModuleFileNameW(module, name.as_mut_ptr(), name.len() as u32)
             };
             let file = String::from_utf16_lossy(&name[..n as usize]);
-            let file = file.rsplit('\\').next().unwrap_or_default();
+            // Sans module, Windows donnerait à tort le nom de l'exe.
+            let file = if module.is_null() { "une zone sans DLL (déchargée ?)" } else { file.rsplit('\\').next().unwrap_or_default() };
             let offset = (r.address as usize).wrapping_sub(module as usize);
             hublot_core::applog::crash(&format!("erreur Windows 0x{:08X} dans {file}+0x{offset:X}", r.code));
         }
@@ -288,7 +289,29 @@ mod tests {
         let Ok(dir) = std::env::var("HUBLOT_TEST_CRASH") else { return };
         start(&std::path::Path::new(&dir).join("data.json"));
         let _ = std::thread::Builder::new().name("essai".into()).spawn(|| panic!("panique token=S3cret!")).unwrap().join();
+        if std::env::var_os("HUBLOT_TEST_UNLOADED").is_some() {
+            // SAFETY : aucune, le plantage est voulu : rien n'est jamais chargé à cette adresse.
+            unsafe { std::mem::transmute::<usize, extern "C" fn()>(0x1000)() };
+        }
         unsafe { std::ptr::null_mut::<u8>().write_volatile(1) };
+    }
+
+    /// Le fil d'un pilote retiré de la mémoire ne doit pas passer pour une faute de `hublot.exe`.
+    #[test]
+    fn plantage_hors_de_toute_dll() {
+        let dir = tempfile::tempdir().unwrap();
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--ignored", "--exact", "log_ui::tests::enfant_qui_plante"])
+            .env("HUBLOT_TEST_CRASH", dir.path())
+            .env("HUBLOT_TEST_UNLOADED", "1")
+            .output()
+            .unwrap();
+        assert!(!child.status.success());
+        let last = applog::load(&applog::path_for(&dir.path().join("data.json"))).unwrap().pop().unwrap();
+        assert_eq!(
+            (last.level, last.text.as_str()),
+            (Level::Crash, "erreur Windows 0xC0000005 dans une zone sans DLL (déchargée ?)+0x1000")
+        );
     }
 
     #[test]

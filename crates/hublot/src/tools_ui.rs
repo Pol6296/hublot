@@ -6,9 +6,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use eframe::egui::{self, CornerRadius, RichText, Stroke};
+use hublot_core::lang::tr;
 use hublot_core::tools::{self, PasswordSpec, Subnet};
 
-use crate::settings_ui::{block, rail_item, RAIL_W};
+use crate::netprofile_ui::{self, NetState};
+use crate::settings_ui::{block, rail_item, rail_width, RAIL_MAX, RAIL_W};
 use crate::theme::{self, ic, Palette};
 
 #[derive(Default, PartialEq, Clone, Copy)]
@@ -19,18 +21,25 @@ enum Tab {
     Dns,
     Wol,
     Subnet,
+    Net,
     Password,
 }
 
 impl Tab {
     /// Icône, nom et utilité de l'outil.
-    const ALL: [(Tab, &'static str, &'static str, &'static str); 6] = [
-        (Tab::Ping, ic::NETWORK, "Ping", "Quatre pings vers un hôte, avec le temps de réponse."),
-        (Tab::Ports, ic::CHECK, "Ports", "Vérifie si des ports TCP répondent sur un hôte."),
-        (Tab::Dns, ic::GLOBE, "DNS", "Adresses IP derrière un nom."),
-        (Tab::Wol, ic::PLAY, "Wake-on-LAN", "Allume à distance une machine du réseau local."),
-        (Tab::Subnet, ic::BOARD, "Sous-réseau", "Masque, plage et nombre d'hôtes d'une adresse."),
-        (Tab::Password, ic::KEY, "Mot de passe", "Génère un mot de passe aléatoire, sans l'enregistrer."),
+    const ALL: [(Tab, &'static str, &'static str, &'static str); 7] = [
+        (Tab::Ping, ic::NETWORK, "Ping", msg!("Quatre pings vers un hôte, avec le temps de réponse.")),
+        (Tab::Ports, ic::CHECK, msg!("Ports"), msg!("Vérifie si des ports TCP répondent sur un hôte.")),
+        (Tab::Dns, ic::GLOBE, "DNS", msg!("Adresses IP derrière un nom.")),
+        (Tab::Wol, ic::PLAY, "Wake-on-LAN", msg!("Allume à distance une machine du réseau local.")),
+        (Tab::Subnet, ic::BOARD, msg!("Sous-réseau"), msg!("Masque, plage et nombre d'hôtes d'une adresse.")),
+        (
+            Tab::Net,
+            netprofile_ui::GLYPH,
+            msg!("Profils réseau"),
+            msg!("Change l'adresse, la passerelle et les DNS d'une carte en un clic."),
+        ),
+        (Tab::Password, ic::KEY, msg!("Mot de passe"), msg!("Génère un mot de passe aléatoire, sans l'enregistrer.")),
     ];
 }
 
@@ -67,28 +76,24 @@ fn dot(ui: &mut egui::Ui, color: egui::Color32) {
 fn show_job(ui: &mut egui::Ui, p: &Palette, job: &Job) {
     let Some(out) = job.lock().unwrap().clone() else { return };
     let title = match &out {
-        Out::Ports(l) => hublot_core::accord!("{} port(s) ouvert(s) sur {}", l.iter().filter(|(_, open)| *open).count(), l.len()),
-        _ => "Résultat".into(),
+        Out::Ports(l) => trn!("{} port(s) ouvert(s) sur {}", l.iter().filter(|(_, open)| *open).count(), l.len()),
+        _ => tr!("Résultat").into(),
     };
     block(ui, p, &title, "", |ui| match &out {
         Out::Running => {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(RichText::new("En cours…").color(p.muted));
+                ui.label(RichText::new(tr!("En cours…")).color(p.muted));
             });
         }
         Out::Error(e) => {
             theme::error_text(ui, e);
         }
         Out::Text(t) => {
-            for line in t.lines() {
-                let color = if line.starts_with("Réponse") {
-                    Some(p.ok)
-                } else if line.starts_with("Pas de réponse") {
-                    Some(p.danger)
-                } else {
-                    None
-                };
+            // Une réponse par ligne, après le titre et jusqu'à la ligne vide : le texte change avec la langue.
+            let answers = t.lines().position(str::is_empty).unwrap_or(0);
+            for (i, line) in t.lines().enumerate() {
+                let color = (1..answers).contains(&i).then(|| if line == tr!("Pas de réponse\n").trim() { p.danger } else { p.ok });
                 ui.horizontal(|ui| {
                     if let Some(c) = color {
                         dot(ui, c);
@@ -108,17 +113,17 @@ fn show_job(ui: &mut egui::Ui, p: &Palette, job: &Job) {
                         .inner_margin(egui::Margin::symmetric(10, 4))
                         .show(ui, |ui| ui.label(RichText::new(port.to_string()).monospace().color(text)))
                         .response
-                        .on_hover_text(if *open { "Ouvert" } else { "Fermé ou filtré" });
+                        .on_hover_text(if *open { tr!("Ouvert") } else { tr!("Fermé ou filtré") });
                 }
             });
             ui.add_space(theme::SPACE_S);
-            ui.label(RichText::new("Encadré vert : ouvert. Gris : fermé ou filtré.").small().color(p.muted));
+            ui.label(RichText::new(tr!("Encadré vert : ouvert. Gris : fermé ou filtré.")).small().color(p.muted));
         }
         Out::Ips(list) => {
             for ip in list {
                 ui.horizontal(|ui| {
                     ui.monospace(ip);
-                    if theme::ghost_icon(ui, ic::COPY, "Copier l'adresse").clicked() {
+                    if theme::ghost_icon(ui, ic::COPY, tr!("Copier l'adresse")).clicked() {
                         ui.ctx().copy_text(ip.clone());
                     }
                 });
@@ -139,6 +144,7 @@ pub struct ToolsState {
     job: Job,
     /// Message sous l'outil ; `false` = erreur.
     note: Option<(bool, String)>,
+    pub net: NetState,
 }
 
 impl Default for ToolsState {
@@ -154,6 +160,7 @@ impl Default for ToolsState {
             password: String::new(),
             job: Job::default(),
             note: None,
+            net: NetState::default(),
         }
     }
 }
@@ -173,7 +180,7 @@ fn fields(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui) -> bool) 
     enter
 }
 
-const HOST_HINT: &str = "192.168.1.1 ou srv-fichiers.lan";
+const HOST_HINT: &str = msg!("192.168.1.1 ou srv-fichiers.lan");
 
 impl ToolsState {
     /// Préremplit l'hôte (depuis une fiche) et ouvre l'outil voulu.
@@ -184,7 +191,7 @@ impl ToolsState {
 
     /// Icône, nom et utilité de chaque outil, pour le volet de gauche.
     pub fn list() -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
-        Tab::ALL.into_iter().map(|(_, glyph, name, tip)| (glyph, name, tip))
+        Tab::ALL.into_iter().map(|(_, glyph, name, tip)| (glyph, tr(name), tr(tip)))
     }
 
     /// Rang de l'outil affiché dans [`ToolsState::list`].
@@ -212,45 +219,56 @@ impl ToolsState {
         self.job = Arc::new(Mutex::new(Some(Out::Ports(list.to_vec()))));
     }
 
+    /// Profils réseau avec des cartes fictives, pour les captures.
+    pub fn show_net(&mut self, which: &str, settings: &hublot_core::Settings) {
+        self.select(Tab::Net);
+        self.net.show_example(which, settings);
+    }
+
     fn select(&mut self, tab: Tab) {
         self.tab = tab;
         self.job = Job::default();
         self.note = None;
     }
 
-    /// Contenu de l'onglet « Outils réseau ».
-    pub fn ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
+    /// Contenu de l'onglet « Outils réseau » ; `true` si le carnet est à enregistrer.
+    pub fn ui(&mut self, ui: &mut egui::Ui, p: &Palette, settings: &mut hublot_core::Settings, demo: bool) -> bool {
         if ui.available_width() >= 620.0 {
             ui.horizontal_top(|ui| {
+                let width = rail_width(ui, Tab::ALL.iter().map(|t| tr(t.2))).clamp(RAIL_W, RAIL_MAX);
                 ui.vertical(|ui| {
-                    ui.set_width(RAIL_W);
+                    ui.set_width(width);
                     ui.spacing_mut().item_spacing.y = 2.0;
-                    self.rail(ui, p, RAIL_W);
+                    self.rail(ui, p, width);
                 });
                 ui.add_space(theme::SPACE_L);
-                ui.vertical(|ui| self.tool(ui, p));
-            });
+                ui.vertical(|ui| self.tool(ui, p, settings, demo)).inner
+            })
+            .inner
         } else {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_S, theme::SPACE_S);
                 self.rail(ui, p, 142.0);
             });
             ui.add_space(theme::SPACE_L);
-            self.tool(ui, p);
+            self.tool(ui, p, settings, demo)
         }
     }
 
     fn rail(&mut self, ui: &mut egui::Ui, p: &Palette, width: f32) {
         for (t, glyph, label, _) in Tab::ALL {
-            if rail_item(ui, p, glyph, label, self.tab == t, width) {
+            if rail_item(ui, p, glyph, tr(label), self.tab == t, width) {
                 self.select(t);
             }
         }
     }
 
-    fn tool(&mut self, ui: &mut egui::Ui, p: &Palette) {
-        let Some((tab, _, title, hint)) = Tab::ALL.into_iter().find(|t| t.0 == self.tab) else { return };
-        block(ui, p, title, hint, |ui| {
+    fn tool(&mut self, ui: &mut egui::Ui, p: &Palette, settings: &mut hublot_core::Settings, demo: bool) -> bool {
+        if self.tab == Tab::Net {
+            return self.net.ui(ui, p, settings, demo);
+        }
+        let Some((tab, _, title, hint)) = Tab::ALL.into_iter().find(|t| t.0 == self.tab) else { return false };
+        block(ui, p, tr(title), tr(hint), |ui| {
             match tab {
                 Tab::Ping => self.ping(ui),
                 Tab::Ports => self.ports(ui),
@@ -258,6 +276,7 @@ impl ToolsState {
                 Tab::Wol => self.wol(ui),
                 Tab::Subnet => self.subnet(ui, p),
                 Tab::Password => self.password(ui, p),
+                Tab::Net => {}
             }
             if let Some((ok, text)) = &self.note {
                 ui.add_space(theme::SPACE_S);
@@ -265,6 +284,7 @@ impl ToolsState {
             }
         });
         show_job(ui, p, &self.job);
+        false
     }
 
     /// Bouton principal de l'outil, actif quand un hôte est indiqué.
@@ -275,8 +295,8 @@ impl ToolsState {
     }
 
     fn ping(&mut self, ui: &mut egui::Ui) {
-        let enter = fields(ui, "ping", |ui| field(ui, "Hôte", &mut self.host, HOST_HINT));
-        if self.go(ui, ic::PLAY, "Envoyer 4 pings", enter) {
+        let enter = fields(ui, "ping", |ui| field(ui, tr!("Hôte"), &mut self.host, tr(HOST_HINT)));
+        if self.go(ui, ic::PLAY, tr!("Envoyer 4 pings"), enter) {
             let host = self.host.trim().to_string();
             run(ui.ctx(), &mut self.job, move || tools::ping(&host, 4).map(Out::Text));
         }
@@ -284,10 +304,10 @@ impl ToolsState {
 
     fn ports(&mut self, ui: &mut egui::Ui) {
         let enter = fields(ui, "ports", |ui| {
-            let a = field(ui, "Hôte", &mut self.host, HOST_HINT);
-            field(ui, "Ports", &mut self.ports, "22, 80, 8000-8010") || a
+            let a = field(ui, tr!("Hôte"), &mut self.host, tr(HOST_HINT));
+            field(ui, tr!("Ports"), &mut self.ports, "22, 80, 8000-8010") || a
         });
-        if self.go(ui, ic::PLAY, "Tester les ports", enter) {
+        if self.go(ui, ic::PLAY, tr!("Tester les ports"), enter) {
             let host = self.host.trim().to_string();
             let spec = self.ports.clone();
             run(ui.ctx(), &mut self.job, move || {
@@ -298,8 +318,8 @@ impl ToolsState {
     }
 
     fn dns(&mut self, ui: &mut egui::Ui) {
-        let enter = fields(ui, "dns", |ui| field(ui, "Nom", &mut self.host, "srv-fichiers.lan"));
-        if self.go(ui, ic::SEARCH, "Chercher l'adresse", enter) {
+        let enter = fields(ui, "dns", |ui| field(ui, tr!("Nom"), &mut self.host, "srv-fichiers.lan"));
+        if self.go(ui, ic::SEARCH, tr!("Chercher l'adresse"), enter) {
             let host = self.host.trim().to_string();
             run(ui.ctx(), &mut self.job, move || Ok(Out::Ips(tools::resolve(&host)?.iter().map(|ip| ip.to_string()).collect())));
         }
@@ -307,34 +327,34 @@ impl ToolsState {
 
     fn wol(&mut self, ui: &mut egui::Ui) {
         let enter = fields(ui, "wol", |ui| {
-            let a = field(ui, "Adresse MAC", &mut self.mac, "00-15-5D-0A-10-0A");
-            field(ui, "Diffusion", &mut self.broadcast, "255.255.255.255") || a
+            let a = field(ui, tr!("Adresse MAC"), &mut self.mac, "00-15-5D-0A-10-0A");
+            field(ui, tr!("Diffusion"), &mut self.broadcast, "255.255.255.255") || a
         });
         let ready = !self.mac.trim().is_empty();
-        let clicked = ui.add_enabled_ui(ready, |ui| theme::primary_button(ui, ic::PLAY, "Réveiller")).inner.clicked();
+        let clicked = ui.add_enabled_ui(ready, |ui| theme::primary_button(ui, ic::PLAY, tr!("Réveiller"))).inner.clicked();
         if ready && (clicked || enter) {
             self.note = Some(match self.broadcast.trim().parse::<Ipv4Addr>() {
                 Ok(b) => match tools::wake_on_lan(&self.mac, b) {
-                    Ok(()) => (true, format!("Signal de réveil envoyé à {}", self.mac.trim())),
+                    Ok(()) => (true, tr!("Signal de réveil envoyé à {}", self.mac.trim())),
                     Err(e) => (false, format!("{e:#}")),
                 },
-                Err(_) => (false, "Adresse de diffusion invalide".into()),
+                Err(_) => (false, tr!("Adresse de diffusion invalide").into()),
             });
         }
     }
 
     fn subnet(&mut self, ui: &mut egui::Ui, p: &Palette) {
-        fields(ui, "subnet-in", |ui| field(ui, "Adresse et masque", &mut self.cidr, "192.168.1.0/24"));
+        fields(ui, "subnet-in", |ui| field(ui, tr!("Adresse et masque"), &mut self.cidr, "192.168.1.0/24"));
         match Subnet::parse(&self.cidr) {
             Ok(s) => {
                 egui::Grid::new("subnet").num_columns(2).spacing([24.0, 8.0]).show(ui, |ui| {
                     for (k, v) in [
-                        ("Réseau", format!("{}/{}", s.network, s.prefix)),
-                        ("Masque", s.mask.to_string()),
-                        ("Première adresse", s.first.to_string()),
-                        ("Dernière adresse", s.last.to_string()),
-                        ("Diffusion", s.broadcast.to_string()),
-                        ("Hôtes utilisables", s.hosts.to_string()),
+                        (tr!("Réseau"), format!("{}/{}", s.network, s.prefix)),
+                        (tr!("Masque"), s.mask.to_string()),
+                        (tr!("Première adresse"), s.first.to_string()),
+                        (tr!("Dernière adresse"), s.last.to_string()),
+                        (tr!("Diffusion"), s.broadcast.to_string()),
+                        (tr!("Hôtes utilisables"), s.hosts.to_string()),
                     ] {
                         ui.label(RichText::new(k).color(p.muted));
                         ui.monospace(v);
@@ -350,14 +370,14 @@ impl ToolsState {
 
     fn password(&mut self, ui: &mut egui::Ui, p: &Palette) {
         let s = &mut self.pw_spec;
-        ui.add(egui::Slider::new(&mut s.length, 8..=64).text("caractères"));
+        ui.add(egui::Slider::new(&mut s.length, 8..=64).text(tr!("caractères")));
         ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut s.upper, "A-Z");
             ui.checkbox(&mut s.lower, "a-z");
             ui.checkbox(&mut s.digits, "0-9");
             let symbols = ui.checkbox(&mut s.symbols, "!@#");
-            symbols.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, s.symbols, "Symboles !@#"));
-            ui.checkbox(&mut s.no_ambiguous, "sans 0/O ni 1/l");
+            symbols.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, s.symbols, tr!("Symboles !@#")));
+            ui.checkbox(&mut s.no_ambiguous, tr!("sans 0/O ni 1/l"));
         });
         ui.add_space(theme::SPACE_M);
         if !self.password.is_empty() {
@@ -369,16 +389,16 @@ impl ToolsState {
             ui.add_space(theme::SPACE_M);
         }
         ui.horizontal(|ui| {
-            if theme::primary_button(ui, ic::REFRESH, "Générer").clicked() {
+            if theme::primary_button(ui, ic::REFRESH, tr!("Générer")).clicked() {
                 self.note = None;
                 match tools::generate_password(s) {
                     Ok(p) => self.password = p,
                     Err(e) => self.note = Some((false, format!("{e:#}"))),
                 }
             }
-            if !self.password.is_empty() && theme::icon_button(ui, ic::COPY, "Copier").clicked() {
+            if !self.password.is_empty() && theme::icon_button(ui, ic::COPY, tr!("Copier")).clicked() {
                 ui.ctx().copy_text(self.password.clone());
-                self.note = Some((true, "Copié".into()));
+                self.note = Some((true, tr!("Copié").into()));
             }
         });
     }

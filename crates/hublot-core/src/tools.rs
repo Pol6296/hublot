@@ -12,27 +12,27 @@ use rand::seq::{IndexedRandom, SliceRandom};
 /// Envoie `count` pings ICMP et renvoie un compte rendu lisible.
 pub fn ping(host: &str, count: u32) -> Result<String> {
     let ip = crate::icmp::resolve(host)?;
-    let mut out = format!("Ping de {host} [{ip}]\n");
+    let mut out = tr!("Ping de {host} [{ip}]\n", host = host, ip = ip);
     let mut times = Vec::new();
     for i in 0..count {
         match crate::icmp::ping(ip, Duration::from_secs(2))? {
             Some(e) => {
                 let ttl = e.ttl.map(|t| format!("  TTL {t}")).unwrap_or_default();
                 let ms = if e.rtt_ms == 0 { "< 1".to_string() } else { e.rtt_ms.to_string() };
-                out.push_str(&format!("Réponse de {ip} : {ms} ms{ttl}\n"));
+                out.push_str(&tr!("Réponse de {ip} : {ms} ms{ttl}\n", ip = ip, ms = ms, ttl = ttl));
                 times.push(e.rtt_ms);
             }
-            None => out.push_str("Pas de réponse\n"),
+            None => out.push_str(tr!("Pas de réponse\n")),
         }
         if i + 1 < count {
             std::thread::sleep(Duration::from_millis(500));
         }
     }
     let lost = count as usize - times.len();
-    out.push_str(&format!("\n{count} envoyés, {} reçus, {lost} perdus", times.len()));
+    out.push_str(&tr!("\n{count} envoyés, {} reçus, {lost} perdus", times.len(), count = count, lost = lost));
     if let (Some(min), Some(max)) = (times.iter().min(), times.iter().max()) {
         let avg = times.iter().sum::<u32>() / times.len() as u32;
-        out.push_str(&format!("\nTemps : min {min} ms, moyenne {avg} ms, max {max} ms"));
+        out.push_str(&tr!("\nTemps : min {min} ms, moyenne {avg} ms, max {max} ms", min = min, avg = avg, max = max));
     }
     Ok(out)
 }
@@ -42,9 +42,9 @@ pub fn ping(host: &str, count: u32) -> Result<String> {
 /// Résout l'hôte puis tente une connexion TCP sur chaque port.
 pub fn check_ports(host: &str, ports: &[u16], timeout: Duration) -> Result<Vec<(u16, bool)>> {
     if ports.len() > 1025 {
-        bail!("1025 ports au plus ici ; pour tous les ports d'un hôte, utilise le Scanner réseau");
+        bail!(tr!("1025 ports au plus ici ; pour tous les ports d'un hôte, utilise le Scanner réseau"));
     }
-    let ip = resolve(host)?.into_iter().next().context("aucune adresse")?;
+    let ip = resolve(host)?.into_iter().next().context(tr!("aucune adresse"))?;
     let test = |p: u16| (p, TcpStream::connect_timeout(&SocketAddr::new(ip, p), timeout).is_ok());
     // En parallèle : un port filtré coûte tout le délai.
     let chunk = ports.len().div_ceil(64).max(1);
@@ -58,7 +58,7 @@ pub fn check_ports(host: &str, ports: &[u16], timeout: Duration) -> Result<Vec<(
 pub fn parse_ports(s: &str) -> Result<Vec<u16>> {
     let port = |t: &str| match t.trim().parse::<u16>() {
         Ok(p) if p > 0 => Ok(p),
-        _ => bail!("port invalide : « {} » (1 à 65535)", t.trim()),
+        _ => bail!(tr!("port invalide : « {} » (1 à 65535)", t.trim())),
     };
     let mut out = Vec::new();
     for part in s.split(',').map(str::trim).filter(|p| !p.is_empty()) {
@@ -66,7 +66,7 @@ pub fn parse_ports(s: &str) -> Result<Vec<u16>> {
             Some((a, b)) => {
                 let (a, b) = (port(a)?, port(b)?);
                 if a > b {
-                    bail!("plage invalide : {part}");
+                    bail!(tr!("plage invalide : {part}", part = part));
                 }
                 out.extend(a..=b);
             }
@@ -82,7 +82,7 @@ pub fn parse_ports(s: &str) -> Result<Vec<u16>> {
 
 pub fn resolve(host: &str) -> Result<Vec<IpAddr>> {
     let mut ips: Vec<IpAddr> =
-        (host, 0).to_socket_addrs().with_context(|| format!("résolution de {host} impossible"))?.map(|a| a.ip()).collect();
+        (host, 0).to_socket_addrs().with_context(|| tr!("résolution de {host} impossible", host = host))?.map(|a| a.ip()).collect();
     let mut seen = std::collections::HashSet::new();
     ips.retain(|ip| seen.insert(*ip));
     Ok(ips)
@@ -93,7 +93,7 @@ pub fn resolve(host: &str) -> Result<Vec<IpAddr>> {
 pub fn parse_mac(mac: &str) -> Result<[u8; 6]> {
     let hex: String = mac.chars().filter(|c| c.is_ascii_hexdigit()).collect();
     if hex.len() != 12 {
-        bail!("adresse MAC invalide : {mac}");
+        bail!(tr!("adresse MAC invalide : {mac}", mac = mac));
     }
     let mut out = [0u8; 6];
     for (i, b) in out.iter_mut().enumerate() {
@@ -136,20 +136,20 @@ impl Subnet {
     /// Accepte `192.168.1.10/24` ou `192.168.1.10 255.255.255.0`.
     pub fn parse(s: &str) -> Result<Self> {
         let s = s.trim();
-        let (ip, rest) = s.split_once(['/', ' ']).context("format attendu : 192.168.1.0/24")?;
-        let ip: Ipv4Addr = ip.trim().parse().ok().with_context(|| format!("adresse invalide : « {} »", ip.trim()))?;
+        let (ip, rest) = s.split_once(['/', ' ']).context(tr!("format attendu : 192.168.1.0/24"))?;
+        let ip: Ipv4Addr = ip.trim().parse().ok().with_context(|| tr!("adresse invalide : « {} »", ip.trim()))?;
         let rest = rest.trim();
         let prefix: u8 = if rest.contains('.') {
-            let m = u32::from(rest.parse::<Ipv4Addr>().ok().with_context(|| format!("masque invalide : « {rest} »"))?);
+            let m = u32::from(rest.parse::<Ipv4Addr>().ok().with_context(|| tr!("masque invalide : « {rest} »", rest = rest))?);
             if m.leading_ones() + m.trailing_zeros() != 32 {
-                bail!("masque non contigu");
+                bail!(tr!("masque non contigu"));
             }
             m.leading_ones() as u8
         } else {
-            rest.parse().ok().with_context(|| format!("préfixe invalide : « {rest} » (0 à 32)"))?
+            rest.parse().ok().with_context(|| tr!("préfixe invalide : « {rest} » (0 à 32)", rest = rest))?
         };
         if prefix > 32 {
-            bail!("préfixe > 32");
+            bail!(tr!("préfixe > 32"));
         }
         let mask = if prefix == 0 { 0 } else { u32::MAX << (32 - prefix) };
         let net = u32::from(ip) & mask;
@@ -194,10 +194,10 @@ pub fn generate_password(spec: &PasswordSpec) -> Result<String> {
     .filter_map(|(on, set)| on.then_some(set))
     .collect();
     if classes.is_empty() {
-        bail!("choisis au moins un type de caractère");
+        bail!(tr!("choisis au moins un type de caractère"));
     }
     if spec.length < classes.len() {
-        bail!("longueur trop courte");
+        bail!(tr!("longueur trop courte"));
     }
     let clean = |set: &str| -> Vec<char> { set.chars().filter(|c| !spec.no_ambiguous || !"0O1lI".contains(*c)).collect() };
     let sets: Vec<Vec<char>> = classes.iter().map(|s| clean(s)).collect();

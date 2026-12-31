@@ -50,19 +50,21 @@ impl Setup {
             let path = PathBuf::from(chosen);
             return match path.is_file() {
                 true => Ok(path),
-                false => Err(format!("OpenVPN GUI est introuvable : {chosen}. Corrige son chemin dans Réglages › Connexions.")),
+                false => {
+                    Err(tr!("OpenVPN GUI est introuvable : {chosen}. Corrige son chemin dans Réglages › Connexions.", chosen = chosen))
+                }
             };
         }
         match self.clients.as_slice() {
             [one] => Ok(one.clone()),
             [] if self.connect_only => {
-                Err("Seul OpenVPN Connect est installé, et il ne permet pas d'ouvrir un profil précis. Installe OpenVPN GUI.".into())
+                Err(tr!("Seul OpenVPN Connect est installé, et il ne permet pas d'ouvrir un profil précis. Installe OpenVPN GUI.").into())
             }
             [] => {
-                Err("OpenVPN GUI n'est pas installé sur ce PC, ou se trouve ailleurs : indique son chemin dans Réglages › Connexions."
+                Err(tr!("OpenVPN GUI n'est pas installé sur ce PC, ou se trouve ailleurs : indique son chemin dans Réglages › Connexions.")
                     .into())
             }
-            _ => Err("Plusieurs OpenVPN GUI sont installés : choisis lequel utiliser dans Réglages › Connexions.".into()),
+            _ => Err(tr!("Plusieurs OpenVPN GUI sont installés : choisis lequel utiliser dans Réglages › Connexions.").into()),
         }
     }
 
@@ -90,23 +92,25 @@ impl Setup {
 
     pub fn profile(&self, name: &str) -> Result<Profile, String> {
         self.profiles().into_iter().find(|p| same(&p.name, name.trim())).ok_or_else(|| {
-            format!("Le profil « {} » n'est pas dans les dossiers d'OpenVPN GUI. Importe-le d'abord dans OpenVPN GUI.", name.trim())
+            tr!("Le profil « {} » n'est pas dans les dossiers d'OpenVPN GUI. Importe-le d'abord dans OpenVPN GUI.", name.trim())
         })
     }
 
     /// Profil correspondant à un fichier choisi à la main.
     pub fn profile_of(&self, file: &Path) -> Result<Profile, String> {
         if !is_profile(file) {
-            return Err("Ce n'est pas un profil OpenVPN : choisis un fichier .ovpn.".into());
+            return Err(tr!("Ce n'est pas un profil OpenVPN : choisis un fichier .ovpn.").into());
         }
         let name = file.file_stem().unwrap_or_default().to_string_lossy();
         let known = self.profile(&name)?;
         let real = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
         match real(&known.path) == real(file) {
             true => Ok(known),
-            false => {
-                Err(format!("OpenVPN GUI connaît un autre profil nommé « {name} » : {}. Renomme l'un des deux.", known.path.display()))
-            }
+            false => Err(tr!(
+                "OpenVPN GUI connaît un autre profil nommé « {name} » : {}. Renomme l'un des deux.",
+                known.path.display(),
+                name = name
+            )),
         }
     }
 
@@ -117,18 +121,18 @@ impl Setup {
     /// État du profil. `asked` : ordre donné par Hublot, et quand.
     pub fn state(&self, name: &str, asked: Option<(Order, SystemTime)>, now: SystemTime) -> State {
         if !self.log_dir.is_dir() {
-            return State::Unknown("le dossier des journaux d'OpenVPN GUI est introuvable".into());
+            return State::Unknown(tr!("le dossier des journaux d'OpenVPN GUI est introuvable").into());
         }
         let log = self.log_of(name.trim());
         let written = match fs::metadata(&log).and_then(|m| m.modified()) {
             Ok(at) => Some(at),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-            Err(e) => return State::Unknown(format!("journal illisible ({e})")),
+            Err(e) => return State::Unknown(tr!("journal illisible ({e})", e = e)),
         };
         let recent = |since: SystemTime| now.duration_since(since).unwrap_or_default() < START_LIMIT;
         let waiting = |since: SystemTime| match recent(since) {
             true => State::Connecting,
-            false => State::Failed("OpenVPN GUI n'a pas démarré ce profil. Regarde s'il affiche un message.".into()),
+            false => State::Failed(tr!("OpenVPN GUI n'a pas démarré ce profil. Regarde s'il affiche un message.").into()),
         };
         let opened = asked.and_then(|(o, at)| (o == Order::Connect).then_some(at));
         // Un journal plus ancien que l'ordre raconte une connexion passée.
@@ -136,24 +140,28 @@ impl Setup {
         let Some(_) = written else { return opened.map_or(State::Disconnected, waiting) };
         let held = match held(&log) {
             Ok(h) => h,
-            Err(e) => return State::Unknown(format!("journal illisible ({e})")),
+            Err(e) => return State::Unknown(tr!("journal illisible ({e})", e = e)),
         };
         if !held && !current {
             return opened.map_or(State::Disconnected, waiting);
         }
         let mark = match tail(&log) {
             Ok(text) => last_mark(&text),
-            Err(e) => return State::Unknown(format!("journal illisible ({e})")),
+            Err(e) => return State::Unknown(tr!("journal illisible ({e})", e = e)),
         };
         match (held, mark) {
             (true, _) if matches!(asked, Some((Order::Disconnect, at)) if recent(at)) => State::Disconnecting,
             (true, Mark::Up) => State::Connected,
-            (true, Mark::Doubtful) => State::Unknown("OpenVPN s'est connecté en signalant des erreurs : regarde son journal".into()),
+            (true, Mark::Doubtful) => State::Unknown(tr!("OpenVPN s'est connecté en signalant des erreurs : regarde son journal").into()),
             (true, Mark::Starting | Mark::Refused | Mark::Failed) => State::Connecting,
-            (true, Mark::None) => State::Unknown("le journal ne dit pas encore où en est la connexion".into()),
+            (true, Mark::None) => State::Unknown(tr!("le journal ne dit pas encore où en est la connexion").into()),
             // Le programme est arrêté : seule une tentative lancée d'ici mérite une explication.
-            (false, Mark::Refused) if opened.is_some() => State::Failed("Le serveur a refusé l'identifiant ou le mot de passe.".into()),
-            (false, Mark::Failed) if opened.is_some() => State::Failed("OpenVPN s'est arrêté sur une erreur : regarde son journal.".into()),
+            (false, Mark::Refused) if opened.is_some() => {
+                State::Failed(tr!("Le serveur a refusé l'identifiant ou le mot de passe.").into())
+            }
+            (false, Mark::Failed) if opened.is_some() => {
+                State::Failed(tr!("OpenVPN s'est arrêté sur une erreur : regarde son journal.").into())
+            }
             (false, _) => State::Disconnected,
         }
     }
@@ -187,12 +195,12 @@ pub enum State {
 impl State {
     pub fn label(&self) -> &'static str {
         match self {
-            State::Disconnected => "Déconnecté",
-            State::Connecting => "Connexion en cours",
-            State::Connected => "Connecté",
-            State::Disconnecting => "Déconnexion en cours",
-            State::Failed(_) => "Échec",
-            State::Unknown(_) => "État inconnu",
+            State::Disconnected => tr!("Déconnecté"),
+            State::Connecting => tr!("Connexion en cours"),
+            State::Connected => tr!("Connecté"),
+            State::Disconnecting => tr!("Déconnexion en cours"),
+            State::Failed(_) => tr!("Échec"),
+            State::Unknown(_) => tr!("État inconnu"),
         }
     }
 
@@ -280,8 +288,8 @@ pub fn send(client: &Path, order: Order, profile: &str) -> Result<Child, String>
     let mut cmd = Command::new(client);
     cmd.args(["--command", verb, profile]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     cmd.spawn().map_err(|e| match e.raw_os_error() {
-        Some(740) => "OpenVPN GUI demande des droits d'administrateur : ouvre-le toi-même une fois, puis réessaie ici.".into(),
-        _ => format!("OpenVPN GUI ne se lance pas : {e}"),
+        Some(740) => tr!("OpenVPN GUI demande des droits d'administrateur : ouvre-le toi-même une fois, puis réessaie ici.").into(),
+        _ => tr!("OpenVPN GUI ne se lance pas : {e}", e = e),
     })
 }
 
@@ -289,19 +297,19 @@ pub fn send(client: &Path, order: Order, profile: &str) -> Result<Child, String>
 pub fn answer(order: Order, code: Option<i32>) -> Result<(), String> {
     match (order, code) {
         (_, Some(0)) => Ok(()),
-        (_, Some(2)) => Err("OpenVPN GUI ne répond pas.".into()),
-        (_, Some(3)) => Err("OpenVPN GUI est encore en train de démarrer : réessaie dans un instant.".into()),
-        (Order::Connect, _) => Err("OpenVPN GUI a refusé d'ouvrir ce profil. Vérifie qu'il apparaît dans son menu.".into()),
-        (Order::Disconnect, _) => Err("OpenVPN GUI n'est pas ouvert : il ne peut pas couper cette connexion.".into()),
+        (_, Some(2)) => Err(tr!("OpenVPN GUI ne répond pas.").into()),
+        (_, Some(3)) => Err(tr!("OpenVPN GUI est encore en train de démarrer : réessaie dans un instant.").into()),
+        (Order::Connect, _) => Err(tr!("OpenVPN GUI a refusé d'ouvrir ce profil. Vérifie qu'il apparaît dans son menu.").into()),
+        (Order::Disconnect, _) => Err(tr!("OpenVPN GUI n'est pas ouvert : il ne peut pas couper cette connexion.").into()),
     }
 }
 
 /// Étapes du diagnostic d'une fiche OpenVPN ; `tell` renvoie `false` pour arrêter.
 pub fn diagnose(setup: &Setup, chosen: &str, profile: &str, asked: Option<(Order, SystemTime)>, tell: &mut dyn FnMut(Step) -> bool) {
     let client = match setup.client(chosen) {
-        Ok(exe) => step("Client", Verdict::Ok, format!("OpenVPN GUI : {}", exe.display()), &[]),
+        Ok(exe) => step(tr!("Client OpenVPN"), Verdict::Ok, tr!("OpenVPN GUI : {}", exe.display()), &[]),
         Err(why) => {
-            tell(step("Client", Verdict::Failed, why, &[]));
+            tell(step(tr!("Client OpenVPN"), Verdict::Failed, why, &[]));
             return;
         }
     };
@@ -311,35 +319,35 @@ pub fn diagnose(setup: &Setup, chosen: &str, profile: &str, asked: Option<(Order
     let profile = match setup.profile(profile) {
         Ok(p) => p,
         Err(why) => {
-            tell(step("Profil", Verdict::Failed, why, &["Ou choisis un autre profil dans la fiche."]));
+            tell(step(tr!("Profil"), Verdict::Failed, why, &[tr!("Ou choisis un autre profil dans la fiche.")]));
             return;
         }
     };
-    if !tell(step("Profil", Verdict::Ok, format!("Connu d'OpenVPN GUI : {}", profile.path.display()), &[])) {
+    if !tell(step(tr!("Profil"), Verdict::Ok, tr!("Connu d'OpenVPN GUI : {}", profile.path.display()), &[])) {
         return;
     }
-    let journal = format!("Lis la fin du journal : {}", setup.log_of(&profile.name).display());
+    let journal = tr!("Lis la fin du journal : {}", setup.log_of(&profile.name).display());
     let found = match setup.state(&profile.name, asked, SystemTime::now()) {
         State::Connected => step(
-            "Connexion",
+            tr!("Connexion"),
             Verdict::Ok,
-            "Le journal d'OpenVPN confirme que le tunnel est établi.",
-            &["Si un serveur du client reste injoignable, lance le diagnostic de sa fiche."],
+            tr!("Le journal d'OpenVPN confirme que le tunnel est établi."),
+            &[tr!("Si un serveur du client reste injoignable, lance le diagnostic de sa fiche.")],
         ),
         State::Disconnected => step(
-            "Connexion",
+            tr!("Connexion"),
             Verdict::Unknown,
-            "Le VPN est fermé : rien de plus à vérifier d'ici.",
-            &["Connecte-toi depuis la fiche, puis relance le diagnostic."],
+            tr!("Le VPN est fermé : rien de plus à vérifier d'ici."),
+            &[tr!("Connecte-toi depuis la fiche, puis relance le diagnostic.")],
         ),
         State::Connecting | State::Disconnecting => step(
-            "Connexion",
+            tr!("Connexion"),
             Verdict::Warning,
-            "OpenVPN tourne, mais le tunnel n'est pas établi.",
-            &["OpenVPN GUI attend peut-être un identifiant : regarde sa fenêtre.", &journal],
+            tr!("OpenVPN tourne, mais le tunnel n'est pas établi."),
+            &[tr!("OpenVPN GUI attend peut-être un identifiant : regarde sa fenêtre."), &journal],
         ),
-        State::Failed(why) => step("Connexion", Verdict::Failed, why, &[&journal]),
-        State::Unknown(why) => step("Connexion", Verdict::Unknown, format!("Impossible de le dire : {why}."), &[&journal]),
+        State::Failed(why) => step(tr!("Connexion"), Verdict::Failed, why, &[&journal]),
+        State::Unknown(why) => step(tr!("Connexion"), Verdict::Unknown, tr!("Impossible de le dire : {why}.", why = why), &[&journal]),
     };
     tell(found);
 }

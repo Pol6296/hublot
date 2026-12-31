@@ -47,7 +47,7 @@ impl HublotApp {
             .iter()
             .enumerate()
             .filter(|(i, t)| Self::live(t) && (what == Closing::Window || self.tab_key(*i).map(Closing::Tab) == Some(what)))
-            .map(|(i, t)| (i, t.entry_id().and_then(|id| self.db.get(id)).map_or_else(|| "Session".into(), |e| e.name.clone())))
+            .map(|(i, t)| (i, t.entry_id().and_then(|id| self.db.get(id)).map_or_else(|| tr!("Session").into(), |e| e.name.clone())))
             .collect();
         if live.is_empty() {
             // La session s'est terminée pendant la question : plus rien à perdre.
@@ -56,8 +56,8 @@ impl HublotApp {
         }
         let p = theme::palette(ctx);
         let (title, verb) = match what {
-            Closing::Tab(_) => (format!("Fermer la session de « {} » ?", live[0].1), "Fermer la session"),
-            Closing::Window => (hublot_core::accord!("Fermer Hublot et {} session(s) ?", live.len()), "Fermer Hublot"),
+            Closing::Tab(_) => (tr!("Fermer la session de « {} » ?", live[0].1), tr!("Fermer la session")),
+            Closing::Window => (trn!("Fermer Hublot et {} session(s) ?", live.len()), tr!("Fermer Hublot")),
         };
         let (mut go, mut stay, mut never) = (false, false, false);
         let resp = egui::Modal::new(egui::Id::unique("fermer-session")).show(ctx, |ui| {
@@ -70,14 +70,16 @@ impl HublotApp {
                 ui.add(egui::Label::new(format!("{}{more}", names.join(", "))).wrap());
                 ui.add_space(theme::SPACE_S);
             }
-            let text =
-                "Une session Bureau à distance reste ouverte sur le serveur. Une commande en cours en SSH ou PowerShell peut s'arrêter.";
+            let text = tr!(
+                "Une session Bureau à distance reste ouverte sur le serveur. Une commande en cours en SSH ou PowerShell peut s'arrêter."
+            );
             ui.add(egui::Label::new(RichText::new(text).color(p.muted)).wrap());
             ui.add_space(theme::SPACE_M);
-            ui.checkbox(&mut self.closing_never, "Ne plus demander").on_hover_text("Réglages › Connexions › Sessions, pour revenir dessus");
+            ui.checkbox(&mut self.closing_never, tr!("Ne plus demander"))
+                .on_hover_text(tr!("Réglages › Connexions › Sessions, pour revenir dessus"));
             ui.add_space(theme::SPACE_L);
             ui.horizontal(|ui| {
-                stay = theme::primary_button(ui, ic::BACK, "Garder ouvert").clicked();
+                stay = theme::primary_button(ui, ic::BACK, tr!("Garder ouvert")).clicked();
                 go = ui.button(RichText::new(verb).color(p.danger)).clicked();
             });
         });

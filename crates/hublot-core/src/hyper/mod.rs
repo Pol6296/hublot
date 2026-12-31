@@ -55,16 +55,16 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Certificate(_) => f.write_str("Le certificat de ce serveur n'est pas reconnu par Windows"),
-            Error::CertificateChanged(_) => f.write_str("Le certificat de ce serveur a changé"),
-            Error::Timeout => f.write_str("Le serveur ne répond pas"),
-            Error::Unreachable(m) => write!(f, "Serveur injoignable : {m}"),
-            Error::Login(m) if m.is_empty() => f.write_str("Utilisateur ou mot de passe refusé"),
-            Error::Login(m) => write!(f, "Connexion refusée : {m}"),
-            Error::Code => f.write_str("Code de double authentification demandé"),
-            Error::Forbidden(m) if m.is_empty() => f.write_str("Ce compte n'a pas le droit de faire cette action"),
-            Error::Forbidden(m) => write!(f, "Ce compte n'a pas le droit de faire cette action ({m})"),
-            Error::Expired => f.write_str("La session a expiré"),
+            Error::Certificate(_) => f.write_str(tr!("Le certificat de ce serveur n'est pas reconnu par Windows")),
+            Error::CertificateChanged(_) => f.write_str(tr!("Le certificat de ce serveur a changé")),
+            Error::Timeout => f.write_str(tr!("Le serveur ne répond pas")),
+            Error::Unreachable(m) => f.write_str(&tr!("Serveur injoignable : {m}", m = m)),
+            Error::Login(m) if m.is_empty() => f.write_str(tr!("Utilisateur ou mot de passe refusé")),
+            Error::Login(m) => f.write_str(&tr!("Connexion refusée : {m}", m = m)),
+            Error::Code => f.write_str(tr!("Code de double authentification demandé")),
+            Error::Forbidden(m) if m.is_empty() => f.write_str(tr!("Ce compte n'a pas le droit de faire cette action")),
+            Error::Forbidden(m) => f.write_str(&tr!("Ce compte n'a pas le droit de faire cette action ({m})", m = m)),
+            Error::Expired => f.write_str(tr!("La session a expiré")),
             Error::Other(m) => f.write_str(m),
         }
     }
@@ -83,10 +83,10 @@ pub enum Power {
 impl Power {
     pub fn label(self) -> &'static str {
         match self {
-            Power::On => "Allumée",
-            Power::Off => "Éteinte",
-            Power::Suspended => "Suspendue",
-            Power::Unknown => "Inconnu",
+            Power::On => tr!("Allumée"),
+            Power::Off => tr!("Éteinte"),
+            Power::Suspended => tr!("Suspendue"),
+            Power::Unknown => tr!("Inconnu"),
         }
     }
 }
@@ -191,10 +191,10 @@ impl PowerOp {
 
     pub fn label(self) -> &'static str {
         match self {
-            PowerOp::Start => "Démarrer",
-            PowerOp::Shutdown => "Arrêter proprement",
-            PowerOp::Reboot => "Redémarrer",
-            PowerOp::Stop => "Forcer l'arrêt",
+            PowerOp::Start => tr!("Démarrer"),
+            PowerOp::Shutdown => tr!("Arrêter proprement"),
+            PowerOp::Reboot => tr!("Redémarrer"),
+            PowerOp::Stop => tr!("Forcer l'arrêt"),
         }
     }
 

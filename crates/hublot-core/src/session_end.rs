@@ -22,36 +22,36 @@ pub fn rdp_end(was_connected: bool, reason: i32, extended: i32) -> End {
     let other = |m: &str| End::Other(m.into());
     match extended {
         11 | 12 if was_connected => return End::ByUser,
-        3 => return other("Session fermée par le serveur : inactive depuis trop longtemps"),
-        4 => return other("Session fermée par le serveur : durée maximale atteinte"),
-        5 => return other("Session reprise depuis un autre poste"),
-        7..=9 => return other("Le serveur refuse la connexion"),
-        10 | 768 => return other("Identifiants refusés"),
-        256..=267 => return other("Le serveur n'a pas de licence Bureau à distance disponible"),
-        1 | 2 => return other("Session fermée par un administrateur"),
+        3 => return other(tr!("Session fermée par le serveur : inactive depuis trop longtemps")),
+        4 => return other(tr!("Session fermée par le serveur : durée maximale atteinte")),
+        5 => return other(tr!("Session reprise depuis un autre poste")),
+        7..=9 => return other(tr!("Le serveur refuse la connexion")),
+        10 | 768 => return other(tr!("Identifiants refusés")),
+        256..=267 => return other(tr!("Le serveur n'a pas de licence Bureau à distance disponible")),
+        1 | 2 => return other(tr!("Session fermée par un administrateur")),
         _ => {}
     }
     match reason {
         2 if was_connected => End::ByUser,
-        3 => other("Session fermée par le serveur"),
-        2055 | 2567 => other("Utilisateur ou mot de passe refusé"),
-        2823 => other("Ce compte est désactivé"),
-        3079 => other("Ce compte n'a pas le droit de se connecter"),
-        3335 => other("Ce compte est verrouillé"),
-        3591 => other("Ce compte a expiré"),
-        3847 | 4615 => other("Le mot de passe doit être changé"),
-        5639 | 5895 | 6151 | 8455 => other("Le serveur refuse ces identifiants enregistrés"),
-        6919 => other("Le certificat du serveur a expiré"),
+        3 => other(tr!("Session fermée par le serveur")),
+        2055 | 2567 => other(tr!("Utilisateur ou mot de passe refusé")),
+        2823 => other(tr!("Ce compte est désactivé")),
+        3079 => other(tr!("Ce compte n'a pas le droit de se connecter")),
+        3335 => other(tr!("Ce compte est verrouillé")),
+        3591 => other(tr!("Ce compte a expiré")),
+        3847 | 4615 => other(tr!("Le mot de passe doit être changé")),
+        5639 | 5895 | 6151 | 8455 => other(tr!("Le serveur refuse ces identifiants enregistrés")),
+        6919 => other(tr!("Le certificat du serveur a expiré")),
         // Nom introuvable : pas une coupure tant que la session n'a jamais été ouverte.
-        260 | 520 | 1288 | 1540 | 776 | 2052 => End::Network("Serveur introuvable".into()),
-        516 | 264 | 1796 => End::Network("Le serveur ne répond pas".into()),
-        772 | 1028 | 2308 => End::Network("Connexion coupée".into()),
+        260 | 520 | 1288 | 1540 | 776 | 2052 => End::Network(tr!("Serveur introuvable").into()),
+        516 | 264 | 1796 => End::Network(tr!("Le serveur ne répond pas").into()),
+        772 | 1028 | 2308 => End::Network(tr!("Connexion coupée").into()),
         _ => {
-            let what = if was_connected { "Session terminée" } else { "Connexion impossible" };
+            let what = if was_connected { tr!("Session terminée") } else { tr!("Connexion impossible") };
             End::Other(match (reason, extended) {
                 (0 | 1, 0) => what.into(),
-                (r, 0) => format!("{what} (code {r})"),
-                (r, e) => format!("{what} (code {r}/{e})"),
+                (r, 0) => tr!("{what} (code {r})", what = what, r = r),
+                (r, e) => tr!("{what} (code {r}/{e})", what = what, r = r, e = e),
             })
         }
     }

@@ -20,33 +20,35 @@ struct Tweak {
 
 const TWEAKS: [Tweak; 5] = [
     Tweak {
-        title: "Passer Hublot devant les autres programmes",
-        gain: "Hublot répond mieux quand le PC est déjà très occupé.",
-        cost: "Les autres programmes peuvent ralentir un peu pendant que Hublot travaille.",
+        title: msg!("Passer Hublot devant les autres programmes"),
+        gain: msg!("Hublot répond mieux quand le PC est déjà très occupé."),
+        cost: msg!("Les autres programmes peuvent ralentir un peu pendant que Hublot travaille."),
         field: |s| &mut s.high_priority,
     },
     Tweak {
-        title: "Garder la pleine vitesse en arrière-plan",
-        gain: "Windows ne ralentit plus Hublot quand sa fenêtre est cachée : scans, multi-ping et sessions continuent au même rythme.",
-        cost: "Un peu plus de batterie sur un portable.",
+        title: msg!("Garder la pleine vitesse en arrière-plan"),
+        gain: msg!(
+            "Windows ne ralentit plus Hublot quand sa fenêtre est cachée : scans, multi-ping et sessions continuent au même rythme."
+        ),
+        cost: msg!("Un peu plus de batterie sur un portable."),
         field: |s| &mut s.no_throttle,
     },
     Tweak {
-        title: "Utiliser la carte graphique la plus puissante",
-        gain: "Affichage plus fluide sur un grand écran ou avec plusieurs terminaux qui défilent.",
-        cost: "Plus de batterie, de chaleur et de mémoire. Inutile si le PC n'a qu'une puce graphique.",
+        title: msg!("Utiliser la carte graphique la plus puissante"),
+        gain: msg!("Affichage plus fluide sur un grand écran ou avec plusieurs terminaux qui défilent."),
+        cost: msg!("Plus de batterie, de chaleur et de mémoire. Inutile si le PC n'a qu'une puce graphique."),
         field: |s| &mut s.fast_gpu,
     },
     Tweak {
-        title: "Couper les animations",
-        gain: "Menus et panneaux s'affichent d'un coup, avec moins d'images à dessiner.",
-        cost: "Les ouvertures sont plus sèches à l'œil.",
+        title: msg!("Couper les animations"),
+        gain: msg!("Menus et panneaux s'affichent d'un coup, avec moins d'images à dessiner."),
+        cost: msg!("Les ouvertures sont plus sèches à l'œil."),
         field: |s| &mut s.no_animations,
     },
     Tweak {
-        title: "Mesurer le PC moins souvent",
-        gain: "Moins de travail au repos : la barre du bas se met à jour toutes les 10 secondes au lieu de 2.",
-        cost: "Processeur, mémoire et réseau affichés avec un peu de retard.",
+        title: msg!("Mesurer le PC moins souvent"),
+        gain: msg!("Moins de travail au repos : la barre du bas se met à jour toutes les 10 secondes au lieu de 2."),
+        cost: msg!("Processeur, mémoire et réseau affichés avec un peu de retard."),
         field: |s| &mut s.slow_monitor,
     },
 ];
@@ -113,37 +115,37 @@ pub fn wants_fast_gpu() -> bool {
 impl HublotApp {
     pub fn perf_tweaks_ui(&mut self, ui: &mut egui::Ui, p: &Palette) -> bool {
         let before = self.db.settings.perf;
-        let hint = "Rien n'est activé d'office. Ces choix ne changent que Hublot, pas Windows ni tes connexions, \
-                    et chacun s'annule en le décochant.";
-        block(ui, p, "Optimisations", hint, |ui| {
+        let hint = tr!("Rien n'est activé d'office. Ces choix ne changent que Hublot, pas Windows ni tes connexions, \
+                    et chacun s'annule en le décochant.");
+        block(ui, p, tr!("Optimisations"), hint, |ui| {
             let s = &mut self.db.settings.perf;
             ui.horizontal_wrapped(|ui| {
                 let all = PerfSettings { high_priority: true, no_throttle: true, fast_gpu: true, no_animations: true, slow_monitor: true };
-                if ui.add_enabled_ui(*s != all, |ui| theme::primary_button(ui, ic::CHECK, "Tout activer")).inner.clicked() {
+                if ui.add_enabled_ui(*s != all, |ui| theme::primary_button(ui, ic::CHECK, tr!("Tout activer"))).inner.clicked() {
                     *s = all;
                 }
                 let default = PerfSettings::default();
-                let back = ui.add_enabled_ui(*s != default, |ui| theme::icon_button(ui, ic::BACK, "Revenir aux réglages d'origine"));
+                let back = ui.add_enabled_ui(*s != default, |ui| theme::icon_button(ui, ic::BACK, tr!("Revenir aux réglages d'origine")));
                 if back.inner.clicked() {
                     *s = default;
                 }
             });
             for t in &TWEAKS {
                 ui.add_space(theme::SPACE_ML);
-                ui.checkbox((t.field)(s), RichText::new(t.title).color(p.text));
+                ui.checkbox((t.field)(s), RichText::new(hublot_core::lang::tr(t.title)).color(p.text));
                 ui.indent(t.title, |ui| {
-                    ui.label(RichText::new(format!("Ce que ça fait : {}", t.gain)).small().color(p.muted));
-                    ui.label(RichText::new(format!("Ce que ça coûte : {}", t.cost)).small().color(p.muted));
+                    ui.label(RichText::new(tr!("Ce que ça fait : {}", hublot_core::lang::tr(t.gain))).small().color(p.muted));
+                    ui.label(RichText::new(tr!("Ce que ça coûte : {}", hublot_core::lang::tr(t.cost))).small().color(p.muted));
                 });
             }
             if s.fast_gpu != self.gpu_at_start {
                 ui.add_space(theme::SPACE_ML);
-                ui.label(RichText::new("La carte graphique changera au prochain démarrage de Hublot.").color(p.warn));
+                ui.label(RichText::new(tr!("La carte graphique changera au prochain démarrage de Hublot.")).color(p.warn));
             }
             ui.add_space(theme::SPACE_ML);
             ui.label(
                 RichText::new(
-                    "Le chiffrement du coffre n'est pas dans la liste : l'accélérer rendrait ton mot de passe maître plus facile à deviner.",
+                    tr!("Le chiffrement du coffre n'est pas dans la liste : l'accélérer rendrait ton mot de passe maître plus facile à deviner."),
                 )
                 .small()
                 .color(p.muted),

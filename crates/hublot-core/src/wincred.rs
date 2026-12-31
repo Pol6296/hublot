@@ -110,7 +110,7 @@ mod sys {
         };
         // SAFETY : toutes les chaînes vivent jusqu'au retour de l'appel.
         if unsafe { CredWriteW(&cred, 0) } == 0 {
-            anyhow::bail!("le Gestionnaire d'identification a refusé l'identifiant ({})", std::io::Error::last_os_error());
+            anyhow::bail!(tr!("le Gestionnaire d'identification a refusé l'identifiant ({})", std::io::Error::last_os_error()));
         }
         Ok(())
     }
@@ -169,7 +169,7 @@ mod sys {
     pub struct Saved;
 
     pub fn write(_: &str, _: &str, _: &str) -> Result<()> {
-        anyhow::bail!("Gestionnaire d'identification Windows indisponible")
+        anyhow::bail!(tr!("Gestionnaire d'identification Windows indisponible"))
     }
 
     pub fn read(_: &str) -> Option<Saved> {

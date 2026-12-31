@@ -10,9 +10,9 @@ use std::time::Duration;
 
 use anyhow::{bail, ensure, Context, Result};
 use eframe::egui::{self, RichText, Sense};
+use hublot_core::applog;
 use hublot_core::hyper::Error;
 use hublot_core::update::{self, Release};
-use hublot_core::{accord, applog};
 
 use crate::app::{HublotApp, Tab};
 use crate::theme::{self, ic, Palette};
@@ -61,18 +61,18 @@ pub struct UpdateState {
 
 fn describe(e: Error) -> String {
     match e {
-        Error::Timeout => "GitHub ne répond pas".into(),
-        Error::Unreachable(m) => format!("GitHub est injoignable ({m})"),
-        e => format!("GitHub est injoignable ({e})"),
+        Error::Timeout => tr!("GitHub ne répond pas").into(),
+        Error::Unreachable(m) => tr!("GitHub est injoignable ({m})", m = m),
+        e => tr!("GitHub est injoignable ({e})", e = e),
     }
 }
 
 fn ok_status(status: u32) -> Result<()> {
     match status {
         200 => Ok(()),
-        403 | 429 => bail!("GitHub limite le nombre de demandes, réessaie dans une heure"),
-        404 => bail!("GitHub ne trouve pas de version publiée"),
-        s => bail!("GitHub a répondu {s}"),
+        403 | 429 => bail!(tr!("GitHub limite le nombre de demandes, réessaie dans une heure")),
+        404 => bail!(tr!("GitHub ne trouve pas de version publiée")),
+        s => bail!(tr!("GitHub a répondu {s}", s = s)),
     }
 }
 
@@ -91,7 +91,7 @@ fn fetch(url: &str) -> Result<Option<Release>> {
 fn download(url: &str, exe: &Path, r: &Release, cancel: &AtomicBool, mut progress: impl FnMut(u64)) -> Result<()> {
     let new = update::new_path(exe);
     let _ = std::fs::remove_file(&new);
-    let mut file = File::create(&new).context("Hublot n'a pas le droit d'écrire dans son dossier")?;
+    let mut file = File::create(&new).context(tr!("Hublot n'a pas le droit d'écrire dans son dossier"))?;
     let (mut received, mut disk) = (0u64, Ok(()));
     let status = crate::http::read_public(url, TIMEOUT_MS, |c| {
         received += c.len() as u64;
@@ -104,10 +104,10 @@ fn download(url: &str, exe: &Path, r: &Release, cancel: &AtomicBool, mut progres
         disk.is_ok()
     });
     let result = (|| {
-        ok_status(status.map_err(|e| anyhow::anyhow!("téléchargement interrompu, {}", describe(e)))?)?;
-        disk.context("écriture du téléchargement")?;
-        ensure!(!cancel.load(Ordering::Relaxed), "téléchargement annulé");
-        file.sync_all().context("écriture du téléchargement")
+        ok_status(status.map_err(|e| anyhow::anyhow!(tr!("téléchargement interrompu, {}", describe(e))))?)?;
+        disk.context(tr!("écriture du téléchargement"))?;
+        ensure!(!cancel.load(Ordering::Relaxed), tr!("téléchargement annulé"));
+        file.sync_all().context(tr!("écriture du téléchargement"))
     })();
     drop(file);
     if let Err(e) = result {
@@ -118,7 +118,7 @@ fn download(url: &str, exe: &Path, r: &Release, cancel: &AtomicBool, mut progres
 }
 
 fn megabytes(n: u64) -> String {
-    format!("{:.1} Mo", n as f64 / 1e6).replace('.', ",")
+    hublot_core::lang::decimal(format!("{:.1} {}", n as f64 / 1e6, tr!("Mo")))
 }
 
 /// L'ancien exe s'efface quand il a fini de se fermer.
@@ -157,7 +157,7 @@ impl HublotApp {
                     Ok(Work::Done(r)) => done = Some(r),
                     Err(TryRecvError::Empty) => break,
                     Err(TryRecvError::Disconnected) => {
-                        done.get_or_insert_with(|| Err(anyhow::anyhow!("téléchargement interrompu")));
+                        done.get_or_insert_with(|| Err(anyhow::anyhow!(tr!("téléchargement interrompu"))));
                         break;
                     }
                 }
@@ -187,7 +187,7 @@ impl HublotApp {
         match result {
             Ok(Some(r)) => {
                 if !asked {
-                    self.toasts.info(format!("Hublot {} est disponible", r.version));
+                    self.toasts.info(tr!("Hublot {} est disponible", r.version));
                 }
                 self.updates.found = Some(r);
                 self.updates.error = None;
@@ -196,10 +196,10 @@ impl HublotApp {
             Ok(None) => {
                 self.updates.found = None;
                 if asked {
-                    self.toasts.ok(format!("Hublot est à jour (version {CURRENT})"));
+                    self.toasts.ok(tr!("Hublot est à jour (version {CURRENT})", CURRENT = CURRENT));
                 }
             }
-            Err(e) if asked => self.toasts.error(format!("Vérification des mises à jour impossible : {e:#}")),
+            Err(e) if asked => self.toasts.error(tr!("Vérification des mises à jour impossible : {e}", e = format_args!("{e:#}"))),
             // Sans Internet, le démarrage reste silencieux.
             Err(e) => applog::info(&format!("Vérification des mises à jour impossible : {e:#}")),
         }
@@ -239,14 +239,14 @@ impl HublotApp {
             // Même annulée trop tard : le fichier est déjà remplacé.
             Ok(()) => {
                 self.updates.installed = true;
-                self.toasts.ok(format!("Hublot {version} est installé : redémarre-le pour l'utiliser"));
+                self.toasts.ok(tr!("Hublot {version} est installé : redémarre-le pour l'utiliser", version = version));
             }
-            Err(_) if cancelled => self.toasts.info("Mise à jour annulée"),
+            Err(_) if cancelled => self.toasts.info(tr!("Mise à jour annulée")),
             Err(e) => {
                 let e = format!("{e:#}");
                 applog::error(&format!("Mise à jour vers {version} impossible : {e}"));
                 if !self.updates.open {
-                    self.toasts.error(format!("Mise à jour impossible : {e}"));
+                    self.toasts.error(tr!("Mise à jour impossible : {e}", e = e));
                 }
                 self.updates.error = Some(e);
             }
@@ -258,13 +258,13 @@ impl HublotApp {
         let u = &self.updates;
         let narrow = width < 980.0;
         let (text, color) = match (&u.found, &u.download) {
-            (Some(_), _) if u.installed && narrow => ("Redémarrer".into(), p.accent),
-            (Some(r), _) if u.installed => (format!("Redémarrer pour passer à la {}", r.version), p.accent),
-            (Some(r), Some(d)) => (format!("Téléchargement {} %", d.received * 100 / r.size), p.accent),
-            (Some(r), None) if narrow => (format!("Installer la {}", r.version), p.accent),
-            (Some(r), None) => (format!("Installer la version {}", r.version), p.accent),
-            _ if u.check.is_some() => ("Vérification…".into(), p.muted),
-            _ if width >= 1300.0 => ("Vérifier les mises à jour".into(), p.muted),
+            (Some(_), _) if u.installed && narrow => (tr!("Redémarrer").into(), p.accent),
+            (Some(r), _) if u.installed => (tr!("Redémarrer pour passer à la {}", r.version), p.accent),
+            (Some(r), Some(d)) => (tr!("Téléchargement {} %", d.received * 100 / r.size), p.accent),
+            (Some(r), None) if narrow => (tr!("Installer la {}", r.version), p.accent),
+            (Some(r), None) => (tr!("Installer la version {}", r.version), p.accent),
+            _ if u.check.is_some() => (tr!("Vérification…").into(), p.muted),
+            _ if width >= 1300.0 => (tr!("Vérifier les mises à jour").into(), p.muted),
             _ => (String::new(), p.muted),
         };
         let known = u.found.is_some();
@@ -274,7 +274,7 @@ impl HublotApp {
             r |= ui.add(egui::Label::new(RichText::new(text).size(12.0).color(color)).sense(Sense::click()));
         }
         ui.spacing_mut().item_spacing.x = theme::SPACE_M;
-        let hint = if known { "Voir la nouvelle version" } else { "Vérifier les mises à jour" };
+        let hint = if known { tr!("Voir la nouvelle version") } else { tr!("Vérifier les mises à jour") };
         if r.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(hint).clicked() {
             self.ask_update(ui.ctx());
         }
@@ -285,7 +285,7 @@ impl HublotApp {
         if self.updates.found.is_some() {
             self.updates.open = true;
         } else if self.demo {
-            self.toasts.info("Pas de vérification en mode démo");
+            self.toasts.info(tr!("Pas de vérification en mode démo"));
         } else {
             self.check_updates(ctx, true);
         }
@@ -300,14 +300,14 @@ impl HublotApp {
         let (mut start, mut cancel, mut restart, mut close) = (false, false, false, false);
         let resp = egui::Modal::new(egui::Id::unique("update")).show(ctx, |ui| {
             ui.set_width(460.0);
-            let title = if u.installed { "est installé" } else { "est disponible" };
-            ui.label(RichText::new(format!("Hublot {} {title}", r.version)).heading());
+            let title = if u.installed { tr!("Hublot {} est installé", r.version) } else { tr!("Hublot {} est disponible", r.version) };
+            ui.label(RichText::new(title).heading());
             ui.add_space(theme::SPACE_S);
             if u.installed {
-                ui.label(RichText::new(format!("La version {CURRENT} tourne encore. Redémarre Hublot pour utiliser la nouvelle.")).color(p.muted));
+                ui.label(RichText::new(tr!("La version {CURRENT} tourne encore. Redémarre Hublot pour utiliser la nouvelle.", CURRENT = CURRENT)).color(p.muted));
                 for (n, text) in [
-                    (running, accord!("{running} session(s) ouverte(s) (sera|seront) fermée(s).")),
-                    (unsaved, accord!("{unsaved} fiche(s) en cours de modification (sera|seront) perdue(s).")),
+                    (running, trn!("{running} session(s) ouverte(s) (sera|seront) fermée(s).", running = running)),
+                    (unsaved, trn!("{unsaved} fiche(s) en cours de modification (sera|seront) perdue(s).", unsaved = unsaved)),
                 ] {
                     if n > 0 {
                         ui.add_space(theme::SPACE_M);
@@ -315,7 +315,7 @@ impl HublotApp {
                     }
                 }
             } else {
-                let line = format!("Version actuelle : {CURRENT}. Téléchargement : {}.", megabytes(r.size));
+                let line = tr!("Version actuelle : {CURRENT}. Téléchargement : {}.", megabytes(r.size), CURRENT = CURRENT);
                 ui.label(RichText::new(line).color(p.muted));
             }
             if !u.installed && !r.notes.is_empty() {
@@ -329,29 +329,29 @@ impl HublotApp {
             ui.add_space(theme::SPACE_ML);
             if let Some(d) = &u.download {
                 let part = d.received as f32 / r.size as f32;
-                let text = format!("{} sur {}", megabytes(d.received), megabytes(r.size));
+                let text = tr!("{} sur {}", megabytes(d.received), megabytes(r.size));
                 ui.visuals_mut().extreme_bg_color = p.border;
                 ui.add(egui::ProgressBar::new(part).desired_width(ui.available_width()).text(text));
                 ui.add_space(theme::SPACE_ML);
             } else if let Some(e) = &u.error {
-                ui.label(RichText::new(format!("Mise à jour impossible : {e}. La version {CURRENT} reste en place.")).color(p.danger));
+                ui.label(RichText::new(tr!("Mise à jour impossible : {e}. La version {CURRENT} reste en place.", e = e, CURRENT = CURRENT)).color(p.danger));
                 ui.add_space(theme::SPACE_ML);
             } else if !u.installed {
-                let how = "Hublot contrôle le fichier avant de l'installer. Un redémarrage sera nécessaire ; ton carnet et ton coffre ne sont pas touchés.";
+                let how = tr!("Hublot contrôle le fichier avant de l'installer. Un redémarrage sera nécessaire ; ton carnet et ton coffre ne sont pas touchés.");
                 ui.label(RichText::new(how).small().color(p.muted));
                 ui.add_space(theme::SPACE_ML);
             }
             ui.horizontal(|ui| {
                 if u.installed {
-                    restart = theme::primary_button(ui, ic::REFRESH, "Redémarrer maintenant").clicked();
-                    close = ui.button("Plus tard").clicked();
+                    restart = theme::primary_button(ui, ic::REFRESH, tr!("Redémarrer maintenant")).clicked();
+                    close = ui.button(tr!("Plus tard")).clicked();
                 } else if u.download.is_some() {
-                    cancel = ui.button("Annuler").clicked();
-                    close = ui.button("Continuer en arrière-plan").clicked();
+                    cancel = ui.button(tr!("Annuler")).clicked();
+                    close = ui.button(tr!("Continuer en arrière-plan")).clicked();
                 } else {
-                    let label = if u.error.is_some() { "Réessayer" } else { "Installer" };
+                    let label = if u.error.is_some() { tr!("Réessayer") } else { tr!("Installer") };
                     start = theme::primary_button(ui, ic::DOWN, label).clicked();
-                    close = ui.button("Plus tard").clicked();
+                    close = ui.button(tr!("Plus tard")).clicked();
                 }
             });
         });
@@ -377,7 +377,7 @@ impl HublotApp {
 
     /// Démo : une version fictive. `stage` : proposée, en téléchargement, en échec ou installée.
     pub fn demo_update(&mut self, stage: &str) {
-        let notes = "Hublot 9.9 : exemple de nouveautés.\n\nNouveautés\n• Mise à jour intégrée\n• Logos des constructeurs\n\nCorrections\n• Le curseur reste stable";
+        let notes = tr!("Hublot 9.9 : exemple de nouveautés.\n\nNouveautés\n• Mise à jour intégrée\n• Logos des constructeurs\n\nCorrections\n• Le curseur reste stable");
         self.updates.found = Some(Release { version: "9.9.0".into(), notes: notes.into(), size: 33_596_928, sha256: String::new() });
         self.updates.open = true;
         match stage {
@@ -387,7 +387,9 @@ impl HublotApp {
                 std::mem::forget(tx);
                 self.updates.download = Some(Download { rx, received: 14_400_000, cancel: Default::default() });
             }
-            "maj-echec" => self.updates.error = Some("téléchargement interrompu, GitHub est injoignable (connexion interrompue)".into()),
+            "maj-echec" => {
+                self.updates.error = Some(tr!("téléchargement interrompu, GitHub est injoignable (connexion interrompue)").into())
+            }
             "maj-installee" => self.updates.installed = true,
             _ => {}
         }

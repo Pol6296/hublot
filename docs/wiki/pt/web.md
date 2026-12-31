@@ -1,0 +1,41 @@
+# Páginas web, iLO e iDRAC
+
+## Página web
+
+A página abre em uma aba, com o WebView2, o mecanismo do Edge fornecido pelo Windows. Os botões permitem voltar, recarregar, preencher as credenciais ou abrir a página no navegador.
+
+Os cookies e o cache ficam em `webview/`, ao lado do `hublot.exe`. Por isso uma sessão web continua aberta de uma vez para a outra.
+
+## Preenchimento automático
+
+O Hublot preenche a página com o item vinculado do [Bitwarden](bitwarden.md) ou, se não houver, com a senha da entrada. Ele só faz isso se:
+
+- a página estiver no endereço da entrada: mesmo protocolo, mesmo host, mesma porta. A passagem de `http` para `https` no mesmo host é aceita;
+- os campos estiverem vazios;
+- for uma página de login, com um único campo de senha.
+
+O Hublot preenche, mas é você quem confirma, exceto em um [NAS](nas.md), onde ele faz o login até o fim. O botão **Preencher** repete a operação.
+
+## Sua conexão não é particular
+
+Esse aviso aparece quando o Windows não reconhece o certificado do site. É comum em iLO, iDRAC, roteadores e impressoras, cujo certificado é autoassinado.
+
+Para não vê-lo mais, abra a entrada com **Editar** e marque **Certificado › Abrir sem o aviso**. A opção vem desativada e é ajustada entrada por entrada.
+
+- O Hublot lê o certificado do site a cada abertura e aceita somente esse. Outro site com um certificado inválido continua bloqueado.
+- A página tem o próprio perfil em `webview/cert-…`: é preciso fazer login nela uma primeira vez.
+- Um navegador externo continua mostrando o aviso.
+
+> A identidade do site deixa de ser verificada: alguém que desvie a rede poderia receber a senha preenchida. Reserve a opção para uma rede confiável ou uma VPN.
+
+## Atrás de outro servidor
+
+Escolha um servidor SSH em **Conectar via**: a página abre como se fosse a partir desse servidor, veja [SSH](ssh.md). Ela tem o próprio perfil em `webview/via-…`: é preciso fazer login nela uma primeira vez.
+
+## iLO e iDRAC
+
+Esses dois tipos abrem a página de uma placa de gerenciamento HPE ou Dell. Formulários que aparecem tarde ou dentro de um quadro são aguardados por 20 segundos.
+
+## Escolher o navegador
+
+Na entrada, **Navegador** oferece Hublot, Padrão do Windows, Chrome, Edge ou Firefox. Fora do Hublot, o preenchimento não é possível: a senha é copiada por 30 segundos para você colar.

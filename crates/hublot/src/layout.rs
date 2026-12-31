@@ -155,7 +155,7 @@ impl HublotApp {
         let Ok(raw) = std::fs::read(&path) else { return };
         let text = hublot_core::sealed::decode(&path, raw).ok().and_then(|t| String::from_utf8(t.to_vec()).ok());
         let Some(file) = text.and_then(|t| from_json(&t)) else {
-            self.toasts.warn("Disposition illisible : disposition par défaut");
+            self.toasts.warn(tr!("Disposition illisible : disposition par défaut"));
             return;
         };
         let mut dock = prune(&file.dock, |id| self.db.get(id).is_some());

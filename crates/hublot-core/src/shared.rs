@@ -106,12 +106,14 @@ impl Database {
         let mut chain: Vec<&Entry> = Vec::new();
         let mut next = e.jump();
         while let Some(id) = next {
-            let Some(j) = self.get(id) else { anyhow::bail!("le serveur de rebond n'existe plus : choisis-en un autre dans la fiche") };
+            let Some(j) = self.get(id) else {
+                anyhow::bail!(tr!("le serveur de rebond n'existe plus : choisis-en un autre dans la fiche"))
+            };
             if j.protocol != Protocol::Ssh {
-                anyhow::bail!("« {} » n'est plus une fiche SSH : rebond impossible", j.name);
+                anyhow::bail!(tr!("« {} » n'est plus une fiche SSH : rebond impossible", j.name));
             }
             if id == e.id || chain.iter().any(|x| x.id == id) {
-                anyhow::bail!("les rebonds tournent en rond en passant par « {} »", j.name);
+                anyhow::bail!(tr!("les rebonds tournent en rond en passant par « {} »", j.name));
             }
             chain.push(j);
             next = j.jump();

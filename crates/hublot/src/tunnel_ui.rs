@@ -51,7 +51,7 @@ impl TunnelHost {
         match self.tunnel.status() {
             Status::Connecting | Status::Ready => None,
             Status::Lost(m) => Some(End::Network(m)),
-            Status::Closed => Some(End::Other("Tunnel fermé".into())),
+            Status::Closed => Some(End::Other(tr!("Tunnel fermé").into())),
             Status::Ended(m) | Status::Failed(m) => Some(End::Other(m)),
         }
     }
@@ -77,17 +77,17 @@ impl TunnelHost {
             }
         } else if let Some(End::Network(why) | End::Other(why)) = self.end() {
             centered(ui, rect, |ui| {
-                ui.label(RichText::new("Tunnel impossible").heading());
+                ui.label(RichText::new(tr!("Tunnel impossible")).heading());
                 ui.add_space(theme::SPACE_M);
                 theme::error_text(ui, why);
                 ui.add_space(theme::SPACE_L);
-                again = theme::primary_button(ui, ic::REFRESH, "Reconnecter").clicked();
+                again = theme::primary_button(ui, ic::REFRESH, tr!("Reconnecter")).clicked();
             });
         } else {
             centered(ui, rect, |ui| {
                 ui.vertical_centered(|ui| {
                     ui.spinner();
-                    ui.label(RichText::new(format!("Tunnel vers {} par {}…", self.to, self.via)).color(p.muted));
+                    ui.label(RichText::new(tr!("Tunnel vers {} par {}…", self.to, self.via)).color(p.muted));
                 });
             });
         }

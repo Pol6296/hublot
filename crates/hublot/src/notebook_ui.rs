@@ -66,12 +66,12 @@ impl HublotApp {
                 ui.set_max_width(460.0);
                 ui.label(theme::icon(ic::LOCK, 34.0).color(p.accent));
                 ui.add_space(theme::SPACE_ML);
-                ui.label(RichText::new("Ton carnet est chiffré").heading());
+                ui.label(RichText::new(tr!("Ton carnet est chiffré")).heading());
                 ui.add_space(theme::SPACE_M);
                 let text = if has_vault {
-                    "Le mot de passe maître ouvre le coffre et le carnet."
+                    tr!("Le mot de passe maître ouvre le coffre et le carnet.")
                 } else {
-                    "Le fichier vault.bin, qui contient sa clé, n'est plus à côté de hublot.exe. Remets-le à sa place et relance Hublot, ou restaure une sauvegarde."
+                    tr!("Le fichier vault.bin, qui contient sa clé, n'est plus à côté de hublot.exe. Remets-le à sa place et relance Hublot, ou restaure une sauvegarde.")
                 };
                 ui.label(RichText::new(text).color(p.muted));
                 if let Some(e) = error {
@@ -79,11 +79,11 @@ impl HublotApp {
                     theme::error_text(ui, e);
                 }
                 ui.add_space(theme::SPACE_L);
-                if has_vault && theme::primary_button(ui, ic::UNLOCK, "Ouvrir le carnet").clicked() {
+                if has_vault && theme::primary_button(ui, ic::UNLOCK, tr!("Ouvrir le carnet")).clicked() {
                     self.ask_vault();
                 }
                 ui.add_space(theme::SPACE_M);
-                if ui.button("Restaurer une sauvegarde…").clicked() {
+                if ui.button(tr!("Restaurer une sauvegarde…")).clicked() {
                     self.open_restore();
                 }
             });
@@ -94,7 +94,7 @@ impl HublotApp {
     pub fn open_locked(&mut self, vault: &Vault) -> bool {
         let Some(locked) = self.locked_notebook.as_mut() else { return true };
         let Some(key) = Key::from_vault(vault) else {
-            locked.error = Some("Ce coffre ne contient pas la clé de ce carnet : ils ne viennent pas du même endroit.".into());
+            locked.error = Some(tr!("Ce coffre ne contient pas la clé de ce carnet : ils ne viennent pas du même endroit.").into());
             return false;
         };
         sealed::set_key(&self.db_path, Some(key));
@@ -118,7 +118,7 @@ impl HublotApp {
             }
             Err(e) => {
                 sealed::set_key(&self.db_path, None);
-                locked.error = Some(format!("Carnet illisible : {e:#}"));
+                locked.error = Some(tr!("Carnet illisible : {e}", e = format_args!("{e:#}")));
                 false
             }
         }
@@ -130,25 +130,26 @@ impl HublotApp {
         let on = !self.demo && sealed::is_sealed_file(&self.db_path);
         ui.horizontal_wrapped(|ui| {
             let (glyph, text, color) = if on {
-                (ic::LOCK, "Carnet chiffré. Hublot demande le mot de passe maître à chaque démarrage.", p.ok)
+                (ic::LOCK, tr!("Carnet chiffré. Hublot demande le mot de passe maître à chaque démarrage."), p.ok)
             } else {
-                (ic::UNLOCK, "Carnet lisible : noms, adresses, comptes et commandes sont en clair dans data.json.", p.muted)
+                (ic::UNLOCK, tr!("Carnet lisible : noms, adresses, comptes et commandes sont en clair dans data.json."), p.muted)
             };
             ui.label(theme::icon(glyph, 13.0).color(color));
             ui.label(text);
         });
         ui.add_space(theme::SPACE_M);
         if on {
-            if ui.button("Remettre en clair…").clicked() {
+            if ui.button(tr!("Remettre en clair…")).clicked() {
                 self.protection.asking = Some(Ask::Unprotect);
             }
-        } else if theme::icon_button(ui, ic::LOCK, "Chiffrer le carnet…").clicked() {
+        } else if theme::icon_button(ui, ic::LOCK, tr!("Chiffrer le carnet…")).clicked() {
             self.ask_protect();
         }
         if !on || self.demo {
             if !on {
-                let text =
-                    "Le chiffrer demande un coffre et son mot de passe maître. Les mots de passe, eux, sont déjà chiffrés dans vault.bin.";
+                let text = tr!(
+                    "Le chiffrer demande un coffre et son mot de passe maître. Les mots de passe, eux, sont déjà chiffrés dans vault.bin."
+                );
                 ui.add_space(theme::SPACE_S);
                 ui.add(egui::Label::new(RichText::new(text).small().color(p.muted)).wrap());
             }
@@ -162,16 +163,16 @@ impl HublotApp {
         if n > 0 {
             ui.add_space(theme::SPACE_M);
             ui.label(
-                RichText::new(hublot_core::accord!("{n} ancienne(s) copie(s) du carnet (reste|restent) en clair à côté de hublot.exe."))
+                RichText::new(trn!("{n} ancienne(s) copie(s) du carnet (reste|restent) en clair à côté de hublot.exe.", n = n))
                     .color(p.warn),
             );
-            if ui.button("Les supprimer…").clicked() {
+            if ui.button(tr!("Les supprimer…")).clicked() {
                 self.protection.asking = Some(Ask::DeleteCopies);
             }
         }
         self.clear_backups_ui(ui, p);
         ui.add_space(theme::SPACE_M);
-        let text = "Restent aussi en clair : le journal technique, les fichiers que tu exportes (.rdp, CSV) et les exports RDM que tu as importés.";
+        let text = tr!("Restent aussi en clair : le journal technique, les fichiers que tu exportes (.rdp, CSV) et les exports RDM que tu as importés.");
         ui.add(egui::Label::new(RichText::new(text).color(p.muted)).wrap());
     }
 
@@ -195,8 +196,10 @@ impl HublotApp {
         }
         for (n, dir) in pr.old_backups.iter().flat_map(|(_, f)| f) {
             ui.add_space(theme::SPACE_S);
-            let text = hublot_core::accord!(
-                "{n} sauvegarde(s) encore en clair dans {dir}. Hublot les remplace au fil des suivantes, sans rien supprimer d'avance."
+            let text = trn!(
+                "{n} sauvegarde(s) encore en clair dans {dir}. Hublot les remplace au fil des suivantes, sans rien supprimer d'avance.",
+                n = n,
+                dir = dir
             );
             ui.add(egui::Label::new(RichText::new(text).color(p.warn)).wrap());
         }
@@ -204,9 +207,9 @@ impl HublotApp {
 
     pub fn ask_protect(&mut self) {
         if self.demo {
-            self.toasts.info("Indisponible en mode démo");
+            self.toasts.info(tr!("Indisponible en mode démo"));
         } else if self.read_only {
-            self.toasts.error("Le carnet n'a pas pu être lu : il ne peut pas être chiffré");
+            self.toasts.error(tr!("Le carnet n'a pas pu être lu : il ne peut pas être chiffré"));
         } else if self.vault.is_none() {
             // La clé se range dans le coffre : il doit être ouvert, ou créé.
             self.protection.after_unlock = true;
@@ -222,21 +225,21 @@ impl HublotApp {
         let copies = self.protection.copies.as_ref().map(|c| c.1.clone()).unwrap_or_default();
         let lines: &[&str] = match ask {
             Ask::Protect => &[
-                "Carnet, journal des connexions, scans et disposition seront chiffrés avec une clé rangée dans ton coffre.",
-                "Hublot demandera le mot de passe maître à chaque démarrage. Si tu l'oublies, le carnet est perdu, comme les mots de passe.",
-                "Restent lisibles : le journal technique, les profils des pages web, et les sauvegardes déjà faites.",
-                "Une copie vérifiée du carnet actuel est faite avant. Une version de Hublot plus ancienne que la 0.15 ne saura pas lire un carnet chiffré.",
+                tr!("Carnet, journal des connexions, scans et disposition seront chiffrés avec une clé rangée dans ton coffre."),
+                tr!("Hublot demandera le mot de passe maître à chaque démarrage. Si tu l'oublies, le carnet est perdu, comme les mots de passe."),
+                tr!("Restent lisibles : le journal technique, les profils des pages web, et les sauvegardes déjà faites."),
+                tr!("Une copie vérifiée du carnet actuel est faite avant. Une version de Hublot plus ancienne que la 0.15 ne saura pas lire un carnet chiffré."),
             ],
-            Ask::Unprotect => &["Noms, adresses, comptes et commandes redeviendront lisibles par quiconque ouvre le dossier de Hublot."],
+            Ask::Unprotect => &[tr!("Noms, adresses, comptes et commandes redeviendront lisibles par quiconque ouvre le dossier de Hublot.")],
             Ask::DeleteCopies => &[
-                "Tu ne pourras plus revenir à ces états du carnet ; tes sauvegardes planifiées ne sont pas touchées.",
-                "C'est une suppression ordinaire : sur le disque, un outil de récupération peut encore en retrouver des morceaux.",
+                tr!("Tu ne pourras plus revenir à ces états du carnet ; tes sauvegardes planifiées ne sont pas touchées."),
+                tr!("C'est une suppression ordinaire : sur le disque, un outil de récupération peut encore en retrouver des morceaux."),
             ],
         };
         let (title, verb, glyph) = match ask {
-            Ask::Protect => ("Chiffrer le carnet ?", "Chiffrer", ic::LOCK),
-            Ask::Unprotect => ("Remettre le carnet en clair ?", "Remettre en clair", ic::UNLOCK),
-            Ask::DeleteCopies => ("Supprimer les copies en clair ?", "Supprimer", ic::CLOSE),
+            Ask::Protect => (tr!("Chiffrer le carnet ?"), tr!("Chiffrer"), ic::LOCK),
+            Ask::Unprotect => (tr!("Remettre le carnet en clair ?"), tr!("Remettre en clair"), ic::UNLOCK),
+            Ask::DeleteCopies => (tr!("Supprimer les copies en clair ?"), tr!("Supprimer"), ic::CLOSE),
         };
         let (mut go, mut close) = (false, false);
         let resp = egui::Modal::new(egui::Id::unique("protection")).show(ctx, |ui| {
@@ -253,7 +256,7 @@ impl HublotApp {
                     ui.label(RichText::new(name.display().to_string()).monospace().size(12.0));
                 }
                 if copies.len() > 8 {
-                    ui.label(hublot_core::accord!("et {} autre(s)", copies.len() - 8));
+                    ui.label(trn!("et {} autre(s)", copies.len() - 8));
                 }
             }
             if let Some(e) = &self.protection.error {
@@ -263,16 +266,14 @@ impl HublotApp {
             ui.add_space(theme::SPACE_ML);
             ui.horizontal(|ui| {
                 go = theme::primary_button(ui, glyph, verb).clicked();
-                close = ui.button("Annuler").clicked();
+                close = ui.button(tr!("Annuler")).clicked();
             });
         });
         if go {
             let done = match ask {
                 Ask::Protect => self.protect(),
-                Ask::Unprotect => sealed::unprotect(&self.db, &self.db_path).map(|()| "Carnet remis en clair".into()),
-                Ask::DeleteCopies => {
-                    sealed::delete_copies(&copies).map(|()| hublot_core::accord!("{} copie(s) supprimée(s)", copies.len()))
-                }
+                Ask::Unprotect => sealed::unprotect(&self.db, &self.db_path).map(|()| tr!("Carnet remis en clair").into()),
+                Ask::DeleteCopies => sealed::delete_copies(&copies).map(|()| trn!("{} copie(s) supprimée(s)", copies.len())),
             };
             self.protection.copies = None;
             self.protection.old_backups = None;
@@ -291,12 +292,12 @@ impl HublotApp {
     }
 
     fn protect(&mut self) -> anyhow::Result<String> {
-        let Some(vault) = self.vault.as_mut() else { anyhow::bail!("le coffre vient de se verrouiller : ouvre-le, puis recommence") };
+        let Some(vault) = self.vault.as_mut() else { anyhow::bail!(tr!("le coffre vient de se verrouiller : ouvre-le, puis recommence")) };
         let safety = self.db_path.with_file_name(restore::SAFETY_DIR);
         let snap = Snapshot::of(&self.db, &self.vault_path, hublot_core::icons::icons_dir().ok())?;
         backup::run(&safety, &snap, Some(&vault.checker()), 5, now_unix())
-            .map_err(|e| e.context("copie de sécurité impossible, rien n'a changé"))?;
+            .map_err(|e| e.context(tr!("copie de sécurité impossible, rien n'a changé")))?;
         sealed::protect(&self.db, &self.db_path, vault)?;
-        Ok("Carnet chiffré".into())
+        Ok(tr!("Carnet chiffré").into())
     }
 }

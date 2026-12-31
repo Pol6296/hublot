@@ -8,7 +8,7 @@ use crate::Entry;
 use uuid::Uuid;
 
 /// Aide affichée sous une recherche.
-pub const HELP: &str = "Filtres : client:acme  type:ssh  nom:srv  hote:10.0  compte:admin  tag:prod  etat:injoignable";
+pub const HELP: &str = msg!("Filtres : client:acme  type:ssh  nom:srv  hote:10.0  compte:admin  tag:prod  etat:injoignable");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Field {
@@ -21,15 +21,16 @@ enum Field {
     State,
 }
 
+/// Noms français et anglais, dans toutes les langues : l'aide montre les anglais hors du français.
 fn field(name: &str) -> Option<Field> {
     Some(match name.to_lowercase().as_str() {
-        "client" | "dossier" => Field::Client,
+        "client" | "dossier" | "folder" => Field::Client,
         "type" => Field::Type,
-        "nom" => Field::Name,
-        "hote" | "hôte" | "ip" | "adresse" => Field::Host,
-        "compte" | "utilisateur" => Field::Account,
+        "nom" | "name" => Field::Name,
+        "hote" | "hôte" | "ip" | "adresse" | "host" | "address" => Field::Host,
+        "compte" | "utilisateur" | "account" | "user" => Field::Account,
         "tag" | "etiquette" | "étiquette" => Field::Tag,
-        "etat" | "état" => Field::State,
+        "etat" | "état" | "state" => Field::State,
         _ => return None,
     })
 }
@@ -114,13 +115,13 @@ fn matches(f: Field, v: &str, e: &Entry, health: Health) -> bool {
         Field::Tag => e.tags.iter().any(|t| contains(v, t)),
         Field::State => {
             let is = |words: &[&str]| words.iter().any(|w| contains(v, w) && w.chars().next() == plain_first(v));
-            is(&["joignable", "en ligne"]) && health == Health::Up
-                || is(&["injoignable", "hors ligne"]) && health == Health::Down
-                || is(&["inconnu"]) && health == Health::Unknown
-                || is(&["favori"]) && e.favorite
+            is(&["joignable", "en ligne", "up", "online"]) && health == Health::Up
+                || is(&["injoignable", "hors ligne", "down", "offline"]) && health == Health::Down
+                || is(&["inconnu", "unknown"]) && health == Health::Unknown
+                || is(&["favori", "favorite"]) && e.favorite
                 || is(&["maintenance"]) && e.status == EntryStatus::Maintenance
-                || is(&["hors service"]) && e.status == EntryStatus::OutOfService
-                || is(&["verrouillé"]) && e.status == EntryStatus::Locked
+                || is(&["hors service", "retired"]) && e.status == EntryStatus::OutOfService
+                || is(&["verrouillé", "locked"]) && e.status == EntryStatus::Locked
         }
     }
 }

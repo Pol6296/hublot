@@ -16,16 +16,18 @@ pub enum Level {
 impl Level {
     pub fn label(self) -> &'static str {
         match self {
-            Level::Faible => "Faible",
-            Level::Moyen => "Moyen",
-            Level::Fort => "Fort",
+            Level::Faible => tr!("Faible"),
+            Level::Moyen => tr!("Moyen"),
+            Level::Fort => tr!("Fort"),
         }
     }
 }
 
 /// Ce que mesure le score, dit à l'utilisateur.
-pub const CRITERIA: &str = "De 0 à 4, d'après le nombre d'essais nécessaires pour deviner ce mot de passe : longueur, mots courants, \
-                            dates, répétitions et suites de touches. Calculé sur ce PC : Hublot ne sait pas s'il a déjà fuité.";
+pub const CRITERIA: &str = msg!(
+    "De 0 à 4, d'après le nombre d'essais nécessaires pour deviner ce mot de passe : longueur, mots courants, \
+                            dates, répétitions et suites de touches. Calculé sur ce PC : Hublot ne sait pas s'il a déjà fuité."
+);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Analysis {
@@ -64,11 +66,11 @@ pub fn analyze(pw: &str, context: &[&str]) -> Option<Analysis> {
     }
     let lower = pw.to_lowercase();
     if context.iter().map(|c| c.trim().to_lowercase()).any(|c| c.chars().count() >= 4 && lower.contains(&c)) {
-        push(&mut advice, "Il contient un mot propre à cette fiche (nom, hôte ou utilisateur) : évite-le.".into());
+        push(&mut advice, tr!("Il contient un mot propre à cette fiche (nom, hôte ou utilisateur) : évite-le.").into());
     }
     let chars = pw.chars().count();
     if chars < 14 {
-        push(&mut advice, format!("Allonge-le : {chars} caractères, vise au moins 14 (une phrase de 4 ou 5 mots convient)."));
+        push(&mut advice, tr!("Allonge-le : {chars} caractères, vise au moins 14 (une phrase de 4 ou 5 mots convient).", chars = chars));
     }
     if let Some(fb) = est.feedback() {
         if let Some(w) = fb.warning() {
@@ -88,11 +90,11 @@ pub fn analyze(pw: &str, context: &[&str]) -> Option<Analysis> {
             pw.chars().any(|c| !c.is_alphanumeric()),
         ];
         if classes.iter().filter(|b| **b).count() < 3 {
-            push(&mut advice, "Mélange minuscules, majuscules, chiffres et symboles.".into());
+            push(&mut advice, tr!("Mélange minuscules, majuscules, chiffres et symboles.").into());
         }
     }
     if score >= 3 && advice.is_empty() {
-        push(&mut advice, "Bon mot de passe.".into());
+        push(&mut advice, tr!("Bon mot de passe.").into());
     }
     let crack_time = fmt_duration(est.crack_times().offline_slow_hashing_1e4_per_second());
     Some(Analysis { score, level: level(score), advice, crack_time })
@@ -100,37 +102,37 @@ pub fn analyze(pw: &str, context: &[&str]) -> Option<Analysis> {
 
 fn warning_fr(w: Warning) -> &'static str {
     match w {
-        Warning::StraightRowsOfKeysAreEasyToGuess => "Évite les rangées de touches (azerty, qsdf…).",
-        Warning::ShortKeyboardPatternsAreEasyToGuess => "Évite les petits motifs de clavier.",
-        Warning::RepeatsLikeAaaAreEasyToGuess => "Évite les répétitions comme « aaa ».",
-        Warning::RepeatsLikeAbcAbcAreOnlySlightlyHarderToGuess => "Évite de répéter un motif comme « abcabc ».",
+        Warning::StraightRowsOfKeysAreEasyToGuess => tr!("Évite les rangées de touches (azerty, qsdf…)."),
+        Warning::ShortKeyboardPatternsAreEasyToGuess => tr!("Évite les petits motifs de clavier."),
+        Warning::RepeatsLikeAaaAreEasyToGuess => tr!("Évite les répétitions comme « aaa »."),
+        Warning::RepeatsLikeAbcAbcAreOnlySlightlyHarderToGuess => tr!("Évite de répéter un motif comme « abcabc »."),
         Warning::ThisIsATop10Password | Warning::ThisIsATop100Password | Warning::ThisIsACommonPassword => {
-            "Ce mot de passe fait partie des plus courants : change-le."
+            tr!("Ce mot de passe fait partie des plus courants : change-le.")
         }
-        Warning::ThisIsSimilarToACommonlyUsedPassword => "Il ressemble trop à un mot de passe courant.",
-        Warning::SequencesLikeAbcAreEasyToGuess => "Évite les suites comme « abc » ou « 1234 ».",
-        Warning::RecentYearsAreEasyToGuess => "Évite les années récentes.",
-        Warning::AWordByItselfIsEasyToGuess => "Un mot seul se devine facilement : combine plusieurs mots.",
-        Warning::DatesAreOftenEasyToGuess => "Évite les dates.",
+        Warning::ThisIsSimilarToACommonlyUsedPassword => tr!("Il ressemble trop à un mot de passe courant."),
+        Warning::SequencesLikeAbcAreEasyToGuess => tr!("Évite les suites comme « abc » ou « 1234 »."),
+        Warning::RecentYearsAreEasyToGuess => tr!("Évite les années récentes."),
+        Warning::AWordByItselfIsEasyToGuess => tr!("Un mot seul se devine facilement : combine plusieurs mots."),
+        Warning::DatesAreOftenEasyToGuess => tr!("Évite les dates."),
         Warning::NamesAndSurnamesByThemselvesAreEasyToGuess | Warning::CommonNamesAndSurnamesAreEasyToGuess => {
-            "Évite les prénoms et noms de famille."
+            tr!("Évite les prénoms et noms de famille.")
         }
     }
 }
 
 fn suggestion_fr(s: Suggestion) -> Option<&'static str> {
     Some(match s {
-        Suggestion::UseAFewWordsAvoidCommonPhrases => "Utilise plusieurs mots sans lien, pas une expression connue.",
-        Suggestion::AddAnotherWordOrTwo => "Ajoute un ou deux mots peu courants.",
-        Suggestion::CapitalizationDoesntHelpVeryMuch => "Une majuscule en début de mot n'aide presque pas.",
-        Suggestion::AllUppercaseIsAlmostAsEasyToGuessAsAllLowercase => "Tout en majuscules n'est pas plus sûr que tout en minuscules.",
-        Suggestion::ReversedWordsArentMuchHarderToGuess => "Un mot écrit à l'envers reste facile à deviner.",
-        Suggestion::PredictableSubstitutionsDontHelpVeryMuch => "Les substitutions prévisibles (@ pour a, 0 pour o) n'aident pas.",
-        Suggestion::UseALongerKeyboardPatternWithMoreTurns => "Un motif de clavier doit être bien plus long et sinueux.",
-        Suggestion::AvoidRepeatedWordsAndCharacters => "Évite les mots et caractères répétés.",
-        Suggestion::AvoidSequences => "Évite les suites de lettres ou de chiffres.",
-        Suggestion::AvoidRecentYears | Suggestion::AvoidYearsThatAreAssociatedWithYou => "Évite les années qui te concernent.",
-        Suggestion::AvoidDatesAndYearsThatAreAssociatedWithYou => "Évite les dates qui te concernent.",
+        Suggestion::UseAFewWordsAvoidCommonPhrases => tr!("Utilise plusieurs mots sans lien, pas une expression connue."),
+        Suggestion::AddAnotherWordOrTwo => tr!("Ajoute un ou deux mots peu courants."),
+        Suggestion::CapitalizationDoesntHelpVeryMuch => tr!("Une majuscule en début de mot n'aide presque pas."),
+        Suggestion::AllUppercaseIsAlmostAsEasyToGuessAsAllLowercase => tr!("Tout en majuscules n'est pas plus sûr que tout en minuscules."),
+        Suggestion::ReversedWordsArentMuchHarderToGuess => tr!("Un mot écrit à l'envers reste facile à deviner."),
+        Suggestion::PredictableSubstitutionsDontHelpVeryMuch => tr!("Les substitutions prévisibles (@ pour a, 0 pour o) n'aident pas."),
+        Suggestion::UseALongerKeyboardPatternWithMoreTurns => tr!("Un motif de clavier doit être bien plus long et sinueux."),
+        Suggestion::AvoidRepeatedWordsAndCharacters => tr!("Évite les mots et caractères répétés."),
+        Suggestion::AvoidSequences => tr!("Évite les suites de lettres ou de chiffres."),
+        Suggestion::AvoidRecentYears | Suggestion::AvoidYearsThatAreAssociatedWithYou => tr!("Évite les années qui te concernent."),
+        Suggestion::AvoidDatesAndYearsThatAreAssociatedWithYou => tr!("Évite les dates qui te concernent."),
         // « Pas besoin de symboles » : conseil zxcvbn qu'on ne relaie pas, il
         // contredit les politiques de mots de passe des serveurs Windows.
         _ => return None,
@@ -143,26 +145,26 @@ pub fn fmt_duration(t: CrackTimeSeconds) -> String {
         CrackTimeSeconds::Integer(i) => i as f64,
         CrackTimeSeconds::Float(f) => f,
     };
-    let units: [(f64, &str, &str); 6] = [
-        (60.0, "seconde", "secondes"),
-        (3600.0, "minute", "minutes"),
-        (86_400.0, "heure", "heures"),
-        (2_629_800.0, "jour", "jours"),
-        (31_557_600.0, "mois", "mois"),
-        (3_155_760_000.0, "an", "ans"),
+    type Unit = (f64, fn(u64) -> String);
+    let units: [Unit; 6] = [
+        (60.0, |n| trn!("{} seconde(s)", n)),
+        (3600.0, |n| trn!("{} minute(s)", n)),
+        (86_400.0, |n| trn!("{} heure(s)", n)),
+        (2_629_800.0, |n| trn!("{} jour(s)", n)),
+        (31_557_600.0, |n| tr!("{} mois", n)),
+        (3_155_760_000.0, |n| trn!("{} an(s)", n)),
     ];
     if secs < 1.0 {
-        return "moins d'une seconde".into();
+        return tr!("moins d'une seconde").into();
     }
     let mut base = 1.0;
-    for (limit, one, many) in units {
+    for (limit, text) in units {
         if secs < limit {
-            let n = (secs / base).floor() as u64;
-            return format!("{n} {}", if n > 1 { many } else { one });
+            return text((secs / base).floor() as u64);
         }
         base = limit;
     }
-    "des siècles".into()
+    tr!("des siècles").into()
 }
 
 #[cfg(test)]

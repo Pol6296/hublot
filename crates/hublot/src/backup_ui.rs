@@ -46,11 +46,12 @@ pub fn now_unix() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
-/// `JJ/MM/AAAA HH:MM` en heure locale.
+/// Date et heure locales.
 pub fn fmt_local(unix: u64) -> String {
     let name = backup::folder_name(unix);
     let d = &name["hublot-".len()..];
-    format!("{}/{}/{} {}:{}", &d[6..8], &d[4..6], &d[0..4], &d[9..11], &d[11..13])
+    let n = |r: std::ops::Range<usize>| d[r].parse::<u32>().unwrap_or_default();
+    format!("{} {}:{}", hublot_core::lang::date(n(0..4).into(), n(4..6), n(6..8)), &d[9..11], &d[11..13])
 }
 
 impl HublotApp {
@@ -62,7 +63,7 @@ impl HublotApp {
                 Event::Checked(path, r) => {
                     match &r {
                         Ok(Inspection { problem: Some(why), .. }) => {
-                            self.toasts.error(format!("La dernière sauvegarde dans {path} est inutilisable : {why}"))
+                            self.toasts.error(tr!("La dernière sauvegarde dans {path} est inutilisable : {why}", path = path, why = why))
                         }
                         Err(why) => hublot_core::applog::warn(&format!("Contrôle de la sauvegarde dans {path} : {why}")),
                         Ok(_) => hublot_core::applog::info(&format!("Dernière sauvegarde dans {path} relue, sans défaut")),
@@ -79,7 +80,7 @@ impl HublotApp {
                 hublot_core::applog::info(&format!("Sauvegarde vers {path} réussie"));
                 self.check_backup(&path);
             } else if !repeated {
-                self.toasts.error(format!("Sauvegarde vers {path} échouée : {}", status.message));
+                self.toasts.error(tr!("Sauvegarde vers {path} échouée : {}", status.message, path = path));
             }
             if let Some(d) = self.db.settings.backups.iter_mut().find(|d| d.path == path) {
                 d.record(status);
@@ -130,7 +131,7 @@ impl HublotApp {
         }
         let active: Vec<&Destination> = self.db.settings.backups.iter().filter(|d| d.enabled && !d.path.trim().is_empty()).collect();
         if active.is_empty() {
-            return (!self.db.entries.is_empty()).then(|| ("Aucune sauvegarde planifiée".into(), p.muted));
+            return (!self.db.entries.is_empty()).then(|| (tr!("Aucune sauvegarde planifiée").into(), p.muted));
         }
         let now = now_unix();
         active.iter().find_map(|d| self.destination_alert(d, now)).map(|t| (t, p.danger))
@@ -142,15 +143,15 @@ impl HublotApp {
         }
         let days = |at: u64| hublot_core::overview::age(now, at);
         match d.trouble(now) {
-            Some(Trouble::Never) => return Some("Sauvegarde jamais faite".into()),
-            Some(Trouble::Old(at)) => return Some(format!("Dernière sauvegarde {}", days(at))),
-            Some(Trouble::Failed { since: Some(at), .. }) => return Some(format!("Sauvegarde en échec, dernière réussie {}", days(at))),
-            Some(Trouble::Failed { since: None, .. }) => return Some("Sauvegarde en échec".into()),
+            Some(Trouble::Never) => return Some(tr!("Sauvegarde jamais faite").into()),
+            Some(Trouble::Old(at)) => return Some(tr!("Dernière sauvegarde {}", days(at))),
+            Some(Trouble::Failed { since: Some(at), .. }) => return Some(tr!("Sauvegarde en échec, dernière réussie {}", days(at))),
+            Some(Trouble::Failed { since: None, .. }) => return Some(tr!("Sauvegarde en échec").into()),
             None => {}
         }
         match self.backups.checks.get(&d.path) {
-            Some(Some((_, Ok(i)))) if i.problem.is_some() => Some("Dernière sauvegarde abîmée".into()),
-            Some(Some((_, Err(_)))) => Some("Dernière sauvegarde introuvable".into()),
+            Some(Some((_, Ok(i)))) if i.problem.is_some() => Some(tr!("Dernière sauvegarde abîmée").into()),
+            Some(Some((_, Err(_)))) => Some(tr!("Dernière sauvegarde introuvable").into()),
             _ => None,
         }
     }
@@ -158,7 +159,7 @@ impl HublotApp {
     /// Lance une sauvegarde vers `path` dans un fil, si aucune n'y est déjà en cours.
     pub fn start_backup(&mut self, path: &str) {
         if self.demo {
-            self.toasts.info("Mode démo : sauvegarde désactivée");
+            self.toasts.info(tr!("Mode démo : sauvegarde désactivée"));
             return;
         }
         let Some(dest) = self.db.settings.backups.iter().find(|d| d.path == path).cloned() else { return };
@@ -170,7 +171,7 @@ impl HublotApp {
             Ok(s) => s,
             Err(e) => {
                 self.backups.running.remove(&dest.path);
-                self.toasts.error(format!("Sauvegarde impossible : {e:#}"));
+                self.toasts.error(tr!("Sauvegarde impossible : {e}", e = format_args!("{e:#}")));
                 return;
             }
         };
@@ -225,8 +226,8 @@ impl HublotApp {
                 });
             ui.add_space(theme::SPACE_M);
         }
-        if theme::icon_button(ui, ic::ADD, "Ajouter une destination").clicked() {
-            if let Some(dir) = rfd::FileDialog::new().set_title("Dossier de sauvegarde").pick_folder() {
+        if theme::icon_button(ui, ic::ADD, tr!("Ajouter une destination")).clicked() {
+            if let Some(dir) = rfd::FileDialog::new().set_title(tr!("Dossier de sauvegarde")).pick_folder() {
                 self.db.settings.backups.push(Destination { path: dir.display().to_string(), ..Default::default() });
                 changed = true;
             }
@@ -235,8 +236,8 @@ impl HublotApp {
         crate::settings_ui::block(
             ui,
             p,
-            "Revenir en arrière",
-            "Remplace le carnet et le coffre par ceux d'une sauvegarde, ou vérifie seulement qu'elle peut être restaurée.",
+            tr!("Revenir en arrière"),
+            tr!("Remplace le carnet et le coffre par ceux d'une sauvegarde, ou vérifie seulement qu'elle peut être restaurée."),
             |ui| {
                 let (text, late) = restore_test(self.db.settings.restore_tested, now_unix());
                 ui.horizontal_wrapped(|ui| {
@@ -245,20 +246,20 @@ impl HublotApp {
                     ui.label(text);
                 });
                 ui.add_space(theme::SPACE_M);
-                if theme::icon_button(ui, ic::RECENT, "Restaurer une sauvegarde…").clicked() {
+                if theme::icon_button(ui, ic::RECENT, tr!("Restaurer une sauvegarde…")).clicked() {
                     self.open_restore();
                 }
             },
         );
-        let hint = "Une copie de chaque élément, dans un dossier daté.";
-        crate::settings_ui::block(ui, p, "Ce que contient une sauvegarde", hint, |ui| {
+        let hint = tr!("Une copie de chaque élément, dans un dossier daté.");
+        crate::settings_ui::block(ui, p, tr!("Ce que contient une sauvegarde"), hint, |ui| {
             let sealed = !self.demo && hublot_core::sealed::is_sealed_file(&self.db_path);
             egui::Grid::new("backup-content").num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
-                let (state, color) = if sealed { ("chiffré", p.ok) } else { ("lisible, sans aucun mot de passe", p.warn) };
+                let (state, color) = if sealed { (tr!("chiffré"), p.ok) } else { (tr!("lisible, sans aucun mot de passe"), p.warn) };
                 for (what, state, color) in [
-                    ("Coffre des mots de passe", "toujours chiffré par ton mot de passe maître", p.ok),
-                    ("Carnet, journal des connexions et scans", state, color),
-                    ("Images d'icônes importées", "lisibles", p.muted),
+                    (tr!("Coffre des mots de passe"), tr!("toujours chiffré par ton mot de passe maître"), p.ok),
+                    (tr!("Carnet, journal des connexions et scans"), state, color),
+                    (tr!("Images d'icônes importées"), tr!("lisibles"), p.muted),
                 ] {
                     ui.label(what);
                     ui.label(RichText::new(state).color(color));
@@ -266,7 +267,7 @@ impl HublotApp {
                 }
             });
             ui.add_space(theme::SPACE_S);
-            let text = "Pas inclus : le journal technique, la disposition des volets et les connexions gardées par les pages web.";
+            let text = tr!("Pas inclus : le journal technique, la disposition des volets et les connexions gardées par les pages web.");
             ui.add(egui::Label::new(RichText::new(text).color(p.muted)).wrap());
         });
         if let Some(i) = remove {
@@ -278,7 +279,7 @@ impl HublotApp {
         }
         if let Some(path) = check {
             if self.demo {
-                self.toasts.info("Mode démo : contrôle désactivé");
+                self.toasts.info(tr!("Mode démo : contrôle désactivé"));
             } else {
                 self.check_backup(&path);
             }
@@ -301,12 +302,12 @@ fn destination_ui(
 ) -> bool {
     let mut changed = false;
     egui::Grid::new(("backup-dest", i)).num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-        ui.label("Dossier");
+        ui.label(tr!("Dossier"));
         ui.horizontal(|ui| {
             changed |=
                 ui.add(egui::TextEdit::singleline(&mut d.path).desired_width((ui.available_width() - 110.0).clamp(160.0, 420.0))).changed();
-            if ui.button("Parcourir…").clicked() {
-                if let Some(dir) = rfd::FileDialog::new().set_title("Dossier de sauvegarde").pick_folder() {
+            if ui.button(tr!("Parcourir…")).clicked() {
+                if let Some(dir) = rfd::FileDialog::new().set_title(tr!("Dossier de sauvegarde")).pick_folder() {
                     d.path = dir.display().to_string();
                     changed = true;
                 }
@@ -314,17 +315,17 @@ fn destination_ui(
         });
         ui.end_row();
 
-        ui.label("Planification");
+        ui.label(tr!("Planification"));
         ui.horizontal(|ui| {
             let mut daily = matches!(d.schedule, Schedule::Daily { .. });
-            changed |= ui.selectable_value(&mut daily, true, "Chaque jour à").changed();
+            changed |= ui.selectable_value(&mut daily, true, tr!("Chaque jour à")).changed();
             if let Schedule::Daily { hour, minute } = &mut d.schedule {
                 changed |= ui.add(egui::DragValue::new(hour).range(0..=23).custom_formatter(|v, _| format!("{v:02}"))).changed();
                 ui.label(":");
                 changed |= ui.add(egui::DragValue::new(minute).range(0..=59).custom_formatter(|v, _| format!("{v:02}"))).changed();
             }
             ui.add_space(theme::SPACE_M);
-            changed |= ui.selectable_value(&mut daily, false, "Toutes les").changed();
+            changed |= ui.selectable_value(&mut daily, false, tr!("Toutes les")).changed();
             if let Schedule::Interval { minutes } = &mut d.schedule {
                 changed |= ui.add(egui::DragValue::new(minutes).range(5..=10_080).suffix(" min")).changed();
             }
@@ -336,45 +337,45 @@ fn destination_ui(
         });
         ui.end_row();
 
-        ui.label("Rétention");
+        ui.label(tr!("Rétention"));
         ui.horizontal(|ui| {
             changed |= ui.add(egui::DragValue::new(&mut d.keep).range(1..=999)).changed();
-            ui.label("copies gardées dans ce dossier");
+            ui.label(tr!("copies gardées dans ce dossier"));
         });
         ui.end_row();
 
-        ui.label("Dernière");
+        ui.label(tr!("Dernière"));
         ui.horizontal_wrapped(|ui| match (&d.last, running) {
             (_, true) => {
                 ui.spinner();
-                ui.label("Sauvegarde en cours…");
+                ui.label(tr!("Sauvegarde en cours…"));
             }
             (None, false) => {
-                ui.label(RichText::new("Jamais faite").color(p.muted));
+                ui.label(RichText::new(tr!("Jamais faite")).color(p.muted));
             }
             (Some(s), false) if s.ok => {
                 ui.label(theme::icon(ic::CHECK, 12.0).color(p.ok));
-                ui.label(RichText::new(format!("OK le {}", fmt_local(s.at))).color(p.ok));
+                ui.label(RichText::new(tr!("OK le {}", fmt_local(s.at))).color(p.ok));
                 ui.label(RichText::new(&s.message).small().color(p.muted));
             }
             (Some(s), false) => {
                 ui.label(theme::icon(ic::WARNING, 12.0).color(p.danger));
-                ui.label(RichText::new(format!("Erreur le {}", fmt_local(s.at))).color(p.danger));
+                ui.label(RichText::new(tr!("Erreur le {}", fmt_local(s.at))).color(p.danger));
                 ui.label(RichText::new(&s.message).small().color(p.danger));
             }
         });
         ui.end_row();
 
         if let (Some(at), Some(false)) = (d.last_ok, d.last.as_ref().map(|s| s.ok)) {
-            ui.label("Dernière réussie");
+            ui.label(tr!("Dernière réussie"));
             ui.label(RichText::new(fmt_local(at)).color(p.muted));
             ui.end_row();
         }
         if let Some(c) = checked {
-            ui.label("Contrôle");
+            ui.label(tr!("Contrôle"));
             ui.vertical(|ui| {
                 let (text, color) = match c {
-                    None => ("Relecture en cours…".into(), p.muted),
+                    None => (tr!("Relecture en cours…").into(), p.muted),
                     Some((_, Err(why))) => (why.clone(), p.danger),
                     Some((_, Ok(i))) => check_text(i, p),
                 };
@@ -384,37 +385,37 @@ fn destination_ui(
         }
     });
     if !d.history.is_empty() {
-        egui::CollapsingHeader::new(hublot_core::accord!("{} dernière(s) tentative(s)", d.history.len()))
-            .id_salt(("backup-history", i))
-            .show(ui, |ui| {
-                egui::ScrollArea::vertical().id_salt(("backup-history-list", i)).max_height(180.0).auto_shrink([false, true]).show(
-                    ui,
-                    |ui| {
-                        egui::Grid::new(("backup-history-grid", i)).num_columns(2).spacing([16.0, 4.0]).show(ui, |ui| {
-                            for s in &d.history {
-                                let (word, color) = if s.ok { ("réussie", p.ok) } else { ("échec", p.danger) };
-                                ui.label(RichText::new(format!("{} : {word}", fmt_local(s.at))).color(color));
-                                ui.add(egui::Label::new(RichText::new(&s.message).color(p.muted)).truncate()).on_hover_text(&s.message);
-                                ui.end_row();
-                            }
-                        });
-                    },
-                );
+        egui::CollapsingHeader::new(trn!("{} dernière(s) tentative(s)", d.history.len())).id_salt(("backup-history", i)).show(ui, |ui| {
+            egui::ScrollArea::vertical().id_salt(("backup-history-list", i)).max_height(180.0).auto_shrink([false, true]).show(ui, |ui| {
+                egui::Grid::new(("backup-history-grid", i)).num_columns(2).spacing([16.0, 4.0]).show(ui, |ui| {
+                    for s in &d.history {
+                        let (word, color) = if s.ok { (tr!("réussie"), p.ok) } else { (tr!("échec"), p.danger) };
+                        ui.label(RichText::new(tr!("{} : {word}", fmt_local(s.at), word = word)).color(color));
+                        ui.add(egui::Label::new(RichText::new(&s.message).color(p.muted)).truncate()).on_hover_text(&s.message);
+                        ui.end_row();
+                    }
+                });
             });
+        });
     }
     ui.add_space(theme::SPACE_M);
     ui.horizontal(|ui| {
-        changed |= ui.checkbox(&mut d.enabled, "Activée").changed();
+        changed |= ui.checkbox(&mut d.enabled, tr!("Activée")).changed();
         ui.add_space(theme::SPACE_M);
-        if ui.add_enabled(!running && !d.path.trim().is_empty(), egui::Button::new("Sauvegarder maintenant")).clicked() {
+        if ui.add_enabled(!running && !d.path.trim().is_empty(), egui::Button::new(tr!("Sauvegarder maintenant"))).clicked() {
             *run_now = Some(d.path.clone());
         }
         let idle = !running && !matches!(checked, Some(None)) && !d.path.trim().is_empty();
-        let tip = "Contrôle la dernière copie : fichiers présents et intacts. Pour prouver qu'elle se restaure, fais un essai plus bas.";
-        if ui.add_enabled(idle, egui::Button::new("Vérifier")).on_hover_text(tip).clicked() {
+        let tip =
+            tr!("Contrôle la dernière copie : fichiers présents et intacts. Pour prouver qu'elle se restaure, fais un essai plus bas.");
+        if ui.add_enabled(idle, egui::Button::new(tr!("Vérifier"))).on_hover_text(tip).clicked() {
             *check = Some(d.path.clone());
         }
-        if ui.button("Retirer").on_hover_text("Retire la destination ; les sauvegardes déjà faites restent sur le disque").clicked() {
+        if ui
+            .button(tr!("Retirer"))
+            .on_hover_text(tr!("Retire la destination ; les sauvegardes déjà faites restent sur le disque"))
+            .clicked()
+        {
             *remove = Some(i);
         }
     });
@@ -424,22 +425,35 @@ fn destination_ui(
 /// Dernier essai complet de restauration, et est-il à refaire ?
 fn restore_test(at: Option<u64>, now: u64) -> (String, bool) {
     match at {
-        None => ("Aucun essai de restauration encore. Une sauvegarde n'est sûre qu'une fois essayée : cela prend une minute.".into(), true),
-        Some(at) if now.saturating_sub(at) > hublot_core::backup::RESTORE_TEST_DAYS * 86_400 => {
-            (format!("Dernier essai de restauration le {} : il est temps de le refaire.", fmt_local(at)), true)
+        None => {
+            (tr!("Aucun essai de restauration encore. Une sauvegarde n'est sûre qu'une fois essayée : cela prend une minute.").into(), true)
         }
-        Some(at) => (format!("Dernier essai de restauration réussi le {}.", fmt_local(at)), false),
+        Some(at) if now.saturating_sub(at) > hublot_core::backup::RESTORE_TEST_DAYS * 86_400 => {
+            (tr!("Dernier essai de restauration le {} : il est temps de le refaire.", fmt_local(at)), true)
+        }
+        Some(at) => (tr!("Dernier essai de restauration réussi le {}.", fmt_local(at)), false),
     }
 }
 
 /// Résultat d'un contrôle, en une phrase.
 pub fn check_text(i: &Inspection, p: &Palette) -> (String, egui::Color32) {
     if let Some(why) = &i.problem {
-        return (format!("Inutilisable : {why}"), p.danger);
+        return (tr!("Inutilisable : {why}", why = why), p.danger);
     }
-    let entries = i.entries.map_or("carnet présent".into(), |n| hublot_core::accord!("{n} fiche(s)"));
-    let vault = if i.vault { "coffre présent" } else { "sans coffre" };
-    let sealed = if i.sealed { "carnet chiffré" } else { "carnet en clair" };
-    let hashed = if i.hashed { "fichiers identiques à l'original" } else { "sauvegarde d'avant la 0.15, sans empreintes à comparer" };
-    (format!("Celle du {} : {entries}, {sealed}, {vault}, {hashed}", fmt_local(i.at)), p.ok)
+    let entries = i.entries.map_or(tr!("carnet présent").into(), |n| trn!("{n} fiche(s)", n = n));
+    let vault = if i.vault { tr!("coffre présent") } else { tr!("sans coffre") };
+    let sealed = if i.sealed { tr!("carnet chiffré") } else { tr!("carnet en clair") };
+    let hashed =
+        if i.hashed { tr!("fichiers identiques à l'original") } else { tr!("sauvegarde d'avant la 0.15, sans empreintes à comparer") };
+    (
+        tr!(
+            "Celle du {} : {entries}, {sealed}, {vault}, {hashed}",
+            fmt_local(i.at),
+            entries = entries,
+            sealed = sealed,
+            vault = vault,
+            hashed = hashed
+        ),
+        p.ok,
+    )
 }

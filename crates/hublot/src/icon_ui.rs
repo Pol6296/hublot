@@ -10,34 +10,34 @@ use crate::theme::{self, ic, Palette};
 
 /// Jeu intégré : (clé enregistrée, glyphe, libellé).
 pub const BUILTIN: &[(&str, &str, &str)] = &[
-    ("desktop", "\u{E7F4}", "Poste"),
-    ("laptop", "\u{E7F8}", "Portable"),
-    ("terminal", "\u{E756}", "Terminal"),
-    ("globe", "\u{E774}", "Web"),
-    ("network", "\u{E968}", "Réseau"),
-    ("wifi", "\u{E701}", "Wi-Fi"),
-    ("cloud", "\u{E753}", "Cloud"),
-    ("storage", "\u{EDA2}", "Stockage"),
-    ("cpu", "\u{EEA1}", "Processeur"),
-    ("memory", "\u{E950}", "Mémoire"),
-    ("printer", "\u{E749}", "Imprimante"),
-    ("phone", "\u{E717}", "Téléphone"),
-    ("camera", "\u{E722}", "Caméra"),
-    ("mail", "\u{E715}", "Messagerie"),
-    ("home", "\u{E80F}", "Site"),
-    ("people", "\u{E716}", "Équipe"),
-    ("shield", "\u{EA18}", "Sécurité"),
-    ("lock", "\u{E72E}", "Verrou"),
-    ("key", "\u{E8D7}", "Clé"),
-    ("settings", "\u{E713}", "Réglages"),
-    ("tools", "\u{E90F}", "Outils"),
-    ("code", "\u{E943}", "Code"),
-    ("document", "\u{E8A5}", "Document"),
-    ("power", "\u{E7E8}", "Alimentation"),
-    ("sync", "\u{E895}", "Synchro"),
-    ("flag", "\u{E7C1}", "Drapeau"),
-    ("star", "\u{E734}", "Étoile"),
-    ("heart", "\u{EB51}", "Favori"),
+    ("desktop", "\u{E7F4}", msg!("Poste")),
+    ("laptop", "\u{E7F8}", msg!("Portable")),
+    ("terminal", "\u{E756}", msg!("Terminal")),
+    ("globe", "\u{E774}", msg!("Web")),
+    ("network", "\u{E968}", msg!("Réseau")),
+    ("wifi", "\u{E701}", msg!("Wi-Fi")),
+    ("cloud", "\u{E753}", msg!("Cloud")),
+    ("storage", "\u{EDA2}", msg!("Stockage")),
+    ("cpu", "\u{EEA1}", msg!("Processeur")),
+    ("memory", "\u{E950}", msg!("Mémoire")),
+    ("printer", "\u{E749}", msg!("Imprimante")),
+    ("phone", "\u{E717}", msg!("Téléphone")),
+    ("camera", "\u{E722}", msg!("Caméra")),
+    ("mail", "\u{E715}", msg!("Messagerie")),
+    ("home", "\u{E80F}", msg!("Site")),
+    ("people", "\u{E716}", msg!("Équipe")),
+    ("shield", "\u{EA18}", msg!("Sécurité")),
+    ("lock", "\u{E72E}", msg!("Verrou")),
+    ("key", "\u{E8D7}", msg!("Clé")),
+    ("settings", "\u{E713}", msg!("Réglages")),
+    ("tools", "\u{E90F}", msg!("Outils")),
+    ("code", "\u{E943}", msg!("Code")),
+    ("document", "\u{E8A5}", msg!("Document")),
+    ("power", "\u{E7E8}", msg!("Alimentation")),
+    ("sync", "\u{E895}", msg!("Synchro")),
+    ("flag", "\u{E7C1}", msg!("Drapeau")),
+    ("star", "\u{E734}", msg!("Étoile")),
+    ("heart", "\u{EB51}", msg!("Favori")),
 ];
 
 /// Palette prédéfinie (12 teintes lisibles sur fond clair et sombre).
@@ -165,18 +165,18 @@ pub fn picker(
     let tint = |glyph: Option<&str>| chosen.or_else(|| logos::by_glyph(glyph?).map(|l| l.tint(p))).unwrap_or(p.text);
     let cell = 30.0;
     let per_row = ((ui.available_width() / (cell + 4.0)).floor() as usize).max(6);
-    let mut cells: Vec<(Option<EntryIcon>, String)> = vec![(None, "Icône du type".into())];
-    cells.extend(BUILTIN.iter().map(|(k, _, label)| (Some(EntryIcon::Builtin((*k).into())), (*label).into())));
+    let mut cells: Vec<(Option<EntryIcon>, String)> = vec![(None, tr!("Icône du type").into())];
+    cells.extend(BUILTIN.iter().map(|(k, _, label)| (Some(EntryIcon::Builtin((*k).into())), hublot_core::lang::tr(label).into())));
     if let Some(EntryIcon::Custom(n)) = icon.as_ref() {
-        cells.push((Some(EntryIcon::Custom(n.clone())), "Image importée".into()));
+        cells.push((Some(EntryIcon::Custom(n.clone())), tr!("Image importée").into()));
     }
     let brands: Vec<_> = logos::ALL.iter().map(|l| (Some(EntryIcon::Builtin(l.key.into())), l.label.to_string())).collect();
     for (title, row) in std::iter::empty()
-        .chain(cells.chunks(per_row).enumerate().map(|(i, r)| ((i == 0).then_some("Icône"), r)))
-        .chain(brands.chunks(per_row).enumerate().map(|(i, r)| ((i == 0).then_some("Logo"), r)))
+        .chain(cells.chunks(per_row).enumerate().map(|(i, r)| ((i == 0).then_some(tr!("Icône")), r)))
+        .chain(brands.chunks(per_row).enumerate().map(|(i, r)| ((i == 0).then_some(tr!("Logo")), r)))
     {
         if let Some(title) = title {
-            if title == "Logo" {
+            if title == tr!("Logo") {
                 ui.add_space(theme::SPACE_M);
             }
             ui.label(RichText::new(title).strong());
@@ -205,11 +205,11 @@ pub fn picker(
         });
     }
     ui.add_space(theme::SPACE_M);
-    if ui.button(RichText::new("Importer une image (PNG, SVG, ICO)…")).clicked() {
+    if ui.button(RichText::new(tr!("Importer une image (PNG, SVG, ICO)…"))).clicked() {
         action = PickerAction::Import;
     }
     ui.add_space(theme::SPACE_M);
-    ui.label(RichText::new("Couleur").strong());
+    ui.label(RichText::new(tr!("Couleur")).strong());
     ui.add_space(theme::SPACE_S);
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
@@ -219,7 +219,7 @@ pub fn picker(
             [rect.left_bottom() + egui::vec2(6.0, -6.0), rect.right_top() + egui::vec2(-6.0, 6.0)],
             Stroke::new(1.0, p.muted),
         );
-        if resp.on_hover_text("Aucune couleur").clicked() {
+        if resp.on_hover_text(tr!("Aucune couleur")).clicked() {
             *color = None;
         }
         for hex in COLORS {
@@ -235,7 +235,7 @@ pub fn picker(
         }
         let mut custom = color.as_deref().and_then(parse_hex).unwrap_or(p.accent);
         if egui::color_picker::color_edit_button_srgba(ui, &mut custom, egui::color_picker::Alpha::Opaque)
-            .on_hover_text("Couleur personnalisée")
+            .on_hover_text(tr!("Couleur personnalisée"))
             .changed()
         {
             *color = Some(to_hex(custom));
@@ -279,14 +279,14 @@ impl crate::app::HublotApp {
     /// Demande une image et l'importe dans `icons/` ; `None` si annulé ou en erreur.
     pub fn import_icon_file(&mut self) -> Option<EntryIcon> {
         if self.demo {
-            self.toasts.info("Mode démo : import d'image désactivé");
+            self.toasts.info(tr!("Mode démo : import d'image désactivé"));
             return None;
         }
-        let path = rfd::FileDialog::new().set_title("Image d'icône").add_filter("Images", &["png", "svg", "ico"]).pick_file()?;
+        let path = rfd::FileDialog::new().set_title(tr!("Image d'icône")).add_filter(tr!("Images"), &["png", "svg", "ico"]).pick_file()?;
         match icons::icons_dir().and_then(|dir| icons::import_icon(&path, &dir)) {
             Ok(name) => Some(EntryIcon::Custom(name)),
             Err(e) => {
-                self.toasts.error(format!("Image refusée : {e:#}"));
+                self.toasts.error(tr!("Image refusée : {e}", e = format_args!("{e:#}")));
                 None
             }
         }
@@ -306,7 +306,7 @@ impl crate::app::HublotApp {
         let mut import = false;
         let resp = egui::Modal::new(egui::Id::unique("folder-look")).show(ctx, |ui| {
             ui.set_width(380.0);
-            ui.label(RichText::new(format!("Icône et couleur de « {} »", folder.rsplit('/').next().unwrap_or(&folder))).heading());
+            ui.label(RichText::new(tr!("Icône et couleur de « {} »", folder.rsplit('/').next().unwrap_or(&folder))).heading());
             ui.add_space(theme::SPACE_M);
             // Petite fenêtre : le choix défile, les boutons restent visibles.
             let height = (ctx.content_rect().height() - 150.0).max(120.0);
@@ -317,10 +317,10 @@ impl crate::app::HublotApp {
             });
             ui.add_space(theme::SPACE_L);
             ui.horizontal(|ui| {
-                if theme::primary_button(ui, ic::CHECK, "Enregistrer").clicked() {
+                if theme::primary_button(ui, ic::CHECK, tr!("Enregistrer")).clicked() {
                     done = Some(true);
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(tr!("Annuler")).clicked() {
                     done = Some(false);
                 }
             });

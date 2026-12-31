@@ -1,0 +1,41 @@
+# Web pages, iLO and iDRAC
+
+## Web page
+
+The page opens in a tab, with WebView2, the Edge engine provided by Windows. The buttons let you go back, reload, fill in the sign-in details or open the page in the browser.
+
+Cookies and cache are in `webview/`, next to `hublot.exe`. A web session therefore stays open from one time to the next.
+
+## Autofill
+
+Hublot fills in the page with the linked [Bitwarden](bitwarden.md) item, otherwise with the entry's password. It only does so if:
+
+- the page is at the entry's address: same protocol, same host, same port. Going from `http` to `https` on the same host is accepted;
+- the fields are empty;
+- it is a sign-in page, with a single password field.
+
+Hublot fills in, but you submit, except for a [NAS](nas.md), where it signs in all the way. The **Fill** button runs the operation again.
+
+## Your connection isn't private
+
+This warning is shown when Windows doesn't recognize the site's certificate. It's common on iLO, iDRAC, home routers and printers, whose certificate is self-signed.
+
+To stop seeing it, open the entry with **Edit** and check **Certificate › Open without the warning**. The option is off by default and is set entry by entry.
+
+- Hublot reads the site's certificate at each opening, then accepts that one only. Another site with an invalid certificate stays blocked.
+- The page has its own profile in `webview/cert-…`: you have to sign in to it a first time.
+- An external browser keeps its warning.
+
+> The site's identity is no longer verified: someone who hijacks the network could receive the filled-in password. Keep the option for a trusted network or a VPN.
+
+## Behind another server
+
+Choose an SSH server in **Connect via**: the page opens as if from that server, see [SSH](ssh.md). It has its own profile in `webview/via-…`: you have to sign in to it a first time.
+
+## iLO and iDRAC
+
+These two types open the page of an HPE or Dell management card. Hublot waits 20 seconds for forms that appear late or inside a frame.
+
+## Choosing the browser
+
+In the entry, **Browser** offers Hublot, Windows default, Chrome, Edge or Firefox. Outside Hublot, autofill isn't possible: the password is copied for 30 seconds for you to paste.

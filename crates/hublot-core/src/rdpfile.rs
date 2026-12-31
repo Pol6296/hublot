@@ -57,14 +57,14 @@ impl RdpDoc {
     pub fn parse(bytes: &[u8]) -> Result<Self> {
         let (text, encoding) = if let Some(rest) = bytes.strip_prefix(&[0xFF, 0xFE]) {
             if rest.len() % 2 != 0 {
-                bail!("fichier .rdp UTF-16 tronqué");
+                bail!(tr!("fichier .rdp UTF-16 tronqué"));
             }
             let units: Vec<u16> = rest.as_chunks::<2>().0.iter().map(|&c| u16::from_le_bytes(c)).collect();
-            (String::from_utf16(&units).context("fichier .rdp UTF-16 invalide")?, Encoding::Utf16Le)
+            (String::from_utf16(&units).context(tr!("fichier .rdp UTF-16 invalide"))?, Encoding::Utf16Le)
         } else if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
-            (String::from_utf8(rest.to_vec()).context("fichier .rdp UTF-8 invalide")?, Encoding::Utf8Bom)
+            (String::from_utf8(rest.to_vec()).context(tr!("fichier .rdp UTF-8 invalide"))?, Encoding::Utf8Bom)
         } else {
-            (String::from_utf8(bytes.to_vec()).context("fichier .rdp illisible (ni UTF-16 ni UTF-8)")?, Encoding::Utf8)
+            (String::from_utf8(bytes.to_vec()).context(tr!("fichier .rdp illisible (ni UTF-16 ni UTF-8)"))?, Encoding::Utf8)
         };
         let mut lines = Vec::new();
         let mut rest = text.as_str();
@@ -152,7 +152,7 @@ pub struct RdpFileData {
 
 impl RdpFileData {
     pub fn doc(&self) -> Result<RdpDoc> {
-        RdpDoc::parse(&b64_decode(&self.original).context("copie du fichier .rdp corrompue")?)
+        RdpDoc::parse(&b64_decode(&self.original).context(tr!("copie du fichier .rdp corrompue"))?)
     }
 }
 
@@ -249,7 +249,7 @@ pub fn drop_signature(e: &mut Entry) -> Result<()> {
 pub fn import(name: &str, bytes: &[u8]) -> Result<Entry> {
     let doc = RdpDoc::parse(bytes)?;
     if doc.get("full address").is_none() {
-        bail!("pas de ligne « full address » : ce n'est pas un fichier .rdp");
+        bail!(tr!("pas de ligne « full address » : ce n'est pas un fichier .rdp"));
     }
     let mut e = Entry::new(name, Protocol::Rdp);
     // Les valeurs absentes du fichier gardent le comportement de mstsc.
@@ -482,7 +482,7 @@ pub fn b64_decode(s: &str) -> Result<Vec<u8>> {
     let mut out = Vec::with_capacity(s.len() * 3 / 4);
     let (mut acc, mut bits) = (0u32, 0u32);
     for c in s.bytes() {
-        let v = B64.iter().position(|&x| x == c).context("base64 invalide")? as u32;
+        let v = B64.iter().position(|&x| x == c).context(tr!("base64 invalide"))? as u32;
         acc = (acc << 6) | v;
         bits += 6;
         if bits >= 8 {

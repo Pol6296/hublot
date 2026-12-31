@@ -1,5 +1,6 @@
 //! Wiki intégré : les pages de `docs/wiki/`, les mêmes que sur GitHub,
-//! embarquées dans l'exe avec leurs captures.
+//! embarquées dans l'exe avec leurs captures. Le français est à la racine,
+//! les autres langues dans un sous-dossier à leur code (`docs/wiki/de/`).
 //!
 //! Le Markdown reconnu se limite à ce que ces pages utilisent : titres,
 //! paragraphes, listes, tableaux, notes (`>`), images, gras, code et liens.
@@ -7,6 +8,7 @@ use std::collections::HashMap;
 
 use eframe::egui::{self, CornerRadius, RichText, Stroke};
 use hublot_core::fuzzy;
+use hublot_core::lang;
 
 use crate::app::{HublotApp, Tab};
 use crate::settings_ui::rail_item;
@@ -16,21 +18,47 @@ struct Page {
     id: &'static str,
     title: &'static str,
     glyph: &'static str,
-    text: &'static str,
+    /// Un texte par langue, dans l'ordre de `Lang::ALL`.
+    texts: [&'static str; 8],
+}
+
+impl Page {
+    fn text(&self) -> &'static str {
+        self.texts[lang::current() as usize]
+    }
+
+    fn title(&self) -> &'static str {
+        lang::tr(self.title)
+    }
+}
+
+macro_rules! in_each_language {
+    ($include:ident, $dir:literal, $file:expr) => {
+        [
+            $include!(concat!("../../../docs/wiki/", $dir, $file)),
+            $include!(concat!("../../../docs/wiki/", $dir, "en/", $file)),
+            $include!(concat!("../../../docs/wiki/", $dir, "de/", $file)),
+            $include!(concat!("../../../docs/wiki/", $dir, "es/", $file)),
+            $include!(concat!("../../../docs/wiki/", $dir, "pt/", $file)),
+            $include!(concat!("../../../docs/wiki/", $dir, "ru/", $file)),
+            $include!(concat!("../../../docs/wiki/", $dir, "ja/", $file)),
+            $include!(concat!("../../../docs/wiki/", $dir, "zh/", $file)),
+        ]
+    };
 }
 
 macro_rules! page {
     ($id:literal, $title:literal, $glyph:expr) => {
-        Page { id: $id, title: $title, glyph: $glyph, text: include_str!(concat!("../../../docs/wiki/", $id, ".md")) }
+        Page { id: $id, title: msg!($title), glyph: $glyph, texts: in_each_language!(include_str, "", concat!($id, ".md")) }
     };
 }
 
 /// Pages par catégorie, dans l'ordre de lecture.
 const SECTIONS: [(&str, &[Page]); 6] = [
     (
-        "Prise en main",
+        msg!("Prise en main"),
         &[
-            page!("demarrer", "Démarrer", ic::PLAY),
+            page!("demarrer", "Premiers pas", ic::PLAY),
             page!("interface", "Interface", ic::DESKTOP),
             page!("raccourcis", "Raccourcis", ic::STAR),
             page!("fiches", "Fiches", ic::EDIT),
@@ -39,7 +67,7 @@ const SECTIONS: [(&str, &[Page]); 6] = [
         ],
     ),
     (
-        "Connexions",
+        msg!("Connexions"),
         &[
             page!("rdp", "Bureau à distance (RDP)", ic::DESKTOP),
             page!("ssh", "SSH et fichiers (SFTP)", ic::TERMINAL),
@@ -50,11 +78,11 @@ const SECTIONS: [(&str, &[Page]); 6] = [
         ],
     ),
     (
-        "Hyperviseurs et sauvegardes",
+        msg!("Hyperviseurs et sauvegardes"),
         &[page!("proxmox", "Proxmox", ic::LAYERS), page!("vcenter", "vCenter et ESXi", ic::LAYERS), page!("veeam", "Veeam", ic::BACKUP)],
     ),
     (
-        "Mots de passe",
+        msg!("Mots de passe"),
         &[
             page!("coffre", "Coffre et bilan", ic::LOCK),
             page!("bitwarden", "Bitwarden", ic::KEY),
@@ -62,7 +90,7 @@ const SECTIONS: [(&str, &[Page]); 6] = [
         ],
     ),
     (
-        "Réseau et suivi",
+        msg!("Réseau et suivi"),
         &[
             page!("outils", "Outils réseau", ic::TOOLS),
             page!("multiping", "Multi-ping", ic::NETWORK),
@@ -71,7 +99,7 @@ const SECTIONS: [(&str, &[Page]); 6] = [
         ],
     ),
     (
-        "Réglages et sécurité",
+        msg!("Réglages et sécurité"),
         &[
             page!("reglages", "Réglages", ic::SETTINGS),
             page!("sauvegardes", "Sauvegardes", ic::DISK),
@@ -85,8 +113,8 @@ const SECTIONS: [(&str, &[Page]); 6] = [
 
 macro_rules! images {
     ($($name:literal),* $(,)?) => {
-        /// Captures du mode démo, au format PNG.
-        const IMAGES: &[(&str, &[u8])] = &[$((concat!("img/", $name, ".png"), include_bytes!(concat!("../../../docs/wiki/img/", $name, ".png")))),*];
+        /// Captures du mode démo, au format PNG : une par langue, dans l'ordre de `Lang::ALL`.
+        const IMAGES: &[(&str, [&[u8]; 8])] = &[$((concat!($name, ".png"), in_each_language!(include_bytes, "img/", concat!($name, ".png")))),*];
     };
 }
 images!(
@@ -126,6 +154,7 @@ images!(
     "tableau",
     "diagnostic",
     "chiffrer",
+    "profils-reseau",
 );
 
 /// Largeur de lecture du texte ; les images peuvent aller au-delà.
@@ -144,6 +173,8 @@ pub struct WikiState {
     /// La page vient de changer : revenir en haut.
     top: bool,
     images: HashMap<&'static str, egui::TextureHandle>,
+    /// Langue des images déjà chargées.
+    images_lang: usize,
 }
 
 impl WikiState {
@@ -155,11 +186,17 @@ impl WikiState {
     }
 
     fn image(&mut self, ctx: &egui::Context, name: &str) -> Option<egui::TextureHandle> {
+        // « img/coffre.png » en français, « ../img/de/coffre.png » dans les autres langues.
+        let name = name.rsplit('/').next()?;
+        let lang = lang::current() as usize;
+        if self.images_lang != lang {
+            (self.images_lang, _) = (lang, self.images.clear());
+        }
         let (key, bytes) = IMAGES.iter().find(|(n, _)| *n == name)?;
         if let Some(t) = self.images.get(key) {
             return Some(t.clone());
         }
-        let img = image::load_from_memory(bytes).ok()?.to_rgba8();
+        let img = image::load_from_memory(bytes[lang]).ok()?.to_rgba8();
         let size = [img.width() as usize, img.height() as usize];
         let color = egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw());
         // Réduite à l'affichage : les mipmaps gardent le texte net.
@@ -292,12 +329,17 @@ fn rich(ui: &mut egui::Ui, p: &Palette, text: &str, bold: bool) -> Option<String
     go
 }
 
+/// Largeur d'un texte en lettres : un signe chinois ou japonais en vaut deux.
+fn text_width(t: &str) -> usize {
+    t.chars().map(|c| 1 + usize::from(c >= '\u{2e80}')).sum()
+}
+
 /// Tableau dont les colonnes se partagent la largeur selon leur contenu.
 fn table(ui: &mut egui::Ui, p: &Palette, rows: &[Vec<&str>]) -> Option<String> {
     let mut go = None;
     let cols = rows.iter().map(Vec::len).max().unwrap_or(1);
     let gap = theme::SPACE_ML;
-    let weight = |c: usize| rows.iter().filter_map(|r| r.get(c)).map(|t| t.chars().count()).max().unwrap_or(0).clamp(9, 60) as f32;
+    let weight = |c: usize| rows.iter().filter_map(|r| r.get(c)).map(|t| text_width(t)).max().unwrap_or(0).clamp(9, 60) as f32;
     let total: f32 = (0..cols).map(weight).sum();
     let room = ui.available_width().min(TEXT_W) - 24.0 - gap * (cols - 1) as f32;
     egui::Frame::new().fill(p.surface).stroke(Stroke::new(1.0, p.border)).corner_radius(CornerRadius::same(8)).inner_margin(12).show(
@@ -326,10 +368,11 @@ fn table(ui: &mut egui::Ui, p: &Palette, rows: &[Vec<&str>]) -> Option<String> {
 /// Pages qui contiennent tous les mots cherchés, titre d'abord, avec un extrait.
 fn search(query: &str) -> Vec<(&'static Page, String)> {
     let words: Vec<&str> = query.split_whitespace().collect();
-    let mut found: Vec<_> = pages().filter(|p| words.iter().all(|w| fuzzy::contains(w, p.text) || fuzzy::contains(w, p.title))).collect();
-    found.sort_by_key(|p| !words.iter().any(|w| fuzzy::contains(w, p.title)));
+    let mut found: Vec<_> =
+        pages().filter(|p| words.iter().all(|w| fuzzy::contains(w, p.text()) || fuzzy::contains(w, p.title()))).collect();
+    found.sort_by_key(|p| !words.iter().any(|w| fuzzy::contains(w, p.title())));
     let excerpt = |p: &Page| {
-        let lines = || p.text.lines().filter(|l| !l.starts_with(['#', '!']) && !l.is_empty());
+        let lines = || p.text().lines().filter(|l| !l.starts_with(['#', '!']) && !l.is_empty());
         let hits = |l: &str| words.iter().filter(|w| fuzzy::contains(w, l)).count();
         let best = lines().rev().max_by_key(|l| hits(l)).unwrap_or("");
         let text: String = spans(best.trim_start_matches(['-', '>', '|', ' ']))
@@ -359,9 +402,9 @@ impl WikiState {
     fn ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
         let st = self;
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Wiki").heading());
+            ui.label(RichText::new(tr!("Wiki")).heading());
             ui.add_space(theme::SPACE_L);
-            ui.add(egui::TextEdit::singleline(&mut st.query).hint_text("Chercher dans le wiki").desired_width(260.0));
+            ui.add(egui::TextEdit::singleline(&mut st.query).hint_text(tr!("Chercher dans le wiki")).desired_width(260.0));
         });
         ui.add_space(theme::SPACE_L);
         let current = pages().find(|q| q.id == st.page).or_else(|| pages().next()).expect("le wiki a des pages");
@@ -377,9 +420,9 @@ impl WikiState {
                             if i > 0 {
                                 ui.add_space(theme::SPACE_M);
                             }
-                            ui.label(RichText::new(*section).small().color(p.muted));
+                            ui.label(RichText::new(lang::tr(section)).small().color(p.muted));
                             for q in *list {
-                                if rail_item(ui, p, q.glyph, q.title, q.id == current.id && st.query.is_empty(), RAIL_W) {
+                                if rail_item(ui, p, q.glyph, q.title(), q.id == current.id && st.query.is_empty(), RAIL_W) {
                                     go = Some(q.id.to_string());
                                 }
                             }
@@ -390,9 +433,9 @@ impl WikiState {
                 ui.vertical(|ui| go = st.body(ui, p, current).or(go.take()));
             });
         } else {
-            egui::ComboBox::from_id_salt("wiki-page").selected_text(current.title).width(260.0).height(420.0).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("wiki-page").selected_text(current.title()).width(260.0).height(420.0).show_ui(ui, |ui| {
                 for q in pages() {
-                    if ui.selectable_label(q.id == current.id, q.title).clicked() {
+                    if ui.selectable_label(q.id == current.id, q.title()).clicked() {
                         go = Some(q.id.to_string());
                     }
                 }
@@ -426,10 +469,10 @@ impl WikiState {
         if !self.query.trim().is_empty() {
             let found = search(&self.query);
             if found.is_empty() {
-                ui.label(RichText::new("Aucune page ne contient tous ces mots.").color(p.muted));
+                ui.label(RichText::new(tr!("Aucune page ne contient tous ces mots.")).color(p.muted));
             }
             for (q, excerpt) in found {
-                if ui.link(RichText::new(q.title).size(16.0).family(theme::semibold()).color(p.accent)).clicked() {
+                if ui.link(RichText::new(q.title()).size(16.0).family(theme::semibold()).color(p.accent)).clicked() {
                     go = Some(q.id.to_string());
                 }
                 ui.scope(|ui| {
@@ -440,7 +483,7 @@ impl WikiState {
             }
             return go;
         }
-        let list = blocks(page.text);
+        let list = blocks(page.text());
         for (i, b) in list.iter().enumerate() {
             let gap = match (b, list.get(i + 1)) {
                 (Block::Item(..), Some(Block::Item(..))) => theme::SPACE_S,
@@ -500,10 +543,11 @@ impl WikiState {
         let at = pages().position(|q| q.id == page.id).unwrap_or(0);
         ui.separator();
         ui.horizontal(|ui| {
-            for (q, arrow) in [(at.checked_sub(1).and_then(|i| pages().nth(i)), "Page précédente"), (pages().nth(at + 1), "Page suivante")]
+            for (q, arrow) in
+                [(at.checked_sub(1).and_then(|i| pages().nth(i)), tr!("Page précédente")), (pages().nth(at + 1), tr!("Page suivante"))]
             {
                 if let Some(q) = q {
-                    if ui.button(q.title).on_hover_text(arrow).clicked() {
+                    if ui.button(q.title()).on_hover_text(arrow).clicked() {
                         go = Some(q.id.to_string());
                     }
                 }
@@ -540,54 +584,118 @@ mod tests {
         assert_eq!(s[6..], [Span::Plain(" 2"), Span::Plain("*"), Span::Plain("3 é")]);
     }
 
-    /// Un lien mort, une image manquante ou une syntaxe non gérée se voit ici.
+    /// Un lien mort, une image manquante ou une syntaxe non gérée se voit ici, dans chaque langue.
     #[test]
     fn pages_completes() {
-        let mut used = std::collections::HashSet::new();
-        for p in pages() {
-            assert!(matches!(blocks(p.text).first(), Some(Block::Title(_))), "{} : sans titre", p.id);
-            for b in blocks(p.text) {
-                let texts: Vec<&str> = match &b {
-                    Block::Image(alt, src) => {
-                        assert!(!alt.is_empty() && IMAGES.iter().any(|(n, _)| n == src), "{} : image {src}", p.id);
-                        used.insert(src.to_string());
-                        vec![]
+        for l in lang::Lang::ALL {
+            lang::with(l, || {
+                let dir = if l == lang::Lang::Fr { "img/".to_string() } else { format!("../img/{}/", l.code()) };
+                let mut used = std::collections::HashSet::new();
+                for p in pages() {
+                    let id = format!("{} ({})", p.id, l.code());
+                    assert!(matches!(blocks(p.text()).first(), Some(Block::Title(_))), "{id} : sans titre");
+                    for b in blocks(p.text()) {
+                        let texts: Vec<&str> = match &b {
+                            Block::Image(alt, src) => {
+                                let name = src.strip_prefix(dir.as_str()).unwrap_or_else(|| panic!("{id} : image {src}"));
+                                assert!(!alt.is_empty() && IMAGES.iter().any(|(n, _)| *n == name), "{id} : image {src}");
+                                used.insert(name.to_string());
+                                vec![]
+                            }
+                            Block::Table(rows) => {
+                                assert!(rows.iter().all(|r| r.len() == rows[0].len()), "{id} : tableau inégal {rows:?}");
+                                rows.concat()
+                            }
+                            Block::Text(t) | Block::Note(t) => vec![t],
+                            Block::Title(t) | Block::Heading(t) | Block::Item(_, t) => vec![t],
+                        };
+                        for s in texts.into_iter().flat_map(spans) {
+                            match s {
+                                Span::Link(_, to) => assert!(pages().any(|q| q.id == to), "{id} : lien vers {to}"),
+                                Span::Plain(t) => assert!(!t.contains(['*', '`', '#']), "{id} : « {t} »"),
+                                _ => {}
+                            }
+                        }
                     }
-                    Block::Table(rows) => {
-                        assert!(rows.iter().all(|r| r.len() == rows[0].len()), "{} : tableau inégal {rows:?}", p.id);
-                        rows.concat()
-                    }
-                    Block::Text(t) | Block::Note(t) => vec![t],
-                    Block::Title(t) | Block::Heading(t) | Block::Item(_, t) => vec![t],
-                };
-                for s in texts.into_iter().flat_map(spans) {
+                }
+                assert_eq!(used.len(), IMAGES.len(), "une image embarquée ne sert à aucune page");
+                let good = |b: &[u8]| image::load_from_memory(b).is_ok_and(|i| i.width() > 600);
+                assert!(IMAGES.iter().all(|(n, b)| good(b[l as usize]) || panic!("{n}")));
+                let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/wiki");
+                let dir = if l == lang::Lang::Fr { dir } else { dir.join(l.code()) };
+                let files = std::fs::read_dir(dir).unwrap().flatten().map(|f| f.path());
+                let md = files.filter(|f| f.extension().is_some_and(|e| e == "md") && !f.ends_with("README.md"));
+                assert_eq!(md.count(), pages().count(), "une page écrite manque au sommaire");
+            });
+        }
+    }
+
+    /// Une page traduite garde le plan, les liens et les commandes de la page française.
+    #[test]
+    fn pages_fideles() {
+        type Shape = (Vec<(usize, usize)>, Vec<String>, Vec<String>);
+        let shape = |text: &str| -> Shape {
+            let list = blocks(text);
+            let kind = |b: &Block| match b {
+                Block::Title(_) => (0, 0),
+                Block::Heading(_) => (1, 0),
+                Block::Text(_) => (2, 0),
+                Block::Note(_) => (3, 0),
+                Block::Item(..) => (4, 0),
+                Block::Table(r) => (5, r.len() * 100 + r[0].len()),
+                Block::Image(..) => (6, 0),
+            };
+            let (mut links, mut code) = (vec![], vec![]);
+            for line in text.lines() {
+                for s in spans(line) {
                     match s {
-                        Span::Link(_, to) => assert!(pages().any(|q| q.id == to), "{} : lien vers {to}", p.id),
-                        Span::Plain(t) => assert!(!t.contains(['*', '`', '#']), "{} : « {t} »", p.id),
+                        Span::Link(_, to) => links.push(to.rsplit('/').next().unwrap().to_string()),
+                        // Chemins, fichiers et options : jamais traduits.
+                        // Sauf un filtre de recherche, « hote:10.0 », et la forme d'une date, « AAAA-MM-JJ »
+                        Span::Code(c)
+                            if !c.contains(":10.")
+                                && !(c.chars().count() == 10 && c.chars().nth(4) == Some('-'))
+                                && c.contains(['.', '/', '\\', '-', '_']) =>
+                        {
+                            // Seule la forme de date change de langue en langue.
+                            code.push(c.replace("AAAAMMJJ", "YYYYMMDD"))
+                        }
                         _ => {}
                     }
                 }
             }
+            links.sort();
+            code.sort();
+            (list.iter().map(kind).collect(), links, code)
+        };
+        for p in pages() {
+            let want = shape(p.texts[0]);
+            for l in lang::Lang::ALL {
+                let got = shape(p.texts[l as usize]);
+                assert_eq!(got.0, want.0, "{} ({}) : plan", p.id, l.code());
+                assert_eq!(got.1, want.1, "{} ({}) : liens", p.id, l.code());
+                assert_eq!(got.2, want.2, "{} ({}) : commandes", p.id, l.code());
+            }
         }
-        assert_eq!(used.len(), IMAGES.len(), "une image embarquée ne sert à aucune page");
-        assert!(IMAGES.iter().all(|(n, b)| image::load_from_memory(b).is_ok_and(|i| i.width() > 600) || panic!("{n}")));
-        let files = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/wiki")).unwrap();
-        let md =
-            files.filter(|f| f.as_ref().is_ok_and(|f| f.path().extension().is_some_and(|e| e == "md") && f.file_name() != "README.md"));
-        assert_eq!(md.count(), pages().count(), "une page écrite manque au sommaire");
     }
 
     /// Une fonction ajoutée à Hublot doit entrer au wiki.
     #[test]
     fn tout_est_explique() {
-        let all: String = pages().map(|p| p.text).collect();
+        for l in lang::Lang::ALL {
+            lang::with(l, || explained(l));
+        }
+    }
+
+    fn explained(l: lang::Lang) {
+        let all: String = pages().map(|p| p.text()).collect();
         let types = hublot_core::model::ENTRY_TYPES.iter().map(|&(p, k)| hublot_core::model::type_label(p, k));
         let settings = SettingsPage::ALL.iter().map(|s| s.label());
         let status = hublot_core::EntryStatus::ALL.iter().map(|s| s.label());
-        let bench = hublot_core::bench::STAGES.iter().map(|s| s.1);
-        for label in types.chain(settings).chain(status).chain(bench).chain(crate::perf_ui::titles()) {
-            let label = label.split(" (").next().unwrap();
-            assert!(all.contains(label), "« {label} » n'est pas dans le wiki");
+        let bench = hublot_core::bench::STAGES.iter().map(|s| lang::tr(s.1));
+        for label in types.chain(settings).chain(status).chain(bench).chain(crate::perf_ui::titles().map(lang::tr)) {
+            let label = label.split(['(', '（']).next().unwrap().trim_end();
+            assert!(all.contains(label), "« {label} » n'est pas dans le wiki ({})", l.code());
         }
     }
 

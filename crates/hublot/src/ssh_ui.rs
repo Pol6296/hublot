@@ -55,12 +55,12 @@ pub fn secret_form(ui: &mut egui::Ui, value: &mut Zeroizing<String>, echo: bool,
 
 pub fn human_size(n: u64) -> String {
     let text = match n {
-        0..=1023 => format!("{n} o"),
-        1024..=1_048_575 => format!("{:.1} Kio", n as f64 / 1024.0),
-        1_048_576..=1_073_741_823 => format!("{:.1} Mio", n as f64 / 1_048_576.0),
-        _ => format!("{:.2} Gio", n as f64 / 1_073_741_824.0),
+        0..=1023 => format!("{n} {}", tr!("o")),
+        1024..=1_048_575 => format!("{:.1} {}", n as f64 / 1024.0, tr!("Kio")),
+        1_048_576..=1_073_741_823 => format!("{:.1} {}", n as f64 / 1_048_576.0, tr!("Mio")),
+        _ => format!("{:.2} {}", n as f64 / 1_073_741_824.0, tr!("Gio")),
     };
-    text.replace('.', ",")
+    hublot_core::lang::decimal(text)
 }
 
 /// Question d'une connexion SSH ; rend `Some(true)` quand on répond, `Some(false)` quand on annule.
@@ -68,42 +68,44 @@ pub fn question_form(ui: &mut egui::Ui, rect: egui::Rect, p: &Palette, q: &Quest
     let (mut ok, mut cancel) = (false, false);
     centered(ui, rect, |ui| match q {
         Question::HostKey { host, algorithm, fingerprint, other_known } => {
-            ui.label(RichText::new("Première connexion à ce serveur").heading());
+            ui.label(RichText::new(tr!("Première connexion à ce serveur")).heading());
             ui.add_space(theme::SPACE_M);
-            ui.label(format!("{host} présente cette empreinte ({algorithm}) :"));
+            ui.label(tr!("{host} présente cette empreinte ({algorithm}) :", host = host, algorithm = algorithm));
             ui.add_space(theme::SPACE_S);
             ui.add(egui::Label::new(RichText::new(fingerprint).monospace()).wrap());
             ui.add_space(theme::SPACE_S);
             if *other_known {
                 ui.label(
-                    RichText::new("Attention : une clé d'un autre type est déjà connue pour ce serveur. Vérifie avant d'accepter.")
+                    RichText::new(tr!("Attention : une clé d'un autre type est déjà connue pour ce serveur. Vérifie avant d'accepter."))
                         .color(p.warn),
                 );
             }
-            ui.label(RichText::new("Compare-la à celle du serveur si tu peux. Ton mot de passe n'a pas encore été envoyé.").color(p.muted));
+            ui.label(
+                RichText::new(tr!("Compare-la à celle du serveur si tu peux. Ton mot de passe n'a pas encore été envoyé.")).color(p.muted),
+            );
             ui.add_space(theme::SPACE_L);
             ui.horizontal(|ui| {
-                ok = theme::primary_button(ui, ic::CHECK, "Faire confiance et continuer").clicked();
-                cancel = ui.button("Annuler").clicked();
+                ok = theme::primary_button(ui, ic::CHECK, tr!("Faire confiance et continuer")).clicked();
+                cancel = ui.button(tr!("Annuler")).clicked();
             });
         }
         Question::User { host } => {
-            ui.label(RichText::new(format!("Utilisateur sur {}", host)).heading());
+            ui.label(RichText::new(tr!("Utilisateur sur {}", host)).heading());
             ui.add_space(theme::SPACE_M);
-            ok = secret_form(ui, answer, true, "Continuer");
-            cancel = ui.button("Annuler").clicked();
+            ok = secret_form(ui, answer, true, tr!("Continuer"));
+            cancel = ui.button(tr!("Annuler")).clicked();
         }
         Question::Secret { host, prompt, echo, retry } => {
             // Texte choisi par le serveur : on rappelle qui le demande.
             ui.label(RichText::new(prompt.trim().trim_end_matches(':')).heading());
-            ui.label(RichText::new(format!("Demandé par {}", host)).color(p.muted));
+            ui.label(RichText::new(tr!("Demandé par {}", host)).color(p.muted));
             ui.add_space(theme::SPACE_M);
             if *retry {
-                ui.label(RichText::new("Refusé par le serveur. Réessaie.").color(p.danger));
+                ui.label(RichText::new(tr!("Refusé par le serveur. Réessaie.")).color(p.danger));
                 ui.add_space(theme::SPACE_S);
             }
-            ok = secret_form(ui, answer, *echo, "Se connecter");
-            cancel = ui.button("Annuler").clicked();
+            ok = secret_form(ui, answer, *echo, tr!("Se connecter"));
+            cancel = ui.button(tr!("Annuler")).clicked();
         }
     });
     (ok || cancel).then_some(ok)
@@ -198,29 +200,33 @@ impl SshHost {
             ui.horizontal(|ui| {
                 let mut who = format!("{}:{}", self.who(), self.target.port);
                 if let Some(v) = &self.target.via {
-                    who += &format!(" par {}", v.host);
+                    who += &tr!(" par {}", v.host);
                 }
                 ui.label(RichText::new(who).monospace().size(12.0).color(p.muted));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let b = egui::Button::selectable(self.files_open, "Fichiers");
-                    if ui.add_enabled(status == Status::Ready, b).on_hover_text("Parcourir et transférer des fichiers (SFTP)").clicked() {
+                    let b = egui::Button::selectable(self.files_open, tr!("Fichiers"));
+                    if ui
+                        .add_enabled(status == Status::Ready, b)
+                        .on_hover_text(tr!("Parcourir et transférer des fichiers (SFTP)"))
+                        .clicked()
+                    {
                         self.files_open = !self.files_open;
                     }
                     if let (true, Some(end)) = (self.opened, self.end()) {
-                        reconnect = ui.button("Reconnecter").clicked();
+                        reconnect = ui.button(tr!("Reconnecter")).clicked();
                         let (why, color) = match end {
-                            End::ByUser => ("Session terminée".into(), p.muted),
+                            End::ByUser => (tr!("Session terminée").into(), p.muted),
                             End::Network(m) | End::Other(m) => (m, p.warn),
                         };
                         ui.add(egui::Label::new(RichText::new(&why).color(color)).truncate()).on_hover_text(why);
                     }
                     let group = ui.add_enabled_ui(status == Status::Ready, |ui| {
-                        theme::ghost_icon(ui, ic::LAYERS, "Envoyer une commande à plusieurs serveurs")
+                        theme::ghost_icon(ui, ic::LAYERS, tr!("Envoyer une commande à plusieurs serveurs"))
                     });
                     if group.inner.clicked() {
                         action = Some(SshAction::Broadcast);
                     }
-                    if theme::ghost_icon(ui, ic::ADD, "Ajouter ou modifier les commandes enregistrées").clicked() {
+                    if theme::ghost_icon(ui, ic::ADD, tr!("Ajouter ou modifier les commandes enregistrées")).clicked() {
                         action = Some(SshAction::Commands);
                     }
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -234,7 +240,7 @@ impl SshHost {
                                     // Sans nom, le bouton montre la commande : elle n'entre pas au journal technique.
                                     ui.output_mut(|o| o.events.clear());
                                     crate::session::want_keyboard(ui.ctx());
-                                    let name = if c.name.trim().is_empty() { "sans nom" } else { c.name.trim() };
+                                    let name = if c.name.trim().is_empty() { tr!("sans nom") } else { c.name.trim() };
                                     hublot_core::applog::action(&format!("Commande SSH enregistrée : {name}"));
                                     self.client().write(c.keys());
                                 }
@@ -257,15 +263,15 @@ impl SshHost {
                 Status::Connecting => centered(ui, rect, |ui| {
                     ui.vertical_centered(|ui| {
                         ui.spinner();
-                        ui.label(RichText::new(format!("Connexion à {}…", self.target.host)).color(p.muted));
+                        ui.label(RichText::new(tr!("Connexion à {}…", self.target.host)).color(p.muted));
                     });
                 }),
                 Status::Lost(e) | Status::Failed(e) if !self.opened => centered(ui, rect, |ui| {
-                    ui.label(RichText::new("Connexion impossible").heading());
+                    ui.label(RichText::new(tr!("Connexion impossible")).heading());
                     ui.add_space(theme::SPACE_M);
                     theme::error_text(ui, e);
                     ui.add_space(theme::SPACE_L);
-                    reconnect |= theme::primary_button(ui, ic::REFRESH, "Reconnecter").clicked();
+                    reconnect |= theme::primary_button(ui, ic::REFRESH, tr!("Reconnecter")).clicked();
                 }),
                 _ => {
                     let split = self.files_open && status == Status::Ready;
@@ -305,16 +311,16 @@ impl SshHost {
         }
         let mut cmds: Vec<FileCmd> = Vec::new();
         ui.horizontal(|ui| {
-            if theme::ghost_icon(ui, ic::UP, "Dossier parent").clicked() {
+            if theme::ghost_icon(ui, ic::UP, tr!("Dossier parent")).clicked() {
                 cmds.push(FileCmd::List(ssh::parent(&f.path)));
             }
-            if theme::ghost_icon(ui, ic::REFRESH, "Actualiser").clicked() {
+            if theme::ghost_icon(ui, ic::REFRESH, tr!("Actualiser")).clicked() {
                 cmds.push(FileCmd::List(f.path.clone()));
             }
-            if theme::ghost_icon(ui, NEW_FOLDER, "Nouveau dossier").clicked() {
+            if theme::ghost_icon(ui, NEW_FOLDER, tr!("Nouveau dossier")).clicked() {
                 self.edit = Some(Edit::Mkdir(String::new()));
             }
-            if theme::ghost_icon(ui, UPLOAD, "Envoyer des fichiers…").clicked() {
+            if theme::ghost_icon(ui, UPLOAD, tr!("Envoyer des fichiers…")).clicked() {
                 self.pick_upload(&f, &mut cmds);
             }
             let r = ui.add(egui::TextEdit::singleline(&mut self.path).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
@@ -326,9 +332,9 @@ impl SshHost {
         if let Some((text, _)) = &self.confirm {
             ui.label(RichText::new(text).color(p.warn));
             ui.horizontal(|ui| {
-                if ui.button(RichText::new("Confirmer").color(p.danger)).clicked() {
+                if ui.button(RichText::new(tr!("Confirmer")).color(p.danger)).clicked() {
                     cmds.extend(self.confirm.take().map(|(_, c)| c).unwrap_or_default());
-                } else if ui.button("Annuler").clicked() {
+                } else if ui.button(tr!("Annuler")).clicked() {
                     self.confirm = None;
                 }
             });
@@ -336,22 +342,22 @@ impl SshHost {
         if let Some(t) = &f.transfer {
             let frac = if t.total == 0 { 1.0 } else { t.done as f32 / t.total as f32 };
             ui.horizontal(|ui| {
-                if theme::ghost_icon(ui, ic::CLOSE, "Annuler le transfert").clicked() {
+                if theme::ghost_icon(ui, ic::CLOSE, tr!("Annuler le transfert")).clicked() {
                     self.client().cancel_transfer();
                 }
-                let verb = if t.upload { "Envoi" } else { "Réception" };
-                ui.add(egui::ProgressBar::new(frac).text(format!("{verb} de {} · {}", t.name, human_size(t.done))));
+                let verb = if t.upload { tr!("Envoi") } else { tr!("Réception") };
+                ui.add(egui::ProgressBar::new(frac).text(tr!("{verb} de {} · {}", t.name, human_size(t.done), verb = verb)));
             });
         } else if let Some(e) = &f.error {
             theme::error_text(ui, e);
         } else if let Some(i) = &f.info {
             ui.label(RichText::new(i).color(p.muted));
         } else if f.busy {
-            ui.label(RichText::new("Lecture…").color(p.muted));
+            ui.label(RichText::new(tr!("Lecture…")).color(p.muted));
         }
         ui.add_space(theme::SPACE_S);
         if f.entries.is_empty() && !f.busy && f.error.is_none() {
-            ui.label(RichText::new("Dossier vide.").color(p.muted));
+            ui.label(RichText::new(tr!("Dossier vide.")).color(p.muted));
         }
         let row_h = 26.0;
         egui::ScrollArea::vertical().id_salt("sftp").auto_shrink([false, false]).show_rows(ui, row_h, f.entries.len(), |ui, range| {
@@ -388,7 +394,7 @@ impl SshHost {
             egui::FontId::proportional(12.0),
             p.muted,
         );
-        let name = if e.link { format!("{} (lien)", e.name) } else { e.name.clone() };
+        let name = if e.link { tr!("{} (lien)", e.name) } else { e.name.clone() };
         let clip = egui::Rect::from_min_max(rect.min, egui::pos2(right.min.x - 8.0, rect.max.y)).intersect(ui.clip_rect());
         ui.painter().with_clip_rect(clip).text(egui::pos2(rect.min.x + 28.0, mid), egui::Align2::LEFT_CENTER, name, font, p.text);
         let path = ssh::join(dir, &e.name);
@@ -401,27 +407,27 @@ impl SshHost {
         }
         resp.context_menu(|ui| {
             if e.dir {
-                if ui.button("Ouvrir").clicked() {
+                if ui.button(tr!("Ouvrir")).clicked() {
                     cmds.push(FileCmd::List(path.clone()));
                     ui.close();
                 }
-            } else if ui.button("Télécharger…").clicked() {
+            } else if ui.button(tr!("Télécharger…")).clicked() {
                 download(&path, &e.name, cmds);
                 ui.close();
             }
-            if ui.button("Renommer").clicked() {
+            if ui.button(tr!("Renommer")).clicked() {
                 self.edit = Some(Edit::Rename(e.name.clone(), e.name.clone()));
                 ui.close();
             }
-            if ui.button("Copier le chemin").clicked() {
+            if ui.button(tr!("Copier le chemin")).clicked() {
                 ui.ctx().copy_text(path.clone());
                 ui.close();
             }
             ui.separator();
-            if ui.button(RichText::new("Supprimer…").color(p.danger)).clicked() {
+            if ui.button(RichText::new(tr!("Supprimer…")).color(p.danger)).clicked() {
                 // Un lien se supprime comme un fichier, jamais sa cible.
                 let cmd = FileCmd::Delete { path: path.clone(), dir: e.dir && !e.link };
-                self.confirm = Some((format!("Supprimer définitivement « {} » du serveur ?", e.name), vec![cmd]));
+                self.confirm = Some((tr!("Supprimer définitivement « {} » du serveur ?", e.name), vec![cmd]));
                 ui.close();
             }
         });
@@ -430,8 +436,8 @@ impl SshHost {
     fn edit_ui(&mut self, ui: &mut egui::Ui, dir: &str, cmds: &mut Vec<FileCmd>) {
         let Some(edit) = self.edit.as_mut() else { return };
         let (label, value) = match edit {
-            Edit::Mkdir(v) => ("Nouveau dossier", v),
-            Edit::Rename(_, v) => ("Nouveau nom", v),
+            Edit::Mkdir(v) => (tr!("Nouveau dossier"), v),
+            Edit::Rename(_, v) => (tr!("Nouveau nom"), v),
         };
         let (mut ok, mut cancel) = (false, false);
         ui.horizontal(|ui| {
@@ -439,7 +445,7 @@ impl SshHost {
             let r = ui.add(egui::TextEdit::singleline(value).desired_width(180.0));
             ok = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             ok |= ui.button("OK").clicked();
-            cancel = ui.button("Annuler").clicked();
+            cancel = ui.button(tr!("Annuler")).clicked();
         });
         let valid = !value.trim().is_empty() && !value.contains('/');
         if ok && valid {
@@ -454,7 +460,7 @@ impl SshHost {
     }
 
     fn pick_upload(&mut self, f: &ssh::Files, cmds: &mut Vec<FileCmd>) {
-        let Some(paths) = rfd::FileDialog::new().set_title("Envoyer vers le serveur").pick_files() else { return };
+        let Some(paths) = rfd::FileDialog::new().set_title(tr!("Envoyer vers le serveur")).pick_files() else { return };
         let mut replaced = Vec::new();
         let mut up = Vec::new();
         for local in paths {
@@ -467,13 +473,13 @@ impl SshHost {
         if replaced.is_empty() {
             cmds.extend(up);
         } else {
-            self.confirm = Some((format!("Remplacer sur le serveur : {} ?", replaced.join(", ")), up));
+            self.confirm = Some((tr!("Remplacer sur le serveur : {} ?", replaced.join(", ")), up));
         }
     }
 }
 
 fn download(remote: &str, name: &str, cmds: &mut Vec<FileCmd>) {
-    if let Some(local) = rfd::FileDialog::new().set_title("Enregistrer sous").set_file_name(ssh::local_name(name)).save_file() {
+    if let Some(local) = rfd::FileDialog::new().set_title(tr!("Enregistrer sous")).set_file_name(ssh::local_name(name)).save_file() {
         cmds.push(FileCmd::Download { remote: remote.to_string(), local });
     }
 }

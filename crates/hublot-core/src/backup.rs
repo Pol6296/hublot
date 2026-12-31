@@ -229,7 +229,7 @@ pub(crate) struct Marker {
 impl Marker {
     /// Marque de `dir`, avec les empreintes de `files` relues sur le disque.
     pub fn of(dir: &Path, files: Vec<String>, entries: Option<usize>, now: u64) -> Result<Self> {
-        let hash = |f: &String| Ok((f.clone(), sha256(&fs::read(dir.join(f)).with_context(|| format!("relecture de {f}"))?)));
+        let hash = |f: &String| Ok((f.clone(), sha256(&fs::read(dir.join(f)).with_context(|| tr!("relecture de {f}", f = f))?)));
         let sha256 = files.iter().map(hash).collect::<Result<_>>()?;
         Ok(Self { created: now, app: env!("CARGO_PKG_VERSION").into(), files, sha256, entries })
     }
@@ -267,51 +267,51 @@ pub fn inspect(dir: &Path) -> Inspection {
     };
     let marker: Option<Marker> = fs::read(dir.join(MARKER)).ok().and_then(|b| serde_json::from_slice(&b).ok());
     match &marker {
-        None => problem("fichier marque illisible".into()),
+        None => problem(tr!("fichier marque illisible").into()),
         Some(m) => {
             (out.at, out.entries) = (m.created, m.entries);
             out.hashed = !m.sha256.is_empty();
             for f in &m.files {
                 match (fs::read(dir.join(f)), m.sha256.get(f)) {
-                    (Err(_), _) => problem(format!("{f} manque ou ne se lit pas")),
-                    (Ok(b), Some(h)) if sha256(&b) != *h => problem(format!("{f} a été modifié ou abîmé")),
+                    (Err(_), _) => problem(tr!("{f} manque ou ne se lit pas", f = f)),
+                    (Ok(b), Some(h)) if sha256(&b) != *h => problem(tr!("{f} a été modifié ou abîmé", f = f)),
                     _ => {}
                 }
             }
         }
     }
     match fs::read(dir.join("data.json")) {
-        Err(_) => problem("data.json manque ou ne se lit pas".into()),
+        Err(_) => problem(tr!("data.json manque ou ne se lit pas").into()),
         Ok(raw) if crate::sealed::is_sealed(&raw) => {
             out.sealed = true;
             if !out.vault {
-                problem("carnet chiffré sans son coffre".into());
+                problem(tr!("carnet chiffré sans son coffre").into());
             }
         }
         Ok(raw) => match serde_json::from_slice::<Value>(&raw).ok().and_then(|v| Some(v["entries"].as_array()?.len())) {
             Some(n) => out.entries = Some(n),
             None => {
                 out.entries = None;
-                problem("carnet illisible".into());
+                problem(tr!("carnet illisible").into());
             }
         },
     }
     if out.vault && !fs::read(dir.join("vault.bin")).is_ok_and(|v| looks_like_vault(&v)) {
-        problem("le coffre est abîmé".into());
+        problem(tr!("le coffre est abîmé").into());
     }
     out
 }
 
 /// Dernière sauvegarde de `dir`, relue. Erreur si le dossier est inaccessible ou vide.
 pub fn check_latest(dir: &Path) -> Result<Inspection> {
-    fs::read_dir(dir).with_context(|| format!("dossier inaccessible : {}", dir.display()))?;
-    let name = list(dir).pop().context("aucune sauvegarde dans ce dossier")?;
+    fs::read_dir(dir).with_context(|| tr!("dossier inaccessible : {}", dir.display()))?;
+    let name = list(dir).pop().context(tr!("aucune sauvegarde dans ce dossier"))?;
     Ok(inspect(&dir.join(name)))
 }
 
 /// Fait une sauvegarde dans `dest_dir` ; renvoie le nom du dossier créé.
 pub fn run(dest_dir: &Path, snap: &Snapshot, checker: Option<&VaultChecker>, keep: u32, now: u64) -> Result<String> {
-    fs::create_dir_all(dest_dir).with_context(|| format!("dossier de destination inaccessible : {}", dest_dir.display()))?;
+    fs::create_dir_all(dest_dir).with_context(|| tr!("dossier de destination inaccessible : {}", dest_dir.display()))?;
     let base = folder_name(now);
     let mut name = base.clone();
     let mut n = 2;
@@ -337,7 +337,7 @@ pub fn run(dest_dir: &Path, snap: &Snapshot, checker: Option<&VaultChecker>, kee
             }
             Err(e) => {
                 let _ = fs::remove_dir_all(&tmp);
-                return Err(e).context("renommage du dossier de sauvegarde");
+                return Err(e).context(tr!("renommage du dossier de sauvegarde"));
             }
         }
     }
@@ -350,7 +350,7 @@ fn write_and_check(tmp: &Path, snap: &Snapshot, checker: Option<&VaultChecker>, 
     let mut files = vec!["data.json".to_string()];
     fs::write(tmp.join("data.json"), &snap.data)?;
     let vault = match &snap.vault {
-        Some(p) if p.is_file() => Some(fs::read(p).with_context(|| format!("lecture de {}", p.display()))?),
+        Some(p) if p.is_file() => Some(fs::read(p).with_context(|| tr!("lecture de {}", p.display()))?),
         _ => None,
     };
     if let Some(bytes) = &vault {
@@ -376,20 +376,20 @@ fn write_and_check(tmp: &Path, snap: &Snapshot, checker: Option<&VaultChecker>, 
     // Vérification de la copie relue sur le disque.
     let data = fs::read(tmp.join("data.json"))?;
     if data != snap.data {
-        bail!("copie de data.json différente de l'original");
+        bail!(tr!("copie de data.json différente de l'original"));
     }
     let plain = match &snap.key {
         Some(k) => k.open("data.json", &data)?,
         None => zeroize::Zeroizing::new(data),
     };
-    serde_json::from_slice::<Database>(&plain).context("copie de data.json illisible")?;
+    serde_json::from_slice::<Database>(&plain).context(tr!("copie de data.json illisible"))?;
     if snap.key.is_some() && vault.is_none() {
-        bail!("carnet chiffré sans son coffre : la copie serait illisible");
+        bail!(tr!("carnet chiffré sans son coffre : la copie serait illisible"));
     }
     if let Some(original) = vault {
         let copy = fs::read(tmp.join("vault.bin"))?;
         if copy != original || !looks_like_vault(&copy) {
-            bail!("copie de vault.bin différente de l'original ou altérée");
+            bail!(tr!("copie de vault.bin différente de l'original ou altérée"));
         }
         if let Some(c) = checker {
             c.verify(&copy)?;
@@ -435,7 +435,7 @@ pub fn prune(dir: &Path, keep: u32, current: &str) -> Result<usize> {
     let excess = names.len().saturating_sub(keep.max(1) as usize);
     let mut removed = 0;
     for n in names.iter().take(excess).filter(|n| n.as_str() != current) {
-        fs::remove_dir_all(dir.join(n)).with_context(|| format!("suppression de l'ancienne sauvegarde {n}"))?;
+        fs::remove_dir_all(dir.join(n)).with_context(|| tr!("suppression de l'ancienne sauvegarde {n}", n = n))?;
         removed += 1;
     }
     for e in fs::read_dir(dir)?.flatten() {

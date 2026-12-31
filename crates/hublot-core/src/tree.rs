@@ -153,25 +153,25 @@ impl Database {
     /// chemin a changé, ou `None` si rien n'a bougé. En cas de refus, rien n'est modifié.
     pub fn place(&mut self, items: &[Item], folder: &str, spot: Spot) -> Result<Option<Vec<Renamed>>, String> {
         let folder = normalize_folder(folder);
-        let shown = |f: &str| if f.is_empty() { "La racine".to_string() } else { format!("« {f} »") };
+        let shown = |f: &str| if f.is_empty() { tr!("La racine").to_string() } else { tr!("« {f} »", f = f) };
         let mut taken: HashSet<String> = self.folder_tree().iter().map(|f| f.to_lowercase()).collect();
         let mut renamed: Vec<Renamed> = Vec::new();
         for path in items.iter().filter_map(|i| if let Item::Folder(p) = i { Some(p) } else { None }) {
             if inside(&folder, path) {
-                return Err("Un dossier ne peut pas aller dans lui-même".into());
+                return Err(tr!("Un dossier ne peut pas aller dans lui-même").into());
             }
             if parent_of(path) == folder {
                 continue;
             }
             let to = join(&folder, name_of(path));
             if !taken.insert(to.to_lowercase()) {
-                return Err(format!("{} contient déjà un dossier « {} »", shown(&folder), name_of(path)));
+                return Err(tr!("{} contient déjà un dossier « {} »", shown(&folder), name_of(path)));
             }
             renamed.push((path.clone(), to));
         }
         let from: Vec<String> = items.iter().filter_map(|i| self.parent_folder(i)).collect();
         if from.len() != items.len() {
-            return Err("Cet élément n'existe plus".into());
+            return Err(tr!("Cet élément n'existe plus").into());
         }
         let stays = from.iter().all(|f| *f == folder);
         let before: Vec<Item> = self.tree().children(&folder).to_vec();

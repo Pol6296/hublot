@@ -111,7 +111,7 @@ pub fn fmt_local_time(unix: u64) -> String {
 /// « 22/12/2026 14:05 » en heure locale.
 pub fn fmt_local_date(unix: u64) -> String {
     let [y, mo, d, h, mi, _] = local_parts(unix);
-    format!("{d:02}/{mo:02}/{y} {h:02}:{mi:02}")
+    format!("{} {h:02}:{mi:02}", crate::lang::date(y.into(), mo.into(), d.into()))
 }
 
 #[cfg(windows)]
@@ -157,17 +157,17 @@ fn utc_parts(unix: u64) -> [u16; 6] {
 pub fn stats_csv(stats: &[HostStats]) -> Result<String> {
     let mut w = csv::WriterBuilder::new().delimiter(b';').from_writer(Vec::new());
     w.write_record([
-        "Hôte",
+        tr!("Hôte"),
         "IP",
-        "Temps (ms)",
+        tr!("Temps (ms)"),
         "TTL",
-        "Envoyés",
-        "Réussis",
-        "Échoués",
-        "% d'échec",
-        "Dernier succès",
-        "Dernier échec",
-        "Moyenne (ms)",
+        tr!("Envoyés"),
+        tr!("Réussis"),
+        tr!("Échoués"),
+        tr!("% d'échec"),
+        tr!("Dernier succès"),
+        tr!("Dernier échec"),
+        tr!("Moyenne (ms)"),
     ])?;
     let opt = |v: Option<String>| v.unwrap_or_default();
     for s in stats {

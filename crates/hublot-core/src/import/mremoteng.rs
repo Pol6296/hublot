@@ -13,14 +13,14 @@ const MAX_DEPTH: usize = 64;
 
 /// Réglages sans équivalent : attribut, valeurs qui ne veulent rien dire, nom affiché.
 const DROPPED: [(&str, &[&str], &str); 9] = [
-    ("PuttySession", &["Default Settings"], "Session PuTTY"),
-    ("PreExtApp", &[], "Programme lancé avant la connexion"),
-    ("PostExtApp", &[], "Programme lancé après la connexion"),
-    ("MacAddress", &[], "Adresse MAC"),
-    ("UserField", &[], "Champ libre"),
-    ("SSHTunnelConnectionName", &[], "Tunnel SSH : à refaire avec « Passer par »"),
-    ("SSHOptions", &[], "Options SSH"),
-    ("OpeningCommand", &[], "Commande d'ouverture SSH"),
+    ("PuttySession", &["Default Settings"], msg!("Session PuTTY")),
+    ("PreExtApp", &[], msg!("Programme lancé avant la connexion")),
+    ("PostExtApp", &[], msg!("Programme lancé après la connexion")),
+    ("MacAddress", &[], msg!("Adresse MAC")),
+    ("UserField", &[], msg!("Champ libre")),
+    ("SSHTunnelConnectionName", &[], msg!("Tunnel SSH : à refaire avec « Passer par »")),
+    ("SSHOptions", &[], msg!("Options SSH")),
+    ("OpeningCommand", &[], msg!("Commande d'ouverture SSH")),
     ("VNCProxyIP", &[], "Proxy VNC"),
 ];
 
@@ -36,22 +36,20 @@ pub fn parse(text: &str) -> Result<ImportResult> {
     let doc = Document::parse(text.trim_start_matches('\u{feff}'))?;
     let root = doc.root_element();
     if root.attribute("FullFileEncryption").is_some_and(|v| v.eq_ignore_ascii_case("true")) {
-        bail!(
-            "ce fichier mRemoteNG est chiffré en entier : Hublot ne sait pas le lire. \
-             Dans mRemoteNG, décoche « Chiffrer entièrement le fichier de connexions » (Options › Sécurité), enregistre, puis recommence"
-        );
+        bail!(tr!("ce fichier mRemoteNG est chiffré en entier : Hublot ne sait pas le lire. \
+             Dans mRemoteNG, décoche « Chiffrer entièrement le fichier de connexions » (Options › Sécurité), enregistre, puis recommence"));
     }
     let mut out = ImportResult { mremoteng: true, ..Default::default() };
     walk(root, "", 0, &mut out)?;
     if out.items.is_empty() && out.unsupported.is_empty() {
-        bail!("aucune connexion dans ce fichier mRemoteNG");
+        bail!(tr!("aucune connexion dans ce fichier mRemoteNG"));
     }
     Ok(out)
 }
 
 fn walk(parent: Node, folder: &str, depth: usize, out: &mut ImportResult) -> Result<()> {
     if depth > MAX_DEPTH {
-        bail!("dossiers trop imbriqués dans ce fichier mRemoteNG");
+        bail!(tr!("dossiers trop imbriqués dans ce fichier mRemoteNG"));
     }
     for n in parent.children().filter(|n| n.has_tag_name("Node")) {
         let name = n.attribute("Name").unwrap_or_default().trim();
@@ -90,7 +88,7 @@ fn connection(n: Node, name: &str, folder: &str, out: &mut ImportResult) {
         "HTTP" | "HTTPS" => "web",
         "POWERSHELL" => "powershell",
         _ => {
-            out.unsupported.push(format!("{name} ({})", if proto.is_empty() { "type absent" } else { proto }));
+            out.unsupported.push(format!("{name} ({})", if proto.is_empty() { tr!("type absent") } else { proto }));
             return;
         }
     };
@@ -107,11 +105,11 @@ fn connection(n: Node, name: &str, folder: &str, out: &mut ImportResult) {
     for (key, usual, label) in DROPPED {
         let v = get(key);
         if !v.is_empty() && !usual.contains(&v) {
-            *out.dropped.entry(label).or_default() += 1;
+            *out.dropped.entry(crate::lang::tr(label)).or_default() += 1;
         }
     }
     if !get("RDGatewayPassword").is_empty() {
-        *out.dropped.entry("Mot de passe de la passerelle RDP").or_default() += 1;
+        *out.dropped.entry(tr!("Mot de passe de la passerelle RDP")).or_default() += 1;
     }
     Raw {
         name: name.into(),
@@ -125,6 +123,7 @@ fn connection(n: Node, name: &str, folder: &str, out: &mut ImportResult) {
         favorite: on("Favorite"),
         password: None,
         encrypted_password: !get("Password").is_empty(),
+        in_rdm: false,
         rdp: Some(rdp(&get)),
     }
     .push_into(out);

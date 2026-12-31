@@ -337,6 +337,11 @@ mod tests {
         let (n, x) = (now.clone(), max.clone());
         let check = move |_: &str, _| {
             x.fetch_max(n.fetch_add(1, SeqCst) + 1, SeqCst);
+            // Les premiers s'attendent : un PC chargé lancerait sinon les fils trop tard pour se croiser.
+            let t = Instant::now();
+            while x.load(SeqCst) < THREADS && t.elapsed() < Duration::from_secs(5) {
+                std::thread::sleep(MS);
+            }
             std::thread::sleep(MS);
             n.fetch_sub(1, SeqCst);
             true
