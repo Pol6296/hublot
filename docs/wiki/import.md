@@ -104,6 +104,7 @@ Hublot lit une base `.kdbx` directement, sans passer par un export en clair.
 - Le type vient de l'adresse : `rdp://`, `ssh://`, `https://`… Sans indication, choisis-le dans **Type à donner**.
 - Les groupes deviennent des dossiers.
 - La corbeille, l'historique, les pièces jointes et les champs personnalisés ne sont pas repris. L'aperçu les compte.
+- Une note protégée dans KeePass n'est pas reprise non plus : les notes de Hublot ne sont pas dans le coffre. Garde-la dans KeePass.
 - Un mot de passe qui renvoie vers une autre entrée (`{REF:…}`) reste vide.
 - Formats acceptés : KDBX 3 et 4. Une base protégée par une YubiKey ou chiffrée en Twofish ne s'ouvre pas.
 - L'ouverture peut prendre jusqu'à une minute si la base est réglée pour être lente.

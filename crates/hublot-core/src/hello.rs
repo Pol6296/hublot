@@ -142,7 +142,11 @@ pub fn open(signer: &dyn Signer, vault_path: &Path) -> Result<Vault> {
 /// ensuite hors du fil d'affichage : sans le fichier, elle n'ouvre plus rien.
 pub fn disable(vault_path: &Path) -> Result<Option<String>> {
     let path = path_for(vault_path);
-    let Ok(raw) = fs::read(&path) else { return Ok(None) };
+    let raw = match fs::read(&path) {
+        Ok(raw) => raw,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e).with_context(|| tr!("lecture de {}", path.display())),
+    };
     fs::remove_file(&path).with_context(|| tr!("suppression de {}", path.display()))?;
     Ok((raw.len() >= HEADER_LEN).then(|| key_name(&raw)))
 }
@@ -232,6 +236,14 @@ mod tests {
         assert!(!enabled(&path) && hello.keys.lock().unwrap().is_empty());
         assert_eq!(fs::read(&path).unwrap(), before);
         assert_eq!(disable(&path).unwrap(), None);
+    }
+
+    /// Fichier illisible : dire « coupé » serait faux, il ouvre encore le coffre.
+    #[test]
+    fn coupure_impossible_annoncee() {
+        let (_d, path, _v) = lab();
+        fs::create_dir(path_for(&path)).unwrap();
+        assert!(disable(&path).is_err());
     }
 
     /// Le coffre ouvert par Windows Hello s'enregistre et se rouvre avec le mot de passe maître.

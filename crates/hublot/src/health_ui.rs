@@ -1,8 +1,9 @@
 //! Onglet « Santé » d'une iLO ou d'une iDRAC : un relevé à la demande, dans un fil à part.
 //! Rien n'est relu sans un geste de l'utilisateur.
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Color32, RichText};
 use hublot_core::hyper::{Error, Request, Response, Transport};
@@ -38,6 +39,26 @@ impl Transport for WhileOpen {
 
     fn thumbprint(&self) -> Option<String> {
         self.http.thumbprint()
+    }
+}
+
+/// Relevés en cours, onglets fermés compris.
+static READING: AtomicUsize = AtomicUsize::new(0);
+
+struct Counted;
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        READING.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Attend, `max` au plus, que les relevés arrêtés aient fermé leur session sur la carte :
+/// elle n'en accepte que quelques-unes.
+pub fn wait_sessions(max: Duration) {
+    let until = Instant::now() + max;
+    while READING.load(Ordering::SeqCst) > 0 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(10));
     }
 }
 
@@ -124,8 +145,12 @@ impl HealthHost {
         let http = WhileOpen { http, tab: Arc::downgrade(&self.open) };
         let mut client = Redfish::new(&self.entry.full_username(), self.password.clone(), Box::new(http));
         let ctx = ctx.clone();
+        READING.fetch_add(1, Ordering::SeqCst);
+        let counted = Counted;
         std::thread::spawn(move || {
-            let _ = tx.send(client.read());
+            let read = client.read();
+            drop(counted);
+            let _ = tx.send(read);
             ctx.request_repaint();
         });
     }
@@ -525,6 +550,25 @@ mod tests {
         let session = "/redfish/v1/SessionService/Sessions";
         let want = ["GET /redfish/v1/".into(), format!("POST {session}"), "GET /redfish/v1/Systems".into(), format!("DELETE {session}/1")];
         assert_eq!(f.calls(), want);
+    }
+
+    /// Hublot se ferme pendant un relevé : la carte ne garde pas une session ouverte.
+    #[test]
+    fn la_fermeture_attend_la_fin_de_session() {
+        let (arrived, at_systems) = channel();
+        let f = Fake::new(move |r| {
+            if r.path == "/redfish/v1/Systems" {
+                arrived.send(()).unwrap();
+                std::thread::sleep(Duration::from_millis(300));
+            }
+            answer(r)
+        });
+        let mut h = host();
+        h.run(&context(), Box::new(f.clone()));
+        at_systems.recv_timeout(Duration::from_secs(60)).unwrap();
+        drop(h);
+        wait_sessions(Duration::from_secs(60));
+        assert_eq!(sessions(&f), (1, 1));
     }
 
     #[test]

@@ -580,12 +580,18 @@ impl HyperHost {
         self.consoles.iter().find(|(v, _)| v.id == *id).map(|(_, s)| s)
     }
 
+    fn console_entry(&self, vm: &Vm) -> Entry {
+        let mut e = hyperv::console_entry(&self.entry, vm, &self.entry.folder);
+        e.rdp.auth_level = self.entry.rdp.auth_level;
+        e
+    }
+
     /// Ouvre la console, ou la rouvre.
     fn open_console(&mut self, vm: Vm, out: &mut Vec<HyperAction>) {
         if self.demo || !self.entry.is_hyperv() {
             return self.send(Cmd::Console(vm), out);
         }
-        let entry = hyperv::console_entry(&self.entry, &vm, &self.entry.folder);
+        let entry = self.console_entry(&vm);
         // Sans mot de passe, le bureau le demande lui-même.
         let password = Some(self.password.clone()).filter(|p| !p.is_empty());
         self.view = View::Console(vm.id.clone());
@@ -1538,6 +1544,10 @@ mod tests {
         let shown = texts(&ctx, &mut h);
         assert!(shown.iter().any(|t| t == "Console SRV-AD01") && shown.iter().any(|t| t.contains("127.77.8.1")), "{shown:?}");
         h.hide_unseen(0, false);
+        // Avertissement d'identité demandé derrière un VPN : la console en hérite.
+        h.entry.rdp.auth_level = hublot_core::rdp_options::AuthLevel::Warn;
+        let vm = h.consoles[0].0.clone();
+        assert_eq!(h.console_entry(&vm).rdp.auth_level, hublot_core::rdp_options::AuthLevel::Warn);
     }
 
     #[test]

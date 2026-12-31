@@ -158,7 +158,9 @@ impl VaultDialog {
                 }
             }
         });
-        if resp.should_close() {
+        // Pendant la question de Windows, l'option s'activerait sans que rien ne le dise.
+        let enabling = self.mode == Mode::EnableHello && self.pending.is_some();
+        if resp.should_close() && !enabling {
             open = false;
         }
         if !open {

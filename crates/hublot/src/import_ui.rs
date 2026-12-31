@@ -249,6 +249,7 @@ fn keepass_note(ui: &mut egui::Ui, p: &Palette, res: &ImportResult) {
         (k.history, trn!("{} ancienne(s) version(s)", k.history)),
         (k.attachments, trn!("{} pièce(s) jointe(s)", k.attachments)),
         (k.fields, trn!("{} champ(s) personnalisé(s)", k.fields)),
+        (k.notes, trn!("{} note(s) protégée(s)", k.notes)),
     ];
     let parts: Vec<String> = parts.into_iter().filter(|(n, _)| *n > 0).map(|(_, text)| text).collect();
     if !parts.is_empty() {

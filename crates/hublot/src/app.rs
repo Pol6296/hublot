@@ -830,7 +830,9 @@ impl HublotApp {
                 SessionKind::Veeam(Box::new(crate::veeam_ui::VeeamHost::new(&self.ctx, entry.clone(), password)))
             }
             Protocol::Web if entry.is_hypervisor() => {
-                SessionKind::Hyper(Box::new(crate::hyper_ui::HyperHost::new(&self.ctx, entry.clone(), password)))
+                let mut entry = entry.clone();
+                self.check_identity(&mut entry);
+                SessionKind::Hyper(Box::new(crate::hyper_ui::HyperHost::new(&self.ctx, entry, password)))
             }
             Protocol::Web => {
                 let mut w = crate::web_embed::WebHost::new(web.unwrap_or_default());
@@ -1723,6 +1725,7 @@ impl eframe::App for HublotApp {
         self.write_layout();
         step("onglets");
         self.close_tabs();
+        crate::health_ui::wait_sessions(std::time::Duration::from_secs(3));
         step("réseaux VPN");
         self.close_vpns();
         if !self.demo {

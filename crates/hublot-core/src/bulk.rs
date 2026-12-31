@@ -403,10 +403,15 @@ impl Undo {
         self.passwords.is_some()
     }
 
-    /// Aucune de ces fiches n'a rechangé. S'y connecter n'est pas un changement.
+    /// Aucune de ces fiches n'a rechangé, et leurs anciens compte et rebond existent encore.
+    /// S'y connecter n'est pas un changement.
     pub fn possible(&self, db: &Database) -> bool {
         let now: HashMap<Uuid, &Entry> = db.entries.iter().map(|e| (e.id, e)).collect();
         self.after.iter().all(|a| now.get(&a.id).is_some_and(|e| Entry { last_used: a.last_used, ..(*e).clone() } == *a))
+            && self
+                .before
+                .iter()
+                .all(|b| b.credential.is_none_or(|c| db.credential(c).is_some()) && b.via.is_none_or(|v| now.contains_key(&v)))
     }
 
     /// Remet les fiches et leurs mots de passe comme avant.
@@ -648,6 +653,24 @@ mod tests {
         lab.db.get_mut(ids[7]).unwrap().notes = "x".into();
         assert!(!undo.possible(&lab.db));
         assert!(undo.apply(&mut lab.db, Some(&mut lab.vault), &path).is_err());
+    }
+
+    /// Remettre une fiche vers un compte ou un rebond supprimé la laisserait sans identifiant.
+    #[test]
+    fn annulation_refusee_si_le_compte_ou_le_rebond_a_disparu() {
+        let mut lab = Lab::new();
+        let account = Credential { name: "Compte".into(), ..Credential::new() };
+        let old = account.id;
+        lab.db.upsert_credential(account);
+        let jump = lab.add(Entry::new("rebond", Protocol::Ssh));
+        let id = lab.add(Entry { credential: Some(old), via: Some(jump), ..Entry::new("a", Protocol::Ssh) });
+        let undo = lab.apply(&[id], &asks(&[Field::Account, Field::Via])).unwrap();
+        assert!(undo.possible(&lab.db));
+        let mut without = lab.db.clone();
+        without.entries.retain(|e| e.id != jump);
+        assert!(!undo.possible(&without), "rebond supprimé");
+        lab.db.remove_credential(old);
+        assert!(!undo.possible(&lab.db), "compte supprimé");
     }
 
     #[test]

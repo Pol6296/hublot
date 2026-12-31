@@ -36,6 +36,10 @@ const AES_STEP: u64 = 1 << 16;
 /// Imbrication au-delà de laquelle le fichier n'est plus pris au sérieux.
 const MAX_DEPTH: usize = 64;
 const MAX_NODES: u32 = 10_000_000;
+/// roxmltree réserve environ 72 octets par « = » avant de lire.
+const MAX_EQUALS: usize = 4_000_000;
+/// Un fichier-clé XML fait quelques centaines d'octets.
+const MAX_KEY_XML: usize = 1 << 20;
 
 const SIGNATURE: [u8; 4] = [0x03, 0xD9, 0xA2, 0x9A];
 const KDBX: [u8; 4] = [0x67, 0xFB, 0x4B, 0xB5];
@@ -107,6 +111,8 @@ pub struct Skipped {
     pub history: usize,
     pub attachments: usize,
     pub fields: usize,
+    /// Notes protégées : `data.json` les écrirait en clair.
+    pub notes: usize,
 }
 
 /// Vrai pour une base KeePass 2 (`.kdbx`), quelle que soit sa version.
@@ -360,7 +366,7 @@ fn file_key(data: &[u8]) -> Result<Zeroizing<[u8; 32]>, Error> {
 
 /// `None` : pas un fichier-clé XML. Un fichier-clé XML abîmé est une erreur, jamais une simple empreinte.
 fn xml_key(data: &[u8]) -> Result<Option<Zeroizing<[u8; 32]>>, Error> {
-    let Ok(text) = std::str::from_utf8(data) else { return Ok(None) };
+    let Some(text) = Some(data).filter(|d| d.len() <= MAX_KEY_XML).and_then(|d| std::str::from_utf8(d).ok()) else { return Ok(None) };
     let Ok(doc) = Document::parse(text.trim_start_matches('\u{feff}')) else { return Ok(None) };
     let root = doc.root_element();
     if !root.has_tag_name("KeyFile") {
@@ -541,6 +547,9 @@ fn child<'a, 'i>(parent: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
 fn content(xml: &[u8], mut stream: Stream, header: &[u8], cancel: &AtomicBool) -> Result<ImportResult, Error> {
     check(cancel)?;
     let xml = std::str::from_utf8(xml).map_err(|_| Error::Damaged)?.trim_start_matches('\u{feff}');
+    if xml.bytes().filter(|b| *b == b'=').count() > MAX_EQUALS {
+        return Err(TOO_MANY);
+    }
     let options = ParsingOptions { nodes_limit: MAX_NODES, ..Default::default() };
     let doc = Document::parse_with_options(xml, options).map_err(|e| match e {
         roxmltree::Error::NodesLimitReached => TOO_MANY,
@@ -623,6 +632,10 @@ impl Book<'_> {
                     Some(i) => {
                         let value = child(n, "Value");
                         let clear = value.and_then(|v| self.protected.get(&v.id())).and_then(|v| std::str::from_utf8(v).ok());
+                        if clear.is_some_and(|c| !c.trim().is_empty()) && *key == *"Notes" {
+                            self.skipped.notes += 1;
+                            continue;
+                        }
                         standard[i] = clear.or_else(|| value.and_then(|v| v.text())).unwrap_or_default();
                     }
                     None => self.skipped.fields += 1,
@@ -993,7 +1006,7 @@ mod tests {
                 assert_eq!(rows(&r), EXPECTED);
                 assert_eq!(r.items[0].entry.notes, "A & B");
                 assert_eq!(r.items.iter().map(|i| i.entry.protocol).collect::<Vec<_>>(), [Protocol::Ssh, Protocol::Rdp, Protocol::Rdp]);
-                assert_eq!(r.keepass, Some(Skipped { recycled: 2, history: 2, attachments: 1, fields: 1 }));
+                assert_eq!(r.keepass, Some(Skipped { recycled: 2, history: 2, attachments: 1, fields: 1, notes: 0 }));
                 assert_eq!(r.untyped, [(2, String::new())]);
                 assert_eq!(open(&data, "autre").unwrap_err(), Error::WrongKey);
                 assert_eq!(open(&data, "").unwrap_err(), Error::WrongKey);
@@ -1205,6 +1218,26 @@ mod tests {
     }
 
     /// Un renvoi vers une autre entrée n'est pas un mot de passe.
+    /// Une note protégée peut contenir un secret : elle ne finit pas en clair dans le carnet.
+    #[test]
+    fn note_protegee_ecartee() {
+        for v4 in [true, false] {
+            let xml = entry(&[("Title", "a"), ("Notes", "[[code-fictif]]")], "") + &entry(&[("Title", "b"), ("Notes", "[[]]")], "");
+            let r = open(&Make { xml, ..Make::new(v4) }.build(), KEY).unwrap();
+            assert!(r.items.iter().all(|i| i.entry.notes.is_empty()));
+            assert_eq!(r.keepass, Some(Skipped { notes: 1, ..Default::default() }));
+        }
+    }
+
+    /// Chaque « = » fait réserver un attribut avant même la lecture du texte.
+    #[test]
+    fn trop_de_signes_egal() {
+        let data = Make { xml: "=".repeat(MAX_EQUALS + 1), ..Make::new(true) }.build();
+        assert_eq!(open(&data, KEY).unwrap_err(), TOO_MANY);
+        let key = format!("<KeyFile>{}</KeyFile>", "=".repeat(MAX_KEY_XML));
+        assert_eq!(file_key(key.as_bytes()).unwrap()[..], Sha256::digest(&key)[..], "trop grand pour un fichier-clé XML");
+    }
+
     #[test]
     fn renvois_ecartes() {
         let xml = entry(&[("Title", "a"), ("Password", "[[{REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C}]]"), ("URL", "ssh://a")], "");

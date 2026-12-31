@@ -211,6 +211,50 @@ mod tests {
         assert!(a.vault.is_some());
     }
 
+    /// Fermer la fenêtre pendant la question de Windows laisserait l'option s'activer sans le dire.
+    #[test]
+    fn echap_n_abandonne_pas_une_activation_en_cours() {
+        struct Slow(Fake, std::sync::Mutex<std::sync::mpsc::Receiver<()>>);
+        impl hublot_core::hello::Signer for Slow {
+            fn available(&self) -> bool {
+                true
+            }
+            fn create(&self, name: &str) -> Result<(), Refusal> {
+                self.1.lock().unwrap().recv().unwrap();
+                self.0.create(name)
+            }
+            fn sign(&self, name: &str, challenge: &[u8]) -> Result<zeroize::Zeroizing<Vec<u8>>, Refusal> {
+                self.0.sign(name, challenge)
+            }
+            fn delete(&self, name: &str) -> Result<(), Refusal> {
+                self.0.delete(name)
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let (mut a, _) = lab(dir.path());
+        let (answer, wait) = std::sync::mpsc::channel();
+        a.hello = Arc::new(Slow(Fake::default(), wait.into()));
+        let mut d = VaultDialog::new(Mode::EnableHello);
+        d.type_master(MASTER);
+        d.submit(&a.ctx.clone(), &a.vault_path.clone(), None, &a.hello.clone());
+        a.vault_dialog = Some(d);
+        let key = |pressed| egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Default::default(),
+        };
+        step(&mut a, vec![]);
+        step(&mut a, vec![key(true)]);
+        step(&mut a, vec![key(false)]);
+        let open = a.vault_dialog.is_some();
+        answer.send(()).unwrap();
+        assert!(open, "fermée pendant la question de Windows");
+        assert_eq!(settle(&mut a), None);
+        assert!(hello::enabled(&a.vault_path));
+    }
+
     #[test]
     fn mot_de_passe_maitre_change_coupe_l_option() {
         let dir = tempfile::tempdir().unwrap();
