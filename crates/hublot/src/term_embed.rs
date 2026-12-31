@@ -1,6 +1,6 @@
 //! Terminal intégré, interprété par `alacritty_terminal` et dessiné avec egui.
-//! Branché sur la session SSH de Hublot, ou sur un programme de Windows dans une
-//! pseudo-console (ConPTY).
+//! Branché sur la session SSH de Hublot, sur une liaison Telnet ou série, ou sur un
+//! programme de Windows dans une pseudo-console (ConPTY).
 use std::borrow::Cow;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -16,7 +16,8 @@ use alacritty_terminal::term::{Config, TermMode};
 use alacritty_terminal::tty;
 use alacritty_terminal::vte::ansi::{Color, NamedColor, Processor, Rgb};
 use alacritty_terminal::Term;
-use hublot_core::ssh::{SshClient, Target};
+use hublot_core::ssh::{Output, SshClient, Target};
+use hublot_core::telnet::Status;
 
 use eframe::egui::{self, Color32, FontId, Key, Sense};
 
@@ -39,7 +40,24 @@ impl Dimensions for GridSize {
     }
 }
 
-type Writer = Box<dyn Fn(Vec<u8>) + Send + Sync>;
+pub type Writer = Box<dyn Fn(Vec<u8>) + Send + Sync>;
+
+/// Liaison d'octets sous le terminal : Telnet ou port série. Aucun appel n'attend ;
+/// la lâcher la ferme.
+pub trait Link {
+    /// Frappe de l'utilisateur.
+    fn write(&self, keys: Vec<u8>);
+    /// Écriture détachée, pour les réponses automatiques du terminal.
+    fn writer(&self) -> Writer;
+    /// Une liaison série n'a pas de taille.
+    fn resize(&self, _cols: u16, _rows: u16) {}
+    fn send_break(&self) {}
+    /// L'identifiant envoyé tout seul ne doit pas l'être de nouveau.
+    fn login_in_doubt(&self) -> bool {
+        false
+    }
+    fn status(&self) -> Status;
+}
 
 #[derive(Clone)]
 struct Listener {
@@ -74,6 +92,7 @@ impl EventListener for Listener {
 enum Backend {
     Pty(EventLoopSender),
     Ssh(SshClient),
+    Link(Box<dyn Link>),
 }
 
 pub struct Terminal {
@@ -153,6 +172,25 @@ impl Terminal {
 
     /// Terminal d'une session SSH ouverte par Hublot.
     pub fn ssh(ctx: &egui::Context, target: Target) -> Self {
+        Self::remote(ctx, |size, output| {
+            let ctx = ctx.clone();
+            let client = SshClient::connect(target, size, output, Arc::new(move || ctx.request_repaint()));
+            let writer: Writer = Box::new(client.writer());
+            (Backend::Ssh(client), writer)
+        })
+    }
+
+    /// Terminal d'une liaison Telnet ou série : `open` reçoit la taille et la sortie du terminal.
+    pub fn link(ctx: &egui::Context, open: impl FnOnce((u16, u16), Output) -> Box<dyn Link>) -> Self {
+        Self::remote(ctx, |size, output| {
+            let link = open(size, output);
+            let writer = link.writer();
+            (Backend::Link(link), writer)
+        })
+    }
+
+    /// Terminal dont le texte arrive d'un fil de Hublot, sans programme de Windows.
+    fn remote(ctx: &egui::Context, open: impl FnOnce((u16, u16), Output) -> (Backend, Writer)) -> Self {
         let size = GridSize { cols: 100, rows: 30 };
         let exited = Arc::new(AtomicBool::new(false));
         let writer = Arc::new(std::sync::OnceLock::new());
@@ -161,22 +199,26 @@ impl Terminal {
         let term = Arc::new(FairMutex::new(Term::new(Config::default(), &size, listener)));
         let (screen, ctx) = (term.clone(), ctx.clone());
         let parser = std::sync::Mutex::new(Processor::<alacritty_terminal::vte::ansi::StdSyncHandler>::new());
-        let output = {
-            let ctx = ctx.clone();
-            Arc::new(move |bytes: &[u8]| {
-                parser.lock().unwrap().advance(&mut *screen.lock(), bytes);
-                ctx.request_repaint();
-            })
-        };
-        let client = SshClient::connect(target, (size.cols as u16, size.rows as u16), output, Arc::new(move || ctx.request_repaint()));
-        let _ = writer.set(Box::new(client.writer()));
-        Self { term, backend: Backend::Ssh(client), size, exited, failed, scroll: 0.0 }
+        let output = Arc::new(move |bytes: &[u8]| {
+            parser.lock().unwrap().advance(&mut *screen.lock(), bytes);
+            ctx.request_repaint();
+        });
+        let (backend, replies) = open((size.cols as u16, size.rows as u16), output);
+        let _ = writer.set(replies);
+        Self { term, backend, size, exited, failed, scroll: 0.0 }
     }
 
     pub fn client(&self) -> Option<&SshClient> {
         match &self.backend {
             Backend::Ssh(c) => Some(c),
-            Backend::Pty(_) => None,
+            _ => None,
+        }
+    }
+
+    pub fn line(&self) -> Option<&dyn Link> {
+        match &self.backend {
+            Backend::Link(l) => Some(&**l),
+            _ => None,
         }
     }
 
@@ -200,6 +242,7 @@ impl Terminal {
         match &self.backend {
             Backend::Pty(s) => drop(s.send(Msg::Input(Cow::Owned(bytes)))),
             Backend::Ssh(c) => c.write(bytes),
+            Backend::Link(l) => l.write(bytes),
         }
     }
 
@@ -210,6 +253,7 @@ impl Terminal {
             match &self.backend {
                 Backend::Pty(s) => drop(s.send(Msg::Resize(window_size(size)))),
                 Backend::Ssh(c) => c.resize(size.cols as u16, size.rows as u16),
+                Backend::Link(l) => l.resize(size.cols as u16, size.rows as u16),
             }
         }
     }
@@ -370,7 +414,7 @@ impl Terminal {
     }
 
     #[cfg(test)]
-    fn text(&self) -> String {
+    pub fn text(&self) -> String {
         self.term.lock().renderable_content().display_iter.map(|c| c.cell.c).collect()
     }
 

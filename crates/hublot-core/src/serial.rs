@@ -93,4 +93,51 @@ impl SerialOptions {
     pub fn is_default(&self) -> bool {
         *self == Self::default()
     }
+
+    /// Écriture habituelle : `9600 8N1`.
+    pub fn summary(&self) -> String {
+        let parity = match self.parity {
+            Parity::None => 'N',
+            Parity::Odd => 'O',
+            Parity::Even => 'E',
+            Parity::Mark => 'M',
+            Parity::Space => 'S',
+        };
+        let stop = match self.stop_bits {
+            StopBits::One => "1",
+            StopBits::OneAndHalf => "1.5",
+            StopBits::Two => "2",
+        };
+        format!("{} {}{parity}{stop}", self.baud, self.data_bits)
+    }
+}
+
+/// Nom de port tel que Windows l'écrit : `COM` et un nombre. Tout autre texte désignerait un fichier.
+pub fn port_name(text: &str) -> Option<String> {
+    let text = text.trim().to_ascii_uppercase();
+    let digits = text.strip_prefix("COM")?;
+    let number = digits.parse::<u16>().ok().filter(|n| (1..=256).contains(n) && digits.bytes().all(|b| b.is_ascii_digit()))?;
+    Some(format!("COM{number}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nom_de_port_strict() {
+        assert_eq!(port_name(" com3 ").as_deref(), Some("COM3"));
+        assert_eq!(port_name("COM012").as_deref(), Some("COM12"));
+        for bad in ["", "COM", "COM0", "COM300", "COM+3", "COM3:", "LPT1", "COM3\\..\\x", "\\\\.\\COM3", "/dev/ttyS0", "COM٣"] {
+            assert_eq!(port_name(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn reglages_en_un_mot() {
+        let mut o = SerialOptions::default();
+        assert_eq!(o.summary(), "9600 8N1");
+        (o.baud, o.data_bits, o.parity, o.stop_bits) = (115_200, 7, Parity::Even, StopBits::Two);
+        assert_eq!(o.summary(), "115200 7E2");
+    }
 }
