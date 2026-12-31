@@ -341,6 +341,10 @@ impl HublotApp {
             }
             Some("telnet") => app.demo_line(Protocol::Telnet),
             Some("serie") => app.demo_line(Protocol::Serial),
+            Some("route") => {
+                app.tools.trace_to("srv-ad01.armateur.lan");
+                app.open_tab(Tab::Tools);
+            }
             Some("reprise") => app.demo_resume(),
             Some("copies") => app.demo_cleanup(),
             Some("plusieurs") => app.demo_bulk(false),

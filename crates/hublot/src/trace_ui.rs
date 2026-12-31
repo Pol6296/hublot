@@ -7,12 +7,22 @@ use std::sync::Arc;
 
 use eframe::egui::{self, RichText};
 use hublot_core::icmp::HopState;
+use hublot_core::multiping::ping_target;
 use hublot_core::trace::{self, End, Event, Row, Trace};
+use hublot_core::{Entry, Protocol};
 
 use crate::settings_ui::block;
 use crate::theme::{self, ic, Palette};
 
 pub const STOP: &str = "\u{E71A}";
+
+/// Hôte d'une fiche à tracer ; vide pour un profil VPN ou un port série.
+pub fn target(e: &Entry) -> String {
+    match e.protocol {
+        Protocol::OpenVpn | Protocol::Serial => String::new(),
+        _ => ping_target(&e.host),
+    }
+}
 
 #[derive(Default)]
 pub struct TraceView {
@@ -245,6 +255,8 @@ mod tests {
         let mut app = drawn_app(dir.path());
         app.db.entries[0].host = "hv01.exemple.lan".into();
         let id = app.db.entries[0].id;
+        app.open_tab(Tab::Entry(id));
+        assert!(shown(&mut app).contains("Tracer la route"), "bouton de la fiche");
         app.diagnose(id);
         step(&mut app, vec![]);
         click(&mut app, "Tracer la route");
@@ -273,6 +285,12 @@ mod tests {
         assert!(text.contains("Destination atteinte en 1 saut.") && text.contains("arrivé"), "{text}");
         click(&mut app, "Ping");
         assert!(app.tools.trace.trace.is_none() && app.tools.trace.is_empty());
+        // Onglet fermé pendant une mesure.
+        app.tools.trace_to("127.77.40.4");
+        step(&mut app, vec![]);
+        assert!(app.tools.trace.trace.is_some());
+        app.close_tab(app.active);
+        assert!(app.tools.trace.trace.is_none());
     }
 
     #[test]

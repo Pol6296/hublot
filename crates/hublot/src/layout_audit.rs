@@ -107,7 +107,7 @@ fn clicked_screens() -> Vec<(String, Args, Clicks)> {
         ("icônes et logos".into(), Args { edit: Some("SRV-AD01".into()), ..demo() }, vec![("Interface", false)]),
         ("menu déplacer".into(), demo(), vec![("pare-feu", true), ("Déplacer vers", false)]),
     ];
-    for t in ["Ping", "DNS", "Wake-on-LAN", "Sous-réseau", "Profils réseau", "Mot de passe"] {
+    for t in ["Ping", "Traceroute", "DNS", "Wake-on-LAN", "Sous-réseau", "Profils réseau", "Mot de passe"] {
         v.push((format!("outil {t}"), Args { tools: true, ..demo() }, vec![(t, false)]));
     }
     for t in ["Affichage", "Ressources locales", "Programmes", "Expérience", "Authentification", "RD Gateway", "Avancé"] {

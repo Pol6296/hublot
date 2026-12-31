@@ -187,6 +187,11 @@ impl HublotApp {
             {
                 self.diagnose(e.id);
             }
+            let host = crate::trace_ui::target(e);
+            if !host.is_empty() && theme::icon_button(ui, ic::FORWARD, tr!("Tracer la route")).clicked() {
+                self.tools.trace_to(&host);
+                self.open_tab(Tab::Tools);
+            }
         });
     }
 

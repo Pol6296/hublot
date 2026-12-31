@@ -5,7 +5,6 @@ use std::sync::Arc;
 use eframe::egui::{self, RichText};
 use hublot_core::diag::{self, Credentials, Step, Subject, Tls, Verdict};
 use hublot_core::hyper::{Error, Request, Transport};
-use hublot_core::multiping::ping_target;
 use hublot_core::{CredentialMode, Entry, Protocol};
 use uuid::Uuid;
 
@@ -70,10 +69,7 @@ impl HublotApp {
     pub fn diagnose(&mut self, id: Uuid) {
         let Some(subject) = self.diagnosis_subject(id) else { return };
         let name = subject.entry.name.clone();
-        let host = match subject.entry.protocol {
-            Protocol::OpenVpn | Protocol::Serial => String::new(),
-            _ => ping_target(&subject.entry.host),
-        };
+        let host = crate::trace_ui::target(&subject.entry);
         if self.demo {
             self.diagnosis = Some(Diagnosis { id, name, host, steps: crate::demo::diagnosis(), rx: None, stopped: false });
             return;
