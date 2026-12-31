@@ -286,6 +286,7 @@ pub(crate) fn map_type(t: &str) -> std::result::Result<Option<Protocol>, ()> {
         "vnc" => Protocol::Vnc,
         "webbrowser" | "web" => Protocol::Web,
         "powershellremoteconsole" | "powershell" => Protocol::PowerShell,
+        "telnet" => Protocol::Telnet,
         "group" => return Ok(None),
         _ => return Err(()),
     }))

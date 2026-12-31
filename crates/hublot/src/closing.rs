@@ -17,7 +17,7 @@ impl HublotApp {
     /// Session distante connectée dans cet onglet ? Une page web ou une liste de VM se rouvre sans rien perdre.
     fn live(tab: &Tab) -> bool {
         use SessionKind::*;
-        matches!(tab, Tab::Session(s) if matches!(s.kind, Ssh(_) | Shell(_) | Vnc(_) | Rdp(_)) && s.connected())
+        matches!(tab, Tab::Session(s) if matches!(s.kind, Ssh(_) | Line(_) | Shell(_) | Vnc(_) | Rdp(_)) && s.connected())
     }
 
     /// Ferme l'onglet à la demande de l'utilisateur, après confirmation si une session y est connectée.

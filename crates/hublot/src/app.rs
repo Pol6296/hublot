@@ -332,6 +332,8 @@ impl HublotApp {
             Some("regrouper") => app.demo_regroup(),
             Some("restaurer") => app.demo_restore(),
             Some("groupee") => app.demo_broadcast(),
+            Some("telnet") => app.demo_line(Protocol::Telnet),
+            Some("serie") => app.demo_line(Protocol::Serial),
             Some("reprise") => app.demo_resume(),
             Some("copies") => app.demo_cleanup(),
             Some("plusieurs") => app.demo_bulk(false),
@@ -862,6 +864,18 @@ impl HublotApp {
         let kind = crate::session::SessionKind::Ssh(Box::new(crate::ssh_ui::SshHost::new(&self.ctx, target)));
         let record = hublot_core::journal::Record::new(&e, false);
         self.open_tab(Tab::Session(Box::new(crate::session::Session::new(e.id, kind, record).waiting())));
+    }
+
+    /// Onglet Telnet ou série fictif, pour la démo et les captures.
+    fn demo_line(&mut self, protocol: Protocol) {
+        let Some(e) = self.db.entries.iter().find(|e| e.protocol == protocol).cloned() else { return };
+        let screen = match protocol {
+            Protocol::Serial => "Press any key to continue\n\nSW-ARUBA-01# show version\n Image stamp : ArubaOS-CX 10.13\n Boot Image  : Primary\n\nSW-ARUBA-01# ",
+            _ => "atelier login: admin\nPassword:\n\natelier> show interfaces status\nPort  Name        Status\n1     Uplink      connected\n2     Automate    connected\n3                 notconnect\n\natelier> ",
+        };
+        let kind = crate::session::SessionKind::Line(Box::new(crate::line_ui::LineHost::demo(&self.ctx, e.clone(), screen)));
+        let record = hublot_core::journal::Record::new(&e, false);
+        self.open_tab(Tab::Session(Box::new(crate::session::Session::new(e.id, kind, record))));
     }
 
     /// Onglet d'hyperviseur fictif, pour la démo et les captures.

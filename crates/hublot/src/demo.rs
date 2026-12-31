@@ -194,6 +194,8 @@ pub fn database() -> Database {
         e("proxmox-02", "Infra/Hyperviseurs", Protocol::Ssh, "192.168.10.6", "root", false),
         e("SRV-EXCH", "Infra/Messagerie", Protocol::PowerShell, "exch01.interne.lan", "adm-exch", false),
         e("SW-ARUBA-01", "Infra/Réseau", Protocol::Ssh, "192.168.10.2", "admin", false),
+        e("Commutateur atelier", "Infra/Réseau", Protocol::Telnet, "192.168.10.9", "admin", false),
+        e("Console SW-ARUBA-01", "Infra/Réseau", Protocol::Serial, "COM3", "", false),
         e("poste-labo", "Lab", Protocol::Vnc, "192.168.50.20", "", false),
         e("routeur-lab", "Lab", Protocol::Ssh, "192.168.50.1", "admin", false),
     ] {

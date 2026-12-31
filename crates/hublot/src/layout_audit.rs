@@ -9,7 +9,7 @@ use crate::capture::Args;
 use crate::settings_ui::SettingsPage;
 use crate::theme::ic;
 
-const DIALOGS: [&str; 72] = [
+const DIALOGS: [&str; 74] = [
     "colonne",
     "openvpn",
     "maj",
@@ -66,6 +66,8 @@ const DIALOGS: [&str; 72] = [
     "reprise",
     "copies",
     "hello",
+    "telnet",
+    "serie",
     "plusieurs",
     "plusieurs-apercu",
     "supprimer-dossier",
@@ -158,7 +160,17 @@ fn screens() -> Vec<(String, Args)> {
         v.push((format!("colonne {}", style.label()), Args { sidebar: Some(style), dialog: Some("colonne".into()), ..demo() }));
     }
     v.extend(SettingsPage::ALL.map(|p| (format!("réglages {}", p.label()), Args { settings: true, page: Some(p), ..demo() })));
-    for name in ["SRV-AD01", "pare-feu", "proxmox-01", "SRV-EXCH", "poste-labo", "Bureau RDS", "VPN Chantier Naval"] {
+    for name in [
+        "SRV-AD01",
+        "pare-feu",
+        "proxmox-01",
+        "SRV-EXCH",
+        "poste-labo",
+        "Bureau RDS",
+        "VPN Chantier Naval",
+        "Commutateur atelier",
+        "Console SW-ARUBA-01",
+    ] {
         v.push((format!("éditeur {name}"), Args { edit: Some(name.into()), ..demo() }));
         v.push((format!("éditeur {name} interface"), Args { edit: Some(name.into()), look: true, ..demo() }));
     }

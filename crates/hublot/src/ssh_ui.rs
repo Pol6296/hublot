@@ -220,33 +220,7 @@ impl SshHost {
                         };
                         ui.add(egui::Label::new(RichText::new(&why).color(color)).truncate()).on_hover_text(why);
                     }
-                    let group = ui.add_enabled_ui(status == Status::Ready, |ui| {
-                        theme::ghost_icon(ui, ic::LAYERS, tr!("Envoyer une commande à plusieurs serveurs"))
-                    });
-                    if group.inner.clicked() {
-                        action = Some(SshAction::Broadcast);
-                    }
-                    if theme::ghost_icon(ui, ic::ADD, tr!("Ajouter ou modifier les commandes enregistrées")).clicked() {
-                        action = Some(SshAction::Commands);
-                    }
-                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        ui.add_space(theme::SPACE_M);
-                        egui::ScrollArea::horizontal().id_salt("ssh-commands").show(ui, |ui| {
-                            for (i, c) in commands.iter().enumerate().filter(|(_, c)| !c.keys().is_empty()) {
-                                let label = if c.name.trim().is_empty() { &c.command } else { &c.name };
-                                let label: String = label.trim().chars().take(24).collect();
-                                let b = ui.push_id(i, |ui| ui.add_enabled(status == Status::Ready, egui::Button::new(label))).inner;
-                                if b.on_hover_text(&c.command).clicked() {
-                                    // Sans nom, le bouton montre la commande : elle n'entre pas au journal technique.
-                                    ui.output_mut(|o| o.events.clear());
-                                    crate::session::want_keyboard(ui.ctx());
-                                    let name = if c.name.trim().is_empty() { tr!("sans nom") } else { c.name.trim() };
-                                    hublot_core::applog::action(&format!("Commande SSH enregistrée : {name}"));
-                                    self.client().write(c.keys());
-                                }
-                            }
-                        });
-                    });
+                    action = saved_commands(ui, status == Status::Ready, commands, |keys| self.client().write(keys)).or(action.take());
                 });
             });
         });
@@ -482,6 +456,37 @@ fn download(remote: &str, name: &str, cmds: &mut Vec<FileCmd>) {
     if let Some(local) = rfd::FileDialog::new().set_title(tr!("Enregistrer sous")).set_file_name(ssh::local_name(name)).save_file() {
         cmds.push(FileCmd::Download { remote: remote.to_string(), local });
     }
+}
+
+/// Droite de la barre d'un terminal : envoi groupé et commandes enregistrées, un clic en exécute une.
+pub fn saved_commands(ui: &mut egui::Ui, ready: bool, commands: &[SavedCommand], send: impl Fn(Vec<u8>)) -> Option<SshAction> {
+    let mut action = None;
+    let group = ui.add_enabled_ui(ready, |ui| theme::ghost_icon(ui, ic::LAYERS, tr!("Envoyer une commande à plusieurs serveurs")));
+    if group.inner.clicked() {
+        action = Some(SshAction::Broadcast);
+    }
+    if theme::ghost_icon(ui, ic::ADD, tr!("Ajouter ou modifier les commandes enregistrées")).clicked() {
+        action = Some(SshAction::Commands);
+    }
+    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.add_space(theme::SPACE_M);
+        egui::ScrollArea::horizontal().id_salt("ssh-commands").show(ui, |ui| {
+            for (i, c) in commands.iter().enumerate().filter(|(_, c)| !c.keys().is_empty()) {
+                let label = if c.name.trim().is_empty() { &c.command } else { &c.name };
+                let label: String = label.trim().chars().take(24).collect();
+                let b = ui.push_id(i, |ui| ui.add_enabled(ready, egui::Button::new(label))).inner;
+                if b.on_hover_text(&c.command).clicked() {
+                    // Sans nom, le bouton montre la commande : elle n'entre pas au journal technique.
+                    ui.output_mut(|o| o.events.clear());
+                    crate::session::want_keyboard(ui.ctx());
+                    let name = if c.name.trim().is_empty() { tr!("sans nom") } else { c.name.trim() };
+                    hublot_core::applog::action(&format!("Commande enregistrée : {name}"));
+                    send(c.keys());
+                }
+            }
+        });
+    });
+    action
 }
 
 #[cfg(test)]

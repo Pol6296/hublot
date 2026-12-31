@@ -368,6 +368,8 @@ impl HublotApp {
             Some(Tab::Session(s)) => s.failure().is_some().then_some(s.entry_id),
             _ => None,
         };
+        // Le diagnostic parcourt le réseau : il n'a rien à dire d'un port série.
+        let failed = failed.filter(|id| self.db.get(*id).is_none_or(|e| e.protocol != hublot_core::Protocol::Serial));
         if let Some(id) = failed {
             let p = crate::theme::palette(ui.ctx());
             egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(12, 6)).show(ui, |ui| {

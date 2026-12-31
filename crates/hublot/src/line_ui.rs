@@ -9,7 +9,7 @@ use hublot_core::{Entry, Protocol, SavedCommand};
 use zeroize::Zeroizing;
 
 use crate::serial::SerialLink;
-use crate::ssh_ui::{centered, SshAction};
+use crate::ssh_ui::{centered, saved_commands, SshAction};
 use crate::term_embed::{Link, Terminal, Writer};
 use crate::theme::{self, ic, Palette};
 
@@ -57,6 +57,25 @@ impl LineHost {
             Box::new(TelnetClient::connect(&entry.host, entry.port, login, size, output, notify))
         });
         Self { entry, password, term, opened: false }
+    }
+
+    /// Liaison fictive déjà ouverte, pour la démo et les captures : rien ne sort du PC.
+    pub fn demo(ctx: &egui::Context, entry: Entry, screen: &str) -> Self {
+        struct Shown;
+        impl Link for Shown {
+            fn write(&self, _keys: Vec<u8>) {}
+            fn writer(&self) -> Writer {
+                Box::new(|_| ())
+            }
+            fn status(&self) -> Status {
+                Status::Ready
+            }
+        }
+        let term = Terminal::link(ctx, |_, output| {
+            output(screen.replace('\n', "\r\n").as_bytes());
+            Box::new(Shown)
+        });
+        Self { entry, password: None, term, opened: true }
     }
 
     fn link(&self) -> &dyn Link {
@@ -163,38 +182,11 @@ impl LineHost {
                         };
                         ui.add(egui::Label::new(RichText::new(why).color(color)).truncate()).on_hover_text(why);
                     }
-                    let group =
-                        ui.add_enabled_ui(ready, |ui| theme::ghost_icon(ui, ic::LAYERS, tr!("Envoyer une commande à plusieurs serveurs")));
-                    if group.inner.clicked() {
-                        action = Some(SshAction::Broadcast);
-                    }
-                    if theme::ghost_icon(ui, ic::ADD, tr!("Ajouter ou modifier les commandes enregistrées")).clicked() {
-                        action = Some(SshAction::Commands);
-                    }
-                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        ui.add_space(theme::SPACE_M);
-                        egui::ScrollArea::horizontal().id_salt("line-commands").show(ui, |ui| self.commands(ui, ready, commands));
-                    });
+                    action = saved_commands(ui, ready, commands, |keys| self.write(keys));
                 });
             });
         });
         action
-    }
-
-    fn commands(&self, ui: &mut egui::Ui, ready: bool, commands: &[SavedCommand]) {
-        for (i, c) in commands.iter().enumerate().filter(|(_, c)| !c.keys().is_empty()) {
-            let label = if c.name.trim().is_empty() { &c.command } else { &c.name };
-            let label: String = label.trim().chars().take(24).collect();
-            let b = ui.push_id(i, |ui| ui.add_enabled(ready, egui::Button::new(label))).inner;
-            if b.on_hover_text(&c.command).clicked() {
-                ui.output_mut(|o| o.events.clear());
-                crate::session::want_keyboard(ui.ctx());
-                // Sans nom, le bouton montre la commande : elle n'entre pas au journal technique.
-                let name = if c.name.trim().is_empty() { tr!("sans nom") } else { c.name.trim() };
-                hublot_core::applog::action(&format!("Commande enregistrée : {name}"));
-                self.write(c.keys());
-            }
-        }
     }
 }
 
