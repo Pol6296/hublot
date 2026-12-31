@@ -2694,12 +2694,13 @@ pub(crate) mod tests {
         app.db.upsert(jump);
         for proto in [Protocol::Rdp, Protocol::Web, Protocol::Ssh] {
             // Le serveur visé écoute sur ce PC : une connexion directe se verrait.
-            let trap = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            // Adresse à lui : un autre test, sur 127.0.0.1, peut viser un port tout juste libéré.
+            let trap = std::net::TcpListener::bind("127.77.0.1:0").unwrap();
             trap.set_nonblocking(true).unwrap();
             let mut e = Entry::new("caché", proto);
-            (e.host, e.port, e.via) = ("127.0.0.1".into(), trap.local_addr().unwrap().port(), Some(jump_id));
+            (e.host, e.port, e.via) = ("127.77.0.1".into(), trap.local_addr().unwrap().port(), Some(jump_id));
             if proto == Protocol::Web {
-                e.host = format!("http://127.0.0.1:{}", e.port);
+                e.host = format!("http://127.77.0.1:{}", e.port);
             }
             e.open_mode = OpenMode::External;
             let id = e.id;
@@ -2880,12 +2881,13 @@ pub(crate) mod tests {
         let mut app = app(dir.path());
         let (up, down) = (dir.path().join("up"), dir.path().join("down"));
         let cmd = |f: &std::path::Path| format!("cmd.exe /c \"echo x>{}\"", f.display());
-        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        // Adresse à lui : sur 127.0.0.1, un autre test pourrait écouter sur ce port.
+        let port = std::net::TcpListener::bind("127.77.0.2:0").unwrap().local_addr().unwrap().port();
         let ids: Vec<Uuid> = ["un", "deux"]
             .into_iter()
             .map(|n| {
                 let mut e = Entry::new(n, Protocol::Ssh);
-                (e.host, e.port, e.folder, e.username) = ("127.0.0.1".into(), port, "Client/Site".into(), "essai".into());
+                (e.host, e.port, e.folder, e.username) = ("127.77.0.2".into(), port, "Client/Site".into(), "essai".into());
                 let id = e.id;
                 app.db.upsert(e);
                 id
@@ -2909,7 +2911,7 @@ pub(crate) mod tests {
         assert!(app.tabs.iter().all(|t| !matches!(t, Tab::Session(_))), "rien ne s'ouvre avant le VPN");
         wait(&mut app, "commande de connexion", &|_| up.exists());
         // Le serveur ne répond qu'une fois le VPN établi.
-        let _server = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+        let _server = std::net::TcpListener::bind(("127.77.0.2", port)).unwrap();
         wait(&mut app, "sessions", &|a| ids.iter().all(|id| a.tabs.iter().any(|t| matches!(t, Tab::Session(s) if s.entry_id == *id))));
         app.close_tab(app.entry_tab(ids[0]).unwrap());
         let t = Instant::now();
