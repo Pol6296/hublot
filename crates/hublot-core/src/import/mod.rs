@@ -1,5 +1,5 @@
 //! Import de connexions : export Remote Desktop Manager (XML `.rdm`/`.xml`),
-//! `confCons.xml` de mRemoteNG, CSV, ou export JSON de Hublot. L'analyse ne touche jamais la base : seul
+//! `confCons.xml` de mRemoteNG, base KeePass, CSV, ou export JSON de Hublot. L'analyse ne touche jamais la base : seul
 //! [`apply`] la modifie, une fois l'aperçu validé.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -8,6 +8,7 @@ use std::path::Path;
 
 use anyhow::{bail, Context, Result};
 use uuid::Uuid;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::model::{Entry, Protocol};
 use crate::store::Database;
@@ -15,6 +16,7 @@ use crate::vault::Vault;
 
 mod bad_file;
 mod csv;
+pub mod keepass;
 mod mremoteng;
 mod rdm_xml;
 
@@ -33,6 +35,12 @@ pub struct Imported {
     pub encrypted_password: bool,
     /// RDM connaît le mot de passe de cette fiche : à lui demander si l'import ne le range pas.
     pub in_rdm: bool,
+}
+
+impl Drop for Imported {
+    fn drop(&mut self) {
+        self.password.zeroize();
+    }
 }
 
 impl fmt::Debug for Imported {
@@ -61,6 +69,10 @@ pub struct ImportResult {
     pub rdm: bool,
     /// … fait sans inclure les identifiants : rien ne dit quelles fiches ont un mot de passe.
     pub without_credentials: bool,
+    /// Le fichier est une base KeePass : ce qu'elle contient et qui n'est pas repris.
+    pub keepass: Option<keepass::Skipped>,
+    /// Entrées dont l'adresse ne dit pas le type, avec cette adresse : voir [`ImportResult::set_untyped`].
+    pub untyped: Vec<(usize, String)>,
 }
 
 /// Que faire d'une entrée déjà présente dans la base.
@@ -223,7 +235,9 @@ fn add_items(
 ) -> Result<Report> {
     let mut report = Report::default();
     let mut known = Known::new(db);
-    for Imported { mut entry, password, in_rdm, .. } in items {
+    for mut item in items {
+        let password = item.password.take().map(Zeroizing::new);
+        let (mut entry, in_rdm) = (item.entry.clone(), item.in_rdm);
         let found = known.find(&entry);
         let target = match (found, policy) {
             (Some(_), DupPolicy::Skip) => {
