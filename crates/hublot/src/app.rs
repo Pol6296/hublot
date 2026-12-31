@@ -37,6 +37,8 @@ pub enum Tab {
     Report(Box<crate::report_ui::ReportState>),
     Dashboard,
     Wiki,
+    /// Santé d'une iLO ou d'une iDRAC.
+    Health(Box<crate::health_ui::HealthHost>),
     /// Session affichée dans Hublot (RDP, SSH, VNC, PowerShell, Web).
     Session(Box<crate::session::Session>),
 }
@@ -56,16 +58,37 @@ impl Tab {
         }
     }
 
+    /// Fiche du serveur avec lequel cet onglet dialogue.
+    pub fn server(&self) -> Option<Uuid> {
+        match self {
+            Tab::Session(s) => Some(s.entry_id),
+            Tab::Health(h) => Some(h.entry_id()),
+            _ => None,
+        }
+    }
+
     pub fn same_kind(&self, other: &Tab) -> bool {
         match (self, other) {
             (Tab::Entry(a), Tab::Entry(b)) => a == b,
             (Tab::Editor(a), Tab::Editor(b)) => a.entry.id == b.entry.id,
             (Tab::Tools, Tab::Tools) | (Tab::Settings, Tab::Settings) | (Tab::Wiki, Tab::Wiki) | (Tab::Dashboard, Tab::Dashboard) => true,
+            (Tab::Health(a), Tab::Health(b)) => a.entry_id() == b.entry_id(),
             (Tab::MultiPing(_), Tab::MultiPing(_)) | (Tab::Scanner(_), Tab::Scanner(_)) => true,
             (Tab::Journal(_), Tab::Journal(_)) | (Tab::Log(_), Tab::Log(_)) | (Tab::Report(_), Tab::Report(_)) => true,
             _ => false,
         }
     }
+}
+
+/// Ce qu'une demande de connexion ouvre ; retenu pendant l'attente du coffre, de Bitwarden ou du VPN.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Way {
+    /// Selon le réglage de la fiche.
+    Usual,
+    /// Dans le client de Windows.
+    External,
+    /// Relevé de santé d'une carte de gestion.
+    Health,
 }
 
 /// Résultat d'un lancement fait dans un thread.
@@ -89,7 +112,7 @@ pub struct HublotApp {
     pub vault_path: PathBuf,
     pub vault_dialog: Option<VaultDialog>,
     /// Connexion demandée pendant que le coffre était verrouillé.
-    pub pending_connect: Option<Uuid>,
+    pub pending_connect: Option<(Uuid, Way)>,
     /// Récupération des mots de passe RDM demandée avant l'ouverture du coffre.
     pub pending_rdm: bool,
     pub rdm: Option<crate::rdm_ui::RdmDialog>,
@@ -676,7 +699,7 @@ impl HublotApp {
     /// « Ouvrir en externe » : client de Windows, quel que soit le réglage
     /// d'ouverture de la fiche.
     pub fn connect_external(&mut self, id: Uuid) {
-        self.connect_with(id, true);
+        self.connect_with(id, Way::External);
     }
 
     /// Une fenêtre, un menu ou la palette passe au-dessus des onglets : les
@@ -749,6 +772,9 @@ impl HublotApp {
                 SessionKind::Ssh(Box::new(crate::ssh_ui::SshHost::new(&self.ctx, target)))
             }
             Protocol::Vnc => SessionKind::Vnc(Box::new(crate::vnc_ui::VncHost::new(&self.ctx, &entry.host, entry.port, password))),
+            Protocol::Telnet | Protocol::Serial => {
+                SessionKind::Line(Box::new(crate::line_ui::LineHost::new(&self.ctx, entry.clone(), password)))
+            }
             Protocol::PowerShell => {
                 let args = vec!["-NoLogo".into(), "-NoExit".into(), "-Command".into(), launch::pssession(&entry)];
                 match crate::term_embed::Terminal::spawn(&self.ctx, "powershell.exe".into(), args) {
@@ -886,12 +912,17 @@ impl HublotApp {
     }
 
     pub fn connect(&mut self, id: Uuid) {
-        self.connect_with(id, false);
+        self.connect_with(id, Way::Usual);
+    }
+
+    /// Relève l'état d'une iLO ou d'une iDRAC, dans son onglet.
+    pub fn open_health(&mut self, id: Uuid) {
+        self.connect_with(id, Way::Health);
     }
 
     /// Serveurs de rebond de la fiche, avec leurs identifiants. Une erreur est affichée ;
     /// un coffre fermé est demandé, puis la connexion reprend.
-    fn jump_target(&mut self, id: Uuid) -> Result<Option<Target>, ()> {
+    fn jump_target(&mut self, id: Uuid, way: Way) -> Result<Option<Target>, ()> {
         let Some(e) = self.db.get(id) else { return Err(()) };
         let own_gateway = e.uses_gateway() && e.jump().is_some();
         let chain = match self.db.jumps(e) {
@@ -916,7 +947,7 @@ impl HublotApp {
             let mut password = None;
             if let Some(item) = e.bitwarden_item.as_deref() {
                 if !self.bw.vault.is_unlocked() {
-                    self.ask_bitwarden(crate::bw_ui::BwPending::Connect(id));
+                    self.ask_bitwarden(crate::bw_ui::BwPending::Connect(id, way));
                     return Err(());
                 }
                 let Some(it) = self.bw.vault.get(item) else {
@@ -929,7 +960,7 @@ impl HublotApp {
                 password = Some(Zeroizing::new(it.password.to_string()));
             } else if e.credentials == CredentialMode::Stored {
                 if self.vault.is_none() && Vault::exists(&self.vault_path) {
-                    self.pending_connect = Some(id);
+                    self.pending_connect = Some((id, way));
                     self.ask_vault();
                     return Err(());
                 }
@@ -940,16 +971,29 @@ impl HublotApp {
         Ok(via)
     }
 
-    pub fn connect_with(&mut self, id: Uuid, mut force_external: bool) {
+    pub fn connect_with(&mut self, id: Uuid, way: Way) {
+        let health = way == Way::Health;
+        let mut force_external = way == Way::External;
         let Some(eff) = self.db.get(id).map(|e| self.effective(e)) else { return };
         let secret = eff.secret_id();
         let mut entry = eff.entry;
         let jumps = entry.jump().is_some();
+        if entry.only_here() {
+            (force_external, entry.open_mode) = (false, OpenMode::Integrated);
+        }
+        if health && jumps {
+            self.toasts.error(tr!("{} : la santé ne se lit pas à travers un rebond SSH", entry.name));
+            return;
+        }
         if jumps && (force_external || entry.open_mode == OpenMode::External) {
             (force_external, entry.open_mode) = (false, OpenMode::Integrated);
             self.toasts.info(tr!("{} passe par un rebond SSH : ouverte dans Hublot", entry.name));
         }
-        let how = if force_external { ", en externe" } else { "" };
+        let how = match way {
+            Way::Usual => "",
+            Way::External => ", en externe",
+            Way::Health => ", relevé de santé",
+        };
         applog::info(&format!("{} ({}, {}) : connexion demandée{how}", entry.name, entry.type_label(), entry.host));
         if entry.status == EntryStatus::Locked {
             self.toasts.error(match entry.status_message.trim() {
@@ -963,6 +1007,10 @@ impl HublotApp {
             let why = if entry.expire_message.trim().is_empty() { String::new() } else { format!(" — {}", entry.expire_message.trim()) };
             self.toasts.warn(tr!("{} a expiré le {date}{why}", entry.name, date = date, why = why));
         }
+        if self.demo && health {
+            let host = crate::health_ui::HealthHost::demo(entry);
+            return self.open_tab(Tab::Health(Box::new(host)));
+        }
         if self.demo {
             self.toasts.info(tr!("Démo : connexion à {} simulée", entry.name));
             return;
@@ -971,7 +1019,7 @@ impl HublotApp {
             return self.openvpn_order(id, hublot_core::openvpn::Order::Connect);
         }
         // Session déjà ouverte : on y revient, sans se reconnecter.
-        if !force_external {
+        if !force_external && !health {
             if let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::Session(s) if s.entry_id == id && !s.ended())) {
                 self.active = i;
                 crate::session::want_keyboard(&self.ctx);
@@ -980,9 +1028,9 @@ impl HublotApp {
         }
         // Élément Bitwarden lié : utilisateur et mot de passe viennent du coffre Bitwarden.
         let mut bw_password: Option<Zeroizing<String>> = None;
-        if let Some(item_id) = entry.bitwarden_item.clone().filter(|_| entry.protocol != Protocol::Web || entry.is_native()) {
+        if let Some(item_id) = entry.bitwarden_item.clone().filter(|_| entry.protocol != Protocol::Web || entry.is_native() || health) {
             if !self.bw.vault.is_unlocked() {
-                self.ask_bitwarden(crate::bw_ui::BwPending::Connect(id));
+                self.ask_bitwarden(crate::bw_ui::BwPending::Connect(id, way));
                 return;
             }
             match self.bw.vault.get(&item_id) {
@@ -1003,23 +1051,34 @@ impl HublotApp {
             return;
         }
         // Une page web liée à Bitwarden est remplie par Bitwarden, sans ouvrir le coffre.
-        let web_bitwarden = entry.protocol == Protocol::Web && !entry.is_native() && entry.bitwarden_item.is_some();
-        let wants_password = entry.credentials == CredentialMode::Stored && bw_password.is_none() && !web_bitwarden;
+        let web_bitwarden = entry.protocol == Protocol::Web && !entry.is_native() && !health && entry.bitwarden_item.is_some();
+        // Une liaison série n'a pas de compte ; Telnet n'envoie le sien que si la fiche le demande.
+        let no_login = entry.protocol == Protocol::Serial || (entry.protocol == Protocol::Telnet && !entry.telnet_login);
+        let wants_password = entry.credentials == CredentialMode::Stored && bw_password.is_none() && !web_bitwarden && !no_login;
         if wants_password && self.vault.is_none() && Vault::exists(&self.vault_path) {
-            self.pending_connect = Some(id);
+            self.pending_connect = Some((id, way));
             self.ask_vault();
             return;
         }
-        let Ok(via) = self.jump_target(id) else { return };
+        let Ok(via) = self.jump_target(id, way) else { return };
         if jumps {
             // Le rebond choisi dans la fiche passe avant la passerelle du dossier.
             entry.rdp.gateway_host.clear();
         }
-        if !self.vpn_ready(id, force_external) {
+        if !self.vpn_ready(id, way) {
             return;
         }
         let password: Option<Zeroizing<String>> = bw_password
             .or_else(|| self.vault.as_ref().filter(|_| wants_password).and_then(|v| v.get(secret)).map(|p| Zeroizing::new(p.to_string())));
+        if health {
+            self.vpn_used(id, false);
+            let host = crate::health_ui::HealthHost::new(&self.ctx, entry, password);
+            // Un relevé déjà affiché est refait, pas doublé.
+            return match self.tabs.iter().position(|t| matches!(t, Tab::Health(h) if h.entry_id() == id)) {
+                Some(i) => self.put_tab(i, Tab::Health(Box::new(host))),
+                None => self.open_tab(Tab::Health(Box::new(host))),
+            };
+        }
         let integrated = !force_external && entry.open_mode == OpenMode::Integrated;
         // Navigateur externe : Hublot ne peut pas y remplir la page, le mot de passe est mis au presse-papiers.
         if !integrated && entry.protocol == Protocol::Web {
@@ -1042,7 +1101,9 @@ impl HublotApp {
         match entry.protocol {
             Protocol::Web if integrated && !entry.is_native() => return self.open_session(entry, None, via),
             Protocol::Web if integrated => return self.open_session(entry, password, via),
-            Protocol::Ssh | Protocol::Vnc | Protocol::PowerShell if integrated => return self.open_session(entry, password, via),
+            Protocol::Ssh | Protocol::Vnc | Protocol::PowerShell | Protocol::Telnet | Protocol::Serial if integrated => {
+                return self.open_session(entry, password, via)
+            }
             Protocol::Rdp if integrated => match crate::rdp_embed::external_only(&entry) {
                 None => {
                     self.check_identity(&mut entry);
@@ -1417,8 +1478,8 @@ impl HublotApp {
                     0 => self.toasts.ok(tr!("Coffre ouvert")),
                     n => self.toasts.ok(trn!("Coffre ouvert, {n} mot(s) de passe orphelin(s) supprimé(s)", n = n)),
                 }
-                if let Some(id) = self.pending_connect.take() {
-                    self.connect(id);
+                if let Some((id, way)) = self.pending_connect.take() {
+                    self.connect_with(id, way);
                 }
                 if std::mem::take(&mut self.pending_rdm) {
                     self.ask_rdm();
@@ -1688,8 +1749,10 @@ impl HublotApp {
                         crate::session::SessionKind::Veeam(h) => h.connecting(),
                         crate::session::SessionKind::Ssh(h) => h.connecting(),
                         crate::session::SessionKind::Vnc(v) => v.connecting(),
+                        crate::session::SessionKind::Line(h) => h.connecting(),
                         crate::session::SessionKind::Shell(_) => false,
                     },
+                    Tab::Health(h) => h.connecting(),
                     _ => false,
                 });
             c.tick(&ctx, !self.bench.running() && !connecting);
@@ -2260,7 +2323,7 @@ pub(crate) mod tests {
         app.poll_launch_queue();
         assert!(app.vault_dialog.is_some());
         app.poll_launch_queue();
-        assert_eq!(app.pending_connect, Some(g.entries[0]), "la seconde fiche attend");
+        assert_eq!(app.pending_connect, Some((g.entries[0], Way::Usual)), "la seconde fiche attend");
         app.vault_dialog = None;
         app.cancel_launch();
         app.poll_launch_queue();

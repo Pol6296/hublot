@@ -8,6 +8,7 @@ use zeroize::Zeroizing;
 use crate::model::{Entry, Protocol, WebKind};
 use crate::store::Database;
 
+pub mod hyperv;
 pub mod proxmox;
 pub mod vsphere;
 
@@ -25,6 +26,8 @@ pub struct Response {
     /// Raison donnée à côté du code (Proxmox y met ses messages d'erreur).
     pub reason: String,
     pub cookies: Vec<Zeroizing<String>>,
+    /// En-têtes utiles à une session Redfish : `X-Auth-Token` et `Location`.
+    pub headers: Vec<(&'static str, Zeroizing<String>)>,
     pub body: Zeroizing<String>,
 }
 

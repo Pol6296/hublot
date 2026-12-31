@@ -25,6 +25,7 @@ pub fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
         Tab::Dashboard => (ic::BOARD, tr!("Tableau de bord").into()),
         Tab::Wiki => (ic::HELP, tr!("Wiki").into()),
         Tab::Report(_) => (ic::KEY, tr!("Bilan des mots de passe").into()),
+        Tab::Health(h) => (ic::PULSE, tr!("Santé de {}", app.db.get(h.entry_id()).map_or("", |e| e.name.as_str()))),
         Tab::Session(sess) => match app.db.get(sess.entry_id) {
             Some(e) => (icon_ui::shown_glyph(e), e.title().to_string()),
             None => (sess.glyph(), tr!("Session").into()),
@@ -71,6 +72,12 @@ impl HublotApp {
             Tab::Report(_) => self.report_ui(ui, p, i),
             Tab::Dashboard => self.dashboard_ui(ui, p),
             Tab::Wiki => self.wiki_ui(ui, p),
+            Tab::Health(_) => {
+                let Some(Tab::Health(h)) = self.tabs.get_mut(i) else { return };
+                for a in h.ui(ui, p) {
+                    self.hyper_action(i, a);
+                }
+            }
             Tab::Session(_) => {}
         }
     }
@@ -153,12 +160,23 @@ impl HublotApp {
             if theme::primary_button(ui, ic::PLAY, tr!("Se connecter")).on_hover_text(tr!("Entrée")).clicked() {
                 self.connect(e.id);
             }
+            if e.is_board()
+                && theme::icon_button(ui, ic::PULSE, tr!("Santé"))
+                    .on_hover_text(tr!("Alimentations, ventilateurs, températures, disques et mémoire"))
+                    .clicked()
+            {
+                self.open_health(e.id);
+            }
             if theme::icon_button(ui, ic::EDIT, tr!("Modifier")).on_hover_text("Ctrl+E").clicked() {
                 self.edit(e.id);
             }
             if theme::icon_button(ui, ic::COPY, tr!("Copier l'hôte")).clicked() {
                 ui.ctx().copy_text(e.host.clone());
                 self.toasts.ok(tr!("Hôte copié"));
+            }
+            // Un port série n'a ni compte ni réseau.
+            if e.protocol == Protocol::Serial {
+                return;
             }
             if theme::icon_button(ui, ic::KEY, tr!("Copier le mot de passe")).clicked() {
                 self.copy_password(e.id);
@@ -379,8 +397,8 @@ impl HublotApp {
                 });
         }
 
-        // Un profil OpenVPN n'est pas un hôte.
-        if e.protocol == Protocol::OpenVpn {
+        // Ni un profil OpenVPN ni un port série n'est un hôte.
+        if matches!(e.protocol, Protocol::OpenVpn | Protocol::Serial) {
             return;
         }
         ui.add_space(theme::SPACE_L + 4.0);

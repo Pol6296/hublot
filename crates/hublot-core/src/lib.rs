@@ -34,15 +34,19 @@ pub mod query;
 pub mod rdm;
 pub mod rdp_options;
 pub mod rdpfile;
+pub mod redfish;
 pub mod regroup;
 pub mod restore;
 pub mod scandiff;
 pub mod sealed;
+pub mod serial;
 pub mod session_end;
 pub mod shared;
 pub mod ssh;
 pub mod store;
+pub mod telnet;
 pub mod tools;
+pub mod trace;
 pub mod tree;
 pub mod tunnel;
 pub mod update;
@@ -52,10 +56,10 @@ pub mod vnc;
 pub mod vpn;
 pub mod wincred;
 
-pub use model::{Browser, CredentialMode, Entry, EntryIcon, EntryStatus, OpenMode, Protocol, RdpOptions, WebKind};
+pub use model::{Browser, CredentialMode, Entry, EntryIcon, EntryStatus, OpenMode, Protocol, RdpOptions, SerialOptions, WebKind};
 pub use shared::{Credential, FolderDefaults};
 pub use store::{
-    Database, FolderMeta, LaunchGroup, PerfSettings, PingTemplate, SavedCommand, ScanTemplate, Settings, SidebarStyle, SshTerminal,
+    Database, FolderMeta, LaunchGroup, PerfSettings, PingTemplate, Reopen, SavedCommand, ScanTemplate, Settings, SidebarStyle, SshTerminal,
     ThemeChoice,
 };
 pub use tree::{Item, Spot};

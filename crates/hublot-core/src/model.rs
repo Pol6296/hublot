@@ -11,10 +11,22 @@ pub enum Protocol {
     PowerShell,
     /// Profil OpenVPN : `host` porte son nom, `port` ne sert pas.
     OpenVpn,
+    Telnet,
+    /// Port série de ce PC : `host` porte son nom (`COM3`), `port` ne sert pas.
+    Serial,
 }
 
 impl Protocol {
-    pub const ALL: [Protocol; 6] = [Protocol::Rdp, Protocol::Ssh, Protocol::Vnc, Protocol::Web, Protocol::PowerShell, Protocol::OpenVpn];
+    pub const ALL: [Protocol; 8] = [
+        Protocol::Rdp,
+        Protocol::Ssh,
+        Protocol::Vnc,
+        Protocol::Web,
+        Protocol::PowerShell,
+        Protocol::OpenVpn,
+        Protocol::Telnet,
+        Protocol::Serial,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -24,6 +36,8 @@ impl Protocol {
             Protocol::Web => "Web",
             Protocol::PowerShell => "PowerShell",
             Protocol::OpenVpn => "OpenVPN",
+            Protocol::Telnet => "Telnet",
+            Protocol::Serial => tr!("Port série"),
         }
     }
 
@@ -34,12 +48,14 @@ impl Protocol {
             Protocol::Vnc => 5900,
             Protocol::Web => 443,
             Protocol::PowerShell => 5985,
-            Protocol::OpenVpn => 0,
+            Protocol::OpenVpn | Protocol::Serial => 0,
+            Protocol::Telnet => 23,
         }
     }
 }
 
 pub use crate::rdp_options::RdpOptions;
+pub use crate::serial::SerialOptions;
 
 /// Source des identifiants à l'ouverture.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -167,6 +183,8 @@ pub enum WebKind {
     Synology,
     /// NAS QNAP (QTS, QuTS hero).
     Qnap,
+    /// Hôte Microsoft Hyper-V, piloté par WMI : ni page web, ni certificat.
+    HyperV,
 }
 
 /// Navigateur d'une fiche web ouverte hors de Hublot.
@@ -194,15 +212,18 @@ impl Browser {
 }
 
 /// Types proposés à la création d'une fiche : protocole et nature web.
-pub const ENTRY_TYPES: [(Protocol, WebKind); 13] = [
+pub const ENTRY_TYPES: [(Protocol, WebKind); 16] = [
     (Protocol::Rdp, WebKind::Site),
     (Protocol::Ssh, WebKind::Site),
+    (Protocol::Telnet, WebKind::Site),
+    (Protocol::Serial, WebKind::Site),
     (Protocol::Vnc, WebKind::Site),
     (Protocol::Web, WebKind::Site),
     (Protocol::Web, WebKind::Ilo),
     (Protocol::Web, WebKind::Idrac),
     (Protocol::Web, WebKind::Proxmox),
     (Protocol::Web, WebKind::VCenter),
+    (Protocol::Web, WebKind::HyperV),
     (Protocol::Web, WebKind::Veeam),
     (Protocol::Web, WebKind::Synology),
     (Protocol::Web, WebKind::Qnap),
@@ -220,6 +241,7 @@ pub fn type_label(protocol: Protocol, kind: WebKind) -> &'static str {
         (Protocol::Web, WebKind::Veeam) => "Veeam",
         (Protocol::Web, WebKind::Synology) => "Synology",
         (Protocol::Web, WebKind::Qnap) => "QNAP",
+        (Protocol::Web, WebKind::HyperV) => "Hyper-V",
         _ => protocol.label(),
     }
 }
@@ -318,7 +340,16 @@ pub struct Entry {
     /// Fiche SSH par laquelle passer pour joindre ce serveur (SSH, RDP et pages web).
     #[serde(default)]
     pub via: Option<Uuid>,
+    /// Port série : vitesse, format et contrôle de flux.
+    #[serde(default, skip_serializing_if = "SerialOptions::is_default")]
+    pub serial: SerialOptions,
+    /// Telnet : envoyer l'utilisateur et le mot de passe, en clair, à l'ouverture.
+    #[serde(default)]
+    pub telnet_login: bool,
 }
+
+/// Port d'entrée de DCOM, par lequel passe WMI.
+const DCOM_PORT: u16 = 135;
 
 fn yes() -> bool {
     true
@@ -352,10 +383,13 @@ impl Entry {
 
     /// Serveur et port de la fiche, joignables ou non depuis ce PC.
     pub fn address(&self) -> Option<(String, u16)> {
-        if self.protocol == Protocol::OpenVpn {
+        if matches!(self.protocol, Protocol::OpenVpn | Protocol::Serial) {
             return None;
         }
         let host = self.host.trim();
+        if self.is_hyperv() {
+            return Some((host.to_string(), DCOM_PORT));
+        }
         if self.protocol == Protocol::Web {
             let url = crate::launch::web_url(self);
             let (scheme, rest) = url.split_once("://")?;
@@ -406,20 +440,36 @@ impl Entry {
             cert_sha256: None,
             accept_cert: false,
             via: None,
+            serial: SerialOptions::default(),
+            telnet_login: false,
         }
     }
 
     /// Ce que la fiche ouvre, en un coup d'œil : adresse, serveur et port, ou profil.
     pub fn target_label(&self) -> String {
         match self.protocol {
-            Protocol::Web | Protocol::OpenVpn => self.host.clone(),
+            Protocol::Web | Protocol::OpenVpn | Protocol::Serial => self.host.clone(),
             _ => format!("{}:{}", self.host, self.port),
         }
     }
 
-    /// Proxmox ou vCenter : ouvre la liste de ses machines.
+    /// Proxmox, vCenter ou Hyper-V : ouvre la liste de ses machines.
     pub fn is_hypervisor(&self) -> bool {
-        self.protocol == Protocol::Web && matches!(self.web_kind, WebKind::Proxmox | WebKind::VCenter)
+        self.protocol == Protocol::Web && matches!(self.web_kind, WebKind::Proxmox | WebKind::VCenter | WebKind::HyperV)
+    }
+
+    pub fn is_hyperv(&self) -> bool {
+        self.protocol == Protocol::Web && self.web_kind == WebKind::HyperV
+    }
+
+    /// Carte de gestion d'un serveur, dont l'état se lit par Redfish.
+    pub fn is_board(&self) -> bool {
+        self.protocol == Protocol::Web && matches!(self.web_kind, WebKind::Ilo | WebKind::Idrac)
+    }
+
+    /// S'ouvre seulement dans Hublot : aucun programme de Windows ne prend le relais.
+    pub fn only_here(&self) -> bool {
+        matches!(self.protocol, Protocol::Telnet | Protocol::Serial) || self.is_hyperv()
     }
 
     pub fn is_veeam(&self) -> bool {

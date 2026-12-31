@@ -2516,17 +2516,23 @@ dependencies = [
 name = "hublot-core"
 version = "0.18.2"
 dependencies = [
+ "aes",
  "anyhow",
  "argon2",
+ "cbc",
+ "chacha20",
  "chacha20poly1305",
  "csv",
  "des",
  "flate2",
  "getrandom 0.4.4",
+ "hkdf",
+ "hmac",
  "rand",
  "roxmltree",
  "russh",
  "russh-sftp",
+ "salsa20",
  "serde",
  "serde_json",
  "sha2",

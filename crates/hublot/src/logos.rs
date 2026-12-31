@@ -88,6 +88,8 @@ pub fn of(e: &Entry) -> Option<&'static Logo> {
         (Protocol::Vnc, _) => "logo-vnc",
         (Protocol::PowerShell, _) => "logo-powershell",
         (Protocol::OpenVpn, _) => "logo-openvpn",
+        (Protocol::Telnet | Protocol::Serial, _) => return None,
+        (Protocol::Web, WebKind::HyperV) => HYPERV,
         (Protocol::Web, WebKind::Ilo) => "logo-ilo",
         (Protocol::Web, WebKind::Idrac) => "logo-dell",
         (Protocol::Web, WebKind::Proxmox) => "logo-proxmox",
@@ -134,7 +136,8 @@ mod tests {
         for (proto, kind) in hublot_core::model::ENTRY_TYPES {
             let mut e = Entry::new("Portail", proto);
             e.web_kind = kind;
-            assert_eq!(of(&e).is_none(), proto == Protocol::Web && kind == WebKind::Site, "{proto:?} {kind:?}");
+            let plain = matches!(proto, Protocol::Telnet | Protocol::Serial) || (proto == Protocol::Web && kind == WebKind::Site);
+            assert_eq!(of(&e).is_none(), plain, "{proto:?} {kind:?}");
         }
         let site = |name: &str| of(&Entry::new(name, Protocol::Web)).map(|l| l.label);
         assert_eq!(site("FortiGate siège"), Some("Fortinet"));

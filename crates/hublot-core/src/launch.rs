@@ -185,6 +185,9 @@ pub fn plan(e: &Entry, settings: &Settings) -> Result<Plan> {
     if e.host.trim().is_empty() {
         bail!(tr!("aucun hôte renseigné"));
     }
+    if e.is_hyperv() {
+        bail!(tr!("{} s'ouvre seulement dans Hublot", e.type_label()));
+    }
     if e.protocol == Protocol::Web && e.browser != Browser::System {
         return browser_plan(&web_url(e), e.browser);
     }
@@ -206,6 +209,7 @@ pub fn plan(e: &Entry, settings: &Settings) -> Result<Plan> {
         Protocol::Vnc => {
             bail!(tr!("VNC s'ouvre dans Hublot ; pour un autre client, indique sa commande dans les Réglages"))
         }
+        Protocol::Telnet | Protocol::Serial => bail!(tr!("{} s'ouvre seulement dans Hublot", e.protocol.label())),
         Protocol::OpenVpn => bail!(tr!("un profil OpenVPN s'ouvre depuis sa fiche, par OpenVPN GUI")),
         Protocol::Rdp => Plan::new("mstsc.exe", &[]),
     })

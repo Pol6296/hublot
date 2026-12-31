@@ -69,8 +69,9 @@ pub fn collect(db: &Database, vault: &Vault) -> Vec<Item> {
 /// Fiches qui ouvrent avec un mot de passe, mais n'en ont pas dans le coffre : elles n'ont pas de score.
 pub fn missing(db: &Database, vault: &Vault) -> usize {
     use crate::{CredentialMode, Protocol};
-    let wants =
-        |e: &&crate::Entry| e.credentials == CredentialMode::Stored && e.bitwarden_item.is_none() && e.protocol != Protocol::OpenVpn;
+    let wants = |e: &&crate::Entry| {
+        e.credentials == CredentialMode::Stored && e.bitwarden_item.is_none() && !matches!(e.protocol, Protocol::OpenVpn | Protocol::Serial)
+    };
     let without = |e: &&crate::Entry| {
         let secret = db.effective(e, vault.get(e.id).is_some()).secret_id();
         vault.get(secret).is_none_or(str::is_empty)

@@ -161,30 +161,35 @@ impl HublotApp {
                             self.open_tab(Tab::Tools);
                         }
                         ui.menu_button(RichText::new(tr!("+  Nouvelle")).strong(), |ui| {
-                            for (proto, kind) in ENTRY_TYPES {
-                                if ui
-                                    .button(format!(
-                                        "{}  {}",
-                                        type_label(proto, kind),
-                                        match proto {
-                                            Protocol::Web if matches!(kind, WebKind::Proxmox | WebKind::VCenter) => tr!("Hyperviseur"),
-                                            Protocol::Web if kind == WebKind::Veeam => tr!("Sauvegardes"),
-                                            Protocol::Web if matches!(kind, WebKind::Synology | WebKind::Qnap) => "NAS",
-                                            Protocol::Web if kind != WebKind::Site => tr!("Carte de gestion"),
-                                            Protocol::Rdp => tr!("Bureau à distance"),
-                                            Protocol::Ssh => tr!("Terminal sécurisé"),
-                                            Protocol::Vnc => tr!("Écran partagé"),
-                                            Protocol::Web => tr!("Interface web"),
-                                            Protocol::PowerShell => tr!("Session à distance"),
-                                            Protocol::OpenVpn => tr!("VPN d'un client"),
-                                        }
-                                    ))
-                                    .clicked()
-                                {
-                                    ui.close();
-                                    self.new_entry(proto, kind, None);
+                            theme::menu_list(ui, |ui| {
+                                for (proto, kind) in ENTRY_TYPES {
+                                    if ui
+                                        .button(format!(
+                                            "{}  {}",
+                                            type_label(proto, kind),
+                                            match proto {
+                                                Protocol::Web if matches!(kind, WebKind::Proxmox | WebKind::VCenter | WebKind::HyperV) =>
+                                                    tr!("Hyperviseur"),
+                                                Protocol::Web if kind == WebKind::Veeam => tr!("Sauvegardes"),
+                                                Protocol::Web if matches!(kind, WebKind::Synology | WebKind::Qnap) => "NAS",
+                                                Protocol::Web if kind != WebKind::Site => tr!("Carte de gestion"),
+                                                Protocol::Rdp => tr!("Bureau à distance"),
+                                                Protocol::Ssh => tr!("Terminal sécurisé"),
+                                                Protocol::Vnc => tr!("Écran partagé"),
+                                                Protocol::Web => tr!("Interface web"),
+                                                Protocol::PowerShell => tr!("Session à distance"),
+                                                Protocol::OpenVpn => tr!("VPN d'un client"),
+                                                Protocol::Telnet => tr!("Terminal non chiffré"),
+                                                Protocol::Serial => tr!("Console par câble"),
+                                            }
+                                        ))
+                                        .clicked()
+                                    {
+                                        ui.close();
+                                        self.new_entry(proto, kind, None);
+                                    }
                                 }
-                            }
+                            });
                         });
                     });
                 });

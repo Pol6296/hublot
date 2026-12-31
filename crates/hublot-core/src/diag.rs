@@ -293,7 +293,7 @@ fn service(s: &Subject, mut stream: TcpStream, tls: impl Fn(&Entry) -> Tls, say:
             let ok = read_some(&mut stream).starts_with(b"RFB ");
             say(if ok { step(tr!("Service"), Verdict::Ok, tr!("Le serveur VNC répond."), &[]) } else { other(tr!("un serveur VNC")) })
         }
-        Protocol::Web if crate::launch::web_url(e).starts_with("https") => {
+        Protocol::Web if !e.is_hyperv() && crate::launch::web_url(e).starts_with("https") => {
             drop(stream);
             let name = tr!("Certificat");
             say(match tls(e) {

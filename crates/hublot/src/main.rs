@@ -24,6 +24,7 @@ mod editor;
 mod editor_rdp;
 mod elevate;
 mod groups;
+mod health_ui;
 mod http;
 mod hyper_ui;
 mod icon_ui;
@@ -34,6 +35,7 @@ mod lang_ui;
 mod layout;
 #[cfg(test)]
 mod layout_audit;
+mod line_ui;
 mod live_ui;
 mod log_ui;
 mod logos;
@@ -52,6 +54,7 @@ mod regroup_ui;
 mod report_ui;
 mod restore_ui;
 mod scandiff_ui;
+mod serial;
 mod session;
 mod settings_ui;
 mod side_rows;
@@ -63,6 +66,7 @@ mod term_embed;
 mod theme;
 mod toast;
 mod tools_ui;
+mod trace_ui;
 mod tunnel_ui;
 mod update_ui;
 mod vault_ui;
@@ -74,6 +78,7 @@ mod web_embed;
 mod welcome;
 mod wiki_ui;
 mod winlock;
+mod wmi;
 
 /// Une fenêtre de fiches n'a pas besoin de la carte graphique dédiée, ni des gros
 /// blocs de mémoire que wgpu réserve d'avance pour les jeux.

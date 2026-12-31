@@ -28,6 +28,7 @@ enum Act {
     CopyHost(Uuid),
     CopyPassword(Uuid),
     Diagnose(Uuid),
+    Health(Uuid),
     Move(Vec<Uuid>, String),
     Delete(Vec<Uuid>),
     /// Maj+clic : tout ce qui sépare de la dernière fiche cliquée ; Ctrl+Maj+clic : une de plus ou de moins.
@@ -460,12 +461,14 @@ fn drag_over(
 /// Types de fiches à créer dans `folder`.
 fn new_entry_menu(ui: &mut egui::Ui, label: &str, folder: &str, act: &mut Option<Act>) {
     ui.menu_button(label, |ui| {
-        for (proto, kind) in ENTRY_TYPES {
-            if ui.button(type_label(proto, kind)).clicked() {
-                *act = Some(Act::NewIn(proto, kind, folder.to_string()));
-                ui.close();
+        theme::menu_list(ui, |ui| {
+            for (proto, kind) in ENTRY_TYPES {
+                if ui.button(type_label(proto, kind)).clicked() {
+                    *act = Some(Act::NewIn(proto, kind, folder.to_string()));
+                    ui.close();
+                }
             }
-        }
+        });
     });
 }
 
@@ -519,7 +522,8 @@ fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], groups: &[Launch
     item(ui, ic::PLAY, tr!("Se connecter"), tr!("Entrée"), Act::Connect(e.id));
     // Le profil s'ouvre toujours dans OpenVPN GUI, qui garde ses identifiants.
     let vpn = e.protocol == Protocol::OpenVpn;
-    if !vpn {
+    let serial = e.protocol == Protocol::Serial;
+    if !vpn && !e.only_here() {
         item(ui, ic::EXPORT, tr!("Ouvrir en externe"), "", Act::External(e.id));
     }
     item(ui, ic::INFO, tr!("Ouvrir dans un nouvel onglet"), tr!("Ctrl+clic"), Act::OpenNewTab(e.id));
@@ -538,10 +542,15 @@ fn entry_menu(ui: &mut egui::Ui, e: &Entry, folders: &[String], groups: &[Launch
     if e.protocol == Protocol::Rdp {
         item(ui, ic::EXPORT, tr!("Exporter en .rdp…"), "", Act::ExportRdp(e.id));
     }
-    if !vpn {
+    if !vpn && !serial {
         item(ui, ic::KEY, tr!("Copier le mot de passe"), "", Act::CopyPassword(e.id));
     }
-    item(ui, ic::HELP, tr!("Diagnostiquer"), "", Act::Diagnose(e.id));
+    if !serial {
+        item(ui, ic::HELP, tr!("Diagnostiquer"), "", Act::Diagnose(e.id));
+    }
+    if e.is_board() {
+        item(ui, ic::PULSE, tr!("Santé"), "", Act::Health(e.id));
+    }
     group_menu(ui, &[e.id], &e.folder, groups, act);
     move_menu(ui, &[e.id], Some(&e.folder), folders, act);
     if ordered {
@@ -935,6 +944,7 @@ impl HublotApp {
             }
             Some(Act::CopyPassword(id)) => self.copy_password(id),
             Some(Act::Diagnose(id)) => self.diagnose(id),
+            Some(Act::Health(id)) => self.open_health(id),
             Some(Act::Move(ids, folder)) => {
                 let items: Vec<Item> = ids.into_iter().map(Item::Entry).collect();
                 self.place(&items, &folder, Spot::Auto);

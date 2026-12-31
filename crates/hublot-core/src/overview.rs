@@ -1,7 +1,7 @@
 //! Tableau de bord par client : ce que Hublot sait déjà, avec sa date.
 //!
-//! `releves.json` garde le dernier état lu dans chaque onglet d'hyperviseur ou de
-//! Veeam. Rien n'est demandé au réseau ici : un relevé vieillit, il ne s'invente pas.
+//! `releves.json` garde le dernier état lu dans chaque onglet d'hyperviseur, de
+//! Veeam ou de santé. Rien n'est demandé au réseau ici : un relevé vieillit, il ne s'invente pas.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -34,6 +34,16 @@ pub enum Content {
         /// Travaux dont Veeam ne donne aucun résultat.
         unknown: usize,
         repositories_down: Vec<String>,
+    },
+    /// Santé d'un serveur, lue sur sa carte de gestion.
+    Health {
+        model: String,
+        serial: String,
+        problems: Vec<String>,
+        warnings: Vec<String>,
+        /// Composants dont la carte ne dit pas l'état.
+        unknown: usize,
+        ok: usize,
     },
 }
 

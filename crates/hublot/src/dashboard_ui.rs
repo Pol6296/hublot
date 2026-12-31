@@ -51,6 +51,7 @@ fn broken(c: &Content) -> bool {
     match c {
         Content::Machines { nodes_down, .. } => !nodes_down.is_empty(),
         Content::Backups { failed, repositories_down, .. } => !failed.is_empty() || !repositories_down.is_empty(),
+        Content::Health { problems, .. } => !problems.is_empty(),
     }
 }
 
@@ -95,6 +96,14 @@ fn describe(c: &Content) -> Vec<(Tone, String)> {
             let good = jobs.saturating_sub(failed.len() + warnings.len() + unknown);
             out.push((Tone::Ok, trn!("{} (travail réussi|travaux réussis) sur {jobs}", good, jobs = jobs)));
         }
+        Content::Health { problems, warnings, unknown, ok, .. } => {
+            say(problems, Tone::Error, |n| trn!("{} composant(s) en panne", n));
+            say(warnings, Tone::Warning, |n| trn!("{} composant(s) à surveiller", n));
+            if *unknown > 0 {
+                out.push((Tone::Info, trn!("{} composant(s) sans état connu", *unknown)));
+            }
+            out.push((Tone::Ok, trn!("{} composant(s) en bon état", *ok)));
+        }
     }
     out
 }
@@ -110,7 +119,7 @@ impl HublotApp {
         }
     }
 
-    /// Retient ce qu'un onglet d'hyperviseur ou de Veeam vient de lire.
+    /// Retient ce qu'un onglet d'hyperviseur, de Veeam ou de santé vient de lire.
     pub fn record_reading(&mut self, id: Uuid, read: Result<Content, String>) {
         if self.demo {
             return;
@@ -149,8 +158,10 @@ impl HublotApp {
                         Some(Health::Unknown) => c.unknown += 1,
                         None => {}
                     }
-                    if e.is_hypervisor() || e.is_veeam() {
-                        c.servers.push((e.id, e.name.clone(), self.dashboard.readings.get(&e.id).cloned()));
+                    let reading = self.dashboard.readings.get(&e.id);
+                    // Une carte de gestion n'apparaît qu'une fois sa santé relevée.
+                    if e.is_hypervisor() || e.is_veeam() || (e.is_board() && reading.is_some()) {
+                        c.servers.push((e.id, e.name.clone(), reading.cloned()));
                     }
                     if let Some(at) = e.last_used {
                         c.recent.push((e.id, e.name.clone(), at));
