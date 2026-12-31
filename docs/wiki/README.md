@@ -25,6 +25,7 @@ Le même contenu s'ouvre dans Hublot avec F1, sans connexion.
 
 - [Proxmox](proxmox.md)
 - [vCenter et ESXi](vcenter.md)
+- [Hyper-V](hyperv.md)
 - [Veeam](veeam.md)
 
 ## Mots de passe

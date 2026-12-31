@@ -36,6 +36,21 @@ Choisis un serveur SSH dans **Passer par** : la page s'ouvre comme depuis ce ser
 
 Ces deux types ouvrent la page d'une carte de gestion HPE ou Dell. Les formulaires affichés tard ou dans un cadre sont attendus pendant 20 secondes.
 
+### Santé du serveur
+
+![La santé d'un serveur, lue par sa carte iLO](img/sante.png)
+
+**Santé**, sur la fiche ou au clic droit, lit l'état du serveur dans la carte : disques, RAID, alimentations, ventilateurs, températures et mémoire, avec le modèle, le numéro de série et le micrologiciel. Les problèmes sont toujours en haut.
+
+- Le relevé se fait **quand tu le demandes**, jamais seul. **Relever à nouveau** l'actualise. Le [tableau de bord](tableau.md) garde le dernier résultat.
+- Hublot lit seulement : il ne change rien et ferme sa session sur la carte à la fin.
+- « Non fourni » veut dire que la carte n'a rien répondu. Ce n'est pas une panne.
+- La première fois, Hublot montre l'empreinte du certificat et n'envoie rien avant ton accord.
+- Un mot de passe refusé n'est jamais renvoyé seul.
+- Il faut l'interface **Redfish**, en HTTPS : iLO 4, 5 ou 6, iDRAC 8 ou 9. Une iLO 3 ou une ancienne iDRAC 7 ne l'a pas.
+
+> Essayé seulement contre des cartes **simulées**, voir [Ce qui a été essayé](fiabilite.md).
+
 ## Choisir le navigateur
 
 Dans la fiche, **Navigateur** propose Hublot, Par défaut de Windows, Chrome, Edge ou Firefox. Hors de Hublot, le remplissage est impossible : le mot de passe est copié 30 secondes pour que tu le colles.

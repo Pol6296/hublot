@@ -888,7 +888,7 @@ impl HyperHost {
                 let cpu = n.cpu.map_or("—".into(), |c| percent(c * 100.0));
                 let mem = if n.mem_max > 0 { percent(n.mem as f64 / n.mem_max as f64 * 100.0) } else { "—".into() };
                 let text = match n.online {
-                    false => format!("{}  hors ligne", n.name),
+                    false => tr!("{} : hors ligne", n.name),
                     // Hyper-V ne donne pas la charge de l'hôte.
                     true if n.cpu.is_none() && n.mem_max == 0 => n.name.clone(),
                     true => format!("{}  CPU {cpu}  RAM {mem}", n.name),

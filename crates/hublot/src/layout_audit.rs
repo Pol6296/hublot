@@ -9,7 +9,7 @@ use crate::capture::Args;
 use crate::settings_ui::SettingsPage;
 use crate::theme::ic;
 
-const DIALOGS: [&str; 78] = [
+const DIALOGS: [&str; 79] = [
     "colonne",
     "openvpn",
     "maj",
@@ -69,6 +69,7 @@ const DIALOGS: [&str; 78] = [
     "telnet",
     "serie",
     "sante",
+    "keepass",
     "hyperv",
     "hyperv-fiches",
     "hyperv-snapshots",

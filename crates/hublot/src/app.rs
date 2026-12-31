@@ -323,6 +323,8 @@ impl HublotApp {
             Some("langue") => app.ask_language = true,
             Some("accueil") => app.welcome = Some(Welcome::new(Page::Intro)),
             Some("migration") => app.open_migration(),
+            // Le fichier n'est lu qu'à l'ouverture de la base.
+            Some("keepass") => app.open_tab(Tab::Import(Box::new(crate::import_ui::ImportState::start(&app.ctx, "clients.kdbx".into())))),
             Some(d) if d.starts_with("rdm-") => app.demo_rdm(&d["rdm-".len()..]),
             Some("compte") => {
                 if let Some(id) = app.db.credentials.first().map(|c| c.id) {

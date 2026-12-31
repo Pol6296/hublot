@@ -1,6 +1,6 @@
 # Fiches
 
-Une fiche décrit une connexion. **+ Nouvelle** propose treize types : RDP, SSH, VNC, PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, Veeam, Synology et QNAP.
+Une fiche décrit une connexion. **+ Nouvelle** propose seize types : RDP, SSH, VNC, [Telnet, Port série](telnet.md), PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, [Hyper-V](hyperv.md), Veeam, Synology et QNAP.
 
 ![L'éditeur d'une fiche](img/editeur.png)
 
