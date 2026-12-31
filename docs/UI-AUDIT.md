@@ -161,6 +161,11 @@ Le test des écrans tourne maintenant dans les huit langues, aux tailles 760 × 
 | 51 | Volet « Outils » étroit : un titre long poussait toutes les lignes hors du volet. | Titre raccourci par « … ». |
 | 52 | Aperçu d'import étroit : les trois choix de doublons sortaient à droite en russe. | Choix l'un sous l'autre sous 640 points. |
 | 53 | Le test cliquait parfois sur un texte caché par le défilement. | Seuls les textes visibles sont cliqués. |
+| 54 | Outils réseau à 125 % et plus : la phrase des deux grandes cartes sortait du cadre en espagnol, portugais et russe. | Phrase raccourcie par « … », entière au survol. |
+| 55 | Benchmark en russe : un nom d'épreuve long poussait les résultats hors de la carte. | Nom raccourci par « … ». |
+| 56 | « Ports » et les durées du bilan de démonstration restaient en français. | Traduits. |
+
+Les 296 captures du wiki, 37 par langue, ont servi à relire les écrans dans chaque langue.
 
 ## Non vérifié ici
 

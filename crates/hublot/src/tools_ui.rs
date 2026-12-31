@@ -29,7 +29,7 @@ impl Tab {
     /// Icône, nom et utilité de l'outil.
     const ALL: [(Tab, &'static str, &'static str, &'static str); 7] = [
         (Tab::Ping, ic::NETWORK, "Ping", msg!("Quatre pings vers un hôte, avec le temps de réponse.")),
-        (Tab::Ports, ic::CHECK, "Ports", msg!("Vérifie si des ports TCP répondent sur un hôte.")),
+        (Tab::Ports, ic::CHECK, msg!("Ports"), msg!("Vérifie si des ports TCP répondent sur un hôte.")),
         (Tab::Dns, ic::GLOBE, "DNS", msg!("Adresses IP derrière un nom.")),
         (Tab::Wol, ic::PLAY, "Wake-on-LAN", msg!("Allume à distance une machine du réseau local.")),
         (Tab::Subnet, ic::BOARD, msg!("Sous-réseau"), msg!("Masque, plage et nombre d'hôtes d'une adresse.")),
@@ -305,7 +305,7 @@ impl ToolsState {
     fn ports(&mut self, ui: &mut egui::Ui) {
         let enter = fields(ui, "ports", |ui| {
             let a = field(ui, tr!("Hôte"), &mut self.host, tr(HOST_HINT));
-            field(ui, "Ports", &mut self.ports, "22, 80, 8000-8010") || a
+            field(ui, tr!("Ports"), &mut self.ports, "22, 80, 8000-8010") || a
         });
         if self.go(ui, ic::PLAY, tr!("Tester les ports"), enter) {
             let host = self.host.trim().to_string();

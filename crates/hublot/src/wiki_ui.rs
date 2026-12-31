@@ -664,7 +664,8 @@ mod tests {
                     }
                 }
             }
-            (links.sort(), code.sort());
+            links.sort();
+            code.sort();
             (list.iter().map(kind).collect(), links, code)
         };
         for p in pages() {

@@ -1192,6 +1192,7 @@
 "Plusieurs OpenVPN GUI sont installés : choisis lequel utiliser dans Réglages › Connexions.": "Há vários OpenVPN GUI instalados: escolha qual usar em Configurações › Conexões.",
 "Port": "Porta",
 "Portable": "Notebook",
+"Ports": "Portas",
 "Ports : {e}": "Portas: {e}",
 "Ports TCP": "Portas TCP",
 "Ports les plus utilisés": "Portas mais usadas",

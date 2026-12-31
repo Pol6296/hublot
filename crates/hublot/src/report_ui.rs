@@ -55,11 +55,12 @@ impl ReportState {
             .enumerate()
             .map(|(i, e)| {
                 let (score, level, time) = [
-                    (1, Level::Faible, "3 minutes"),
-                    (4, Level::Fort, tr!("des siècles")),
-                    (2, Level::Moyen, "4 jours"),
-                    (3, Level::Fort, "7 ans"),
-                ][i % 4];
+                    (1, Level::Faible, trn!("{} minute(s)", 3)),
+                    (4, Level::Fort, tr!("des siècles").into()),
+                    (2, Level::Moyen, trn!("{} jour(s)", 4)),
+                    (3, Level::Fort, trn!("{} an(s)", 7)),
+                ][i % 4]
+                    .clone();
                 Row {
                     id: e.id,
                     name: e.name.clone(),
@@ -67,7 +68,7 @@ impl ReportState {
                     shared: false,
                     level,
                     score,
-                    crack_time: time.into(),
+                    crack_time: time,
                     days: Some([12, 420, 96, 700, 31][i % 5]),
                 }
             })

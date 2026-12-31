@@ -1192,6 +1192,7 @@
 "Plusieurs OpenVPN GUI sont installés : choisis lequel utiliser dans Réglages › Connexions.": "Mehrere OpenVPN GUI sind installiert: Wähle unter Einstellungen › Verbindungen, welche verwendet wird.",
 "Port": "Port",
 "Portable": "Laptop",
+"Ports": "Ports",
 "Ports : {e}": "Ports: {e}",
 "Ports TCP": "TCP-Ports",
 "Ports les plus utilisés": "Häufigste Ports",

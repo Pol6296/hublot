@@ -1192,6 +1192,7 @@
 "Plusieurs OpenVPN GUI sont installés : choisis lequel utiliser dans Réglages › Connexions.": "OpenVPN GUI が複数インストールされています。設定 › 接続 で使用するものを選択してください。",
 "Port": "ポート",
 "Portable": "ノート PC",
+"Ports": "ポート",
 "Ports : {e}": "ポート：{e}",
 "Ports TCP": "TCP ポート",
 "Ports les plus utilisés": "よく使うポート",

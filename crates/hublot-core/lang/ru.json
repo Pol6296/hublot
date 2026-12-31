@@ -1192,6 +1192,7 @@
 "Plusieurs OpenVPN GUI sont installés : choisis lequel utiliser dans Réglages › Connexions.": "Установлено несколько OpenVPN GUI: выберите нужный в Настройки › Подключения.",
 "Port": "Порт",
 "Portable": "Ноутбук",
+"Ports": "Порты",
 "Ports : {e}": "Порты: {e}",
 "Ports TCP": "Порты TCP",
 "Ports les plus utilisés": "Самые частые порты",
