@@ -368,6 +368,22 @@ mod tests {
         assert!(!Card { servers: vec![(Uuid::nil(), "s".into(), Some(failed))], ..Default::default() }.alert());
     }
 
+    /// Santé d'un serveur : seule une panne alerte, et ce que la carte ne dit pas se lit.
+    #[test]
+    fn server_health_names_what_is_broken() {
+        let health = |problems, warnings| Content::Health { model: "M".into(), serial: "S".into(), problems, warnings, unknown: 2, ok: 9 };
+        assert!(!card(Some(health(vec![], vec!["Volume 1".into()]))).alert());
+        let bad = health(vec!["Disque 3".into()], vec!["Volume 1".into()]);
+        let want = [
+            (Tone::Error, "1 composant en panne : Disque 3"),
+            (Tone::Warning, "1 composant à surveiller : Volume 1"),
+            (Tone::Info, "2 composants sans état connu"),
+            (Tone::Ok, "9 composants en bon état"),
+        ];
+        assert_eq!(describe(&bad), want.map(|(t, s)| (t, s.to_string())));
+        assert!(card(Some(bad)).alert());
+    }
+
     #[test]
     fn long_lists_are_shortened_and_worst_comes_first() {
         let failed: Vec<String> = (1..=6).map(|i| format!("j{i}")).collect();
