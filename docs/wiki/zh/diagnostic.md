@@ -1,24 +1,24 @@
-# Diagnostic d'une connexion
+# 连接诊断
 
-Quand une fiche ne se connecte pas, **Diagnostiquer** cherche où ça bloque. Le bouton est sur la fiche, au clic droit dans l'arbre, et au-dessus d'une session en échec (**Chercher la cause**).
+当条目连接不上时，**诊断** 会查找问题出在哪里。该按钮位于条目上、树的右键菜单中，以及失败会话的上方（**查找原因**）。
 
-![Le diagnostic d'une fiche](../img/zh/diagnostic.png)
+![条目的诊断](../img/zh/diagnostic.png)
 
-| Étape | Ce qui est vérifié |
+| 步骤 | 检查内容 |
 |---|---|
-| Nom (DNS) | Le nom donne une adresse |
-| Réseau | La machine répond au ping |
-| Port | Le port accepte une connexion, la refuse ou ne répond pas |
-| Service | RDP, SSH et VNC : c'est bien le bon service qui répond |
-| Certificat | Pages web et hyperviseurs : reconnu par Windows, accepté, ou changé |
-| Clé du serveur | SSH : connue, inconnue ou changée |
-| Authentification | Un mot de passe est prêt, manquant, ou dans un coffre fermé |
+| 名称（DNS） | 名称能解析出地址 |
+| 网络 | 机器响应 Ping |
+| 端口 | 端口接受连接、拒绝连接或没有响应 |
+| 服务 | RDP、SSH 和 VNC：响应的确实是正确的服务 |
+| 证书 | 网页和虚拟化管理程序：受 Windows 认可、已接受或已更改 |
+| 服务器密钥 | SSH：已知、未知或已更改 |
+| 身份验证 | 密码已就绪、缺失，或位于未打开的保险库中 |
 
-Chaque étape dit ce qui a été **constaté**. Quand Hublot suppose une cause, il écrit « probablement » et propose quoi vérifier.
+每个步骤都说明 **实际观察到** 的情况。当 Hublot 推测原因时，会写“可能”，并建议检查什么。
 
-- **Arrêter** interrompt la recherche. Ce qui a déjà été constaté reste affiché.
-- Pour une fiche [OpenVPN](openvpn.md), les étapes sont le client, le profil, puis l'état lu dans le journal.
-- **Aucun mot de passe n'est envoyé.** Un essai de plus pourrait bloquer le compte. Un refus d'identifiants vient donc du dernier essai de connexion, pas du diagnostic.
-- Derrière un rebond SSH ou une passerelle RDP, seul ce premier serveur est testé. La machine finale n'est pas visible d'ici.
-- Un ping sans réponse ne prouve rien : beaucoup de pare-feu le bloquent.
-- **Copier le résultat** donne un texte sans mot de passe, avec les actions proposées, à coller dans un ticket. Il contient le nom et l'adresse du serveur.
+- **停止** 中断检查。已经观察到的结果仍然显示。
+- 对于 [OpenVPN](openvpn.md) 条目，步骤依次为客户端、配置文件，然后是从日志中读取的状态。
+- **不会发送任何密码。** 多一次尝试可能导致账户被锁定。因此凭据被拒绝来自上一次连接尝试，而不是诊断。
+- 在 SSH 跳板机或 RDP 网关之后时，只测试这第一台服务器。从这里看不到最终机器。
+- Ping 无响应不能说明任何问题：很多防火墙会拦截它。
+- **复制结果** 给出一段不含密码的文本，附带建议的操作，可粘贴到工单中。其中包含服务器名称和地址。

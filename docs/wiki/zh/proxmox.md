@@ -1,72 +1,72 @@
 # Proxmox
 
-Une fiche Proxmox ouvre la liste des machines virtuelles et des conteneurs du serveur ou du cluster, sans passer par le navigateur.
+Proxmox 条目打开服务器或集群的虚拟机和容器列表，无需经过浏览器。
 
-![Les machines d'un cluster Proxmox](../img/zh/proxmox.png)
+![Proxmox 集群中的虚拟机](../img/zh/proxmox.png)
 
-## Créer la fiche
+## 创建条目
 
-1. **+ Nouvelle › Proxmox**.
-2. Hôte : l'adresse d'un nœud. Le port 8006 est ajouté si tu n'en mets pas.
-3. Utilisateur : avec son domaine, comme `root@pam`. Sans domaine, `@pam` est utilisé.
-4. Mot de passe : enregistré dans le coffre ou lié à Bitwarden.
+1. **+ 新建 › Proxmox**。
+2. 主机：某个节点的地址。未写端口时会自动加上 8006。
+3. 用户名：带上域，例如 `root@pam`。未写域时使用 `@pam`。
+4. 密码：保存在保险库中或关联到 Bitwarden。
 
-Pour un **jeton d'API**, l'utilisateur est `hublot@pve!nom-du-jeton` et le mot de passe est son secret. La liste et les actions fonctionnent, mais pas les consoles : Proxmox y refuse les jetons. L'interface web demandera une connexion.
+使用 **API 令牌** 时，用户名为 `hublot@pve!nom-du-jeton`，密码为其密钥。列表和操作可用，但控制台不可用：Proxmox 不允许令牌打开控制台。Web 界面会要求登录。
 
-La **double authentification** par code (TOTP) est demandée dans l'onglet.
+使用验证码（TOTP）的 **双重身份验证** 会在标签页中要求输入。
 
-## Certificat
+## 证书
 
-Proxmox a souvent un certificat auto-signé. Hublot montre alors son empreinte SHA-256 et n'envoie rien avant que tu l'acceptes. Elle est enregistrée dans la fiche. Si le certificat change, Hublot s'arrête et te prévient.
+Proxmox 通常使用自签名证书。这时 Hublot 显示其 SHA-256 指纹，在你接受之前不发送任何内容。指纹保存在条目中。如果证书发生变化，Hublot 会停止并提醒你。
 
-Pour comparer, sur le serveur : `openssl x509 -in /etc/pve/local/pve-ssl.pem -noout -fingerprint -sha256`.
+要进行比对，在服务器上运行：`openssl x509 -in /etc/pve/local/pve-ssl.pem -noout -fingerprint -sha256`。
 
-## La liste
+## 列表
 
-- Elle se relit toutes les 15 secondes quand l'onglet est visible.
-- L'adresse d'une VM vient de l'agent invité QEMU : sans lui, elle reste vide. Celle d'un conteneur est lue directement.
-- **Double-clic** : ouvre la fiche RDP ou SSH de la machine, reconnue par son adresse ou son nom dans le même dossier.
-- Une fiche qui ressemble mais se trouve dans un autre dossier est proposée au clic droit, jamais ouverte d'office : deux clients peuvent avoir la même adresse.
+- 标签页可见时，每 15 秒重新读取一次。
+- 虚拟机的地址来自 QEMU 客户机代理：没有它则为空。容器的地址直接读取。
+- **双击**：打开该机器的 RDP 或 SSH 条目，按同一文件夹中的地址或名称识别。
+- 相似但位于其他文件夹的条目会在右键菜单中给出，绝不自动打开：两个客户可能使用相同的地址。
 
-## Créer les fiches
+## 创建条目
 
-**Créer les fiches…** liste les machines qui n'en ont pas. Windows est proposé en RDP, le reste en SSH. Coche, choisis le dossier, puis crée.
+**创建条目…** 列出还没有条目的机器。Windows 建议用 RDP，其余用 SSH。勾选、选择文件夹，然后创建。
 
-![Création des fiches manquantes](../img/zh/creer-fiches.png)
+![创建缺少的条目](../img/zh/creer-fiches.png)
 
-## Console
+## 控制台
 
-**Console** montre l'écran de la machine, même si son réseau est en panne. Elle s'ouvre en navigation privée : rien ne reste dans l'historique.
+**控制台** 显示机器的屏幕，即使它的网络出了故障。它在隐私浏览模式下打开：历史记录中不留任何内容。
 
-## Interface web
+## Web 界面
 
-Le bouton **Interface web** ouvre la page de Proxmox, déjà connectée.
+**Web 界面** 按钮打开已登录的 Proxmox 页面。
 
-## Démarrer, arrêter, redémarrer
+## 启动、停止、重启
 
-Chaque action demande une confirmation, et Hublot suit l'opération jusqu'à sa fin.
+每个操作都要求确认，Hublot 会跟踪操作直到完成。
 
-- **Arrêter proprement** et **Redémarrer** passent par le système de la machine.
-- **Forcer l'arrêt** revient à débrancher la prise. Garde-le pour une machine bloquée.
+- **正常关机** 和 **重启** 通过机器的操作系统进行。
+- **强制关机** 相当于拔掉电源。仅用于卡死的机器。
 
-## Snapshots
+## 快照
 
-![Les snapshots d'une machine](../img/zh/snapshots.png)
+![某台机器的快照](../img/zh/snapshots.png)
 
-Tu peux en créer, y revenir ou les supprimer. Le nom commence par une lettre et n'accepte que des lettres, des chiffres, `-` et `_`.
+你可以创建、恢复或删除快照。名称以字母开头，只接受字母、数字、`-` 和 `_`。
 
-> Un snapshot n'est pas une sauvegarde. Restaurer efface définitivement tout ce qui a changé depuis.
+> 快照不是备份。恢复快照会永久清除此后发生的所有更改。
 
-## Droits nécessaires
+## 所需权限
 
-| Pour | Droits Proxmox |
+| 用途 | Proxmox 权限 |
 |---|---|
-| Voir la liste | `VM.Audit`, `Sys.Audit`, `Datastore.Audit` (le rôle `PVEAuditor` les a) |
-| Lire l'adresse d'une VM | `VM.Monitor`, ou `VM.GuestAgent.Audit` depuis Proxmox 9 |
-| Ouvrir une console | `VM.Console` |
-| Démarrer et arrêter | `VM.PowerMgmt` |
-| Snapshots | `VM.Snapshot` et `VM.Snapshot.Rollback` |
+| 查看列表 | `VM.Audit`、`Sys.Audit`、`Datastore.Audit`（`PVEAuditor` 角色具备这些权限） |
+| 读取虚拟机地址 | `VM.Monitor`，或 Proxmox 9 起的 `VM.GuestAgent.Audit` |
+| 打开控制台 | `VM.Console` |
+| 启动和停止 | `VM.PowerMgmt` |
+| 快照 | `VM.Snapshot` 和 `VM.Snapshot.Rollback` |
 
-Avec un compte limité à la lecture, Hublot affiche la liste et le serveur refuse le reste.
+使用只读账户时，Hublot 显示列表，服务器拒绝其余操作。
 
-> Cette partie a été essayée sur des serveurs simulés. Fais ton premier essai sur une machine sans risque. Voir [ce qui a été essayé](fiabilite.md).
+> 这部分是在模拟服务器上测试的。首次尝试请用没有风险的虚拟机。见[已尝试过的操作](fiabilite.md)。

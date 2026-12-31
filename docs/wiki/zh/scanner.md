@@ -1,48 +1,48 @@
-# Scanner réseau
+# 网络扫描
 
-Il trouve les équipements d'une ou plusieurs plages d'adresses et leurs ports ouverts.
+它查找一个或多个地址范围内的设备及其开放端口。
 
-![Le scanner réseau](../img/zh/scanner.png)
+![网络扫描](../img/zh/scanner.png)
 
-> Scanne seulement les réseaux dont tu as la charge. Un scan peut déclencher une alerte de sécurité.
+> 只扫描你负责的网络。扫描可能触发安全警报。
 
-## Plages et ports
+## 地址范围和端口
 
-Écris autant de plages que tu veux, une par ligne, en IPv4 : `192.168.1.0/24`, `10.0.0.1-10.0.0.50`, `10.0.0.1-50` ou une adresse seule. Elles sont scannées en une fois. Un scan accepte 65 536 adresses au plus.
+可以输入任意多个范围，每行一个，使用 IPv4：`192.168.1.0/24`、`10.0.0.1-10.0.0.50`、`10.0.0.1-50` 或单个地址。它们会一次扫描完。每次扫描最多 65 536 个地址。
 
-| Préréglage | Ports |
+| 预设 | 端口 |
 |---|---|
-| Rapide | 21, 22, 23, 25, 53, 80, 135, 139, 443, 445, 3389, 5900, 8080, 8443 |
-| Web | 80, 443, 8000, 8008, 8080, 8443, 8888, 9443 |
-| Windows | 135, 139, 445, 3389, 5985, 5986 |
-| Ports les plus utilisés | Une centaine : systèmes, serveurs, bases de données, NAS, sauvegardes, hyperviseurs, imprimantes, caméras |
-| Tous les ports | 1 à 65535, sur toutes les plages |
+| 快速 | 21、22、23、25、53、80、135、139、443、445、3389、5900、8080、8443 |
+| Web | 80、443、8000、8008、8080、8443、8888、9443 |
+| Windows | 135、139、445、3389、5985、5986 |
+| 最常用端口 | 约一百个：系统、服务器、数据库、NAS、备份、虚拟化管理程序、打印机、摄像头 |
+| 所有端口 | 1 至 65535，覆盖所有范围 |
 
-Avec plus de 1025 ports, Hublot travaille en deux temps : il cherche d'abord les équipements présents, puis teste tous les ports de chacun, quatre équipements à la fois. Un pare-feu qui ne répond pas rallonge le scan : compte jusqu'à quelques minutes par équipement. Un équipement qui ne répond ni au ping ni sur un port courant n'est pas trouvé.
+超过 1025 个端口时，Hublot 分两步进行：先查找在线设备，再测试每台设备的所有端口，每次四台。不响应的防火墙会延长扫描时间：每台设备可能需要几分钟。既不响应 Ping、也不响应任何常用端口的设备不会被发现。
 
-## Ce qui est mesuré
+## 测量内容
 
-- Un équipement est trouvé s'il répond au ping **ou** sur un des ports.
-- Le nom vient du DNS inverse.
-- L'adresse MAC n'est visible que sur ton réseau local. Le fabricant en est déduit, s'il figure dans la petite table intégrée.
-- **Services** : version SSH, titre de la page web… Hublot n'écrit que sur les ports web et écoute seulement les autres.
-- 64 adresses sont sondées en parallèle. Le délai par port est de 300 ms au départ.
+- 设备响应 Ping **或** 某个端口即视为已发现。
+- 名称来自反向 DNS。
+- MAC 地址只在你的本地网络中可见。如果内置的小型对照表中有记录，会据此推断制造商。
+- **服务**：SSH 版本、网页标题… Hublot 只向 Web 端口发送数据，对其他端口仅监听。
+- 并行探测 64 个地址。每个端口的默认超时为 300 ms。
 
-## Avec le résultat
+## 利用结果
 
-Chaque ligne permet de créer une fiche, d'ajouter l'équipement au [multi-ping](multiping.md), de tester ses 65 535 ports ou de préparer un Wake-on-LAN. Le type de la fiche est choisi selon les ports : 3389 donne RDP, 22 donne SSH, 443 ou 80 donne Web.
+每一行都可以创建条目、将设备添加到[批量 Ping](multiping.md)、测试其 65 535 个端口，或准备 Wake-on-LAN。条目类型按端口选择：3389 为 RDP，22 为 SSH，443 或 80 为 Web。
 
-**Exporter (CSV)** enregistre le tableau, et **Modèles** garde les plages et les ports pour la prochaine fois.
+**导出（CSV）** 保存表格，**模板** 保存范围和端口供下次使用。
 
-## Comparer deux scans
+## 比较两次扫描
 
-1. À la fin d'un scan, clique sur **Enregistrer ce scan** et choisis le client.
-2. Au scan suivant, enregistre-le aussi, puis clique sur **Comparer…**.
-3. Choisis le scan **avant** et le scan **après**.
+1. 扫描结束后，点击 **保存此扫描** 并选择客户。
+2. 下次扫描时同样保存，然后点击 **比较…**。
+3. 选择“之前”的扫描和“之后”的扫描。
 
-![La comparaison de deux scans](../img/zh/scans.png)
+![两次扫描的比较](../img/zh/scans.png)
 
-- Hublot liste les équipements apparus et disparus, les ports ouverts et fermés, et les adresses qui ont changé.
-- Un équipement est reconnu par son adresse MAC, sinon par son IP. La dernière colonne dit laquelle a servi.
-- Seules les adresses et les ports couverts par **les deux** scans sont comparés. Un message t'avertit s'ils diffèrent.
-- Les scans sont gardés dans `scans.json`, à côté du carnet, et suivent les [sauvegardes](sauvegardes.md).
+- Hublot 列出新出现和消失的设备、开放和关闭的端口，以及变化了的地址。
+- 设备按 MAC 地址识别，否则按 IP。最后一列说明使用了哪一个。
+- 只比较 **两次** 扫描都覆盖的地址和端口。如果两者不同，会有消息提醒你。
+- 扫描结果保存在连接簿旁的 `scans.json` 中，并随[备份](sauvegardes.md)一起保存。

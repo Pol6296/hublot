@@ -1,41 +1,41 @@
-# Coffre et mots de passe
+# 保险库和密码
 
-Le coffre chiffre tous tes mots de passe dans `vault.bin`, avec un **mot de passe maître** que toi seul connais.
+保险库用只有你知道的 **主密码** 将你的全部密码加密保存在 `vault.bin` 中。
 
-![Création du coffre](../img/zh/coffre.png)
+![创建保险库](../img/zh/coffre.png)
 
-> Sans le mot de passe maître, les mots de passe sont irrécupérables. Il n'existe aucune porte dérobée.
+> 没有主密码，密码将无法恢复。不存在任何后门。
 
-## Au quotidien
+## 日常使用
 
-- Hublot demande le mot de passe maître à la première connexion qui en a besoin, ou dès le démarrage si la case « seulement au lancement » est cochée.
-- Le coffre se verrouille seul après **3 heures** sans activité, quand tu verrouilles Windows, ou tout de suite avec Ctrl+L ou le cadenas.
-- Dans **Réglages › Mots de passe**, une jauge règle ce délai, de 5 minutes à 8 heures. La case **Demander le mot de passe maître seulement au lancement** la remplace.
-- **Seulement au lancement** : cette case garde le coffre ouvert jusqu'à la fermeture de Hublot, même quand Windows est verrouillé. Verrouille-le avec Ctrl+L si tu laisses le PC à quelqu'un.
-- **Afficher** montre le mot de passe d'une fiche pendant 30 secondes, voir [Fiches](fiches.md).
-- Le verrouillage efface les mots de passe de la mémoire. Les sessions ouvertes continuent ; pour en ouvrir une autre, ou rétablir une session coupée, Hublot redemande le mot de passe maître.
-- **Menu › Changer le mot de passe maître…** rechiffre tout le coffre.
+- Hublot 在第一个需要密码的连接时要求输入主密码；如果勾选了“仅在启动时”，则在启动时要求。
+- 保险库在 **3 小时** 无活动后、锁定 Windows 时自动锁定，也可用 Ctrl+L 或挂锁立即锁定。
+- 在 **设置 › 密码** 中，滑块用于调整该时间，范围为 5 分钟到 8 小时。**仅在启动时要求输入主密码** 复选框会取代它。
+- **仅在启动时**：此选项让保险库一直打开到 Hublot 关闭，即使 Windows 已锁定。如果要把电脑交给别人，请用 Ctrl+L 锁定保险库。
+- **显示** 会显示条目的密码 30 秒，见[条目](fiches.md)。
+- 锁定会从内存中清除密码。已打开的会话继续运行；要打开新会话或重建已断开的会话，Hublot 会再次要求输入主密码。
+- **菜单 › 更改主密码…** 会重新加密整个保险库。
 
-## Chiffrement
+## 加密
 
-| Élément | Choix |
+| 项目 | 选择 |
 |---|---|
-| Clé | Argon2id, 64 Mio de mémoire, 3 passes, sel de 16 octets |
-| Chiffrement | XChaCha20-Poly1305, nouveau nonce de 24 octets à chaque écriture |
-| Écriture | Fichier temporaire, puis remplacement : une coupure ne laisse pas un coffre abîmé |
+| 密钥 | Argon2id，64 MB 内存，3 轮，16 字节盐值 |
+| 加密算法 | XChaCha20-Poly1305，每次写入使用新的 24 字节 nonce |
+| 写入方式 | 先写临时文件再替换：中途断电不会留下损坏的保险库 |
 
-Un mauvais mot de passe et un fichier altéré donnent la même erreur : le chiffrement ne permet pas de les distinguer.
+密码错误和文件被篡改会给出相同的错误：加密机制无法区分两者。
 
-## Bilan des mots de passe
+## 密码检查报告
 
-**Menu › Bilan des mots de passe** examine tout le coffre sur ce PC. Chaque mot de passe reçoit un score de 0 à 4, pour lui-même : **Faible** (0 ou 1), **Moyen** (2) ou **Fort** (3 ou 4). Ceux inchangés depuis plus d'un an sont aussi signalés.
+**菜单 › 密码检查报告** 在本机检查整个保险库。每个密码单独获得 0 到 4 的分数：**弱**（0 或 1）、**中等**（2）或 **强**（3 或 4）。超过一年未更改的密码也会标出。
 
-![Le bilan des mots de passe](../img/zh/bilan.png)
+![密码检查报告](../img/zh/bilan.png)
 
-Le score estime combien d'essais il faut pour deviner le mot de passe. Il tient compte de la longueur, des mots courants, des dates, des répétitions et des suites de touches.
+分数估算猜出密码需要尝试多少次。它考虑长度、常用词、日期、重复字符和键盘连续按键。
 
-- Il ne dépend que du mot de passe : les autres fiches ne comptent pas.
-- Tout est calculé sur ce PC. Hublot n'interroge aucun service : il ne sait pas si un mot de passe a déjà fuité.
-- Une fiche sans mot de passe dans le coffre n'a pas de score. Coffre verrouillé, rien n'est affiché.
+- 它只取决于密码本身：其他条目不影响结果。
+- 一切都在本机计算。Hublot 不查询任何服务：它不知道某个密码是否已经泄露。
+- 保险库中没有密码的条目没有分数。保险库锁定时不显示任何内容。
 
-Un clic sur une ligne ouvre la fiche ou le compte à corriger.
+单击某一行即可打开需要修正的条目或账户。

@@ -1,47 +1,49 @@
-# Journaux
+# 日志
 
-Hublot tient deux journaux : un pour les connexions, un pour comprendre un problème.
+Hublot 保存两种日志：一种记录连接，一种用于排查问题。
 
-## Journal des connexions
+## 连接日志
 
-**Menu › Journal des connexions** montre qui s'est connecté, quand et combien de temps.
+**菜单 › 连接日志** 显示谁在何时连接、持续了多久。
 
-![Le journal des connexions](../img/zh/journal.png)
+![连接日志](../img/zh/journal.png)
 
-- Chaque ligne donne le début, la durée, la fiche, le dossier, le compte utilisé et l'utilisateur Windows.
-- Filtre par dossier ou par texte. Le total des durées affichées est calculé.
-- **Exporter (CSV)** enregistre les lignes affichées : pratique pour justifier une intervention.
-- Un clic sur une ligne ouvre la fiche, si elle existe encore.
+- 每一行包含开始时间、时长、条目、文件夹、所用账户和 Windows 用户。
+- 可按文件夹或文本筛选。会计算所显示时长的总和。
+- **导出（CSV）** 保存当前显示的行：便于为现场工作提供依据。
+- 单击某一行可打开条目（如果它仍存在）。
 
-À savoir :
+须知：
 
-- Une session est notée quand elle est réellement connectée, pas quand elle échoue.
-- Une connexion ouverte hors de Hublot est notée aussi, mais seule la durée de `mstsc` peut être suivie. Les autres indiquent « inconnue ».
-- Le journal est dans `journal.jsonl`. Il ne contient aucun mot de passe, mais il n'est pas chiffré.
+- 会话在真正连接成功时记录，失败时不记录。
+- 在 Hublot 之外打开的连接也会记录，但只有 `mstsc` 的时长可以跟踪。其他的显示“未知”。
+- 日志保存在 `journal.jsonl` 中。它不含任何密码，但未加密。
 
-## Journal technique
+## 技术日志
 
-**Menu › Journal technique** garde ce qui se passe dans Hublot : tes actions, les connexions, les erreurs et les plantages. C'est l'endroit où regarder quand quelque chose ne marche pas.
+**菜单 › 技术日志** 记录 Hublot 内部发生的事情：你的操作、连接、错误和崩溃。出现问题时应该查看这里。
 
-![Le journal technique](../img/zh/technique.png)
+![技术日志](../img/zh/technique.png)
 
-- Le filtre **Erreurs et plantages** va droit au problème. **Sans les clics** montre ce que Hublot a fait.
-- La recherche porte sur le message, la date et l'heure.
-- Un clic sur une ligne la copie. **Enregistrer une copie…** crée un fichier texte avec les lignes affichées.
-- Si Hublot s'est fermé brutalement, il te le dit au démarrage suivant, et le journal garde la cause quand elle est connue.
+- **错误和崩溃** 筛选器直达问题。**不含点击** 显示 Hublot 做了什么。
+- 搜索范围包括消息、日期和时间。
+- 单击某一行即复制它。**另存副本…** 将当前显示的行生成一个文本文件。
+- 无论选择哪种语言，日志行都保持法语，屏幕上显示的消息除外：这样为求助而发送的日志读起来总是一致的。
+- 关闭 Hublot 时会记录每个步骤：“Fermeture : enregistrement”、“Fermeture : onglets”… 如果 Windows 提示 Hublot 已停止工作，最后一行会说明停在哪里。
+- 如果 Hublot 异常关闭，下次启动时它会告诉你，日志会保留原因（如果已知）。
 
-| Type | Ce qui est noté |
+| 类型 | 记录内容 |
 |---|---|
-| Action | Clic sur un bouton, un menu ou une case, commande de la palette Ctrl+K |
-| Info | Onglet ouvert ou fermé, connexion, enregistrement du carnet, coffre ouvert ou verrouillé, sauvegarde |
-| Attention | Coupure suivie d'un nouvel essai, coffre refusé, arrêt brutal |
-| Erreur | Tout message d'erreur affiché à l'écran |
-| Plantage | Erreur interne de Hublot ou d'un composant Windows, avec son emplacement |
+| 操作 | 点击按钮、菜单或复选框，Ctrl+K 命令面板中的命令 |
+| 信息 | 标签页打开或关闭、连接、连接簿保存、保险库打开或锁定、备份 |
+| 警告 | 中断后重试、保险库拒绝、异常停止 |
+| 错误 | 屏幕上显示的所有错误消息 |
+| 崩溃 | Hublot 或某个 Windows 组件的内部错误，附带位置 |
 
-À savoir :
+须知：
 
-- Le fichier est `hublot.log`, à côté de `hublot.exe`. À 2 Mo, il devient `hublot-ancien.log` et un nouveau commence : 4 Mo au plus en tout.
-- Ce que tu tapes n'y entre jamais. Ce qui ressemble à un mot de passe ou à un jeton dans un message est remplacé par `***`.
-- Il contient des noms et des adresses de serveurs, et il n'est pas chiffré. Relis une copie avant de la transmettre.
-- Ce qui se passe dans une session (commandes SSH, clics dans le bureau distant) n'est pas noté.
-- Une coupure de courant ou un programme tué par Windows ne laisse pas de cause : seul l'arrêt brutal est signalé.
+- 文件为 `hublot.exe` 旁的 `hublot.log`。达到 2 MB 时改名为 `hublot-ancien.log` 并新建一个：总计最多 4 MB。
+- 你输入的内容绝不会进入日志。消息中看似密码或令牌的内容会被替换为 `***`。
+- 它包含服务器名称和地址，且未加密。发送之前请先检查副本。
+- 会话中发生的事情（SSH 命令、远程桌面中的点击）不会记录。
+- 断电或程序被 Windows 强行结束不会留下原因：只会提示异常停止。

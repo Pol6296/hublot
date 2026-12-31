@@ -1,25 +1,25 @@
 # Bitwarden
 
-Hublot peut prendre les identifiants dans ton coffre Bitwarden, avec le programme officiel `bw`.
+Hublot 可以通过官方程序 `bw` 从你的 Bitwarden 保险库中获取凭据。
 
-## Mise en place
+## 配置
 
-1. Installe la CLI Bitwarden (`bw.exe`).
-2. Connecte ton compte une fois, dans un terminal : `bw login`.
-3. Dans **Réglages › Mots de passe › Bitwarden**, indique `bw.exe` s'il n'est pas trouvé tout seul, puis **Déverrouiller…**.
-4. Dans une fiche, choisis l'élément à lier.
+1. 安装 Bitwarden CLI（`bw.exe`）。
+2. 在终端中登录一次你的账户：`bw login`。
+3. 在 **设置 › 密码 › Bitwarden** 中，如果未自动找到 `bw.exe`，请指定其位置，然后点击 **解锁…**。
+4. 在条目中选择要关联的项目。
 
-## Ce que fournit l'élément lié
+## 关联项目提供的内容
 
-| Type de fiche | Effet |
+| 条目类型 | 效果 |
 |---|---|
-| RDP, SSH, VNC | Utilisateur et mot de passe à la connexion, avant le coffre de Hublot |
-| Proxmox, vCenter | Utilisateur et mot de passe de l'hyperviseur |
-| Web, iLO, iDRAC | Remplissage, si l'adresse de la page correspond à une URI de l'élément |
-| PowerShell | Utilisateur ; le mot de passe est copié 30 secondes |
+| RDP、SSH、VNC | 连接时提供用户名和密码，优先于 Hublot 保险库 |
+| Proxmox、vCenter | 虚拟化管理程序的用户名和密码 |
+| Web、iLO、iDRAC | 当页面地址与项目中的某个 URI 匹配时自动填写 |
+| PowerShell | 用户名；密码复制 30 秒 |
 
-## Sécurité
+## 安全
 
-- Le mot de passe maître Bitwarden et la clé de session restent en mémoire. Ils ne sont jamais sur le disque ni dans une ligne de commande.
-- Le verrouillage est automatique après le délai choisi. `0` le désactive.
-- La fiche ne garde que l'identifiant de l'élément, jamais son contenu.
+- Bitwarden 主密码和会话密钥只保存在内存中。它们绝不写入磁盘，也不出现在命令行中。
+- 超过所选时间后自动锁定。`0` 表示禁用。
+- 条目只保存项目的标识符，绝不保存其内容。

@@ -1,44 +1,44 @@
 # OpenVPN
 
-Une fiche **OpenVPN** ouvre le profil d'un client, par exemple « VPN Armateur », depuis Hublot. C'est **OpenVPN GUI** qui établit la connexion et demande l'identifiant.
+**OpenVPN** 条目从 Hublot 打开某个客户的配置文件，例如“VPN Armateur”。建立连接并要求输入凭据的是 **OpenVPN GUI**。
 
-![Une fiche OpenVPN : état du VPN et bouton pour se déconnecter](../img/zh/openvpn.png)
+![OpenVPN 条目：VPN 状态和断开连接按钮](../img/zh/openvpn.png)
 
-## Ce qu'il faut
+## 需要什么
 
-- **OpenVPN GUI**, installé avec OpenVPN pour Windows. Hublot n'installe rien et ne touche pas à ses réglages.
-- Le profil `.ovpn` **déjà importé** dans OpenVPN GUI : il apparaît dans son menu.
+- **OpenVPN GUI**，随 OpenVPN for Windows 一起安装。Hublot 不安装任何东西，也不改动它的设置。
+- **已导入** OpenVPN GUI 的 `.ovpn` 配置文件：它会出现在其菜单中。
 
-> **OpenVPN Connect** n'est pas pris en charge : ce programme ne documente aucun moyen d'ouvrir un profil précis depuis un autre logiciel.
+> 不支持 **OpenVPN Connect**：该程序没有公开任何从其他软件打开指定配置文件的方法。
 
-## Créer la fiche
+## 创建条目
 
-1. **+ Nouvelle › OpenVPN**, puis donne un nom et un dossier.
-2. **Profil** : choisis-le dans la liste, ou par **Fichier…** s'il est déjà dans les dossiers d'OpenVPN GUI.
-3. **Enregistrer**.
+1. **+ 新建 › OpenVPN**，然后填写名称和文件夹。
+2. **配置文件**：从列表中选择；如果它已在 OpenVPN GUI 的文件夹中，也可通过 **文件…** 选择。
+3. **保存**。
 
-Hublot ne garde que le **nom** du profil. Il ne lit pas le fichier `.ovpn`, ne le copie pas et ne le modifie pas. L'identifiant et le mot de passe restent dans OpenVPN GUI.
+Hublot 只保存配置文件的 **名称**。它不读取、不复制、也不修改 `.ovpn` 文件。用户名和密码保留在 OpenVPN GUI 中。
 
-Si plusieurs OpenVPN GUI sont installés, choisis lequel utiliser dans **Réglages › Connexions › OpenVPN**. Son chemin peut aussi y être indiqué à la main.
+如果安装了多个 OpenVPN GUI，请在 **设置 › 连接 › OpenVPN** 中选择使用哪一个。也可以在那里手动指定其路径。
 
-## L'état affiché
+## 显示的状态
 
-| État | Sur quoi Hublot s'appuie |
+| 状态 | Hublot 的依据 |
 |---|---|
-| Déconnecté | Aucun programme OpenVPN n'utilise le journal de ce profil |
-| Connexion en cours | OpenVPN tourne, sans avoir confirmé le tunnel, ou se reconnecte |
-| Connecté | Le journal du profil dit que le tunnel est établi |
-| Déconnexion en cours | L'ordre est donné, OpenVPN n'a pas encore fini |
-| Échec | OpenVPN GUI a refusé, ou OpenVPN s'est arrêté avant la fin |
-| État inconnu | Le journal n'est pas lisible. Hublot ne devine pas |
+| 已断开连接 | 没有任何 OpenVPN 程序在使用该配置文件的日志 |
+| 正在连接 | OpenVPN 正在运行，但尚未确认隧道，或正在重连 |
+| 已连接 | 配置文件的日志表明隧道已建立 |
+| 正在断开连接 | 指令已发出，OpenVPN 尚未结束 |
+| 失败 | OpenVPN GUI 拒绝了，或 OpenVPN 提前停止 |
+| 状态未知 | 无法读取日志。Hublot 不做猜测 |
 
-« Connecté » veut dire que le tunnel est établi. Un serveur du client peut quand même être arrêté : lance alors [Diagnostiquer](diagnostic.md) sur sa fiche.
+“已连接”表示隧道已建立。客户的某台服务器仍可能已停机：这时请对其条目运行[诊断](diagnostic.md)。
 
-## Bon à savoir
+## 须知
 
-- Un double-clic de trop ne relance rien : un profil connecté, ou en cours de connexion, est laissé tel quel.
-- **Se déconnecter** ne coupe que ce profil. Tes autres VPN restent ouverts, et fermer Hublot ne coupe rien.
-- Dans un **groupe de lancement**, place la fiche OpenVPN en premier : Hublot attend la fin de la connexion avant d'ouvrir les suivantes.
-- Pour ouvrir et couper un VPN tout seul avec les sessions d'un client, voir [VPN du client](clients.md).
+- 多双击一次不会重新启动任何操作：已连接或正在连接的配置文件保持原样。
+- **断开连接** 只断开此配置文件。你的其他 VPN 保持连接，关闭 Hublot 不会断开任何连接。
+- 在 **启动组** 中，请将 OpenVPN 条目放在第一位：Hublot 会等连接完成后再打开后续条目。
+- 要让 VPN 随某个客户的会话自动打开和断开，见[客户 VPN](clients.md)。
 
-> Cette fonction a été essayée avec un faux OpenVPN GUI et un tunnel OpenVPN isolé sur un seul PC. Elle ne l'a pas encore été avec un vrai VPN de client, voir [Ce qui a été essayé](fiabilite.md).
+> 此功能是用假的 OpenVPN GUI 和单台电脑上的隔离 OpenVPN 隧道测试的。尚未用真实的客户 VPN 测试过，见[已尝试过的操作](fiabilite.md)。

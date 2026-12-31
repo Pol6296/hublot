@@ -1,59 +1,59 @@
-# Sauvegardes
+# 备份
 
-**Réglages › Sauvegardes** copie tes données vers un ou plusieurs dossiers : autre disque, partage, OneDrive, Google Drive.
+**设置 › 备份** 将你的数据复制到一个或多个文件夹：其他磁盘、共享文件夹、OneDrive、Google Drive。
 
-![Les réglages des sauvegardes](../img/zh/sauvegardes.png)
+![备份设置](../img/zh/sauvegardes.png)
 
-## Réglages d'une destination
+## 目标位置设置
 
-- **Planification** : chaque jour à une heure fixe, ou à intervalle régulier.
-- **Rétention** : le nombre de copies gardées. Les plus anciennes sont supprimées, et seulement celles créées par Hublot.
-- **Sauvegarder maintenant** lance une copie tout de suite.
-- La dernière réussite ou erreur est affichée. Un échec déclenche aussi une notification.
+- **计划**：每天固定时间，或按固定间隔。
+- **保留**：保留的副本数量。最旧的会被删除，而且只删除由 Hublot 创建的副本。
+- **立即备份** 马上进行一次复制。
+- 显示最近一次成功或错误。失败时还会发出通知。
 
-Les planifications sont contrôlées toutes les 30 secondes, tant que Hublot est ouvert. Une sauvegarde manquée est faite au démarrage suivant. Une sauvegarde en échec est retentée au bout de 30 minutes.
+只要 Hublot 打开着，每 30 秒检查一次计划。错过的备份在下次启动时补做。失败的备份在 30 分钟后重试。
 
-## Savoir si tes sauvegardes sont bonnes
+## 确认备份是否完好
 
-La **barre du bas** avertit quand aucune sauvegarde n'est planifiée, ou que la dernière manque, échoue, date trop ou est abîmée. Un clic ouvre cette page.
+当没有任何备份计划，或最近一次备份缺失、失败、过旧或损坏时，**底部栏** 会发出警告。单击即打开此页面。
 
-Hublot relit la dernière copie de chaque destination après l'avoir faite, au démarrage, puis toutes les 12 heures : fichiers présents, contenu identique à l'original, carnet lisible, coffre reconnu. La ligne **Contrôle** donne le résultat. **Vérifier** relance ce contrôle.
+Hublot 在完成备份后、启动时以及之后每 12 小时，重新读取每个目标位置的最新副本：文件是否存在、内容是否与原件一致、连接簿是否可读、保险库是否可识别。**检查** 一行给出结果。**验证** 重新执行该检查。
 
-Les **20 dernières tentatives** de chaque destination sont gardées, avec la raison de chaque échec.
+每个目标位置保留最近 **20 次尝试** 的记录，以及每次失败的原因。
 
-| | Ce que ça prouve |
+| | 能证明什么 |
 |---|---|
-| Contrôle de la copie | Les fichiers sont là, intacts et lisibles |
-| Essai de restauration | Le carnet se relit en entier et le coffre s'ouvre avec ton mot de passe maître |
+| 副本检查 | 文件齐全、完好且可读 |
+| 还原测试 | 连接簿能完整读取，保险库能用你的主密码打开 |
 
-Seul l'essai prouve que tu pourras revenir en arrière. Hublot affiche la date du dernier essai complet, et te propose de le refaire au bout de 90 jours.
+只有测试才能证明你能够回退。Hublot 显示上次完整测试的日期，并在 90 天后建议你重做。
 
-> Les sauvegardes d'avant la 0.15 n'ont pas d'empreintes. Hublot vérifie qu'elles se lisent, sans pouvoir dire si un octet a changé.
+> 0.15 之前的备份没有指纹。Hublot 会检查它们能否读取，但无法判断是否有字节被改动。
 
-## Contenu
+## 内容
 
-Chaque copie est un dossier `hublot-AAAAMMJJ-HHMMSS` avec le carnet, le coffre toujours chiffré, le journal des connexions, les scans enregistrés, les icônes importées et l'empreinte SHA-256 de chaque fichier. Si le [carnet est chiffré](securite.md), sa copie l'est aussi. Elle est écrite sous un nom temporaire, vérifiée, puis renommée. La page des réglages rappelle ce qui est chiffré et ce qui ne l'est pas.
+每个副本是一个 `hublot-AAAAMMJJ-HHMMSS` 文件夹，包含连接簿、始终加密的保险库、连接日志、已保存的扫描、导入的图标以及每个文件的 SHA-256 指纹。如果[连接簿已加密](securite.md)，其副本也是加密的。副本先以临时名称写入，验证后再重命名。设置页面会说明哪些内容已加密、哪些没有。
 
-Ne sont pas copiés : le journal technique, la disposition des volets et les connexions gardées par les pages web.
+不复制：技术日志、窗格布局和网页保留的登录状态。
 
-## Restaurer
+## 还原
 
-**Réglages › Sauvegardes › Restaurer une sauvegarde…** remet le carnet et le coffre à une date passée.
+**设置 › 备份 › 还原备份…** 将连接簿和保险库恢复到过去某个日期的状态。
 
-![La liste des sauvegardes à restaurer](../img/zh/restaurer.png)
+![可还原的备份列表](../img/zh/restaurer.png)
 
-1. Ferme tes sessions, puis choisis une date dans la liste. **Choisir un dossier…** sert pour un autre disque, ou si le carnet est illisible.
-2. **Faire un essai** lit tout, sans rien remplacer. Avec le mot de passe maître de ce jour-là, il ouvre aussi le coffre de la sauvegarde. Sans lui, il le dit.
-3. **Continuer**, lis ce qui va changer, puis **Restaurer**.
-4. Ouvre le coffre avec le mot de passe maître **du jour de la sauvegarde**.
+1. 关闭你的会话，然后在列表中选择日期。**选择文件夹…** 用于其他磁盘，或连接簿无法读取的情况。
+2. **进行测试** 读取全部内容，但不替换任何东西。如果提供当天的主密码，它还会打开备份中的保险库。如果没有提供，它会说明。
+3. 点击 **继续**，阅读将要发生的变化，然后点击 **还原**。
+4. 用 **备份当天的** 主密码打开保险库。
 
-- L'état actuel est d'abord copié dans `avant-restauration/`, à côté de `hublot.exe`. Il apparaît dans la même liste, pour revenir en arrière. Les cinq dernières copies sont gardées.
-- Une sauvegarde abîmée ou incomplète est marquée **inutilisable** et ne peut pas être choisie.
-- Si l'écriture échoue en route, l'état d'avant est remis.
-- Une sauvegarde faite avant de chiffrer le carnet le remet en clair. Hublot te prévient.
-- Le journal des connexions et les destinations de sauvegarde restent ceux d'aujourd'hui.
-- Une sauvegarde faite par une version plus récente de Hublot est refusée.
+- 当前状态会先复制到 `hublot.exe` 旁的 `avant-restauration/` 中。它会出现在同一列表中，以便回退。保留最近五个副本。
+- 损坏或不完整的备份标记为 **无法使用**，不能选择。
+- 如果写入中途失败，会恢复之前的状态。
+- 在加密连接簿之前做的备份会把它还原为明文。Hublot 会提醒你。
+- 连接日志和备份目标位置保持当前内容。
+- 由更新版本的 Hublot 制作的备份会被拒绝。
 
-## À la main
+## 手动操作
 
-Si Hublot ne démarre plus, ferme-le, garde une copie du dossier, puis copie `data.json`, `vault.bin`, `journal.jsonl`, `scans.json` et `icons/` de la sauvegarde à côté de `hublot.exe`.
+如果 Hublot 无法启动，请关闭它，保留该文件夹的一个副本，然后将备份中的 `data.json`、`vault.bin`、`journal.jsonl`、`scans.json` 和 `icons/` 复制到 `hublot.exe` 旁。

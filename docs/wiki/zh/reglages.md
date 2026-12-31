@@ -1,70 +1,72 @@
-# Réglages
+# 设置
 
-Ctrl+, ouvre les réglages, rangés en six catégories. Chaque changement est enregistré aussitôt.
+Ctrl+, 打开设置，分为六个类别。每项更改都会立即保存。
 
-## Apparence
+## 外观
 
-Onze thèmes, appliqués immédiatement. **Comme Windows** suit le mode clair ou sombre de Windows. Le bouton soleil ou lune, en haut à droite, passe de ton dernier thème clair à ton dernier thème sombre.
+**语言**：法语、英语、德语、西班牙语、巴西葡萄牙语、俄语、日语或简体中文。更改立即生效，包括 wiki。你的条目、备注和文件夹保留你写入的文字。如果你没有做出选择，已在使用的连接簿保持法语。
 
-![Les thèmes](../img/zh/themes.png)
+十一种主题，立即应用。**跟随 Windows** 跟随 Windows 的浅色或深色模式。右上角的太阳或月亮按钮在你上次使用的浅色主题和深色主题之间切换。
 
-**Colonne de gauche** : trois présentations, Classique, Compact et Confort, voir [Interface](interface.md).
+![主题](../img/zh/themes.png)
 
-## Connexions
+**左侧栏**：三种布局，经典、紧凑和舒适，见[界面](interface.md)。
 
-- **Sessions** : fermer ou non l'onglet quand tu te déconnectes, voir [RDP](rdp.md), et demander avant de fermer une session connectée.
-- **OpenVPN** : le client utilisé par les fiches [OpenVPN](openvpn.md).
-- **Terminal** : programme utilisé pour ouvrir SSH hors de Hublot.
-- **Commandes d'ouverture externe** : pour VNC, Web et PowerShell, voir [VNC et PowerShell](vnc.md).
-- **Commandes SSH** : les boutons affichés au-dessus du [terminal](ssh.md).
+## 连接
 
-## Mots de passe
+- **会话**：断开连接时是否关闭标签页（见 [RDP](rdp.md)），以及关闭已连接会话前是否询问。
+- **OpenVPN**：[OpenVPN](openvpn.md) 条目使用的客户端。
+- **终端**：在 Hublot 之外打开 SSH 时使用的程序。
+- **外部打开命令**：用于 VNC、Web 和 PowerShell，见 [VNC 和 PowerShell](vnc.md)。
+- **SSH 命令**：显示在[终端](ssh.md)上方的按钮。
 
-Comptes partagés, [verrouillage du coffre](coffre.md), [chiffrement du carnet](securite.md), bilan, [Bitwarden](bitwarden.md) et récupération depuis [Remote Desktop Manager](import.md).
+## 密码
 
-## Sauvegardes
+共享账户、[保险库锁定](coffre.md)、[连接簿加密](securite.md)、检查报告、[Bitwarden](bitwarden.md) 以及从 [Remote Desktop Manager](import.md) 取回密码。
 
-Voir [Sauvegardes](sauvegardes.md).
+## 备份
 
-## Système
+见[备份](sauvegardes.md)。
 
-- **Veille** : empêche le PC de se mettre en veille tant que Hublot est ouvert, voir ci-dessous.
-- **Fichiers** : l'emplacement du carnet, du coffre et des deux journaux.
+## 系统
 
-## Empêcher la veille
+- **睡眠**：Hublot 打开时阻止电脑进入睡眠，见下文。
+- **文件**：连接簿、保险库和两种日志的位置。
 
-Tant que Hublot est ouvert, sur secteur comme sur batterie :
+## 阻止睡眠
 
-- l'écran reste allumé, même après un verrouillage avec Windows+L ;
-- fermer le capot, le bouton d'alimentation et le bouton de veille n'endorment plus le PC. Un bouton réglé sur « Arrêter » garde son rôle.
+只要 Hublot 打开着，无论接电源还是用电池：
 
-Hublot change pour cela le mode de gestion de l'alimentation de Windows. Les valeurs d'origine sont gardées dans `veille.json` et remises à la fermeture de Hublot ou à l'arrêt de Windows. Après un plantage, elles le sont au démarrage suivant de Hublot.
+- 屏幕保持常亮，即使用 Windows+L 锁定后也是如此；
+- 合上盖子、电源按钮和睡眠按钮不再让电脑睡眠。设置为“关机”的按钮保持原有作用。
 
-> Ferme Hublot avant de ranger le PC dans un sac : capot fermé, il continue de tourner et chauffe.
+为此 Hublot 会更改 Windows 的电源管理方式。原始值保存在 `veille.json` 中，在关闭 Hublot 或 Windows 关机时还原。如果发生崩溃，则在下次启动 Hublot 时还原。
 
-Windows garde la main dans trois cas : **Démarrer › Veille** choisi à la main, une batterie presque vide, et une règle imposée par ton entreprise.
+> 把电脑装进包里之前请先关闭 Hublot：合上盖子后它仍在运行并发热。
 
-## Performances
+有三种情况仍由 Windows 决定：手动选择 **开始 › 睡眠**、电池电量即将耗尽，以及公司强制实施的策略。
 
-Le **benchmark** lance six épreuves sur des données fictives. 1000 correspond au PC de référence : 2000 est deux fois plus rapide. Il mesure le processeur, pas l'affichage ni le réseau.
+## 性能
 
-![Le benchmark](../img/zh/benchmark.png)
+**基准测试** 在虚构数据上运行六项测试。1000 对应参考电脑：2000 表示快一倍。它衡量处理器，而不是显示或网络。
 
-| Épreuve | Où tu le ressens |
+![基准测试](../img/zh/benchmark.png)
+
+| 测试项 | 体现在哪里 |
 |---|---|
-| Recherche floue | Ctrl+K et le filtre de l'arbre |
-| Écriture et relecture JSON | Démarrage et chaque modification |
-| Arbre des dossiers | Quand l'arbre change |
-| Génération de fichiers .rdp | Imperceptible pour une connexion |
-| Coffre chiffré | Déverrouillage, lent exprès |
-| Analyse d'un export RDM | Pendant une migration |
+| 模糊搜索 | Ctrl+K 和树的筛选框 |
+| JSON 写入和回读 | 启动和每次修改 |
+| 文件夹树 | 树发生变化时 |
+| 生成 .rdp 文件 | 单个连接时难以察觉 |
+| 加密保险库 | 解锁，刻意设计得慢 |
+| 解析 RDM 导出文件 | 迁移期间 |
 
-Cinq **optimisations** sont coupées au départ. Aucune ne modifie Windows.
+五项 **优化** 默认关闭。它们都不修改 Windows。
 
-| Optimisation | Ce qu'elle coûte |
+| 优化 | 代价 |
 |---|---|
-| Passer Hublot devant les autres programmes | Les autres peuvent ralentir un peu |
-| Garder la pleine vitesse en arrière-plan | Un peu plus de batterie |
-| Utiliser la carte graphique la plus puissante | Batterie, chaleur et mémoire ; actif au prochain démarrage |
-| Couper les animations | Ouvertures plus sèches à l'œil. Elles sont aussi coupées si Windows les coupe |
-| Mesurer le PC moins souvent | Barre du bas mise à jour toutes les 10 secondes au lieu de 2 |
+| 让 Hublot 优先于其他程序 | 其他程序可能稍微变慢 |
+| 后台时保持全速 | 耗电稍多 |
+| 使用性能最强的显卡 | 耗电、发热和内存；下次启动时生效 |
+| 关闭动画 | 界面打开时显得更生硬。如果 Windows 关闭了动画，这里也会关闭 |
+| 降低电脑检测频率 | 底部栏每 10 秒更新一次，而不是 2 秒 |

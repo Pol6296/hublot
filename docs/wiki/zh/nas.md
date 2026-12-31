@@ -1,24 +1,24 @@
-# NAS Synology et QNAP
+# Synology 和 QNAP NAS
 
-Une fiche **Synology** ou **QNAP** ouvre l'interface du NAS dans un onglet et s'y connecte seule.
+**Synology** 或 **QNAP** 条目在标签页中打开 NAS 界面并自动登录。
 
-> Cette partie a été essayée sur des pages de connexion simulées, pas encore sur un vrai NAS. Voir [ce qui a été essayé](fiabilite.md).
+> 这部分只在模拟登录页上测试过，尚未在真实 NAS 上测试。见[已尝试过的操作](fiabilite.md)。
 
-## Créer la fiche
+## 创建条目
 
-1. **+ Nouvelle › Synology** ou **QNAP**.
-2. Hôte : l'adresse du NAS. Sans port, Hublot utilise `https` et le port 5001 pour Synology, 443 pour QNAP. Sinon, écris l'adresse entière, comme `http://nas.lan:5000` ou `http://nas.lan:8080`.
-3. Utilisateur et mot de passe : dans le coffre ou liés à Bitwarden.
+1. **+ 新建 › Synology** 或 **QNAP**。
+2. 主机：NAS 的地址。未写端口时，Hublot 使用 `https`，Synology 用端口 5001，QNAP 用 443。否则请写完整地址，例如 `http://nas.lan:5000` 或 `http://nas.lan:8080`。
+3. 用户名和密码：存放在保险库中或关联到 Bitwarden。
 
-## La connexion en deux pages
+## 两页式登录
 
-Le NAS demande l'identifiant, puis le mot de passe sur la page suivante. Hublot remplit l'identifiant, passe à la suite, attend le champ du mot de passe, le remplit et valide.
+NAS 先要求输入用户名，下一页再输入密码。Hublot 填写用户名，进入下一步，等待密码框出现，填写并提交。
 
-- Le mot de passe n'est envoyé qu'**une fois par onglet**. Un NAS bloque ton adresse après plusieurs refus.
-- S'il est refusé, ou après une déconnexion, corrige la fiche puis clique sur **Remplir**.
-- Un code de double authentification reste à taper toi-même.
-- Rien n'est rempli si la page n'est pas à l'adresse de la fiche.
+- 密码 **每个标签页只发送一次**。多次被拒后 NAS 会封禁你的地址。
+- 如果被拒绝，或在注销之后，请修正条目，然后点击 **填写**。
+- 双重身份验证码仍需你自己输入。
+- 如果页面不在条目的地址上，不会填写任何内容。
 
-## Votre connexion n'est pas privée
+## 你的连接不是专用连接
 
-Un NAS a souvent un certificat auto-signé. Voir [Pages web](web.md) pour ne plus afficher cet avertissement.
+NAS 通常使用自签名证书。要不再显示此警告，请见[网页](web.md)。

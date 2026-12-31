@@ -1,75 +1,76 @@
-# Fichiers et sécurité
+# 文件和安全
 
-## Les fichiers de Hublot
+## Hublot 的文件
 
-Tout est à côté de `hublot.exe`.
+所有文件都在 `hublot.exe` 旁边。
 
-| Fichier | Contenu | Chiffré |
+| 文件 | 内容 | 加密 |
 |---|---|---|
-| `data.json` | Fiches, dossiers, groupes, réglages | Au choix |
-| `vault.bin` | Mots de passe | Oui |
-| `journal.jsonl` | Journal des connexions | Au choix |
-| `hublot.log`, `hublot-ancien.log` | Journal technique | Non |
-| `scans.json` | Scans réseau enregistrés | Au choix |
-| `releves.json` | Derniers états lus pour le [tableau de bord](tableau.md) | Au choix |
-| `layout.json` | Disposition de la fenêtre | Au choix |
-| `icons/` | Images importées | Non |
-| `webview/` | Cookies et cache des pages web | Par Windows, en partie |
-| `veille.json` | Réglages d'alimentation de Windows à remettre | Non |
-| `avant-restauration/` | Copies faites avant une restauration ou un chiffrement | Coffre, et carnet s'il l'était |
-| `data.json.vN.bak` | Copie faite avant une conversion de format | Non |
+| `data.json` | 条目、文件夹、组、设置 | 可选 |
+| `vault.bin` | 密码 | 是 |
+| `journal.jsonl` | 连接日志 | 可选 |
+| `hublot.log`、`hublot-ancien.log` | 技术日志 | 否 |
+| `scans.json` | 已保存的网络扫描 | 可选 |
+| `releves.json` | 为[仪表板](tableau.md)读取的最近状态 | 可选 |
+| `layout.json` | 窗口布局 | 可选 |
+| `langue.txt` | 所选语言 | 否 |
+| `icons/` | 导入的图片 | 否 |
+| `webview/` | 网页的 Cookie 和缓存 | 部分由 Windows 加密 |
+| `veille.json` | 待还原的 Windows 电源设置 | 否 |
+| `avant-restauration/` | 还原或加密之前制作的副本 | 保险库，以及原本已加密的连接簿 |
+| `data.json.vN.bak` | 格式转换前制作的副本 | 否 |
 
-> Sans carnet chiffré, les noms de serveurs, les comptes et les commandes SSH sont lisibles par qui ouvre ce dossier. N'écris jamais de mot de passe dans une commande ou une note, et protège le disque avec BitLocker.
+> 如果连接簿未加密，打开此文件夹的人就能读到服务器名称、账户和 SSH 命令。绝不要在命令或备注中写密码，并用 BitLocker 保护磁盘。
 
-## Chiffrer le carnet
+## 加密连接簿
 
-**Réglages › Mots de passe › Protection du carnet › Chiffrer le carnet…** Facultatif, et réversible.
+**设置 › 密码 › 连接簿保护 › 加密连接簿…** 可选，且可撤销。
 
-![La confirmation avant de chiffrer](../img/zh/chiffrer.png)
+![加密前的确认](../img/zh/chiffrer.png)
 
-- Les fichiers « Au choix » du tableau sont chiffrés avec XChaCha20-Poly1305, comme le coffre. Leur clé est tirée au hasard et rangée **dans le coffre**.
-- Hublot demande le mot de passe maître à chaque démarrage. Rien ne s'affiche avant.
-- Une copie vérifiée du carnet est faite juste avant, dans `avant-restauration/`. Elle est en clair : supprime-la depuis le même réglage une fois rassuré.
-- Hublot signale les copies encore en clair, à côté de l'exe et dans tes dossiers de sauvegarde. **Il ne supprime rien sans toi.**
+- 表中标为“可选”的文件使用 XChaCha20-Poly1305 加密，与保险库相同。其密钥随机生成，存放在 **保险库中**。
+- Hublot 每次启动时都要求输入主密码。在此之前不显示任何内容。
+- 加密前会在 `avant-restauration/` 中制作一份经过验证的连接簿副本。它是明文：确认无误后，请在同一设置处删除它。
+- Hublot 会指出仍为明文的副本，包括 exe 旁和备份文件夹中的。**未经你同意，它不会删除任何东西。**
 
-Les limites à connaître :
+需要了解的限制：
 
-- **Mot de passe maître oublié, ou `vault.bin` perdu : le carnet est perdu aussi.** Garde une sauvegarde planifiée, elle contient les deux.
-- Le journal technique, les profils des pages web, tes anciennes sauvegardes et les fichiers que tu exportes (.rdp, CSV) restent lisibles.
-- Supprimer une copie en clair est une suppression ordinaire : un outil de récupération peut encore en retrouver des morceaux sur le disque. BitLocker protège mieux.
-- Verrouiller le coffre ne masque pas un carnet déjà ouvert à l'écran.
-- L'optimisation « carte graphique rapide » n'est pas appliquée : ce réglage se lit avant l'ouverture du carnet.
-- Une version de Hublot plus ancienne que la 0.15 ne lit pas un carnet chiffré. **Remettre en clair…** d'abord.
+- **忘记主密码或丢失 `vault.bin`：连接簿也一并丢失。** 请保留一个计划备份，它包含两者。
+- 技术日志、网页的配置文件、你以前的备份以及你导出的文件（.rdp、CSV）仍然可读。
+- 删除明文副本是普通删除：恢复工具仍可能在磁盘上找回部分内容。BitLocker 的保护更好。
+- 锁定保险库不会隐藏屏幕上已打开的连接簿。
+- 优化项“使用性能最强的显卡”不会应用：该设置在打开连接簿之前读取。
+- 0.15 之前的 Hublot 版本无法读取加密的连接簿。请先执行 **改回明文…**。
 
-## Ce que Hublot fait sur le réseau
+## Hublot 在网络上做什么
 
-Il contacte seulement les machines de tes fiches, celles que tu indiques aux outils réseau, le VPN d'un dossier et, si tu l'utilises, Bitwarden par `bw`. À chaque démarrage, il demande aussi à GitHub le numéro de la dernière version, sans rien envoyer de ton carnet ni de ton PC. Il n'envoie aucune statistique et n'installe rien sans ton accord.
+它只联系你条目中的机器、你在网络工具中指定的机器、文件夹的 VPN，以及（如果你使用）通过 `bw` 联系 Bitwarden。每次启动时，它还向 GitHub 查询最新版本号，不发送你的连接簿或电脑的任何信息。它不发送任何统计数据，未经你同意不安装任何东西。
 
-L'[état en direct](clients.md) est coupé au départ. Une fois activé, il teste le port des fiches du dossier toutes les 30 secondes.
+[实时状态](clients.md)默认关闭。启用后，它每 30 秒测试一次文件夹中条目的端口。
 
-## Les vérifications
+## 各项验证
 
-- **SSH** : empreinte montrée avant le mot de passe ; clé changée refusée.
-- **Rebond SSH** : clé de chaque serveur vérifiée ; tunnel ouvert sur ce PC seulement, le temps de l'onglet ; jamais de connexion directe à la place.
-- **Proxmox et vCenter** : certificat inconnu montré avant tout envoi ; certificat changé signalé.
-- **Web** : identifiants remplis seulement à l'adresse de la fiche ; certificat inconnu signalé, sauf si tu l'as accepté dans la [fiche](web.md).
-- **OpenVPN** : Hublot donne à OpenVPN GUI le nom du profil, jamais un identifiant, et lit son journal pour connaître l'état. Voir [OpenVPN](openvpn.md).
-- **Programmes externes** : hôte, utilisateur et domaine sont contrôlés, puis passés sans shell. Une fiche importée ne peut pas glisser une commande.
+- **SSH**：发送密码前显示指纹；密钥已更改则拒绝连接。
+- **SSH 跳板机**：验证每台服务器的密钥；隧道仅在此电脑上打开，仅在标签页存在期间；绝不以直连代替。
+- **Proxmox 和 vCenter**：发送任何内容前显示未知证书；证书更改时提醒。
+- **Web**：仅在条目地址上填写凭据；证书未知时提醒，除非你已在[条目](web.md)中接受。
+- **OpenVPN**：Hublot 只向 OpenVPN GUI 提供配置文件名称，绝不提供凭据，并读取其日志以了解状态。见 [OpenVPN](openvpn.md)。
+- **外部程序**：主机、用户名和域经过检查后，不经 shell 传递。导入的条目无法夹带命令。
 
-## Mettre Hublot à jour
+## 更新 Hublot
 
-Quand une version plus récente est publiée, Hublot l'annonce et **Installer la version…** (« Installer la… » en fenêtre étroite) apparaît en bas à gauche, à côté du numéro de version. Clique dessus pour lire les nouveautés, puis **Installer** ou **Plus tard**. Pour chercher toi-même : l'icône au même endroit, ou « mise à jour » dans la palette Ctrl+K.
+当有更新版本发布时，Hublot 会提示，左下角版本号旁出现 **安装版本…**（窄窗口中为“安装…”）。点击它阅读新内容，然后点击 **安装** 或 **稍后**。要自行查找：点击同一位置的图标，或在 Ctrl+K 命令面板中输入“更新”。
 
-![La nouvelle version, ses notes et le bouton Installer](../img/zh/mise-a-jour.png)
+![新版本、版本说明和安装按钮](../img/zh/mise-a-jour.png)
 
-1. Hublot télécharge `hublot.exe` dans son dossier, sous le nom `hublot.exe.nouveau`.
-2. Il contrôle sa taille et son empreinte SHA-256, celle que GitHub publie avec la version. Un fichier différent est effacé, jamais lancé.
-3. Il prend la place de l'ancien exe. **Redémarrer maintenant** ferme Hublot et ouvre la nouvelle version. Tu peux attendre : rien ne change avant le redémarrage.
+1. Hublot 将 `hublot.exe` 下载到自己的文件夹中，命名为 `hublot.exe.nouveau`。
+2. 它检查文件大小和 SHA-256 指纹（GitHub 随版本发布的指纹）。不一致的文件会被删除，绝不运行。
+3. 它取代旧的 exe。**立即重启** 会关闭 Hublot 并打开新版本。你也可以稍后再重启：重启前什么都不会变。
 
-Si une étape échoue, la version en place reste en service. Les préversions ne sont jamais proposées.
+如果某个步骤失败，现有版本继续使用。绝不会推送预发布版本。
 
-> Cette empreinte prouve que le fichier est celui publié sur GitHub, et rien de plus : l'exe n'est pas signé. Elle ne protégerait pas d'un compte GitHub volé.
+> 该指纹只能证明文件是 GitHub 上发布的那一个，仅此而已：exe 没有签名。它无法防范 GitHub 账户被盗。
 
-## Revenir à une version précédente
+## 回退到之前的版本
 
-Une nouvelle version peut convertir le carnet. Elle garde l'ancien en `data.json.vN.bak`. Pour revenir de la 0.18 à la 0.17 : ferme Hublot, garde `data.json` de côté, renomme `data.json.v16.bak` en `data.json`, puis remets l'exe de la 0.17, disponible dans les versions publiées sur GitHub. Tu retrouves le carnet d'avant la mise à jour ; `vault.bin` ne change pas. Une version trop ancienne refuse d'enregistrer un carnet plus récent, pour ne pas l'abîmer.
+新版本可能会转换连接簿。它将旧的连接簿保存为 `data.json.vN.bak`。要从 0.18.2 回退到 0.18.1：关闭 Hublot，把 `data.json` 另存一边，将 `data.json.v17.bak` 重命名为 `data.json`，然后换回 0.18.1 的 exe（可在 GitHub 发布的版本中获取）。你将找回更新前的连接簿；`vault.bin` 不变。过旧的版本会拒绝保存更新的连接簿，以免损坏它。

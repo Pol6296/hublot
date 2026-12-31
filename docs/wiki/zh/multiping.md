@@ -1,32 +1,32 @@
-# Multi-ping
+# 批量 Ping
 
-Il surveille plusieurs hôtes en continu, comme PingInfoView.
+它持续监控多台主机，类似 PingInfoView。
 
-![Le multi-ping](../img/zh/multiping.png)
+![批量 Ping](../img/zh/multiping.png)
 
-## Utilisation
+## 用法
 
-1. Écris les hôtes, un par ligne, ou ajoute la fiche sélectionnée ou tout son dossier.
-2. Règle l'intervalle et le délai d'attente.
-3. **Démarrer**. Un clic sur un en-tête trie le tableau.
+1. 每行输入一台主机，或添加选中的条目或其整个文件夹。
+2. 设置间隔和超时时间。
+3. **启动**。单击表头可对表格排序。
 
-| Réglage | Départ | Limites |
+| 设置 | 默认值 | 范围 |
 |---|---|---|
-| Intervalle | 5 s | 1 à 3600 s |
-| Délai d'attente | 1000 ms | 100 à 10 000 ms |
-| Nombre d'hôtes | | 256 au plus |
+| 间隔 | 5 s | 1 至 3600 s |
+| 超时时间 | 1000 ms | 100 至 10 000 ms |
+| 主机数量 | | 最多 256 台 |
 
-## Lire le tableau
+## 读懂表格
 
-- **État** : joignable, instable (un échec parmi les derniers pings), injoignable ou pas encore pingé.
-- Temps du dernier ping, moyenne, TTL, pourcentage d'échec, dernier succès et dernier échec.
-- La **courbe** montre les 60 dernières réponses.
-- Après trois échecs de suite, le nom est résolu à nouveau : l'adresse a pu changer.
+- **状态**：可达、不稳定（最近几次 Ping 中有一次失败）、不可达或尚未 Ping。
+- 最后一次 Ping 的时间、平均值、TTL、失败率、最后一次成功和最后一次失败。
+- **曲线** 显示最近 60 次响应。
+- 连续三次失败后会重新解析名称：地址可能已经改变。
 
-**Exporter (CSV)** ouvre directement dans Excel. **Réinitialiser les compteurs** garde les hôtes.
+**导出（CSV）** 生成可直接用 Excel 打开的文件。**重置计数器** 保留主机列表。
 
-## Modèles
+## 模板
 
-**Modèles** enregistre la liste et ses réglages sous un nom, pour la relancer d'un clic.
+**模板** 将列表及其设置以某个名称保存，以便一键重新启动。
 
-> Un pare-feu peut bloquer le ping d'une machine qui fonctionne. Vérifie alors un de ses ports avec les [outils réseau](outils.md).
+> 防火墙可能拦截正常运行的机器的 Ping。这时请用[网络工具](outils.md)检查它的某个端口。

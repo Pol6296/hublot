@@ -1,40 +1,40 @@
 # Veeam
 
-Une fiche Veeam montre les travaux de sauvegarde, leur dernier résultat et l'état des dépôts, sans ouvrir la console Veeam.
+Veeam 条目显示备份作业、最近结果和存储库状态，无需打开 Veeam 控制台。
 
-![Les travaux d'un serveur Veeam](../img/zh/veeam.png)
+![Veeam 服务器的作业](../img/zh/veeam.png)
 
-> Cette partie a été essayée sur des serveurs simulés, pas encore sur un vrai serveur Veeam. Voir [ce qui a été essayé](fiabilite.md).
+> 这部分是在模拟服务器上测试的，尚未在真实的 Veeam 服务器上测试。见[已尝试过的操作](fiabilite.md)。
 
-## Créer la fiche
+## 创建条目
 
-1. **+ Nouvelle › Veeam**.
-2. Hôte : l'adresse du serveur Veeam Backup & Replication. Le port 9419, celui de son API, est ajouté si tu n'en mets pas.
-3. Utilisateur : un compte Windows qui a un rôle dans Veeam, comme `SERVEUR\administrateur`.
-4. Mot de passe : enregistré dans le coffre ou lié à Bitwarden.
+1. **+ 新建 › Veeam**。
+2. 主机：Veeam Backup & Replication 服务器的地址。未写端口时会自动加上其 API 端口 9419。
+3. 用户名：在 Veeam 中拥有角色的 Windows 账户，例如 `SERVEUR\administrateur`。
+4. 密码：保存在保险库中或关联到 Bitwarden。
 
-Pour seulement regarder, le rôle **Veeam Backup Viewer** suffit. Il faut Veeam 11 ou plus récent, et le port 9419 ouvert entre ton PC et le serveur.
+如果只是查看，**Veeam Backup Viewer** 角色就够了。需要 Veeam 11 或更新版本，并且你的电脑与服务器之间的 9419 端口开放。
 
-## Certificat
+## 证书
 
-Veeam a souvent un certificat auto-signé. Hublot montre son empreinte et n'envoie rien avant que tu l'acceptes. Si le certificat change, Hublot s'arrête et te prévient.
+Veeam 通常使用自签名证书。Hublot 显示其指纹，在你接受之前不发送任何内容。如果证书发生变化，Hublot 会停止并提醒你。
 
-## Ce que tu vois
+## 你能看到什么
 
-- **Travaux** : état, dernier résultat, dernier et prochain passage. Les travaux en cours, puis en échec, sont en tête.
-- **Historique** : les 100 derniers passages, avec le message de Veeam.
-- **Dépôts** : espace occupé, en rouge au-delà de 90 %.
+- **作业**：状态、最近结果、上次和下次运行。正在运行的作业排在最前，其次是失败的作业。
+- **历史记录**：最近 100 次运行，附带 Veeam 的消息。
+- **存储库**：已用空间，超过 90% 时标红。
 
-Les heures sont celles données par le serveur. La page se relit toutes les 30 secondes quand l'onglet est visible.
+时间为服务器给出的时间。标签页可见时，页面每 30 秒重新读取一次。
 
-## Démarrer, relancer, arrêter
+## 启动、重试、停止
 
-Sélectionne un travail. Chaque action demande une confirmation.
+选择一个作业。每个操作都要求确认。
 
-- **Démarrer** : le travail part maintenant, avec ses réglages habituels.
-- **Relancer les échecs** : seuls les objets en échec sont repris.
-- **Arrêter** : Veeam termine l'objet en cours, puis s'arrête.
+- **启动**：作业立即按常规设置运行。
+- **重试失败项**：只重新处理失败的对象。
+- **停止**：Veeam 完成当前对象后停止。
 
-## Si la connexion est refusée
+## 如果连接被拒绝
 
-Le mot de passe est envoyé une seule fois, pour ne pas bloquer le compte. Corrige-le dans l'onglet, puis dans la fiche. Un compte protégé par la double authentification de Veeam peut être refusé : utilise alors un compte de service.
+密码只发送一次，以免账户被锁定。请先在标签页中更正，再在条目中更正。受 Veeam 双重身份验证保护的账户可能被拒绝：这时请使用服务账户。

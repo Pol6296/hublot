@@ -1,34 +1,35 @@
-# Dépannage
+# 故障排除
 
-Pour une connexion qui échoue, commence par **[Diagnostiquer](diagnostic.md)** sur la fiche. Pour le reste, ouvre **Menu › Journal technique**, filtre **Erreurs et plantages**, voir [Journaux](journal.md).
+连接失败时，先在条目上运行 **[诊断](diagnostic.md)**。其他问题请打开 **菜单 › 技术日志**，筛选 **错误和崩溃**，见[日志](journal.md)。
 
-| Problème | À vérifier |
+| 问题 | 检查项 |
 |---|---|
-| Hublot demande un mot de passe à chaque connexion | La fiche n'a pas de mot de passe dans le coffre. Après un import de RDM, il faut les [récupérer](import.md) |
-| Le coffre se referme souvent | Règle le délai dans **Réglages › Mots de passe** |
-| L'onglet se ferme quand je me déconnecte | C'est voulu. Décoche-le dans **Réglages › Connexions** |
-| Hublot ne se reconnecte pas tout seul | Il ne le fait qu'après une coupure réseau, jamais après un refus, voir [RDP](rdp.md) |
-| Le VPN ne s'ouvre pas | Connecte-le une fois depuis Windows en gardant le mot de passe, voir [Clients](clients.md) |
-| Fiche OpenVPN : « n'est pas installé », ou profil introuvable | Il faut OpenVPN GUI, avec le profil déjà importé, voir [OpenVPN](openvpn.md) |
-| Fiche OpenVPN : reste « en cours » | OpenVPN GUI attend peut-être ton identifiant : regarde sa fenêtre |
-| Une fiche RDP s'ouvre dans mstsc | Elle utilise une option que l'onglet ne gère pas, voir [RDP](rdp.md) |
-| SSH : la clé du serveur a changé | Vérifie que le serveur a été réinstallé, puis `ssh-keygen -R nom-du-serveur` |
-| Rebond : « interdit les rebonds » | Le bastion a `AllowTcpForwarding no` dans sa configuration SSH |
-| Tunnel impossible | Ouvre d'abord la fiche du bastion seule, voir [SSH](ssh.md) |
-| SSH : aucune méthode acceptée | Le serveur refuse le mot de passe et tes clés. Vérifie sa configuration |
-| La page web reste vide | Ouvre-la avec le bouton du navigateur. Sous Windows 10, WebView2 peut manquer |
-| « Votre connexion n'est pas privée » | Certificat auto-signé. Tu peux l'accepter dans la fiche, voir [Pages web](web.md) |
-| Le remplissage est refusé | L'adresse de la page diffère de celle de la fiche, voir [Pages web](web.md) |
-| Proxmox ou vCenter : certificat changé | Normal après un renouvellement. Sinon, ne l'accepte pas |
-| Une VM n'a pas d'adresse | L'agent QEMU ou VMware Tools n'est pas actif dans la machine |
-| Une action sur une VM est refusée | Le compte n'a pas le droit, voir [Proxmox](proxmox.md) et [vCenter](vcenter.md) |
-| Un hôte est injoignable au ping | Son pare-feu bloque peut-être le ping. Teste un port |
-| Le scanner ne donne pas d'adresse MAC | L'équipement est derrière un routeur |
-| Les icônes de la fenêtre sont mal placées | Menu › Disposition › Réinitialiser la disposition |
-| Le PC se met quand même en veille | Coche **Réglages › Système › Veille**, puis voir [Réglages](reglages.md) pour les cas que Windows garde |
-| Hublot dit qu'il ne s'est pas fermé normalement | Le [journal technique](journal.md) montre ce qui précède, et la cause si elle est connue |
-| Le carnet est illisible ou perdu | **Réglages › Sauvegardes › Restaurer une sauvegarde…** |
-| « Ton carnet est chiffré », et le coffre est refusé | `vault.bin` et `data.json` doivent venir du même dossier. Sinon, restaure une [sauvegarde](sauvegardes.md) |
-| La barre du bas signale une sauvegarde | Clique dessus : la ligne **Contrôle** donne la raison |
-| La mise à jour échoue | Hublot dit pourquoi, et la version en place reste. Son dossier doit être accessible en écriture, et GitHub joignable. Sinon, remplace `hublot.exe` à la main |
-| Le carnet est en lecture seule | Il vient d'une version plus récente de Hublot |
+| Hublot 每次连接都要求输入密码 | 保险库中没有该条目的密码。从 RDM 导入后，需要[取回密码](import.md) |
+| 保险库经常自动锁上 | 在 **设置 › 密码** 中调整时间 |
+| 我断开连接时标签页关闭了 | 这是有意的设计。可在 **设置 › 连接** 中取消勾选 |
+| Hublot 不会自动重连 | 它只在网络中断后重连，被拒绝后绝不重连，见 [RDP](rdp.md) |
+| VPN 打不开 | 先在 Windows 中连接一次并记住密码，见[客户](clients.md) |
+| OpenVPN 条目：提示“未安装”，或找不到配置文件 | 需要 OpenVPN GUI，且配置文件已导入，见 [OpenVPN](openvpn.md) |
+| OpenVPN 条目：一直停在“正在连接” | OpenVPN GUI 可能在等你输入凭据：请查看它的窗口 |
+| RDP 条目在 mstsc 中打开 | 它使用了标签页无法处理的选项，见 [RDP](rdp.md) |
+| SSH：服务器密钥已更改 | 确认服务器确实重装过，然后运行 `ssh-keygen -R nom-du-serveur` |
+| 跳转：提示“禁止跳转” | 跳板机的 SSH 配置中设置了 `AllowTcpForwarding no` |
+| 无法建立隧道 | 先单独打开跳板机的条目，见 [SSH](ssh.md) |
+| SSH：没有可接受的身份验证方式 | 服务器拒绝了密码和你的密钥。请检查其配置 |
+| 网页一直空白 | 用浏览器按钮打开它。在 Windows 10 上可能缺少 WebView2 |
+| “你的连接不是专用连接” | 自签名证书。可在条目中接受它，见[网页](web.md) |
+| 拒绝自动填写 | 页面地址与条目地址不同，见[网页](web.md) |
+| Proxmox 或 vCenter：证书已更改 | 续期后属正常情况。否则不要接受 |
+| 虚拟机没有地址 | 虚拟机内的 QEMU 代理或 VMware Tools 未运行 |
+| 虚拟机操作被拒绝 | 账户没有权限，见 [Proxmox](proxmox.md) 和 [vCenter](vcenter.md) |
+| 主机 Ping 不通 | 其防火墙可能拦截了 Ping。请测试某个端口 |
+| 扫描结果没有 MAC 地址 | 该设备位于路由器之后 |
+| 窗口图标位置错乱 | 菜单 › 布局 › 重置布局 |
+| 电脑仍然进入睡眠 | 勾选 **设置 › 系统 › 睡眠**，Windows 仍自行控制的情况见[设置](reglages.md) |
+| 关闭时 Windows 提示 Hublot 已停止工作 | 没有任何丢失：此前已全部保存。打开[技术日志](journal.md)，最后几行“Fermeture”会说明停在哪一步 |
+| Hublot 提示上次未正常关闭 | [技术日志](journal.md)显示此前发生的情况，以及已知的原因 |
+| 连接簿无法读取或丢失 | **设置 › 备份 › 还原备份…** |
+| 提示“你的连接簿已加密”，但保险库被拒绝 | `vault.bin` 和 `data.json` 必须来自同一文件夹。否则请还原[备份](sauvegardes.md) |
+| 底部栏提示备份问题 | 点击它：**检查** 一行会说明原因 |
+| 更新失败 | Hublot 会说明原因，现有版本保持不变。其文件夹必须可写，且能访问 GitHub。否则请手动替换 `hublot.exe` |
+| 连接簿为只读 | 它来自更新版本的 Hublot |

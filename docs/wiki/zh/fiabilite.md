@@ -1,36 +1,36 @@
-# Ce qui a été essayé, et sur quoi
+# 已尝试过的操作，以及测试对象
 
-Cette page sépare ce qui a tourné sur du vrai matériel de ce qui n'a été essayé que sur des serveurs **simulés**. Un essai simulé vérifie les réponses décrites par la documentation du fabricant. Il ne prouve pas que ta version répond pareil.
+本页区分哪些功能在真实设备上运行过，哪些只在 **模拟** 服务器上测试过。模拟测试验证的是厂商文档所描述的响应。它并不能证明你的版本也会如此响应。
 
-| Fonction | Essais automatiques | Vrai service |
+| 功能 | 自动化测试 | 真实服务 |
 |---|---|---|
-| Proxmox VE | Serveur simulé | **Jamais essayé** |
-| vCenter | Serveur simulé | **Jamais essayé** |
-| ESXi seul | Serveur simulé | **Jamais essayé** |
-| Veeam Backup & Replication | Serveur simulé | **Jamais essayé** |
-| NAS Synology et QNAP | Pages de connexion imitées | **Jamais essayé** |
-| iLO et iDRAC | Pages de connexion imitées | **Jamais essayé** |
-| SSH, SFTP, rebond et tunnels | Serveur SSH de test, sur ce PC | Aucun équipement réel |
-| VNC | Serveur de test, sur ce PC | Aucun équipement réel |
-| RDP dans un onglet | Port fermé, clavier et curseur, sans bureau distant | Aucun serveur RDP dans les essais |
-| OpenVPN | Faux OpenVPN GUI, et tunnel isolé entre deux programmes de ce PC | Aucun VPN de client, aucun ordre donné au vrai OpenVPN GUI |
-| Import RDM, mRemoteNG | Fichiers fictifs | Aucun fichier mRemoteNG réel |
-| Sauvegarde, restauration, carnet chiffré | Fichiers fictifs, dans l'application | Dossiers de ce PC seulement |
+| Proxmox VE | 模拟服务器 | **从未测试** |
+| vCenter | 模拟服务器 | **从未测试** |
+| 独立 ESXi | 模拟服务器 | **从未测试** |
+| Veeam Backup & Replication | 模拟服务器 | **从未测试** |
+| Synology 和 QNAP NAS | 仿造的登录页 | **从未测试** |
+| iLO 和 iDRAC | 仿造的登录页 | **从未测试** |
+| SSH、SFTP、跳转和隧道 | 此电脑上的 SSH 测试服务器 | 没有任何真实设备 |
+| VNC | 此电脑上的测试服务器 | 没有任何真实设备 |
+| 标签页中的 RDP | 端口关闭的情况、键盘和光标，没有远程桌面 | 测试中没有任何 RDP 服务器 |
+| OpenVPN | 假的 OpenVPN GUI，以及此电脑上两个程序之间的隔离隧道 | 没有任何客户 VPN，从未向真正的 OpenVPN GUI 下达指令 |
+| 导入 RDM、mRemoteNG | 虚构文件 | 没有任何真实的 mRemoteNG 文件 |
+| 备份、还原、加密连接簿 | 虚构文件，在应用内 | 仅此电脑上的文件夹 |
 
-## Pannes simulées
+## 模拟故障
 
-Pour Proxmox, vCenter, ESXi et Veeam, les essais couvrent aussi :
+对于 Proxmox、vCenter、ESXi 和 Veeam，测试还涵盖：
 
-- le serveur injoignable, trop lent, ou coupé au milieu ;
-- une page d'erreur à la place de la réponse attendue, une réponse vide ou incomplète ;
-- un mot de passe refusé, un compte sans droit, une session expirée, un code à deux facteurs ;
-- un certificat inconnu ou changé.
+- 服务器不可达、过慢或中途断开；
+- 返回错误页面而非预期响应，响应为空或不完整；
+- 密码被拒绝、账户无权限、会话过期、双重身份验证码；
+- 证书未知或已更改。
 
-Après un mot de passe refusé, Hublot **ne réessaie jamais seul** : il redemande.
+密码被拒绝后，Hublot **绝不自行重试**：它会重新询问。
 
-## Premier essai sur un vrai serveur
+## 在真实服务器上的首次尝试
 
-1. Prends un compte en **lecture seule**.
-2. Ouvre la fiche et compare la liste avec l'interface du fabricant.
-3. Essaie les actions (démarrer, snapshot…) sur une machine sans risque.
-4. En cas d'écart, **menu › Journal technique** garde le message, sans mot de passe.
+1. 使用一个 **只读** 账户。
+2. 打开条目，将列表与厂商界面进行比对。
+3. 在没有风险的虚拟机上尝试各项操作（启动、快照…）。
+4. 如有出入，**菜单 › 技术日志** 会保留消息内容，不含密码。

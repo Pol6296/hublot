@@ -1,26 +1,26 @@
-# Raccourcis
+# 快捷键
 
-| Touches | Action |
+| 按键 | 操作 |
 |---|---|
-| F1 | Ouvrir ce wiki |
-| Ctrl+K ou Ctrl+P | Palette : chercher et lancer |
-| Entrée | Se connecter à la fiche sélectionnée |
-| Ctrl+Entrée | Dans la palette : ouvrir la fiche |
-| Ctrl+N | Nouvelle connexion |
-| Ctrl+E | Modifier la fiche sélectionnée |
-| F2 | Renommer |
-| Ctrl+D | Dupliquer |
-| Suppr | Supprimer la fiche ou les fiches choisies, après confirmation |
-| Maj+clic | Choisir toutes les fiches jusqu'à celle-ci |
-| Ctrl+Maj+clic | Ajouter ou retirer une fiche du choix |
-| Alt+↑ / Alt+↓ | Monter ou descendre la fiche sélectionnée |
-| Échap | Oublier le choix |
-| Ctrl+F | Filtrer l'arbre |
-| Ctrl+Tab | Onglet suivant |
-| Ctrl+W | Fermer l'onglet, sauf un éditeur en cours. Une session connectée demande confirmation |
-| Ctrl+S | Enregistrer dans l'éditeur |
-| Ctrl+L | Verrouiller le coffre |
-| Ctrl+, | Réglages |
-| Ctrl+Maj+K | Palette depuis un terminal ou un bureau VNC |
+| F1 | 打开本 wiki |
+| Ctrl+K 或 Ctrl+P | 命令面板：搜索和启动 |
+| Enter | 连接到选中的条目 |
+| Ctrl+Enter | 在命令面板中：打开条目 |
+| Ctrl+N | 新建连接 |
+| Ctrl+E | 编辑选中的条目 |
+| F2 | 重命名 |
+| Ctrl+D | 复制副本 |
+| Del | 确认后删除该条目或所选的多个条目 |
+| Shift+单击 | 选择直到此处的所有条目 |
+| Ctrl+Shift+单击 | 将某个条目加入或移出所选范围 |
+| Alt+↑ / Alt+↓ | 上移或下移选中的条目 |
+| Esc | 取消选择 |
+| Ctrl+F | 筛选连接树 |
+| Ctrl+Tab | 下一个标签页 |
+| Ctrl+W | 关闭标签页，正在编辑的编辑器除外。已连接的会话会要求确认 |
+| Ctrl+S | 在编辑器中保存 |
+| Ctrl+L | 锁定保险库 |
+| Ctrl+, | 设置 |
+| Ctrl+Shift+K | 从终端或 VNC 桌面打开命令面板 |
 
-> Dans un terminal ou un bureau VNC, le clavier appartient au serveur : Ctrl+L, Ctrl+K ou F1 lui sont envoyés. Seul Ctrl+Maj+K reste à Hublot.
+> 在终端或 VNC 桌面中，键盘属于服务器：Ctrl+L、Ctrl+K 或 F1 会发送给它。只有 Ctrl+Shift+K 仍归 Hublot。
