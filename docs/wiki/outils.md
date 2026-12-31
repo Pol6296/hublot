@@ -9,6 +9,7 @@ L'onglet **Outils**, à côté de **Connexions** dans la barre de gauche, donne 
 | Outil | Ce qu'il fait |
 |---|---|
 | Ping | Envoie quatre pings et affiche les temps de réponse |
+| Traceroute | Montre les routeurs traversés jusqu'à un hôte, saut par saut |
 | Ports | Teste des ports TCP. Écris `22, 80, 443-445` |
 | DNS | Donne les adresses IP derrière un nom |
 | Wake-on-LAN | Allume une machine à partir de son adresse MAC |
@@ -20,6 +21,19 @@ L'onglet **Outils**, à côté de **Connexions** dans la barre de gauche, donne 
 - **Wake-on-LAN** : la machine doit l'autoriser dans son BIOS et sa carte réseau. L'adresse de diffusion `255.255.255.255` ne sort pas du réseau local.
 
 Deux outils plus complets s'ouvrent au même endroit : le [multi-ping](multiping.md) et le [scanner réseau](scanner.md).
+
+## Traceroute
+
+Pour savoir **où** une connexion se perd entre ton PC et un serveur.
+
+![La route vers un serveur, saut par saut](img/route.png)
+
+Saisis un hôte et clique sur **Tracer la route**. Le même bouton est dans la fiche et dans le [diagnostic](diagnostic.md). Hublot fait trois essais par saut, 30 sauts au plus, en IPv4 ou en IPv6. **Arrêter** interrompt tout de suite.
+
+- **« ne répond pas »** : ce routeur ignore la demande, ce qui est courant. La mesure continue, et seul le dernier saut compte vraiment.
+- **Boucle de routage** : deux routeurs se renvoient les paquets. Le problème est chez celui qui les gère.
+- **Destination non atteinte** : le serveur ignore peut-être le ping. Teste ses ports.
+- **Exporter (CSV)** ou **Copier** gardent le tableau pour un ticket.
 
 ## Profils réseau
 

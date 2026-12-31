@@ -9,7 +9,8 @@
 | Ligne | D'où vient l'information |
 |---|---|
 | Serveurs | L'[état en direct](clients.md), s'il est activé pour le dossier |
-| Un hyperviseur | La dernière lecture de sa fiche [Proxmox](proxmox.md) ou [vCenter](vcenter.md) |
+| Un hyperviseur | La dernière lecture de sa fiche [Proxmox](proxmox.md), [vCenter](vcenter.md) ou [Hyper-V](hyperv.md) |
+| Une iLO ou une iDRAC | Le dernier relevé de [santé](web.md), demandé depuis sa fiche |
 | Un serveur Veeam | La dernière lecture de sa fiche [Veeam](veeam.md) |
 | Dernières visites | Les trois dernières connexions chez ce client |
 
@@ -24,7 +25,7 @@ Quand la dernière lecture échoue, Hublot garde la précédente avec son âge e
 
 ## Rafraîchir
 
-Clique sur le nom de l'hyperviseur ou du serveur Veeam, puis connecte-toi. Tant que son onglet est ouvert, ses chiffres se mettent à jour. Ils sont gardés dans `releves.json`, sans mot de passe.
+Clique sur le nom de l'hyperviseur, de la carte iLO ou iDRAC ou du serveur Veeam, puis connecte-toi. Tant que son onglet est ouvert, ses chiffres se mettent à jour, sauf pour une carte iLO ou iDRAC, relue seulement à ta demande. Ils sont gardés dans `releves.json`, sans mot de passe.
 
 ## Ce qu'est un client
 

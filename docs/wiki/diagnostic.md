@@ -21,4 +21,5 @@ Chaque étape dit ce qui a été **constaté**. Quand Hublot suppose une cause, 
 - **Aucun mot de passe n'est envoyé.** Un essai de plus pourrait bloquer le compte. Un refus d'identifiants vient donc du dernier essai de connexion, pas du diagnostic.
 - Derrière un rebond SSH ou une passerelle RDP, seul ce premier serveur est testé. La machine finale n'est pas visible d'ici.
 - Un ping sans réponse ne prouve rien : beaucoup de pare-feu le bloquent.
+- **Tracer la route** montre par quels routeurs passe la connexion, voir [Outils réseau](outils.md).
 - **Copier le résultat** donne un texte sans mot de passe, avec les actions proposées, à coller dans un ticket. Il contient le nom et l'adresse du serveur.
