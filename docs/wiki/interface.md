@@ -59,7 +59,7 @@ Un dossier replié montre aussi si l'une de ses fiches est ouverte. Laisse la so
 - **Un clic** montre la fiche, **un double-clic** se connecte. **Ctrl+clic** ou un clic molette ouvre un onglet de plus.
 - **Glisse une fiche, un dossier ou un groupe** : un trait montre où il se posera, au-dessus ou en dessous d'une ligne. Lâché au milieu d'un dossier, il va dedans. Lâchée sur un groupe de lancement, une fiche s'y ajoute. Près d'un bord, la liste défile.
 - **Sans la souris** : Alt+↑ et Alt+↓, ou **Monter** et **Descendre** au clic droit. **Ranger son contenu par nom**, au clic droit sur un dossier rangé à la main, rétablit l'ordre automatique.
-- **Plusieurs fiches à la fois** : clique la première, puis la dernière avec **Maj**. **Ctrl+Maj+clic** ajoute ou retire une seule fiche. Glisse-les ensemble, ou clic droit pour les ouvrir, les déplacer, les ajouter à un groupe ou les supprimer. Échap annule le choix.
+- **Plusieurs fiches à la fois** : clique la première, puis la dernière avec **Maj**. **Ctrl+Maj+clic** ajoute ou retire une seule fiche. Glisse-les ensemble, ou clic droit pour les ouvrir, les [modifier ensemble](fiches.md), les déplacer, les ajouter à un groupe ou les supprimer. Échap annule le choix.
 - Le champ **Filtrer** ne garde que les fiches correspondantes. Les deux flèches déplient ou replient tout.
 - **Clic droit sur une fiche** : se connecter, ouvrir en externe, modifier, renommer, dupliquer, favoris, copier l'hôte ou le mot de passe, [diagnostiquer](diagnostic.md), exporter en .rdp, ajouter à un groupe, déplacer, supprimer.
 - **Clic droit sur un dossier** : nouvelle connexion, nouveau sous-dossier, nouveau groupe de lancement, réglages du dossier, renommer, icône et couleur, monter ou descendre, supprimer.

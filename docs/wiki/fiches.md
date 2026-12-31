@@ -34,6 +34,18 @@ L'éditeur donne un **score** au mot de passe, de 0 à 4 (faible, moyen ou fort)
 - **Priorité** : les plus grandes en premier, dans un dossier que tu n'as pas rangé à la main.
 - **Titre de l'onglet** : remplace le nom sur l'onglet.
 
+## Modifier plusieurs fiches
+
+Choisis des fiches dans la colonne de gauche, avec Maj ou Ctrl+Maj, puis clic droit › **Modifier les … connexions…**. Un clic droit sur un dossier le propose pour tout son contenu.
+
+![La fenêtre de modification groupée](img/plusieurs.png)
+
+1. Coche seulement ce qui doit changer. Le reste ne bouge pas.
+2. **Aperçu** liste chaque fiche, l'ancienne valeur et la nouvelle. Les fiches qui n'acceptent pas un réglage sont laissées telles quelles, avec la raison.
+3. **Appliquer** enregistre tout en une fois : tout passe, ou rien ne change.
+
+**Annuler la modification** remet tout, mots de passe compris, tant que Hublot est ouvert et qu'aucune de ces fiches n'a changé depuis. Tu la retrouves aussi avec Ctrl+K.
+
 ## Logo, icône et couleur
 
 Chaque fiche porte le logo de son type : Windows pour le RDP, SSH, VNC, PowerShell, iLO, iDRAC, Proxmox, vCenter, ESXi, Veeam, Synology, QNAP ou OpenVPN. Un RDP vers une console **Hyper-V**, ou dont le nom contient « Hyper-V », prend le logo Hyper-V.

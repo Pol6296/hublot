@@ -15,14 +15,26 @@ Onze thèmes, appliqués immédiatement. **Comme Windows** suit le mode clair ou
 ## Connexions
 
 - **Sessions** : fermer ou non l'onglet quand tu te déconnectes, voir [RDP](rdp.md), et demander avant de fermer une session connectée.
+- **Au démarrage, rouvrir les sessions de la dernière fois** : demander, toujours ou jamais, voir ci-dessous.
 - **OpenVPN** : le client utilisé par les fiches [OpenVPN](openvpn.md).
 - **Terminal** : programme utilisé pour ouvrir SSH hors de Hublot.
 - **Commandes d'ouverture externe** : pour VNC, Web et PowerShell, voir [VNC et PowerShell](vnc.md).
 - **Commandes SSH** : les boutons affichés au-dessus du [terminal](ssh.md).
 
+### Reprendre ses sessions
+
+Hublot retient les sessions ouvertes quand tu le fermes. Au démarrage suivant, il propose de les rouvrir : coche celles que tu veux, puis **Rouvrir**. Le réglage permet aussi de les rouvrir sans demander, ou jamais.
+
+![La proposition de rouvrir les sessions](img/reprise.png)
+
+- Le coffre s'ouvre d'abord, si une session en a besoin.
+- Les sessions s'ouvrent l'une après l'autre. Une qui échoue n'arrête pas les suivantes.
+- Une fiche supprimée ou au statut « Verrouillé » n'est pas proposée.
+- Après un plantage, la proposition est la même. Hublot ne retient ni mot de passe, ni contenu de session.
+
 ## Mots de passe
 
-Comptes partagés, [verrouillage du coffre](coffre.md), [chiffrement du carnet](securite.md), bilan, [Bitwarden](bitwarden.md) et récupération depuis [Remote Desktop Manager](import.md).
+Comptes partagés, [verrouillage du coffre](coffre.md), [chiffrement du carnet](securite.md), [Windows Hello](coffre.md), bilan, [Bitwarden](bitwarden.md) et récupération depuis [Remote Desktop Manager](import.md).
 
 ## Sauvegardes
 

@@ -15,6 +15,7 @@ Cette page sépare ce qui a tourné sur du vrai matériel de ce qui n'a été es
 | RDP dans un onglet | Port fermé, clavier et curseur, sans bureau distant | Aucun serveur RDP dans les essais |
 | OpenVPN | Faux OpenVPN GUI, et tunnel isolé entre deux programmes de ce PC | Aucun VPN de client, aucun ordre donné au vrai OpenVPN GUI |
 | Import RDM, mRemoteNG | Fichiers fictifs | Aucun fichier mRemoteNG réel |
+| Windows Hello | Signataire simulé | **Jamais essayé** |
 | Sauvegarde, restauration, carnet chiffré | Fichiers fictifs, dans l'application | Dossiers de ce PC seulement |
 
 ## Pannes simulées
