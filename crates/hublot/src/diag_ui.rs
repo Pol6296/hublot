@@ -5,6 +5,7 @@ use std::sync::Arc;
 use eframe::egui::{self, RichText};
 use hublot_core::diag::{self, Credentials, Step, Subject, Tls, Verdict};
 use hublot_core::hyper::{Error, Request, Transport};
+use hublot_core::multiping::ping_target;
 use hublot_core::{CredentialMode, Entry, Protocol};
 use uuid::Uuid;
 
@@ -14,6 +15,8 @@ use crate::theme::{self, ic};
 pub struct Diagnosis {
     id: Uuid,
     name: String,
+    /// Hôte à tracer ; vide pour un profil VPN ou un port série.
+    host: String,
     steps: Vec<Step>,
     /// `None` : terminé.
     rx: Option<Receiver<Step>>,
@@ -67,8 +70,12 @@ impl HublotApp {
     pub fn diagnose(&mut self, id: Uuid) {
         let Some(subject) = self.diagnosis_subject(id) else { return };
         let name = subject.entry.name.clone();
+        let host = match subject.entry.protocol {
+            Protocol::OpenVpn | Protocol::Serial => String::new(),
+            _ => ping_target(&subject.entry.host),
+        };
         if self.demo {
-            self.diagnosis = Some(Diagnosis { id, name, steps: crate::demo::diagnosis(), rx: None, stopped: false });
+            self.diagnosis = Some(Diagnosis { id, name, host, steps: crate::demo::diagnosis(), rx: None, stopped: false });
             return;
         }
         hublot_core::applog::info(&format!("{name} : diagnostic demandé"));
@@ -89,7 +96,7 @@ impl HublotApp {
             drop(tx);
             ctx.request_repaint();
         });
-        self.diagnosis = Some(Diagnosis { id, name, steps: Vec::new(), rx: Some(rx), stopped: false });
+        self.diagnosis = Some(Diagnosis { id, name, host, steps: Vec::new(), rx: Some(rx), stopped: false });
     }
 
     pub fn diagnosis_modal(&mut self, ctx: &egui::Context) {
@@ -106,7 +113,7 @@ impl HublotApp {
         }
         let p = theme::palette(ctx);
         let height = (ctx.content_rect().height() - 220.0).clamp(120.0, 520.0);
-        let (mut close, mut again, mut copy, mut edit) = (false, false, false, false);
+        let (mut close, mut again, mut copy, mut edit, mut route) = (false, false, false, false, false);
         let resp = egui::Modal::new(egui::Id::unique("diagnostic")).show(ctx, |ui| {
             ui.set_width((ctx.content_rect().width() - 64.0).min(600.0));
             ui.add(egui::Label::new(RichText::new(tr!("Diagnostic de {}", d.name)).heading()).truncate());
@@ -150,6 +157,9 @@ impl HublotApp {
                     (d.rx, d.stopped) = (None, true);
                 }
                 close = theme::primary_button(ui, ic::CHECK, tr!("Fermer")).clicked();
+                if !d.host.is_empty() {
+                    route = theme::icon_button(ui, ic::FORWARD, tr!("Tracer la route")).clicked();
+                }
                 if d.rx.is_none() {
                     again = theme::icon_button(ui, ic::REFRESH, tr!("Relancer")).clicked();
                     copy = theme::icon_button(ui, ic::COPY, tr!("Copier le résultat")).clicked();
@@ -162,7 +172,12 @@ impl HublotApp {
             ctx.copy_text(diag::report(&d.name, &d.steps));
             self.toasts.ok(tr!("Résultat copié"));
         }
-        if again {
+        if route {
+            if let Some(d) = self.diagnosis.take() {
+                self.tools.trace_to(&d.host);
+                self.open_tab(Tab::Tools);
+            }
+        } else if again {
             self.diagnose(id);
         } else if edit {
             self.diagnosis = None;

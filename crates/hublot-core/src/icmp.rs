@@ -15,6 +15,71 @@ pub struct Echo {
     pub ttl: Option<u8>,
 }
 
+/// Réponse à un écho envoyé avec une durée de vie (TTL) limitée.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Hop {
+    /// Qui a répondu : un routeur du chemin, ou la destination.
+    pub addr: IpAddr,
+    pub rtt_ms: u32,
+    pub state: HopState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HopState {
+    /// Saut intermédiaire : la durée de vie a expiré chez lui.
+    Transit,
+    /// La destination a répondu.
+    Reached,
+    Unreachable(Unreachable),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unreachable {
+    Network,
+    Host,
+    Protocol,
+    Port,
+    /// IPv6 : interdit par un filtre.
+    Prohibited,
+    /// Autre code `IP_STATUS` de Windows.
+    Other(u32),
+}
+
+/// Envoie un écho dont la durée de vie est `ttl` sauts. `Ok(None)` : pas de
+/// réponse dans le délai ; `Err` : l'envoi est impossible.
+pub fn hop(ip: IpAddr, ttl: u8, timeout: Duration) -> Result<Option<Hop>> {
+    let ms = timeout.as_millis().clamp(1, u32::MAX as u128) as u32;
+    let start = std::time::Instant::now();
+    let reply = match ip {
+        IpAddr::V4(v4) => sys::echo4(v4, Some(ttl.max(1)), ms),
+        IpAddr::V6(v6) => sys::echo6(v6, Some(ttl.max(1)), ms),
+    }?;
+    Ok(reply.and_then(|r| {
+        let state = hop_state(r.status, ip.is_ipv6())?;
+        // Pour un saut intermédiaire, Windows laisse souvent le temps à zéro : on prend alors le nôtre.
+        let rtt_ms = if state == HopState::Reached { r.rtt_ms } else { r.rtt_ms.max(start.elapsed().as_millis() as u32) };
+        Some(Hop { addr: r.addr, rtt_ms, state })
+    }))
+}
+
+/// Sens d'un code `IP_STATUS` ; `None` pour un délai dépassé.
+fn hop_state(status: u32, v6: bool) -> Option<HopState> {
+    use Unreachable as U;
+    Some(match status {
+        0 => HopState::Reached,
+        11010 => return None,
+        11013 | 11014 | 11041 => HopState::Transit,
+        s => HopState::Unreachable(match s {
+            11002 => U::Network,
+            11003 => U::Host,
+            11004 if v6 => U::Prohibited,
+            11004 => U::Protocol,
+            11005 => U::Port,
+            other => U::Other(other),
+        }),
+    })
+}
+
 /// Résout un nom (ou lit une IP), en préférant IPv4.
 pub fn resolve(host: &str) -> Result<IpAddr> {
     let host = host.trim();
@@ -140,6 +205,27 @@ mod sys {
         fn SendARP(dest: u32, src: u32, mac: *mut c_void, len: *mut u32) -> u32;
     }
 
+    /// Réponse brute, quel que soit son état.
+    pub struct Raw {
+        pub addr: IpAddr,
+        pub status: u32,
+        pub rtt_ms: u32,
+        pub ttl: Option<u8>,
+    }
+
+    fn options(ttl: Option<u8>) -> Option<IpOptionInformation> {
+        ttl.map(|ttl| IpOptionInformation { ttl, tos: 0, flags: 0, options_size: 0, options_data: null_mut() })
+    }
+
+    /// Aucune réponse : normal, sauf sans route pour un saut (un ping la compte comme une non-réponse).
+    fn nothing(ttl: Option<u8>) -> Result<Option<Raw>> {
+        // ERROR_NETWORK_UNREACHABLE, ERROR_HOST_UNREACHABLE, IP_DEST_NET_UNREACHABLE.
+        if ttl.is_some() && matches!(std::io::Error::last_os_error().raw_os_error(), Some(1231 | 1232 | 11002)) {
+            bail!(tr!("aucune route vers cette adresse : vérifie ta connexion réseau"));
+        }
+        Ok(None)
+    }
+
     #[link(name = "ws2_32")]
     unsafe extern "system" {
         fn WSAStartup(version: u16, data: *mut c_void) -> i32;
@@ -179,33 +265,50 @@ mod sys {
     }
 
     pub fn ping4(ip: Ipv4Addr, timeout: u32) -> Result<Option<Echo>> {
+        let reply = echo4(ip, None, timeout)?;
+        Ok(reply.filter(|r| r.status == IP_SUCCESS).map(|r| Echo { rtt_ms: r.rtt_ms, ttl: r.ttl }))
+    }
+
+    pub fn echo4(ip: Ipv4Addr, ttl: Option<u8>, timeout: u32) -> Result<Option<Raw>> {
         let h = open(false)?;
         // Tampon aligné : réponse + données renvoyées + marge pour une erreur ICMP.
         let mut buf = [0u64; 64];
+        let options = options(ttl);
         let n = unsafe {
             IcmpSendEcho(
                 h.0,
                 u32::from_ne_bytes(ip.octets()),
                 PAYLOAD.as_ptr().cast(),
                 PAYLOAD.len() as u16,
-                null(),
+                options.as_ref().map_or(null(), |o| o as *const _),
                 buf.as_mut_ptr().cast(),
                 std::mem::size_of_val(&buf) as u32,
                 timeout,
             )
         };
         if n == 0 {
-            return Ok(None);
+            return nothing(ttl);
         }
         let reply = unsafe { &*(buf.as_ptr() as *const IcmpEchoReply) };
-        Ok((reply.status == IP_SUCCESS).then_some(Echo { rtt_ms: reply.round_trip_time, ttl: Some(reply.options.ttl) }))
+        Ok(Some(Raw {
+            addr: IpAddr::V4(Ipv4Addr::from(reply.address.to_ne_bytes())),
+            status: reply.status,
+            rtt_ms: reply.round_trip_time,
+            ttl: Some(reply.options.ttl),
+        }))
     }
 
     pub fn ping6(ip: Ipv6Addr, timeout: u32) -> Result<Option<Echo>> {
+        let reply = echo6(ip, None, timeout)?;
+        Ok(reply.filter(|r| r.status == IP_SUCCESS).map(|r| Echo { rtt_ms: r.rtt_ms, ttl: None }))
+    }
+
+    pub fn echo6(ip: Ipv6Addr, ttl: Option<u8>, timeout: u32) -> Result<Option<Raw>> {
         let h = open(true)?;
         let source = SockaddrIn6 { family: AF_INET6, port: 0, flowinfo: 0, addr: [0; 16], scope_id: 0 };
         let dest = SockaddrIn6 { family: AF_INET6, port: 0, flowinfo: 0, addr: ip.octets(), scope_id: 0 };
         let mut buf = [0u64; 64];
+        let options = options(ttl);
         let n = unsafe {
             Icmp6SendEcho2(
                 h.0,
@@ -216,21 +319,26 @@ mod sys {
                 &dest,
                 PAYLOAD.as_ptr().cast(),
                 PAYLOAD.len() as u16,
-                null(),
+                options.as_ref().map_or(null(), |o| o as *const _),
                 buf.as_mut_ptr().cast(),
                 std::mem::size_of_val(&buf) as u32,
                 timeout,
             )
         };
         if n == 0 {
-            return Ok(None);
+            return nothing(ttl);
         }
-        // ICMPV6_ECHO_REPLY : IPV6_ADDRESS_EX compacté (26 o), puis Status et
-        // RoundTripTime alignés sur 4 octets.
         let bytes: &[u8] = unsafe { std::slice::from_raw_parts(buf.as_ptr().cast(), 40) };
-        let status = u32::from_ne_bytes(bytes[28..32].try_into().unwrap());
-        let rtt = u32::from_ne_bytes(bytes[32..36].try_into().unwrap());
-        Ok((status == IP_SUCCESS).then_some(Echo { rtt_ms: rtt, ttl: None }))
+        let (addr, status, rtt_ms) = reply6(bytes.try_into().unwrap());
+        Ok(Some(Raw { addr: IpAddr::V6(addr), status, rtt_ms, ttl: None }))
+    }
+
+    /// ICMPV6_ECHO_REPLY : IPV6_ADDRESS_EX compacté (26 o, adresse à l'octet 6),
+    /// puis Status et RoundTripTime alignés sur 4 octets.
+    pub fn reply6(b: &[u8; 40]) -> (Ipv6Addr, u32, u32) {
+        let word = |i: usize| u32::from_ne_bytes(b[i..i + 4].try_into().unwrap());
+        let addr: [u8; 16] = b[6..22].try_into().unwrap();
+        (addr.into(), word(28), word(32))
     }
 
     pub fn send_arp(ip: Ipv4Addr) -> Option<[u8; 6]> {
@@ -314,6 +422,20 @@ mod sys {
     pub fn ping6(_: Ipv6Addr, _: u32) -> Result<Option<Echo>> {
         bail!(tr!("ping ICMP disponible uniquement sous Windows"))
     }
+    pub struct Raw {
+        pub addr: IpAddr,
+        pub status: u32,
+        pub rtt_ms: u32,
+    }
+    pub fn echo4(_: Ipv4Addr, _: Option<u8>, _: u32) -> Result<Option<Raw>> {
+        bail!(tr!("ping ICMP disponible uniquement sous Windows"))
+    }
+    pub fn echo6(_: Ipv6Addr, _: Option<u8>, _: u32) -> Result<Option<Raw>> {
+        bail!(tr!("ping ICMP disponible uniquement sous Windows"))
+    }
+    pub fn reply6(_: &[u8; 40]) -> (Ipv6Addr, u32, u32) {
+        (Ipv6Addr::UNSPECIFIED, 0, 0)
+    }
     pub fn send_arp(_: Ipv4Addr) -> Option<[u8; 6]> {
         None
     }
@@ -345,6 +467,45 @@ mod tests {
         // TEST-NET-1 (RFC 5737) : jamais routée.
         let r = ping("192.0.2.1".parse().unwrap(), Duration::from_millis(300)).unwrap();
         assert!(r.is_none());
+    }
+
+    #[test]
+    fn saut_vers_une_adresse_locale() {
+        let ip: IpAddr = "127.77.40.1".parse().unwrap();
+        let h = hop(ip, 1, Duration::from_millis(1000)).unwrap().expect("la boucle locale répond");
+        assert_eq!((h.addr, h.state), (ip, HopState::Reached));
+        assert!(h.rtt_ms < 1000);
+    }
+
+    #[test]
+    fn codes_de_reponse() {
+        use HopState::{Reached, Transit};
+        assert_eq!(hop_state(0, false), Some(Reached));
+        for s in [11013, 11014, 11041] {
+            assert_eq!(hop_state(s, false), Some(Transit), "{s}");
+        }
+        assert_eq!(hop_state(11010, false), None);
+        let no = |s, v6| match hop_state(s, v6) {
+            Some(HopState::Unreachable(r)) => r,
+            other => panic!("{s} : {other:?}"),
+        };
+        assert_eq!(no(11002, false), Unreachable::Network);
+        assert_eq!(no(11003, false), Unreachable::Host);
+        assert_eq!(no(11004, false), Unreachable::Protocol);
+        assert_eq!(no(11004, true), Unreachable::Prohibited);
+        assert_eq!(no(11005, true), Unreachable::Port);
+        assert_eq!(no(11040, true), Unreachable::Other(11040));
+    }
+
+    /// ICMPV6_ECHO_REPLY tel que Windows l'écrit : adresse à l'octet 6, état à 28, temps à 32.
+    #[test]
+    fn reponse_ipv6_lue_aux_bons_octets() {
+        let router: std::net::Ipv6Addr = "2001:db8::7".parse().unwrap();
+        let mut b = [0u8; 40];
+        b[6..22].copy_from_slice(&router.octets());
+        b[28..32].copy_from_slice(&11013u32.to_ne_bytes());
+        b[32..36].copy_from_slice(&12u32.to_ne_bytes());
+        assert_eq!(sys::reply6(&b), (router, 11013, 12));
     }
 
     #[test]
