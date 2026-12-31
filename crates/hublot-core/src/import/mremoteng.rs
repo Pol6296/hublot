@@ -87,6 +87,7 @@ fn connection(n: Node, name: &str, folder: &str, out: &mut ImportResult) {
         "VNC" | "ARD" => "vnc",
         "HTTP" | "HTTPS" => "web",
         "POWERSHELL" => "powershell",
+        "TELNET" => "telnet",
         _ => {
             out.unsupported.push(format!("{name} ({})", if proto.is_empty() { tr!("type absent") } else { proto }));
             return;
@@ -172,7 +173,8 @@ mod tests {
       <Node Name="routeur" Type="Connection" Hostname="10.0.0.1" Protocol="SSH2" Port="22" Username="root" Password="" PuttySession="Vieux serveurs" MacAddress="00:11:22:33:44:55"/>
     </Node>
   </Node>
-  <Node Name="vieux" Type="Connection" Hostname="10.0.0.9" Protocol="Telnet" Port="23"/>
+  <Node Name="vieux" Type="Connection" Hostname="10.0.0.9" Protocol="Telnet" Port="2323" Username="admin"/>
+  <Node Name="ancien" Type="Connection" Hostname="10.0.0.8" Protocol="Rlogin" Port="513"/>
   <Node Name="" Type="Connection" Hostname="srv-sans-nom" Protocol="VNC" Port="abc"/>
   <Node Name="cassé"/>
 </mrng:Connections>"#;
@@ -195,7 +197,10 @@ mod tests {
         assert_eq!(web.entry.address(), Some(("intranet.exemple".into(), 8080)));
         assert!(!by("routeur").encrypted_password, "mot de passe vide");
         assert_eq!(by("srv-sans-nom").entry.port, 5900, "port illisible : celui du protocole");
-        assert_eq!(r.unsupported, ["vieux (Telnet)", "cassé (type absent)"]);
+        let old = &by("vieux").entry;
+        assert_eq!((old.protocol, old.host.as_str(), old.port), (Protocol::Telnet, "10.0.0.9", 2323));
+        assert!(old.username == "admin" && !old.telnet_login, "l'envoi en clair reste à activer");
+        assert_eq!(r.unsupported, ["ancien (Rlogin)", "cassé (type absent)"]);
         assert_eq!(r.dropped.iter().map(|(k, n)| (*k, *n)).collect::<Vec<_>>(), [("Adresse MAC", 1), ("Session PuTTY", 1)]);
     }
 
@@ -227,7 +232,7 @@ mod tests {
         db.entries[0].notes = "à moi".into();
         let before = db.clone();
         let second = crate::import::apply(&mut db, None, read(), Default::default()).unwrap();
-        assert_eq!((first.added, second.added, second.skipped), (4, 0, 4));
+        assert_eq!((first.added, second.added, second.skipped), (5, 0, 5));
         assert_eq!(db, before);
     }
 }

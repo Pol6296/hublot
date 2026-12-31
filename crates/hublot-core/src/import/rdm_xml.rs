@@ -154,3 +154,23 @@ fn field_with(conn: Node, names: &[&str], trim: bool) -> Option<String> {
     }
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `Telnet` et `Serial` sont les noms publiés par Devolutions (`New-RDMTemplate -Type`). Les balises
+    /// d'une liaison série ne le sont pas : son port serait perdu, elle reste donc signalée.
+    #[test]
+    fn telnet_repris_et_serie_signalee() {
+        let r = parse_rdm_xml(
+            "<RDMExport><Connection><ConnectionType>Telnet</ConnectionType><Name>commutateur</Name>\
+             <Terminal><Host>192.0.2.4</Host></Terminal></Connection>\
+             <Connection><ConnectionType>Serial</ConnectionType><Name>console</Name></Connection></RDMExport>",
+        )
+        .unwrap();
+        let e = &r.items[0].entry;
+        assert_eq!((e.protocol, e.host.as_str(), e.port, e.telnet_login), (Protocol::Telnet, "192.0.2.4", 23, false));
+        assert_eq!((r.items.len(), r.unsupported), (1, vec!["console (Serial)".to_string()]));
+    }
+}
