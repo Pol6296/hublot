@@ -110,6 +110,9 @@ pub struct HublotApp {
     pub db_path: PathBuf,
     pub vault: Option<Vault>,
     pub vault_path: PathBuf,
+    /// Clés Windows Hello ; simulées dans les essais.
+    pub hello: std::sync::Arc<dyn hublot_core::hello::Signer>,
+    pub hello_state: crate::hello_ui::HelloState,
     pub vault_dialog: Option<VaultDialog>,
     /// Connexion demandée pendant que le coffre était verrouillé.
     pub pending_connect: Option<(Uuid, Way)>,
@@ -311,6 +314,7 @@ impl HublotApp {
         }
         // Boîtes de dialogue ouvertes d'office, pour l'audit de l'interface (démo seulement).
         match args.dialog.as_deref().filter(|_| app.demo) {
+            Some("hello") => app.vault_dialog = Some(VaultDialog::new(Mode::EnableHello)),
             Some("coffre") => app.vault_dialog = Some(VaultDialog::new(Mode::Create)),
             Some("bitwarden") => {
                 app.bw.prompt =
@@ -429,7 +433,7 @@ impl HublotApp {
             app.palette = Some(crate::palette::PaletteState { query: q, sel: 0 });
         }
         if app.demo {
-            if args.dialog.as_deref() != Some("coffre") {
+            if !matches!(args.dialog.as_deref(), Some("coffre" | "hello")) {
                 app.vault_dialog = None;
             }
             let first = app.db.entries.first().map(|e| e.id);
@@ -461,6 +465,8 @@ impl HublotApp {
             db_path,
             vault: None,
             vault_path,
+            hello: std::sync::Arc::new(crate::hello_ui::WindowsHello),
+            hello_state: Default::default(),
             vault_dialog,
             pending_connect: None,
             pending_rdm: false,
@@ -1470,9 +1476,14 @@ impl HublotApp {
 
     fn vault_window(&mut self, ctx: &egui::Context) {
         let Some(dialog) = self.vault_dialog.as_mut() else { return };
-        match dialog.show(ctx, &self.vault_path, self.vault.as_mut()) {
-            None => {}
-            Some(Outcome::Closed) => {
+        if let Some(outcome) = dialog.show(ctx, &self.vault_path, self.vault.as_mut(), &self.hello) {
+            self.vault_done(outcome);
+        }
+    }
+
+    pub fn vault_done(&mut self, outcome: Outcome) {
+        match outcome {
+            Outcome::Closed => {
                 self.vault_dialog = None;
                 self.resume_after_vault(false);
                 self.protection.after_unlock = false;
@@ -1482,11 +1493,16 @@ impl HublotApp {
                 (self.pending_regroup, self.pending_undo) = (false, false);
                 self.cancel_launch();
             }
-            Some(Outcome::Changed) => {
+            Outcome::HelloOn => {
+                self.vault_dialog = None;
+                self.toasts.ok(tr!("Windows Hello activé pour ce coffre"));
+            }
+            Outcome::Changed => {
                 self.vault_dialog = None;
                 self.toasts.ok(tr!("Mot de passe maître changé"));
+                self.forget_hello();
             }
-            Some(Outcome::Opened(mut vault)) => {
+            Outcome::Opened(mut vault) => {
                 self.vault_dialog = None;
                 self.last_activity = Instant::now();
                 if !self.open_locked(&vault) {

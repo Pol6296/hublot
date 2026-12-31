@@ -14,6 +14,7 @@ pub mod copies;
 pub mod diag;
 pub mod external;
 pub mod fuzzy;
+pub mod hello;
 pub mod hyper;
 pub mod icmp;
 pub mod icons;

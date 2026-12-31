@@ -27,6 +27,7 @@ mod editor_rdp;
 mod elevate;
 mod groups;
 mod health_ui;
+mod hello_ui;
 mod http;
 mod hyper_ui;
 mod icon_ui;

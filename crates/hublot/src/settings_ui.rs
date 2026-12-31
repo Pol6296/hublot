@@ -359,6 +359,8 @@ impl HublotApp {
                 changed |= ui.checkbox(&mut s.lock_with_windows, tr!("Verrouiller aussi quand je verrouille Windows")).changed();
             }
         });
+        let hint = tr!("Facultatif, et coupé par défaut : ton empreinte, ton visage ou ton code PIN Windows ouvre le coffre à la place du mot de passe maître.");
+        block(ui, p, "Windows Hello", hint, |ui| self.hello_ui(ui, p));
         block(ui, p, tr!("Bilan"), tr!("Le score de chaque mot de passe, et ceux inchangés depuis plus d'un an."), |ui| {
             if theme::icon_button(ui, ic::KEY, tr!("Faire le bilan")).clicked() {
                 self.open_report();
