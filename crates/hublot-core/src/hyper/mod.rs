@@ -1,11 +1,13 @@
-//! Hyperviseurs Proxmox VE et VMware vCenter (ou ESXi seul) : liste des
-//! machines, alimentation, snapshots et console. L'envoi HTTP est fourni par
-//! l'application ([`Transport`]) ; aucun secret n'apparaît dans les erreurs.
+//! Hyperviseurs Proxmox VE, VMware vCenter (ou ESXi seul) et Hyper-V : liste des
+//! machines, alimentation, snapshots et console. L'envoi HTTP ([`Transport`]) ou
+//! WMI ([`hyperv::WmiLink`]) est fourni par l'application ; aucun secret
+//! n'apparaît dans les erreurs.
 use std::fmt;
 
 use zeroize::Zeroizing;
 
 use crate::model::{Entry, Protocol, WebKind};
+use crate::rdp_options::RdpType;
 use crate::store::Database;
 
 pub mod hyperv;
@@ -103,7 +105,7 @@ pub enum Os {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Vm {
-    /// `qemu/100`, `lxc/101` ou `vm-42`.
+    /// `qemu/100`, `lxc/101`, `vm-42` ou GUID Hyper-V.
     pub id: String,
     pub name: String,
     /// Nœud Proxmox ou serveur ESXi.
@@ -212,7 +214,7 @@ impl PowerOp {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Snapshot {
-    /// Nom Proxmox ou référence vSphere.
+    /// Nom Proxmox, référence vSphere ou chemin WMI.
     pub id: String,
     pub name: String,
     pub description: String,
@@ -260,7 +262,7 @@ pub trait Hypervisor: Send {
     fn logout(&mut self);
 }
 
-/// Client de la fiche, ou `None` si ce n'est pas un hyperviseur.
+/// Client de la fiche, ou `None` si ce n'est pas un hyperviseur joint en HTTPS.
 pub fn client(e: &Entry, password: Zeroizing<String>, http: Box<dyn Transport>) -> Option<Box<dyn Hypervisor>> {
     match (e.protocol, e.web_kind) {
         (Protocol::Web, WebKind::Proxmox) => Some(Box::new(proxmox::Proxmox::new(&e.username, &e.domain, password, http))),
@@ -321,6 +323,10 @@ pub fn matches(db: &Database, hyper: &Entry, vm: &Vm) -> Matches {
     let short = |s: &str| s.split('.').next().unwrap_or(s).to_lowercase();
     let (name, hostname) = (vm.name.trim().to_lowercase(), vm.hostname.trim().to_lowercase());
     let hit = |e: &Entry| {
+        // Console Hyper-V : l'hôte y sert toutes ses machines, seul l'identifiant dit laquelle.
+        if e.protocol == Protocol::Rdp && e.rdp.rdp_type == RdpType::HyperV && !e.rdp.vm_id.trim().is_empty() {
+            return e.rdp.vm_id.trim().eq_ignore_ascii_case(&vm.id);
+        }
         let host = bare_host(e);
         if host.is_empty() {
             return false;
