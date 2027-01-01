@@ -4,6 +4,13 @@ Was jede Version von Hublot hinzugefügt, verbessert und behoben hat. Die neuest
 
 > Nur an Simulationen geprüft: Windows Hello, iLO, iDRAC, Proxmox, vCenter, Hyper-V, Veeam, NAS, Telnet und serieller Port. Siehe [Was geprüft wurde](fiabilite.md).
 
+## 0.19.1 · Übersichtlichere Netzwerktools
+
+1. Januar 2027
+
+- **Nur ein Menü** in den Netzwerktools: Die Seite wiederholt das Menü des linken Bereichs nicht mehr.
+- **Zentrierte Seite**: Der Inhalt passt sich der Fensterbreite an und bleibt in der Mitte.
+
 ## 0.19.0 · Weitermachen, wo du aufgehört hast, und mehr Hardware
 
 1. Januar 2027

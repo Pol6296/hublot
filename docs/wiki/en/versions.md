@@ -4,6 +4,13 @@ What each version of Hublot added, improved and fixed. The latest is at the top.
 
 > Tried only on simulations: Windows Hello, iLO, iDRAC, Proxmox, vCenter, Hyper-V, Veeam, NAS, Telnet and serial port. See [What was tried](fiabilite.md).
 
+## 0.19.1 · Clearer network tools
+
+January 1, 2027
+
+- **A single menu** in Network tools: the page no longer repeats the one in the left pane.
+- **Centered page**: its content adapts to the window width and stays in the middle.
+
 ## 0.19.0 · Pick up where you left off, and more hardware
 
 January 1, 2027

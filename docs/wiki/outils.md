@@ -1,6 +1,6 @@
 # Outils réseau
 
-L'onglet **Outils**, à côté de **Connexions** dans la barre de gauche, donne tous les outils en un clic. Le bouton à droite de **+ Nouvelle** ouvre leur page. Ils sont intégrés à Hublot et ne demandent pas de droits administrateur, sauf pour appliquer un profil réseau.
+L'onglet **Outils**, à côté de **Connexions** dans la barre de gauche, donne tous les outils en un clic. Le bouton à droite de **+ Nouvelle** ouvre leur page. Si le volet **Outils** est affiché, la page ne répète pas son menu. Ils sont intégrés à Hublot et ne demandent pas de droits administrateur, sauf pour appliquer un profil réseau.
 
 ![Le volet Outils](img/volet-outils.png)
 

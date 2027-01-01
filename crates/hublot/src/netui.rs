@@ -641,11 +641,9 @@ impl HublotApp {
         }
     }
 
-    /// Titre de la page et accès aux deux outils de surveillance, en tête des « Outils réseau ».
+    /// Accès aux deux outils de surveillance, en tête des « Outils réseau ».
     pub fn net_tool_cards(&mut self, ui: &mut egui::Ui, p: &Palette) {
-        ui.label(RichText::new(tr!("Outils réseau")).heading());
-        ui.add_space(theme::SPACE_L);
-        let full = ui.available_width().min(crate::settings_ui::PAGE_W + crate::settings_ui::RAIL_W + 40.0);
+        let full = ui.available_width();
         let width = if full >= 560.0 { (full - theme::SPACE_ML) / 2.0 } else { full };
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(theme::SPACE_ML, theme::SPACE_ML);

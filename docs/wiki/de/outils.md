@@ -1,6 +1,6 @@
 # Netzwerktools
 
-Der Tab **Tools** neben **Verbindungen** in der linken Leiste bietet alle Werkzeuge mit einem Klick. Die Schaltfläche rechts neben **+ Neu** öffnet ihre Seite. Sie sind in Hublot eingebaut und brauchen keine Administratorrechte, außer um ein Netzwerkprofil anzuwenden.
+Der Tab **Tools** neben **Verbindungen** in der linken Leiste bietet alle Werkzeuge mit einem Klick. Die Schaltfläche rechts neben **+ Neu** öffnet ihre Seite. Ist der Bereich **Tools** sichtbar, wiederholt die Seite sein Menü nicht. Sie sind in Hublot eingebaut und brauchen keine Administratorrechte, außer um ein Netzwerkprofil anzuwenden.
 
 ![Der Bereich Tools](../img/de/volet-outils.png)
 

@@ -1,6 +1,6 @@
 # Herramientas de red
 
-La pestaña **Herramientas**, junto a **Conexiones** en la barra izquierda, ofrece todas las herramientas con un clic. El botón a la derecha de **+ Nueva** abre su página. Están integradas en Hublot y no requieren derechos de administrador, salvo para aplicar un perfil de red.
+La pestaña **Herramientas**, junto a **Conexiones** en la barra izquierda, ofrece todas las herramientas con un clic. El botón a la derecha de **+ Nueva** abre su página. Si el panel **Herramientas** está a la vista, la página no repite su menú. Están integradas en Hublot y no requieren derechos de administrador, salvo para aplicar un perfil de red.
 
 ![El panel Herramientas](../img/es/volet-outils.png)
 
