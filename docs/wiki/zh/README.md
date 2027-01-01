@@ -49,3 +49,4 @@
 - [诊断](diagnostic.md)
 - [故障排除](depannage.md)
 - [测试情况](fiabilite.md)
+- [版本说明](versions.md)

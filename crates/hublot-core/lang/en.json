@@ -1173,6 +1173,7 @@
 "Normal après un renouvellement ou une réinstallation. Sinon, ne saisis pas de mot de passe.": "Normal after a renewal or reinstallation. Otherwise, don't enter a password.",
 "Normal à la première connexion : compare l'empreinte avec celle du serveur, puis accepte-la.": "Normal on first connection: compare the fingerprint with the server's, then accept it.",
 "Notes": "Notes",
+"Notes de version": "Release notes",
 "Nouveau": "New",
 "Nouveau compte": "New account",
 "Nouveau compte partagé": "New shared account",

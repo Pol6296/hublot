@@ -282,7 +282,9 @@ change dans Réglages › Apparence, sans redémarrer.
 ### Apprendre à s'en servir
 
 Le **wiki** explique chaque fonction, captures à l'appui. Il est dans Hublot (F1,
-sans connexion) et [sur GitHub](docs/wiki/README.md), avec le même texte.
+sans connexion) et [sur GitHub](docs/wiki/README.md), avec le même texte. Juste en dessous dans le
+menu, les [notes de version](docs/wiki/versions.md) disent ce que chaque version a
+changé, depuis la première.
 
 ## Raccourcis
 

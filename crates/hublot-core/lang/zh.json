@@ -1173,6 +1173,7 @@
 "Normal après un renouvellement ou une réinstallation. Sinon, ne saisis pas de mot de passe.": "续期或重装后属正常情况。否则，不要输入密码。",
 "Normal à la première connexion : compare l'empreinte avec celle du serveur, puis accepte-la.": "首次连接时属正常情况：请与服务器上的指纹比对，然后接受。",
 "Notes": "备注",
+"Notes de version": "版本说明",
 "Nouveau": "新建",
 "Nouveau compte": "新建账户",
 "Nouveau compte partagé": "新建共享账户",

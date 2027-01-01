@@ -25,6 +25,7 @@ Ctrl+K abre la paleta. Escribe unas letras en orden, sin preocuparte por las til
 
 `client:acme type:ssh pare` combina dos filtros y una búsqueda. El mismo filtro escrito dos veces equivale a «o». Entre comillas si el valor contiene un espacio: `client:"acme lyon"`. Los nombres en francés también funcionan: `nom:`, `hote:`, `compte:`, `etat:injoignable`.
 - Las acciones también están ahí: escribe «escáner», «registro», «tema» o «wiki».
+- El menú ≡, arriba a la derecha, abre también esta wiki y, justo debajo, las **Notas de la versión**: lo que ha cambiado cada versión, desde la primera.
 
 ## Tres presentaciones de la columna izquierda
 

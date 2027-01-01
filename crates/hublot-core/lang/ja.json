@@ -1173,6 +1173,7 @@
 "Normal après un renouvellement ou une réinstallation. Sinon, ne saisis pas de mot de passe.": "更新や再インストールの後なら正常です。そうでなければ、パスワードを入力しないでください。",
 "Normal à la première connexion : compare l'empreinte avec celle du serveur, puis accepte-la.": "初回接続では正常です。サーバーのフィンガープリントと比べてから承認してください。",
 "Notes": "メモ",
+"Notes de version": "リリースノート",
 "Nouveau": "新規",
 "Nouveau compte": "新しいアカウント",
 "Nouveau compte partagé": "新しい共有アカウント",

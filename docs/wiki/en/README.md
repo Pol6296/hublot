@@ -49,3 +49,4 @@ The same content opens in Hublot with F1, without a connection.
 - [Diagnostics](diagnostic.md)
 - [Troubleshooting](depannage.md)
 - [What was tried](fiabilite.md)
+- [Release notes](versions.md)

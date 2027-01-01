@@ -132,6 +132,10 @@ impl HublotApp {
                                 ui.close();
                                 self.open_wiki("");
                             }
+                            if ui.button(tr!("Notes de version")).clicked() {
+                                ui.close();
+                                self.open_tab(Tab::Versions);
+                            }
                         });
                         theme::named(menu.response, tr!("Menu"));
                         let (lock_glyph, lock_tip) = match (&self.vault, self.vault_exists()) {

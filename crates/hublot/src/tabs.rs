@@ -24,6 +24,7 @@ pub fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
         Tab::Log(_) => (ic::WARNING, tr!("Journal technique").into()),
         Tab::Dashboard => (ic::BOARD, tr!("Tableau de bord").into()),
         Tab::Wiki => (ic::HELP, tr!("Wiki").into()),
+        Tab::Versions => (ic::RECENT, tr!("Notes de version").into()),
         Tab::Report(_) => (ic::KEY, tr!("Bilan des mots de passe").into()),
         Tab::Health(h) => (ic::PULSE, tr!("Santé de {}", app.db.get(h.entry_id()).map_or("", |e| e.name.as_str()))),
         Tab::Session(sess) => match app.db.get(sess.entry_id) {
@@ -48,7 +49,7 @@ pub fn keycap(ui: &mut egui::Ui, p: &Palette, key: &str) {
 impl HublotApp {
     /// Contenu d'un onglet de document (hors sessions intégrées).
     pub fn doc_ui(&mut self, ui: &mut egui::Ui, p: &Palette, i: usize) {
-        if matches!(self.tabs[i], Tab::Wiki | Tab::Log(_) | Tab::Tools | Tab::Scanner(_)) {
+        if matches!(self.tabs[i], Tab::Wiki | Tab::Versions | Tab::Log(_) | Tab::Tools | Tab::Scanner(_)) {
             ui.style_mut().interaction.selectable_labels = true;
         }
         match &self.tabs[i] {
@@ -72,6 +73,7 @@ impl HublotApp {
             Tab::Report(_) => self.report_ui(ui, p, i),
             Tab::Dashboard => self.dashboard_ui(ui, p),
             Tab::Wiki => self.wiki_ui(ui, p),
+            Tab::Versions => self.versions_ui(ui, p),
             Tab::Health(_) => {
                 let Some(Tab::Health(h)) = self.tabs.get_mut(i) else { return };
                 for a in h.ui(ui, p) {

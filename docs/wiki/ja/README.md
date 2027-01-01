@@ -49,3 +49,4 @@
 - [診断](diagnostic.md)
 - [トラブルシューティング](depannage.md)
 - [試したこと](fiabilite.md)
+- [リリースノート](versions.md)

@@ -117,6 +117,9 @@ const SECTIONS: [(&str, &[Page]); 6] = [
     ),
 ];
 
+/// Notes de chaque version, la plus récente en tête : un onglet à part, hors du sommaire.
+const VERSIONS: Page = page!("versions", "Notes de version", ic::RECENT);
+
 macro_rules! images {
     ($($name:literal),* $(,)?) => {
         /// Captures du mode démo, au format PNG : une par langue, dans l'ordre de `Lang::ALL`.
@@ -412,6 +415,12 @@ impl HublotApp {
     pub fn wiki_ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
         self.wiki.ui(ui, p);
     }
+
+    pub fn versions_ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
+        if let Some(page) = self.wiki.blocks_ui(ui, p, &VERSIONS) {
+            self.open_wiki(&page);
+        }
+    }
 }
 
 impl WikiState {
@@ -499,6 +508,27 @@ impl WikiState {
             }
             return go;
         }
+        let mut go = self.blocks_ui(ui, p, page);
+        // Lecture à la suite.
+        let at = pages().position(|q| q.id == page.id).unwrap_or(0);
+        ui.separator();
+        ui.horizontal(|ui| {
+            for (q, arrow) in
+                [(at.checked_sub(1).and_then(|i| pages().nth(i)), tr!("Page précédente")), (pages().nth(at + 1), tr!("Page suivante"))]
+            {
+                if let Some(q) = q {
+                    if ui.button(q.title()).on_hover_text(arrow).clicked() {
+                        go = Some(q.id.to_string());
+                    }
+                }
+            }
+        });
+        go
+    }
+
+    /// Les blocs d'une page, à la suite ; renvoie la page du lien cliqué.
+    fn blocks_ui(&mut self, ui: &mut egui::Ui, p: &Palette, page: &Page) -> Option<String> {
+        let mut go = None;
         let list = blocks(page.text());
         for (i, b) in list.iter().enumerate() {
             let gap = match (b, list.get(i + 1)) {
@@ -555,20 +585,6 @@ impl WikiState {
             });
             ui.add_space(gap);
         }
-        // Lecture à la suite.
-        let at = pages().position(|q| q.id == page.id).unwrap_or(0);
-        ui.separator();
-        ui.horizontal(|ui| {
-            for (q, arrow) in
-                [(at.checked_sub(1).and_then(|i| pages().nth(i)), tr!("Page précédente")), (pages().nth(at + 1), tr!("Page suivante"))]
-            {
-                if let Some(q) = q {
-                    if ui.button(q.title()).on_hover_text(arrow).clicked() {
-                        go = Some(q.id.to_string());
-                    }
-                }
-            }
-        });
         go
     }
 }
@@ -577,6 +593,21 @@ impl WikiState {
 mod tests {
     use super::*;
     use crate::settings_ui::SettingsPage;
+
+    /// Tout ce que `docs/wiki/` contient : le sommaire, puis les notes de version.
+    fn all_pages() -> impl Iterator<Item = &'static Page> {
+        pages().chain(std::iter::once(&VERSIONS))
+    }
+
+    /// Publier une version sans ses notes se voit ici.
+    #[test]
+    fn notes_de_la_version_courante() {
+        for text in VERSIONS.texts {
+            let first = blocks(text).into_iter().find_map(|b| if let Block::Heading(h) = b { Some(h) } else { None });
+            let version = first.and_then(|h| h.split_whitespace().next());
+            assert_eq!(version, Some(env!("CARGO_PKG_VERSION")));
+        }
+    }
 
     #[test]
     fn markdown_lu() {
@@ -607,7 +638,7 @@ mod tests {
             lang::with(l, || {
                 let dir = if l == lang::Lang::Fr { "img/".to_string() } else { format!("../img/{}/", l.code()) };
                 let mut used = std::collections::HashSet::new();
-                for p in pages() {
+                for p in all_pages() {
                     let id = format!("{} ({})", p.id, l.code());
                     assert!(matches!(blocks(p.text()).first(), Some(Block::Title(_))), "{id} : sans titre");
                     for b in blocks(p.text()) {
@@ -641,7 +672,7 @@ mod tests {
                 let dir = if l == lang::Lang::Fr { dir } else { dir.join(l.code()) };
                 let files = std::fs::read_dir(dir).unwrap().flatten().map(|f| f.path());
                 let md = files.filter(|f| f.extension().is_some_and(|e| e == "md") && !f.ends_with("README.md"));
-                assert_eq!(md.count(), pages().count(), "une page écrite manque au sommaire");
+                assert_eq!(md.count(), all_pages().count(), "une page écrite manque au sommaire");
             });
         }
     }
@@ -684,7 +715,7 @@ mod tests {
             code.sort();
             (list.iter().map(kind).collect(), links, code)
         };
-        for p in pages() {
+        for p in all_pages() {
             let want = shape(p.texts[0]);
             for l in lang::Lang::ALL {
                 let got = shape(p.texts[l as usize]);

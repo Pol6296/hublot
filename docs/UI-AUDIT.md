@@ -169,7 +169,7 @@ Les 296 captures du wiki, 37 par langue, ont servi à relire les écrans dans ch
 
 ## Neuf ajouts (0.19.0)
 
-Les écrans nouveaux sont dans le même test : modification groupée, reprise des sessions, ménage des copies, Windows Hello, Telnet, port série, Hyper-V, santé d'un serveur, import KeePass et traceroute.
+Les écrans nouveaux sont dans le même test : modification groupée, reprise des sessions, ménage des copies, Windows Hello, Telnet, port série, Hyper-V, santé d'un serveur, import KeePass, traceroute et notes de version.
 
 | # | Problème | Correction |
 |---|---|---|

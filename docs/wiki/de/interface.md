@@ -25,6 +25,7 @@ Strg+K öffnet die Palette. Tippe ein paar Buchstaben in der richtigen Reihenfol
 
 `client:acme type:ssh pare` kombiniert zwei Filter und eine Suche. Derselbe Filter zweimal bedeutet „oder“. Setze den Wert in Anführungszeichen, wenn er ein Leerzeichen enthält: `client:"acme lyon"`. Die französischen Namen funktionieren auch: `nom:`, `hote:`, `compte:`, `etat:injoignable`.
 - Die Aktionen findest du dort ebenfalls: Tippe „Scanner“, „Protokoll“, „Design“ oder „Wiki“.
+- Das Menü ≡ oben rechts öffnet auch dieses Wiki und direkt darunter die **Versionshinweise**: was jede Version geändert hat, seit der ersten.
 
 ## Drei Darstellungen der linken Spalte
 

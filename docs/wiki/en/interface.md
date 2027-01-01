@@ -25,6 +25,7 @@ Ctrl+K opens the palette. Type a few letters in order, without worrying about ac
 
 `client:acme type:ssh pare` combines two filters and a search. The same filter written twice means “or”. Use quotes if the value contains a space: `client:"acme lyon"`. The French names work too: `nom:`, `hote:`, `compte:`, `etat:injoignable`.
 - Actions are there too: type “scanner”, “log”, “theme” or “wiki”.
+- The ≡ menu, at the top right, also opens this wiki and, just below it, the **Release notes**: what each version changed, since the first one.
 
 ## Three layouts for the left column
 

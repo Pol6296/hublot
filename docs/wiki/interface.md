@@ -25,6 +25,7 @@ Ctrl+K ouvre la palette. Tape quelques lettres dans l'ordre, sans te soucier des
 
 `client:acme type:ssh pare` combine deux filtres et une recherche. Le même filtre écrit deux fois vaut « ou ». Entre guillemets si la valeur contient un espace : `client:"acme lyon"`. Les noms anglais marchent aussi : `name:`, `host:`, `account:`, `state:down`.
 - Les actions y sont aussi : tape « scanner », « journal », « thème » ou « wiki ».
+- Le menu ≡, en haut à droite, ouvre aussi ce wiki et, juste en dessous, les **Notes de version** : ce que chaque version a changé, depuis la première.
 
 ## Trois présentations de la colonne de gauche
 

@@ -49,3 +49,4 @@ Derselbe Inhalt öffnet sich in Hublot mit F1, auch ohne Internetverbindung.
 - [Diagnose](diagnostic.md)
 - [Problemlösung](depannage.md)
 - [Was geprüft wurde](fiabilite.md)
+- [Versionshinweise](versions.md)

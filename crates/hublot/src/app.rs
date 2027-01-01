@@ -37,6 +37,8 @@ pub enum Tab {
     Report(Box<crate::report_ui::ReportState>),
     Dashboard,
     Wiki,
+    /// Notes de chaque version.
+    Versions,
     /// Santé d'une iLO ou d'une iDRAC.
     Health(Box<crate::health_ui::HealthHost>),
     /// Session affichée dans Hublot (RDP, SSH, VNC, PowerShell, Web).
@@ -71,7 +73,11 @@ impl Tab {
         match (self, other) {
             (Tab::Entry(a), Tab::Entry(b)) => a == b,
             (Tab::Editor(a), Tab::Editor(b)) => a.entry.id == b.entry.id,
-            (Tab::Tools, Tab::Tools) | (Tab::Settings, Tab::Settings) | (Tab::Wiki, Tab::Wiki) | (Tab::Dashboard, Tab::Dashboard) => true,
+            (Tab::Tools, Tab::Tools)
+            | (Tab::Settings, Tab::Settings)
+            | (Tab::Wiki, Tab::Wiki)
+            | (Tab::Versions, Tab::Versions)
+            | (Tab::Dashboard, Tab::Dashboard) => true,
             (Tab::Health(a), Tab::Health(b)) => a.entry_id() == b.entry_id(),
             (Tab::MultiPing(_), Tab::MultiPing(_)) | (Tab::Scanner(_), Tab::Scanner(_)) => true,
             (Tab::Journal(_), Tab::Journal(_)) | (Tab::Log(_), Tab::Log(_)) | (Tab::Report(_), Tab::Report(_)) => true,
@@ -355,6 +361,7 @@ impl HublotApp {
             Some("technique") => app.open_log(),
             Some("reconnexion") => app.demo_retry(),
             Some("vpn") => app.demo_vpn(),
+            Some("versions") => app.open_tab(Tab::Versions),
             Some(d) if d.starts_with("wiki") => app.open_wiki(d.trim_start_matches("wiki").trim_start_matches('-')),
             Some(d @ ("hyper" | "hyper-fiches" | "hyper-snapshots")) => app.demo_hyper(hublot_core::WebKind::Proxmox, d),
             Some(d @ ("hyperv" | "hyperv-fiches" | "hyperv-snapshots")) => app.demo_hyper(hublot_core::WebKind::HyperV, d),

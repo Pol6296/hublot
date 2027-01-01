@@ -9,7 +9,7 @@ use crate::capture::Args;
 use crate::settings_ui::SettingsPage;
 use crate::theme::ic;
 
-const DIALOGS: [&str; 79] = [
+const DIALOGS: [&str; 80] = [
     "colonne",
     "openvpn",
     "maj",
@@ -84,6 +84,7 @@ const DIALOGS: [&str; 79] = [
     "wiki-ssh",
     "wiki-web",
     "wiki-reglages",
+    "versions",
     "reseau",
     "reseau-modifier",
     "reseau-confirmer",
