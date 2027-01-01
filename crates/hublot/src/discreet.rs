@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use eframe::egui::{self, epaint::TextShape, Color32, Rect, Shape};
 use hublot_core::lang;
+use hublot_core::removal::Removed;
 use hublot_core::{Database, Protocol};
 
 use crate::app::HublotApp;
@@ -26,9 +27,8 @@ struct State {
     on: bool,
     /// Empreinte du carnet dont viennent les mots.
     stamp: u64,
-    words: Vec<Vec<char>>,
-    /// Fins de noms de machines : ce qui précède est couvert aussi.
-    domains: Vec<Vec<char>>,
+    /// Par première lettre. Vrai : fin d'un nom de machine, ce qui précède est couvert aussi.
+    words: HashMap<char, Vec<(Vec<char>, bool)>>,
     /// Plages à couvrir, en caractères, par empreinte de texte.
     seen: HashMap<u64, Arc<[Range<usize>]>>,
 }
@@ -59,7 +59,8 @@ fn machine(host: &str) -> &str {
 }
 
 /// Ce qui désigne un client ou un serveur dans le carnet, et les domaines de ses machines.
-fn words(db: &Database) -> (BTreeSet<String>, BTreeSet<String>) {
+/// `deleted` : une suppression encore annulable est nommée dans sa notification.
+fn words(db: &Database, deleted: Option<&Removed>) -> (BTreeSet<String>, BTreeSet<String>) {
     let (mut words, mut domains) = (BTreeSet::new(), BTreeSet::new());
     let mut add = |t: &str| {
         let t = t.trim();
@@ -72,7 +73,8 @@ fn words(db: &Database) -> (BTreeSet<String>, BTreeSet<String>) {
             domains.insert(t.to_string());
         }
     };
-    for e in &db.entries {
+    let gone = deleted.map_or(&[][..], |d| &d.entries);
+    for e in db.entries.iter().chain(gone) {
         add(&e.name);
         add(&e.tab_title);
         add(&e.domain);
@@ -89,7 +91,7 @@ fn words(db: &Database) -> (BTreeSet<String>, BTreeSet<String>) {
         }
         domain(e.username.rsplit_once('@').map_or("", |(_, d)| d));
     }
-    for folder in db.folder_tree() {
+    for folder in db.folder_tree().into_iter().chain(deleted.and_then(|d| d.folder.clone())) {
         add(folder.rsplit('/').next().unwrap_or(&folder));
     }
     for m in db.folders.values() {
@@ -144,21 +146,12 @@ impl State {
         addresses(&t, &mut out);
         let word_char = |i: Option<usize>| i.and_then(|i| t.get(i)).is_some_and(|c| c.is_alphanumeric());
         let host_char = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | '@');
-        for (list, extend) in [(&self.words, false), (&self.domains, true)] {
-            for w in list {
-                let mut from = 0;
-                while let Some(at) = t[from..].windows(w.len()).position(|s| s == w.as_slice()).map(|p| p + from) {
-                    let end = at + w.len();
-                    from = end;
-                    if word_char(at.checked_sub(1)) || word_char(Some(end)) {
-                        from = at + 1;
-                        continue;
-                    }
-                    let start = if extend { at - t[..at].iter().rev().take_while(|c| host_char(**c)).count() } else { at };
-                    out.push(start..end);
-                    if from >= t.len() {
-                        break;
-                    }
+        for (at, c) in t.iter().enumerate().filter(|(at, _)| !word_char(at.checked_sub(1))) {
+            for (w, domain) in self.words.get(c).into_iter().flatten() {
+                let end = at + w.len();
+                if t[at..].starts_with(w) && !word_char(Some(end)) {
+                    let before = if *domain { t[..at].iter().rev().take_while(|c| host_char(**c)).count() } else { 0 };
+                    out.push(at - before..end);
                 }
             }
         }
@@ -246,19 +239,22 @@ impl Discreet {
     }
 
     /// Relit les noms du carnet s'il a changé.
-    fn follow(&self, db: &Database) {
+    fn follow(&self, db: &Database, deleted: Option<&Removed>) {
         let mut s = self.lock();
         if !s.on {
             return;
         }
-        let found = words(db);
+        let found = words(db, deleted);
         let stamp = hash(&found);
         if stamp != s.stamp {
             let here = |t: &str| lang::current().table().get(t).map(|t| t.to_string());
             let common: HashSet<Vec<char>> =
                 COMMON.iter().flat_map(|t| [Some(t.to_string()), here(t)]).flatten().map(|t| lower(&t)).collect();
-            let list = |set: BTreeSet<String>| set.iter().map(|w| lower(w)).filter(|w| !common.contains(w)).collect();
-            (s.words, s.domains) = (list(found.0), list(found.1));
+            s.words.clear();
+            let all = found.0.iter().map(|w| (lower(w), false)).chain(found.1.iter().map(|w| (lower(w), true)));
+            for (w, domain) in all.filter(|(w, _)| !common.contains(w)) {
+                s.words.entry(w[0]).or_default().push((w, domain));
+            }
             s.stamp = stamp;
             s.seen.clear();
         }
@@ -294,7 +290,7 @@ impl HublotApp {
 
     /// Avant le premier texte de chaque image : un nom tout juste saisi est caché aussi.
     pub fn follow_discreet(&self) {
-        self.discreet.follow(&self.db);
+        self.discreet.follow(&self.db, self.deleted.as_ref());
     }
 }
 
@@ -315,7 +311,7 @@ mod tests {
         }
         let d = Discreet::default();
         d.lock().on = true;
-        d.follow(&db);
+        d.follow(&db, None);
         let s = std::mem::take(&mut *d.lock());
         s
     }
@@ -379,6 +375,18 @@ mod tests {
         }
         out.textures_delta.clear();
         assert!(covered == 3 && free >= 1, "{covered} {free}");
+    }
+
+    /// La notification « … supprimée » nomme ce qui vient de quitter le carnet.
+    #[test]
+    fn nom_supprime_encore_cache() {
+        let mut db = Database::default();
+        db.upsert(Entry { folder: "Clients/Dupont".into(), ..Entry::new("SRV-AD01", Protocol::Rdp) });
+        let gone = db.take_folder("Clients/Dupont");
+        let d = Discreet::default();
+        d.lock().on = true;
+        d.follow(&db, Some(&gone));
+        assert_eq!(d.mask("Dossier « Clients/Dupont » supprimé : SRV-AD01"), "Dossier « Clients/••• » supprimé : •••");
     }
 
     /// Carnet de 2 000 fiches : une nouvelle image ne coûte presque rien.

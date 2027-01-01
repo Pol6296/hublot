@@ -2628,8 +2628,7 @@ pub(crate) mod tests {
         app.db.rename_folder("Clients", "Nord");
         app.follow_folder("Clients", "Nord");
         let shown = texts(&step(&mut app, vec![]));
-        assert!(shown.contains("CT-7") || app.db.folder_meta("Nord").client.contract == "CT-7", "{shown}");
-        assert!(!shown.contains("Ce dossier n'existe plus."), "{shown}");
+        assert!(shown.contains("CT-7") && !shown.contains("Ce dossier n'existe plus."), "{shown}");
         app.delete(&Removal { entries: app.db.entries_in("Nord"), folder: Some("Nord".into()) });
         assert!(texts(&step(&mut app, vec![])).contains("Ce dossier n'existe plus."));
         app.undo_delete();

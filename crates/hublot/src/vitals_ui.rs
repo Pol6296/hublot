@@ -59,7 +59,6 @@ impl Access {
 
 /// Lecture en cours ; la lâcher l'arrête.
 struct Watch {
-    id: Uuid,
     /// Serveur et compte employés : changés, la lecture repart.
     key: u64,
     accounts: Vec<u64>,
@@ -78,52 +77,56 @@ struct Failure {
 
 #[derive(Default)]
 pub struct VitalsState {
-    watch: Option<Watch>,
-    /// La page a été dessinée depuis le dernier passage.
-    drawn: bool,
+    /// Par fiche : deux pages peuvent être affichées côte à côte.
+    watches: HashMap<Uuid, Watch>,
+    /// Pages dessinées depuis le dernier passage.
+    drawn: HashSet<Uuid>,
     details: bool,
     failed: HashMap<Uuid, Failure>,
     /// Comptes refusés par un serveur : plus jamais envoyés sans un clic.
     refused: HashSet<u64>,
-    /// Fiche dont la lecture a été demandée par un clic.
-    asked: Option<Uuid>,
+    /// Fiches dont la lecture a été demandée par un clic.
+    asked: HashSet<Uuid>,
     hasher: std::hash::RandomState,
 }
 
 impl VitalsState {
-    /// La première lecture n'est pas encore arrivée.
     /// Détails ouverts, pour la démo.
     pub fn show_details(&mut self) {
         self.details = true;
     }
 
+    /// La première lecture n'est pas encore arrivée.
     #[cfg(test)]
-    pub fn waiting(&self) -> bool {
-        self.watch.as_ref().is_some_and(|w| w.data.is_none())
+    pub fn waiting(&self, id: Uuid) -> bool {
+        self.watches.get(&id).is_some_and(|w| w.data.is_none())
     }
 
     /// À chaque image : reçoit les lectures, et arrête celle d'une page qui n'est plus affichée.
     pub fn poll(&mut self) {
-        if !std::mem::take(&mut self.drawn) {
-            self.watch = None;
-            self.asked = None;
-            self.failed.retain(|_, f| !f.passing);
-        }
-        let Some(w) = &mut self.watch else { return };
-        let mut error = None;
-        while let Ok(r) = w.rx.try_recv() {
-            match r {
-                Ok(v) => w.data = Some(v),
-                Err(e) => error = Some(e),
+        let drawn = std::mem::take(&mut self.drawn);
+        self.watches.retain(|id, _| drawn.contains(id));
+        self.asked.retain(|id| drawn.contains(id));
+        self.failed.retain(|id, f| !f.passing || drawn.contains(id));
+        let Self { watches, failed, refused, .. } = self;
+        watches.retain(|id, w| {
+            while let Ok(r) = w.rx.try_recv() {
+                let e = match r {
+                    Ok(v) => {
+                        w.data = Some(v);
+                        continue;
+                    }
+                    Err(e) => e,
+                };
+                if matches!(e, Error::Login(_)) {
+                    refused.extend(&w.accounts);
+                }
+                let passing = matches!(e, Error::Timeout | Error::Unreachable(_));
+                failed.insert(*id, Failure { key: w.key, text: e.to_string(), passing });
+                return false;
             }
-        }
-        let Some(e) = error else { return };
-        let Some(w) = self.watch.take() else { return };
-        if matches!(e, Error::Login(_)) {
-            self.refused.extend(&w.accounts);
-        }
-        let passing = matches!(e, Error::Timeout | Error::Unreachable(_));
-        self.failed.insert(w.id, Failure { key: w.key, text: e.to_string(), passing });
+            true
+        });
     }
 
     fn start(&mut self, ctx: &egui::Context, id: Uuid, key: u64, accounts: Vec<u64>, open: impl FnOnce() -> Opened + Send + 'static) {
@@ -131,7 +134,7 @@ impl VitalsState {
         let (shown, details) = (Arc::new(()), Arc::new(AtomicBool::new(self.details)));
         let (page, more, ctx) = (Arc::downgrade(&shown), details.clone(), ctx.clone());
         std::thread::spawn(move || follow(open, &page, &more, &tx, &|| ctx.request_repaint()));
-        self.watch = Some(Watch { id, key, accounts, rx, details, data: None, _shown: shown });
+        self.watches.insert(id, Watch { key, accounts, rx, details, data: None, _shown: shown });
     }
 }
 
@@ -232,7 +235,7 @@ impl HublotApp {
         if !concerned(e) {
             return;
         }
-        self.vitals.drawn = true;
+        self.vitals.drawn.insert(e.id);
         let demo = self.demo.then(|| crate::demo::vitals(e));
         let access = if demo.is_some() { Err(Shut::Why(String::new())) } else { self.vitals_access(eff) };
         let v = &mut self.vitals;
@@ -240,7 +243,7 @@ impl HublotApp {
         let mut note = String::new();
         match access {
             Err(shut) => {
-                v.watch = None;
+                v.watches.remove(&e.id);
                 match shut {
                     Shut::Why(t) => note = t,
                     Shut::Vault => unlock = Some(false),
@@ -250,13 +253,13 @@ impl HublotApp {
             Ok(access) => {
                 let accounts: Vec<u64> = access.accounts().iter().map(|a| v.hasher.hash_one(a)).collect();
                 let key = v.hasher.hash_one((&e.host, e.port, &accounts));
-                if v.watch.as_ref().is_some_and(|w| (w.id, w.key) != (e.id, key)) {
-                    v.watch = None;
+                if v.watches.get(&e.id).is_some_and(|w| w.key != key) {
+                    v.watches.remove(&e.id);
                 }
                 if v.failed.get(&e.id).is_some_and(|f| f.key != key) {
                     v.failed.remove(&e.id);
                 }
-                let wanted = self.db.settings.server_vitals || v.asked == Some(e.id);
+                let wanted = self.db.settings.server_vitals || v.asked.contains(&e.id);
                 if let Some(f) = v.failed.get(&e.id) {
                     note = f.text.clone();
                     retry = true;
@@ -265,7 +268,7 @@ impl HublotApp {
                     retry = true;
                 } else if !wanted {
                     retry = true;
-                } else if v.watch.is_none() {
+                } else if !v.watches.contains_key(&e.id) {
                     applog::info(&format!("{} ({}) : lecture des performances", e.name, e.host));
                     v.start(ui.ctx(), e.id, key, accounts.clone(), move || access.open());
                 }
@@ -274,7 +277,7 @@ impl HublotApp {
                     if message(ui, p, &note, Some((ic::REFRESH, label))) {
                         v.failed.remove(&e.id);
                         v.refused.retain(|a| !accounts.contains(a));
-                        v.asked = Some(e.id);
+                        v.asked.insert(e.id);
                     }
                     return;
                 }
@@ -298,7 +301,7 @@ impl HublotApp {
             return;
         }
         let v = &mut self.vitals;
-        let data = demo.as_ref().or_else(|| v.watch.as_ref()?.data.as_ref());
+        let data = demo.as_ref().or_else(|| v.watches.get(&e.id)?.data.as_ref());
         frame(ui, p, |ui| {
             tiles(ui, p, data);
             ui.add_space(theme::SPACE_M);
@@ -312,7 +315,7 @@ impl HublotApp {
                 details(ui, p, d);
             }
         });
-        if let Some(w) = &v.watch {
+        if let Some(w) = v.watches.get(&e.id) {
             w.details.store(v.details, Ordering::Relaxed);
         }
     }
@@ -572,19 +575,19 @@ mod tests {
             flag.store(true, Ordering::SeqCst);
             Err(Error::Timeout)
         });
-        let page = Arc::downgrade(&v.watch.as_ref().unwrap()._shown);
+        let page = Arc::downgrade(&v.watches[&Uuid::nil()]._shown);
         v.poll();
-        assert!(v.watch.is_none() && page.strong_count() == 0, "page jamais dessinée");
+        assert!(v.watches.is_empty() && page.strong_count() == 0, "page jamais dessinée");
 
         let log = reads.clone();
         v.start(&ctx, Uuid::nil(), 1, vec![], move || Ok(Box::new(Fake(log, Ok(())))));
         until("première lecture", || !reads.lock().unwrap().is_empty());
         assert!(!opened.load(Ordering::SeqCst), "la première page n'a rien ouvert");
-        v.drawn = true;
+        v.drawn.insert(Uuid::nil());
         v.poll();
-        assert!(v.watch.is_some());
+        assert!(!v.watches.is_empty());
         // Ouvrir les détails écourte l'attente.
-        v.watch.as_ref().unwrap().details.store(true, Ordering::Relaxed);
+        v.watches[&Uuid::nil()].details.store(true, Ordering::Relaxed);
         until("lecture détaillée", || reads.lock().unwrap().last() == Some(&true));
         v.poll();
         until("arrêt", || Arc::strong_count(&reads) == 1);
@@ -622,23 +625,54 @@ mod tests {
             )
         };
         show(&mut app, ids[0]);
-        assert!(app.vitals.waiting());
+        assert!(app.vitals.waiting(ids[0]));
         // Le serveur répond « refusé ».
         let (tx, rx) = channel();
-        app.vitals.watch.as_mut().unwrap().rx = rx;
+        app.vitals.watches.get_mut(&ids[0]).unwrap().rx = rx;
         tx.send(Err(Error::Login(String::new()))).unwrap();
         app.vitals.poll();
-        assert!(show(&mut app, ids[0]).contains("refusé") && app.vitals.watch.is_none());
+        assert!(show(&mut app, ids[0]).contains("refusé") && app.vitals.watches.is_empty());
         app.vitals.poll();
         let text = show(&mut app, ids[1]);
-        assert!(app.vitals.watch.is_none() && text.contains("n'est plus envoyé tout seul"), "{text}");
+        assert!(app.vitals.watches.is_empty() && text.contains("n'est plus envoyé tout seul"), "{text}");
         // Un nouveau mot de passe redonne sa chance à la fiche.
         app.vault.as_mut().unwrap().set(ids[1], "autre-secret").unwrap();
         show(&mut app, ids[1]);
-        assert!(app.vitals.waiting());
+        assert!(app.vitals.waiting(ids[1]));
         // Coffre verrouillé : la lecture s'arrête aussitôt.
         app.lock();
-        assert!(show(&mut app, ids[1]).contains("Ouvre le coffre") && app.vitals.watch.is_none());
+        assert!(show(&mut app, ids[1]).contains("Ouvre le coffre") && app.vitals.watches.is_empty());
+    }
+
+    /// Deux fiches côte à côte : chacune garde sa lecture d'une image à l'autre.
+    #[test]
+    fn deux_pages_affichees_ensemble() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = crate::app::tests::drawn_app(dir.path());
+        app.demo = false;
+        let mut vault = hublot_core::vault::Vault::create(&dir.path().join("vault.bin"), "maitre-fictif").unwrap();
+        let pages: Vec<Effective> = ["SRV-A", "SRV-B"]
+            .into_iter()
+            .map(|name| {
+                let mut e = Entry::new(name, Protocol::Rdp);
+                (e.host, e.username) = ("hote.invalid".into(), "compte".into());
+                vault.set(e.id, "secret-fictif").unwrap();
+                app.db.upsert(e.clone());
+                app.effective(&e)
+            })
+            .collect();
+        app.vault = Some(vault);
+        let ctx = egui::Context::default();
+        let p = theme::palette(&ctx);
+        let frame = |app: &mut HublotApp, shown: &[Effective]| {
+            ctx.run_ui(Default::default(), |ui| shown.iter().for_each(|e| app.vitals_ui(ui, &p, e))).textures_delta.clear();
+            app.vitals.poll();
+            pages.iter().map(|e| app.vitals.watches.get(&e.entry.id).map(|w| Arc::as_ptr(&w.details))).collect::<Vec<_>>()
+        };
+        let first = frame(&mut app, &pages);
+        assert!(first.iter().all(Option::is_some));
+        assert_eq!(frame(&mut app, &pages), first, "aucune lecture relancée");
+        assert_eq!(frame(&mut app, &pages[..1]), [first[0], None], "l'autre page fermée, la sienne s'arrête seule");
     }
 
     #[test]
