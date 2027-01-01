@@ -361,12 +361,21 @@ fn give(setup: &Setup, chosen: &str, profile: &str, order: Order) -> Result<(), 
     let mut child = openvpn::send(&client, order, &profile.name)?;
     let start = Instant::now();
     loop {
-        match child.try_wait() {
-            Ok(Some(status)) => return openvpn::answer(order, status.code()),
-            Ok(None) if start.elapsed() < SETTLE => std::thread::sleep(Duration::from_millis(50)),
-            // Toujours là : c'est OpenVPN GUI, ouvert pour l'occasion.
-            _ => return Ok(()),
+        let exit = child.try_wait().unwrap_or_default().map(|status| status.code());
+        if let Some(answer) = reply(order, exit, start.elapsed()) {
+            return answer;
         }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Réponse d'OpenVPN GUI après `waited` ; `None` tant qu'il peut encore refuser.
+fn reply(order: Order, exit: Option<Option<i32>>, waited: Duration) -> Option<Result<(), String>> {
+    match exit {
+        Some(code) => Some(openvpn::answer(order, code)),
+        None if waited < SETTLE => None,
+        // Toujours là : c'est OpenVPN GUI, ouvert pour l'occasion.
+        None => Some(Ok(())),
     }
 }
 
@@ -450,7 +459,8 @@ mod tests {
     }
 
     fn until(app: &mut HublotApp, id: Uuid, wanted: impl Fn(&State) -> bool) {
-        let limit = Instant::now() + Duration::from_secs(20);
+        // Borne d'un essai bloqué, pas une durée attendue : le PC de GitHub peut être très chargé.
+        let limit = Instant::now() + Duration::from_secs(120);
         let ctx = app.ctx.clone();
         loop {
             app.poll_openvpn(&ctx);
@@ -469,7 +479,7 @@ mod tests {
     }
 
     fn wait_orders(dir: &std::path::Path, count: usize) {
-        let limit = Instant::now() + Duration::from_secs(10);
+        let limit = Instant::now() + Duration::from_secs(120);
         while received(dir).len() < count && Instant::now() < limit {
             std::thread::sleep(Duration::from_millis(20));
         }
@@ -539,14 +549,19 @@ mod tests {
     }
 
     /// PC chargé : la réponse met plus de trois secondes, le refus ne doit pas se perdre.
+    /// Le temps est donné, pas vécu : l'essai ne dépend pas de la vitesse du PC.
     #[test]
     fn un_refus_tardif_se_voit() {
+        let late = Duration::from_secs(6);
+        assert_eq!(reply(Order::Connect, None, late), None, "encore le temps de refuser");
+        let refusal = reply(Order::Connect, Some(Some(1)), late).unwrap();
+        assert!(refusal.is_err());
+        assert_eq!(reply(Order::Connect, None, SETTLE), Some(Ok(())), "resté ouvert : accepté");
+
         let dir = tempfile::tempdir().unwrap();
-        let (mut app, id) = app(dir.path(), "Client", 1);
-        let slow = "@echo off\r\nping -n 6 127.0.0.1 >nul\r\nexit /b 1\r\n";
-        fs::write(dir.path().join("faux client.cmd"), slow).unwrap();
-        until(&mut app, id, |s| *s == State::Disconnected);
-        app.connect(id);
+        let (mut app, id) = app(dir.path(), "Client", 0);
+        app.openvpn.asked.insert(key("Client"), (Order::Connect, SystemTime::now() - late));
+        app.openvpn.answers.0.send(("VPN d'essai".into(), "Client".into(), Order::Connect, refusal)).unwrap();
         until(&mut app, id, |s| s.why().is_some_and(|w| w.contains("refusé d'ouvrir")));
     }
 

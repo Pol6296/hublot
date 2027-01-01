@@ -28,9 +28,9 @@ impl HublotApp {
                     ui.add_space(theme::SPACE_S);
 
                     // Champ de recherche factice : ouvre la palette.
-                    // La droite (Nouvelle + 4 boutons) prend environ 250 points : le champ
+                    // La droite (Nouvelle + 4 boutons) prend environ 260 points : le champ
                     // rétrécit avant de passer dessous, et masque « Ctrl K » s'il est trop court.
-                    let w = (ui.available_width() - 262.0).clamp(120.0, 520.0);
+                    let w = (ui.available_width() - 270.0).clamp(120.0, 520.0);
                     let (rect, r) = ui.allocate_exact_size(egui::vec2(w, 30.0), Sense::click());
                     let painter = ui.painter();
                     painter.rect(
