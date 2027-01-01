@@ -33,6 +33,9 @@ enum Act {
     Delete(Vec<Uuid>),
     EditMany(Vec<Uuid>),
     UndoMany,
+    UndoDelete,
+    Client(String),
+    Inventory(String),
     /// Maj+clic : tout ce qui sépare de la dernière fiche cliquée ; Ctrl+Maj+clic : une de plus ou de moins.
     MarkTo(Uuid),
     MarkOne(Uuid),
@@ -608,6 +611,10 @@ impl HublotApp {
                     act = Some(Act::NewFolder(String::new()));
                     ui.close();
                 }
+                if self.deleted.is_some() && ui.add(egui::Button::new(tr!("Annuler la suppression")).shortcut_text("Ctrl+Z")).clicked() {
+                    act = Some(Act::UndoDelete);
+                    ui.close();
+                }
                 let undo = self.bulk_undo.as_ref().filter(|u| u.possible(&self.db));
                 if let Some(n) = undo.map(hublot_core::bulk::Undo::touched) {
                     if ui.button(trn!("Annuler la modification de {n} fiche(s)", n = n)).clicked() {
@@ -856,7 +863,20 @@ impl HublotApp {
                             act = Some(Act::FolderSettings(f.clone()));
                             ui.close();
                         }
+                        if ui.button(tr!("Page client…")).on_hover_text(tr!("Contacts, contrat et consignes")).clicked() {
+                            act = Some(Act::Client(f.clone()));
+                            ui.close();
+                        }
                         let inside = self.db.entries_in(f);
+                        if !inside.is_empty()
+                            && ui
+                                .button(tr!("Inventaire…"))
+                                .on_hover_text(tr!("Liste des serveurs à imprimer ou à envoyer, sans compte ni mot de passe"))
+                                .clicked()
+                        {
+                            act = Some(Act::Inventory(f.clone()));
+                            ui.close();
+                        }
                         if inside.len() > 1 && ui.button(tr!("Modifier les {} connexions…", inside.len())).clicked() {
                             act = Some(Act::EditMany(inside));
                             ui.close();
@@ -969,6 +989,7 @@ impl HublotApp {
             }
             Some(Act::EditMany(ids)) => self.edit_many(ids),
             Some(Act::UndoMany) => self.undo_bulk(),
+            Some(Act::UndoDelete) => self.undo_delete(),
             Some(Act::Delete(ids)) => self.confirm_delete = Some(Removal { entries: ids, folder: None }),
             Some(Act::NewIn(proto, kind, folder)) => self.new_entry(proto, kind, Some(folder)),
             Some(Act::NewFolder(parent)) => {
@@ -989,6 +1010,8 @@ impl HublotApp {
             Some(Act::EditGroup(id)) => self.edit_group(id),
             Some(Act::LaunchGroup(id)) => self.launch_group(id),
             Some(Act::DeleteGroup(id)) => self.delete_group(id),
+            Some(Act::Client(f)) => self.open_client(&f),
+            Some(Act::Inventory(f)) => self.export_inventory(&f),
             Some(Act::FolderSettings(f)) => self.open_folder_settings(&f),
             Some(Act::FolderLook(f)) => self.folder_look = Some((f.clone(), self.db.folder_meta(&f))),
         }

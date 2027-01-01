@@ -63,11 +63,11 @@ fn presence(records: &[&Record]) -> u64 {
     total
 }
 
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;")
 }
 
-fn row(cells: &[&str], tag: &str) -> String {
+pub(crate) fn row(cells: &[&str], tag: &str) -> String {
     let cells: String = cells.iter().map(|c| format!("<{tag}>{}</{tag}>", escape(c))).collect();
     format!("<tr>{cells}</tr>\n")
 }
@@ -80,16 +80,14 @@ th{font-weight:600}td{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}t
 .note{color:#4d5a6b}button{font:inherit;padding:8px 16px;margin-bottom:24px;cursor:pointer}\
 @media print{button{display:none}body{margin:0;max-width:none;padding:0}}";
 
-/// Page du rapport. `live` : connexions encore ouvertes.
-pub fn html(client: &str, records: &[&Record], live: &dyn Fn(&Record) -> bool, now: u64) -> String {
-    let mut list = records.to_vec();
-    list.sort_by_key(|r| r.start);
-    let day = |t: u64| {
-        let [y, m, d, ..] = local_parts(t);
-        lang::date(y.into(), m.into(), d.into())
-    };
-    let title = tr!("Rapport d'intervention");
-    let mut out = format!(
+pub(crate) fn day(t: u64) -> String {
+    let [y, m, d, ..] = local_parts(t);
+    lang::date(y.into(), m.into(), d.into())
+}
+
+/// Début d'un document : titre, client, et de quoi l'imprimer.
+pub(crate) fn head(title: &str, client: &str) -> String {
+    format!(
         "<!DOCTYPE html>\n<html lang=\"{}\">\n<head>\n<meta charset=\"utf-8\">\n<title>{} - {}</title>\n<style>{STYLE}</style>\n</head>\n<body>\n\
          <button type=\"button\" onclick=\"print()\">{}</button>\n<h1>{}</h1>\n<p><strong>{}</strong></p>\n",
         lang::current().code(),
@@ -98,7 +96,14 @@ pub fn html(client: &str, records: &[&Record], live: &dyn Fn(&Record) -> bool, n
         escape(tr!("Imprimer ou enregistrer en PDF")),
         escape(title),
         escape(client),
-    );
+    )
+}
+
+/// Page du rapport. `live` : connexions encore ouvertes.
+pub fn html(client: &str, records: &[&Record], live: &dyn Fn(&Record) -> bool, now: u64) -> String {
+    let mut list = records.to_vec();
+    list.sort_by_key(|r| r.start);
+    let mut out = head(tr!("Rapport d'intervention"), client);
     if let (Some(first), Some(last)) = (list.first(), list.last()) {
         out += &format!("<p>{}</p>\n", escape(&tr!("Du {} au {}", day(first.start), day(last.start))));
     }

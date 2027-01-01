@@ -23,6 +23,8 @@ struct Srv {
     seen: Arc<Mutex<Vec<String>>>,
     channels: HashMap<ChannelId, Channel<Msg>>,
     accepted: keys::PublicKey,
+    /// Commandes lancées sans terminal, et ce qu'elles ont reçu.
+    commands: HashMap<ChannelId, Vec<u8>>,
 }
 
 fn key(seed: u8) -> keys::PrivateKey {
@@ -106,6 +108,10 @@ impl server::Handler for Srv {
         Ok(())
     }
     async fn data(&mut self, c: ChannelId, d: &[u8], s: &mut Session) -> Result<()> {
+        if let Some(typed) = self.commands.get_mut(&c) {
+            typed.extend_from_slice(d);
+            return Ok(());
+        }
         // Canal SFTP : ses octets vont au serveur de fichiers.
         if !self.channels.contains_key(&c) {
             return Ok(());
@@ -121,6 +127,22 @@ impl server::Handler for Srv {
                 s.close(c)?;
             }
             _ => s.data(c, [b"echo:", d].concat())?,
+        }
+        Ok(())
+    }
+    async fn exec_request(&mut self, c: ChannelId, command: &[u8], s: &mut Session) -> Result<()> {
+        if command != b"sh" {
+            return s.channel_failure(c).map_err(Into::into);
+        }
+        self.commands.insert(c, Vec::new());
+        Ok(s.channel_success(c)?)
+    }
+    /// Un « sh » qui répond combien d'octets il a lus, ou se tait.
+    async fn channel_eof(&mut self, c: ChannelId, s: &mut Session) -> Result<()> {
+        if let Some(typed) = self.commands.remove(&c).filter(|t| t != b"rien") {
+            s.data(c, format!("lu:{}", typed.len()).into_bytes())?;
+            s.exit_status_request(c, 0)?;
+            s.close(c)?;
         }
         Ok(())
     }
@@ -261,7 +283,14 @@ fn lab(mode: Mode, host_seed: u8) -> Lab {
     runtime().spawn(async move {
         let l = tokio::net::TcpListener::from_std(listener).unwrap();
         while let Ok((stream, _)) = l.accept().await {
-            let srv = Srv { mode, root: root.clone(), seen: s.clone(), channels: HashMap::new(), accepted: key(42).public_key().clone() };
+            let srv = Srv {
+                mode,
+                root: root.clone(),
+                seen: s.clone(),
+                channels: HashMap::new(),
+                accepted: key(42).public_key().clone(),
+                commands: HashMap::new(),
+            };
             let config = config.clone();
             tokio::spawn(async move {
                 if let Ok(s) = server::run_stream(config, stream, srv).await {
@@ -685,4 +714,38 @@ fn tunnel_mot_de_passe_refuse_puis_relance() {
     t.reconnect();
     wait("question", || t.take_ask()).answer(Zeroizing::new("bon".into()));
     wait("prêt", || (t.status() == Status::Ready).then_some(()));
+}
+
+/// Lecture sans terminal : plusieurs commandes sur une seule connexion, un seul mot de passe envoyé.
+#[test]
+fn commande_sans_terminal() {
+    use crate::vitals::Shell;
+    let lab = lab(Mode::Password, 1);
+    lab.trust(1);
+    let mut r = Remote::open(lab.target(Some("bon"), vec![]), Duration::from_secs(20)).unwrap();
+    assert_eq!(r.run("uname -s\n").unwrap(), "lu:9");
+    // Plus long qu'une fenêtre SSH : rien ne se perd.
+    assert_eq!(r.run(&"x".repeat(200_000)).unwrap(), "lu:200000");
+    assert_eq!(lab.seen.lock().unwrap().as_slice(), ["bon"]);
+    r.limit = Duration::from_millis(200);
+    assert_eq!(r.run("rien"), Err(Error::Timeout), "un serveur muet ne bloque pas la lecture");
+}
+
+/// Personne ne répond aux questions : chaque refus dit pourquoi, et le mot de passe n'est essayé qu'une fois.
+#[test]
+fn commande_refusee_sans_question() {
+    let limit = Duration::from_secs(20);
+    let lab = lab(Mode::Password, 1);
+    let open = |t: Target| Remote::open(t, limit).err().expect("refus");
+    assert!(matches!(open(lab.target(Some("bon"), vec![])), Error::Other(m) if m.contains("jamais été acceptée")));
+    assert!(lab.seen.lock().unwrap().is_empty() && !lab.known_hosts().exists(), "rien envoyé ni accepté");
+    lab.trust(1);
+    assert_eq!(open(lab.target(Some("faux"), vec![])), Error::Login(String::new()));
+    assert_eq!(lab.seen.lock().unwrap().as_slice(), ["faux"], "un seul essai");
+    assert!(matches!(open(lab.target(None, vec![])), Error::Login(m) if m.contains("mot de passe")));
+    assert!(
+        matches!(open(Target { user: String::new(), ..lab.target(Some("bon"), vec![]) }), Error::Login(m) if m.contains("utilisateur"))
+    );
+    assert!(matches!(open(Target { host: "hote.invalid".into(), ..lab.target(Some("bon"), vec![]) }), Error::Unreachable(_)));
+    assert_eq!(lab.seen.lock().unwrap().len(), 1);
 }

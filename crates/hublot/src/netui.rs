@@ -614,6 +614,8 @@ impl HublotApp {
         } else {
             self.toasts.ok(title.clone());
         }
+        // Une notification de Windows échappe aux bandeaux du mode discret.
+        let (title, text) = (self.discreet.mask(&title), self.discreet.mask(&text));
         if !crate::tray::show(ctx, &title, &text, fall) {
             hublot_core::applog::warn("Notification refusée par Windows");
         }

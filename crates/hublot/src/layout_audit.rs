@@ -9,7 +9,11 @@ use crate::capture::Args;
 use crate::settings_ui::SettingsPage;
 use crate::theme::ic;
 
-const DIALOGS: [&str; 82] = [
+const DIALOGS: [&str; 86] = [
+    "client",
+    "anciens",
+    "performances",
+    "discret",
     "colonne",
     "openvpn",
     "maj",

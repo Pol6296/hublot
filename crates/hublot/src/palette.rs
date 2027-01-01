@@ -40,6 +40,8 @@ enum Cmd {
     Dashboard,
     Account,
     UndoMany,
+    UndoDelete,
+    Discreet,
 }
 
 #[derive(Clone, Copy)]
@@ -84,6 +86,15 @@ impl HublotApp {
         v.push((Cmd::Report, tr!("Bilan des mots de passe : score et ancienneté de chacun").into(), ic::KEY));
         v.push((Cmd::Dashboard, tr!("Tableau de bord : état de chaque client").into(), ic::BOARD));
         v.push((Cmd::Account, tr!("Nouveau compte partagé").into(), ic::ADD));
+        let discreet = if self.discreet.on() {
+            tr!("Couper le mode discret")
+        } else {
+            tr!("Mode discret : cacher les noms et les adresses pendant un partage d'écran")
+        };
+        v.push((Cmd::Discreet, discreet.into(), ic::HIDE));
+        if self.deleted.is_some() {
+            v.push((Cmd::UndoDelete, tr!("Annuler la suppression").into(), ic::REFRESH));
+        }
         if let Some(n) = self.can_undo_bulk() {
             v.push((Cmd::UndoMany, trn!("Annuler la modification de {n} fiche(s)", n = n), ic::REFRESH));
         }
@@ -319,6 +330,8 @@ impl HublotApp {
             Cmd::Dashboard => self.open_dashboard(),
             Cmd::Account => self.new_account(),
             Cmd::UndoMany => self.undo_bulk(),
+            Cmd::UndoDelete => self.undo_delete(),
+            Cmd::Discreet => self.toggle_discreet(),
         }
     }
 }

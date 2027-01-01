@@ -193,6 +193,12 @@ impl HublotApp {
         true
     }
 
+    /// Le VPN de ce dossier sert-il déjà à une session ? Vrai si le dossier n'en a pas.
+    pub fn vpn_in_use(&self, folder: &str) -> bool {
+        let vpn = self.db.vpn_of(folder).map(|(_, v)| v).filter(|v| !v.is_empty());
+        vpn.is_none_or(|vpn| self.vpn.tabs.values().any(|v| v == vpn))
+    }
+
     /// Établit le VPN de la fiche s'il en faut un. `true` : la connexion peut s'ouvrir maintenant.
     pub fn vpn_ready(&mut self, id: Uuid, way: Way) -> bool {
         let Some(e) = self.db.get(id) else { return false };

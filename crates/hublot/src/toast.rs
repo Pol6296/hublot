@@ -18,11 +18,13 @@ struct Toast {
     kind: Kind,
     /// Premier affichage : un message émis fenêtre réduite attend d'être vu.
     born: Option<Instant>,
+    /// Porte le bouton « Annuler ».
+    undo: bool,
 }
 
 impl Toast {
     fn life(&self) -> Duration {
-        if matches!(self.kind, Kind::Error | Kind::Warn) {
+        if self.undo || matches!(self.kind, Kind::Error | Kind::Warn) {
             LIFE_ERROR
         } else {
             LIFE
@@ -63,7 +65,7 @@ impl Toasts {
             Kind::Error => Level::Error,
         };
         applog::write(level, &text);
-        self.items.push(Toast { text, kind, born: None });
+        self.items.push(Toast { text, kind, born: None, undo: false });
         if self.items.len() > 4 {
             self.items.remove(0);
         }
@@ -73,6 +75,21 @@ impl Toasts {
         if !self.unsaved {
             self.push(Kind::Ok, text);
         }
+    }
+
+    /// Action faite, avec un bouton pour l'annuler.
+    pub fn undoable(&mut self, text: impl Into<String>) {
+        let unsaved = self.unsaved;
+        self.push(if unsaved { Kind::Info } else { Kind::Ok }, text);
+        self.items.iter_mut().for_each(|t| t.undo = false);
+        if let Some(t) = self.items.last_mut() {
+            t.undo = true;
+        }
+    }
+
+    /// Il n'y a plus rien à annuler.
+    pub fn done(&mut self) {
+        self.items.iter_mut().for_each(|t| t.undo = false);
     }
 
     pub fn not_saved(&mut self, text: impl Into<String>) {
@@ -102,13 +119,15 @@ impl Toasts {
         self.items.last().map(|t| t.text.as_str())
     }
 
-    pub fn show(&mut self, ctx: &egui::Context) {
+    /// Vrai si « Annuler » vient d'être cliqué.
+    pub fn show(&mut self, ctx: &egui::Context) -> bool {
         self.unsaved = false;
         let now = Instant::now();
         self.items.retain_mut(|t| now - *t.born.get_or_insert(now) < t.life());
         if self.items.is_empty() {
-            return;
+            return false;
         }
+        let mut undo = false;
         // Une image de plus seulement quand quelque chose bouge, ou va bouger.
         let (enter, exit) = (ctx.style_of(ctx.theme()).animation_time, crate::perf_ui::exit_time(ctx));
         let next = self.items.iter().map(|t| t.motion(now, enter, exit).1).min();
@@ -117,7 +136,7 @@ impl Toasts {
         egui::Area::new(egui::Id::unique("toasts"))
             .anchor(egui::Align2::RIGHT_BOTTOM, [-16.0, -40.0])
             .order(egui::Order::Foreground)
-            .interactable(false)
+            .interactable(self.items.iter().any(|t| t.undo))
             .show(ctx, |ui| {
                 for t in &self.items {
                     let shown = t.motion(now, enter, exit).0;
@@ -146,11 +165,13 @@ impl Toasts {
                             ui.horizontal(|ui| {
                                 ui.label(theme::icon(glyph, 14.0).color(color));
                                 ui.label(egui::RichText::new(&t.text).color(p.text));
+                                undo |= t.undo && ui.button(tr!("Annuler")).on_hover_text("Ctrl+Z").clicked();
                             });
                         });
                     ui.add_space(theme::SPACE_M);
                 }
             });
+        undo
     }
 }
 
@@ -161,14 +182,15 @@ mod tests {
     #[test]
     fn apparition_puis_repos_sans_redessin() {
         let now = Instant::now();
-        let at =
-            |ms: u64| Toast { text: String::new(), kind: Kind::Ok, born: Some(now - Duration::from_millis(ms)) }.motion(now, 0.16, 0.12);
+        let at = |ms: u64| {
+            Toast { text: String::new(), kind: Kind::Ok, born: Some(now - Duration::from_millis(ms)), undo: false }.motion(now, 0.16, 0.12)
+        };
         assert_eq!(at(0), (0.0, Duration::ZERO));
         let (shown, wait) = at(1000);
         assert_eq!(shown, 1.0);
         assert!(wait > Duration::from_secs(2), "au repos, aucune image demandée avant la sortie : {wait:?}");
         assert!(at(3450).0 < 0.5);
-        let off = Toast { text: String::new(), kind: Kind::Ok, born: Some(now) }.motion(now, 0.0, 0.0);
+        let off = Toast { text: String::new(), kind: Kind::Ok, born: Some(now), undo: false }.motion(now, 0.0, 0.0);
         assert_eq!(off.0, 1.0, "animations coupées : affiché tout de suite");
     }
 
@@ -179,7 +201,7 @@ mod tests {
         t.ok("Renommée");
         assert_eq!(t.items.len(), 1);
         t.items.clear();
-        egui::Context::default().run_ui(Default::default(), |ui| t.show(ui.ctx())).textures_delta.clear();
+        egui::Context::default().run_ui(Default::default(), |ui| assert!(!t.show(ui.ctx()))).textures_delta.clear();
         t.ok("Renommée");
         assert_eq!(t.items.len(), 1, "l'action suivante est annoncée");
     }

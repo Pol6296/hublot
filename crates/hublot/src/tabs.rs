@@ -24,6 +24,7 @@ pub fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
         Tab::Journal(_) => (ic::RECENT, tr!("Journal des connexions").into()),
         Tab::Log(_) => (ic::WARNING, tr!("Journal technique").into()),
         Tab::Dashboard => (ic::BOARD, tr!("Tableau de bord").into()),
+        Tab::Client(c) => (ic::CONTACT, c.folder.rsplit('/').next().unwrap_or_default().to_string()),
         Tab::Wiki => (ic::HELP, tr!("Wiki").into()),
         Tab::Versions => (ic::RECENT, tr!("Notes de version").into()),
         Tab::Report(_) => (ic::KEY, tr!("Bilan des mots de passe").into()),
@@ -90,6 +91,7 @@ impl HublotApp {
             Tab::Log(_) => self.log_ui(ui, p, i),
             Tab::Report(_) => self.report_ui(ui, p, i),
             Tab::Dashboard => centered(ui, crate::dashboard_ui::WIDTH, |ui| self.dashboard_ui(ui, p)),
+            Tab::Client(_) => centered(ui, PAGE_W, |ui| self.client_ui(ui, p, i)),
             Tab::Wiki => self.wiki_ui(ui, p),
             Tab::Versions => self.versions_ui(ui, p),
             Tab::Health(_) => {
@@ -221,7 +223,7 @@ impl HublotApp {
             return;
         };
         let secret = eff.secret_id();
-        let e = eff.entry;
+        let e = eff.entry.clone();
         let color = HublotApp::entry_tint(p, &e);
         // En-tête : pastille du protocole, nom, adresse.
         ui.horizontal(|ui| {
@@ -274,9 +276,11 @@ impl HublotApp {
             self.card_actions(ui, &e);
         }
         ui.add_space(theme::SPACE_L + 4.0);
+        self.vitals_ui(ui, p, &eff);
         // Détails.
         let shown = self.shows_secret(id);
-        let mut toggle = false;
+        let (mut toggle, mut former, mut client) = (false, false, false);
+        let client_folder = self.client_of(&e);
         egui::Frame::new()
             .fill(p.surface)
             .stroke(Stroke::new(1.0, p.border))
@@ -318,6 +322,11 @@ impl HublotApp {
                         None if self.vault_exists() => tr!("coffre verrouillé").to_string(),
                         None => String::new(),
                     };
+                    if let Some(f) = &client_folder {
+                        ui.label(RichText::new(tr!("Client")).color(p.muted));
+                        client = ui.link(f.rsplit('/').next().unwrap_or(f)).on_hover_text(tr!("Contacts, contrat et consignes")).clicked();
+                        ui.end_row();
+                    }
                     if !vpn {
                         let stored = match &self.vault {
                             Some(v) => v.get(secret).is_some(),
@@ -336,6 +345,12 @@ impl HublotApp {
                                 false => (tr!("Afficher"), tr!("Afficher le mot de passe pendant 30 secondes")),
                             };
                             toggle = stored && ui.small_button(text).on_hover_text(tip).clicked();
+                            let old = self.former_count(secret);
+                            former = old > 0
+                                && ui
+                                    .small_button(trn!("{} ancien(s)", old))
+                                    .on_hover_text(tr!("Mots de passe d'avant, avec leur date"))
+                                    .clicked();
                         });
                         ui.end_row();
                     }
@@ -417,6 +432,12 @@ impl HublotApp {
 
         if toggle {
             self.toggle_secret(id);
+        }
+        if former {
+            self.open_former(secret, &e.name);
+        }
+        if let Some(f) = client_folder.filter(|_| client) {
+            self.open_client(&f);
         }
 
         if !e.notes.is_empty() {

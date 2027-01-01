@@ -15,6 +15,19 @@ pub fn calm(ctx: &egui::Context) {
     });
 }
 
+/// Souris dans la fenêtre de Hublot, demandée à Windows : egui ne la suit pas pendant un glissement de fichiers.
+pub fn position(ctx: &egui::Context) -> Option<egui::Pos2> {
+    use windows::Win32::{Foundation::POINT, Graphics::Gdi::ScreenToClient, UI::WindowsAndMessaging::GetCursorPos};
+    let window = crate::rdp_embed::main_window()?;
+    let mut at = POINT::default();
+    // SAFETY : `at` vit pendant les deux appels.
+    unsafe {
+        GetCursorPos(&mut at).ok()?;
+        ScreenToClient(HWND(window as *mut _), &mut at).ok().ok()?;
+    }
+    Some(egui::pos2(at.x as f32, at.y as f32) / ctx.pixels_per_point())
+}
+
 static BEFORE: AtomicIsize = AtomicIsize::new(0);
 
 /// Sur un bureau RDP ou une page web, le curseur est à eux. Windows interroge d'abord la fenêtre

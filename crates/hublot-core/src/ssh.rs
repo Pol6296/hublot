@@ -19,6 +19,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{mpsc, oneshot};
 use zeroize::Zeroizing;
 
+use crate::hyper::Error;
+
 /// Rappel appelé quand l'état change (redessiner l'interface).
 pub type Notify = Arc<dyn Fn() + Send + Sync>;
 /// Octets reçus du serveur, à donner au terminal.
@@ -193,6 +195,9 @@ pub(crate) struct Shared {
     files: Mutex<Files>,
     cancel: AtomicBool,
     notify: Notify,
+    /// Personne pour répondre : la dernière question posée est notée, et reste sans réponse.
+    quiet: bool,
+    unanswered: Mutex<Option<Question>>,
 }
 
 impl Shared {
@@ -203,7 +208,17 @@ impl Shared {
             files: Mutex::new(Files::default()),
             cancel: AtomicBool::new(false),
             notify,
+            quiet: false,
+            unanswered: Mutex::new(None),
         })
+    }
+
+    fn quiet() -> Arc<Self> {
+        let mut s = Self::new(Arc::new(|| {}));
+        if let Some(s) = Arc::get_mut(&mut s) {
+            s.quiet = true;
+        }
+        s
     }
 
     pub(crate) fn set_status(&self, s: Status) {
@@ -212,6 +227,10 @@ impl Shared {
     }
 
     async fn ask(&self, question: Question) -> Option<Zeroizing<String>> {
+        if self.quiet {
+            *self.unanswered.lock().unwrap() = Some(question);
+            return None;
+        }
         let (reply, rx) = oneshot::channel();
         *self.ask.lock().unwrap() = Some(Ask { question, reply });
         (self.notify)();
@@ -652,6 +671,69 @@ async fn load_key(host: &str, path: &Path, shared: &Shared) -> Option<keys::Priv
             keys::load_secret_key(path, Some(&pass)).ok()
         }
         Err(_) => None,
+    }
+}
+
+// ---------- Commandes sans terminal ----------
+
+/// Ce qu'une commande peut écrire : au-delà, le serveur n'est pas celui que l'on croit.
+const MAX_OUTPUT: usize = 4 << 20;
+
+/// Connexion sans terminal ni question : elle échoue plutôt que de demander.
+/// Le mot de passe de la fiche n'est envoyé qu'une fois.
+pub struct Remote {
+    conn: Conn,
+    limit: Duration,
+}
+
+impl Remote {
+    /// À appeler hors du fil d'affichage.
+    pub fn open(target: Target, limit: Duration) -> Result<Self, Error> {
+        let shared = Shared::quiet();
+        let had_password = target.password.is_some();
+        let opened = runtime().block_on(async { tokio::time::timeout(limit, open(target, shared.clone())).await });
+        match opened {
+            Ok(Ok(conn)) => Ok(Self { conn, limit }),
+            Err(_) => Err(Error::Timeout),
+            Ok(Err(e)) => Err(match (e.downcast_ref::<Net>(), shared.unanswered.lock().unwrap().take()) {
+                (Some(net), _) => Error::Unreachable(net.to_string()),
+                (None, Some(Question::HostKey { host, .. })) => {
+                    Error::Other(tr!("la clé SSH de {host} n'a jamais été acceptée : ouvre une fois une session", host = host))
+                }
+                (None, Some(Question::User { .. })) => Error::Login(tr!("la fiche n'a pas d'utilisateur").into()),
+                (None, Some(Question::Secret { .. })) if had_password => Error::Login(String::new()),
+                (None, Some(Question::Secret { .. })) => Error::Login(tr!("la fiche n'a pas de mot de passe enregistré").into()),
+                (None, None) => Error::Other(format!("{e:#}")),
+            }),
+        }
+    }
+}
+
+impl crate::vitals::Shell for Remote {
+    fn run(&mut self, script: &str) -> Result<String, Error> {
+        let work = async {
+            let channel = self.conn.handle.channel_open_session().await?;
+            let (mut read, write) = channel.split();
+            write.exec(true, "sh").await?;
+            write.data_bytes(script.as_bytes().to_vec()).await?;
+            write.eof().await?;
+            let mut out = Vec::new();
+            while let Some(msg) = read.wait().await {
+                match msg {
+                    ChannelMsg::Data { data } if out.len() + data.len() <= MAX_OUTPUT => out.extend_from_slice(&data),
+                    ChannelMsg::Data { .. } => bail!(tr!("réponse trop longue")),
+                    ChannelMsg::Failure => bail!(tr!("ce serveur n'accepte pas de commande")),
+                    _ => {}
+                }
+            }
+            Ok(String::from_utf8_lossy(&out).into_owned())
+        };
+        match runtime().block_on(async { tokio::time::timeout(self.limit, work).await }) {
+            Err(_) => Err(Error::Timeout),
+            Ok(Ok(text)) => Ok(text),
+            Ok(Err(_)) if self.conn.handle.is_closed() => Err(Error::Unreachable(tr!("Connexion coupée").into())),
+            Ok(Err(e)) => Err(Error::Other(format!("{e:#}"))),
+        }
     }
 }
 

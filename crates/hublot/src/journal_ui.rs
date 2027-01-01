@@ -130,6 +130,21 @@ fn open_page(path: &std::path::Path) -> Result<(), std::io::Error> {
 }
 
 impl HublotApp {
+    /// Demande où enregistrer une page HTML, l'écrit, puis l'ouvre dans le navigateur.
+    pub fn save_page(&mut self, name: &str, page: String, done: impl FnOnce(&std::path::Path) -> String) {
+        let name: String = name.chars().filter(|c| !"\\/:*?\"<>|".contains(*c)).collect();
+        let Some(to) = rfd::FileDialog::new().set_file_name(name).add_filter("HTML", &["html"]).save_file() else { return };
+        match std::fs::write(&to, page) {
+            Ok(()) => {
+                self.toasts.ok(done(&to));
+                if let Err(e) = open_page(&to) {
+                    self.toasts.error(tr!("Ouverture impossible : {e}", e = e));
+                }
+            }
+            Err(e) => self.toasts.error(tr!("Export impossible : {e}", e = e)),
+        }
+    }
+
     pub fn open_journal(&mut self) {
         let st = if self.demo { JournalState::demo(&self.db, crate::backup_ui::now_unix()) } else { JournalState::default() };
         self.open_tab(Tab::Journal(Box::new(st)));
@@ -309,18 +324,8 @@ impl HublotApp {
             let live = |r: &Record| self.live.open.get(&r.entry) == Some(&r.id);
             let rows: Vec<&Record> = st.shown.iter().map(|i| &st.all[*i]).collect();
             let page = visits::html(client, &rows, &live, crate::backup_ui::now_unix());
-            let name: String = tr!("rapport-{client}.html", client = client).chars().filter(|c| !"\\/:*?\"<>|".contains(*c)).collect();
-            if let Some(to) = rfd::FileDialog::new().set_file_name(name).add_filter("HTML", &["html"]).save_file() {
-                match std::fs::write(&to, page) {
-                    Ok(()) => {
-                        self.toasts.ok(tr!("Rapport enregistré : {}", to.display()));
-                        if let Err(e) = open_page(&to) {
-                            self.toasts.error(tr!("Ouverture impossible : {e}", e = e));
-                        }
-                    }
-                    Err(e) => self.toasts.error(tr!("Export impossible : {e}", e = e)),
-                }
-            }
+            let name = tr!("rapport-{client}.html", client = client);
+            self.save_page(&name, page, |to| tr!("Rapport enregistré : {}", to.display()));
         }
         if let Some(id) = open {
             if self.db.get(id).is_some() {

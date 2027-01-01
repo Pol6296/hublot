@@ -26,6 +26,9 @@ pub struct FolderMeta {
     /// Place choisie à la main parmi ses voisins.
     #[serde(default)]
     pub position: Option<u32>,
+    /// Page du client.
+    #[serde(default)]
+    pub client: crate::client::ClientInfo,
 }
 
 /// Normalise un chemin de dossier : `\` → `/`, segments vides et espaces
@@ -232,6 +235,8 @@ pub struct Settings {
     pub terminal_size: u16,
     /// Le multi-ping prévient quand un hôte tombe ou revient.
     pub ping_alerts: bool,
+    /// Lit les performances d'un serveur quand sa fiche est affichée.
+    pub server_vitals: bool,
 }
 
 /// Que faire au démarrage des sessions ouvertes la dernière fois.
@@ -342,6 +347,7 @@ impl Default for Settings {
             text_scale: 100,
             terminal_size: 13,
             ping_alerts: true,
+            server_vitals: true,
         }
     }
 }

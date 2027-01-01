@@ -28,9 +28,9 @@ impl HublotApp {
                     ui.add_space(theme::SPACE_S);
 
                     // Champ de recherche factice : ouvre la palette.
-                    // La droite (Nouvelle + 4 boutons) prend environ 260 points : le champ
+                    // La droite (Nouvelle + 5 boutons) prend environ 294 points : le champ
                     // rétrécit avant de passer dessous, et masque « Ctrl K » s'il est trop court.
-                    let w = (ui.available_width() - 270.0).clamp(120.0, 520.0);
+                    let w = (ui.available_width() - 304.0).clamp(120.0, 520.0);
                     let (rect, r) = ui.allocate_exact_size(egui::vec2(w, 30.0), Sense::click());
                     let painter = ui.painter();
                     painter.rect(
@@ -167,6 +167,14 @@ impl HublotApp {
                         {
                             let ctx = ui.ctx().clone();
                             self.toggle_theme(&ctx);
+                        }
+                        let hidden = self.discreet.on();
+                        let eye = theme::icon(ic::HIDE, 14.0).color(if hidden { p.accent } else { p.muted });
+                        let eye = egui::Button::new(eye).selected(hidden).frame_when_inactive(hidden).min_size(egui::vec2(28.0, 28.0));
+                        let eye = theme::named(ui.add(eye), if hidden { tr!("Couper le mode discret") } else { tr!("Mode discret") });
+                        let tip = tr!("Cache les noms de clients, de serveurs et les adresses pendant un partage d'écran. Un bureau à distance ou une page web reste visible.");
+                        if eye.on_hover_text(tip).clicked() {
+                            self.toggle_discreet();
                         }
                         if theme::ghost_icon(ui, ic::NETWORK, tr!("Outils réseau")).clicked() {
                             self.open_tab(Tab::Tools);
@@ -375,6 +383,9 @@ impl HublotApp {
         }
         if pressed(Modifiers::CTRL, Key::N) {
             self.new_entry(Protocol::Rdp, WebKind::Site, None);
+        }
+        if pressed(Modifiers::CTRL, Key::Z) {
+            self.undo_delete();
         }
         // Ctrl+W ne ferme pas un éditeur : on ne jette pas une saisie en cours.
         let editing = matches!(self.tabs.get(self.active), Some(Tab::Editor(_)));
