@@ -65,6 +65,18 @@ Marca **Mostrar si los servidores responden** en los ajustes de la carpeta. Hubl
 - Cada prueba abre y cierra una conexión: algunos servidores la anotan en su registro.
 - Que un puerto responda no demuestra que el servicio funcione.
 
+## Página del cliente
+
+Clic derecho en una carpeta, **Página del cliente…**: los contactos, el número de contrato y las instrucciones que hay que leer antes de intervenir. Todo se guarda con la carpeta mientras escribes. Después, cada ficha de la carpeta muestra un enlace a esta página.
+
+![La página de un cliente](../img/es/client.png)
+
+> No escribas ahí ninguna contraseña: la libreta no es la bóveda.
+
+## Inventario
+
+Clic derecho en una carpeta, **Inventario…**: la lista de sus conexiones con nombre, tipo, dirección, carpeta y etiquetas, en una página para imprimir o enviar. No contiene cuentas, contraseñas ni notas.
+
 ## Grupos de inicio
 
 Un grupo abre varias conexiones de golpe: los escritorios, la página web y el terminal de una intervención, por ejemplo.

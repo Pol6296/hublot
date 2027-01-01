@@ -101,13 +101,13 @@ impl HublotApp {
             frame().show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 let mut gone = None;
+                let gap = ui.spacing().item_spacing.x;
+                // Quatre champs et la croix sur une ligne, ou deux lignes de deux.
+                let room = ui.available_width() - 40.0 - gap;
+                let columns = if room >= 560.0 { 4 } else { 2 };
+                let w = (room - gap * (columns - 1) as f32) / columns as f32;
                 for (k, c) in st.info.contacts.iter_mut().enumerate() {
                     ui.push_id(k, |ui| {
-                        let gap = ui.spacing().item_spacing.x;
-                        // Quatre champs et la croix sur une ligne, ou deux lignes de deux.
-                        let room = ui.available_width() - 28.0 - gap;
-                        let columns = if room >= 560.0 { 4 } else { 2 };
-                        let w = (room - gap * (columns - 1) as f32) / columns as f32;
                         ui.horizontal(|ui| {
                             ui.vertical(|ui| {
                                 ui.set_width(room);

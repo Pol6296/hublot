@@ -67,6 +67,7 @@ O botão **Arquivos** abre um painel SFTP ao lado do terminal.
 
 - **Clique duplo**: abre uma pasta ou baixa um arquivo. Você também pode digitar um caminho.
 - **Enviar arquivos…**: escolha-os no seu PC. O Hublot pergunta antes de substituir.
+- **Arrastar do Explorador**: arquivos soltos no painel vão para a pasta exibida. Soltos no terminal, o painel se abre e o Hublot pergunta para onde enviar. Pastas não são enviadas.
 - **Clique direito**: baixar, renomear, copiar o caminho, excluir.
 - A exclusão é definitiva, e uma pasta precisa estar vazia.
 

@@ -11,6 +11,7 @@
 | F2 | Renommer |
 | Ctrl+D | Dupliquer |
 | Suppr | Supprimer la fiche ou les fiches choisies, après confirmation |
+| Ctrl+Z | Annuler la dernière suppression |
 | Maj+clic | Choisir toutes les fiches jusqu'à celle-ci |
 | Ctrl+Maj+clic | Ajouter ou retirer une fiche du choix |
 | Alt+↑ / Alt+↓ | Monter ou descendre la fiche sélectionnée |

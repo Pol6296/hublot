@@ -65,6 +65,18 @@ Setze in den Ordnereinstellungen den Haken bei **Anzeigen, ob die Server antwort
 - Jede Prüfung öffnet eine Verbindung und schließt sie wieder: Manche Server schreiben das in ihr Protokoll.
 - Ein antwortender Port beweist nicht, dass der Dienst funktioniert.
 
+## Kundenseite
+
+Rechtsklick auf einen Ordner, **Kundenseite…**: die Kontakte, die Vertragsnummer und die Hinweise, die vor jeder Arbeit zu lesen sind. Alles wird beim Tippen mit dem Ordner gespeichert. Danach zeigt jeder Eintrag des Ordners einen Link zu dieser Seite.
+
+![Die Seite eines Kunden](../img/de/client.png)
+
+> Schreibe dort kein Passwort hinein: Das Notizbuch ist nicht der Tresor.
+
+## Inventar
+
+Rechtsklick auf einen Ordner, **Inventar…**: die Liste seiner Verbindungen mit Name, Typ, Adresse, Ordner und Tags auf einer Seite zum Drucken oder Versenden. Sie enthält weder Konto noch Passwort noch Notiz.
+
 ## Startgruppen
 
 Eine Gruppe öffnet mehrere Verbindungen auf einmal: zum Beispiel die Desktops, die Webseite und das Terminal eines Einsatzes.

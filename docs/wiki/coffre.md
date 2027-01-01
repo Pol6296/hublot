@@ -13,6 +13,7 @@ Le coffre chiffre tous tes mots de passe dans `vault.bin`, avec un **mot de pass
 - Dans **Réglages › Mots de passe**, une jauge règle ce délai, de 5 minutes à 8 heures. La case **Demander le mot de passe maître seulement au lancement** la remplace.
 - **Seulement au lancement** : cette case garde le coffre ouvert jusqu'à la fermeture de Hublot, même quand Windows est verrouillé. Verrouille-le avec Ctrl+L si tu laisses le PC à quelqu'un.
 - **Afficher** montre le mot de passe d'une fiche pendant 30 secondes, voir [Fiches](fiches.md).
+- Le coffre garde aussi les cinq mots de passe précédents de chaque fiche et de chaque compte, chiffrés de la même façon, voir [Fiches](fiches.md).
 - Le verrouillage efface les mots de passe de la mémoire. Les sessions ouvertes continuent ; pour en ouvrir une autre, ou rétablir une session coupée, Hublot redemande le mot de passe maître.
 - **Menu › Changer le mot de passe maître…** rechiffre tout le coffre.
 

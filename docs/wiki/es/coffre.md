@@ -13,6 +13,7 @@ La bóveda cifra todas tus contraseñas en `vault.bin`, con una **contraseña ma
 - En **Ajustes › Contraseñas**, un deslizador ajusta ese plazo, de 5 minutos a 8 horas. La casilla **Pedir la contraseña maestra solo al iniciar** lo sustituye.
 - **Solo al iniciar**: esta casilla mantiene la bóveda abierta hasta que se cierre Hublot, incluso con Windows bloqueado. Bloquéala con Ctrl+L si dejas el PC a otra persona.
 - **Mostrar** enseña la contraseña de una ficha durante 30 segundos, consulta [Fichas](fiches.md).
+- La bóveda guarda también las cinco contraseñas anteriores de cada ficha y cada cuenta, cifradas igual, consulta [Fichas](fiches.md).
 - El bloqueo borra las contraseñas de la memoria. Las sesiones abiertas continúan; para abrir otra, o restablecer una sesión cortada, Hublot vuelve a pedir la contraseña maestra.
 - **Menú › Cambiar la contraseña maestra…** vuelve a cifrar toda la bóveda.
 

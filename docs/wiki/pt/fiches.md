@@ -60,6 +60,20 @@ Aruba, HPE, vCenter, ESXi, Hyper-V, SSH, VNC, iLO e Sophos têm uma marca **dese
 
 Escolha um ícone do conjunto integrado ou importe uma imagem PNG, SVG ou ICO de no máximo 2 MiB. Ela é copiada para `icons/`, ao lado do `hublot.exe`. A cor pode ser da paleta ou uma à sua escolha. As pastas têm as mesmas configurações, com um clique direito.
 
+## Desempenho do servidor
+
+A entrada de um servidor RDP, PowerShell ou SSH mostra o processador, a memória, o disco mais cheio e a rede. **Detalhes técnicos** acrescenta os programas mais ativos, a atividade dos discos, as placas de rede e a versão exata do sistema.
+
+![O desempenho de um servidor, na entrada dele](../img/pt/performances.png)
+
+- O Windows é lido por WMI: é preciso uma conta de **administrador** do servidor e a regra “Instrumentação de Gerenciamento do Windows (WMI)” aberta no firewall dele. O Linux é lido por SSH, com a conta da entrada; abra uma sessão uma vez para aceitar a chave do servidor.
+- Nada é instalado no servidor. A leitura é feita a cada 3 segundos, **só enquanto a entrada está na tela**.
+- Uma conta recusada nunca é reenviada sozinha: **Ler o desempenho** tenta de novo.
+- Atrás de uma VPN, as medidas chegam quando uma sessão a utiliza. Através de um host de salto SSH, só o Linux pode ser lido. Através de um gateway RDP, nada.
+- **Configurações › Conexões** permite ler só com um clique.
+
+> Testado apenas neste PC e em servidores simulados, veja [O que foi testado](fiabilite.md).
+
 ## Ver a senha
 
 **Mostrar**, ao lado da senha, a exibe em texto puro na entrada ou no editor. Com o cofre bloqueado, o Hublot pede antes a senha mestra.
@@ -67,6 +81,10 @@ Escolha um ícone do conjunto integrado ou importe uma imagem PNG, SVG ou ICO de
 - Ela se oculta sozinha depois de 30 segundos, quando o cofre é bloqueado, ou com **Ocultar**.
 - Uma entrada que usa uma conta compartilhada mostra a da conta.
 - Para usá-la em outro lugar, prefira **Copiar senha**: o que você seleciona à mão no editor entra no histórico do Windows.
+
+## Senhas anteriores
+
+Quando uma senha muda, o cofre guarda as cinco anteriores, com a data da mudança. **… anteriores**, ao lado da senha, mostra a lista: você pode exibir ou copiar uma, ou **Apagar tudo…**. Excluir a entrada também as apaga.
 
 ## Senha copiada
 

@@ -65,8 +65,9 @@ A collapsed folder also shows whether one of its entries is open. Hover over a l
 - **Right-click an entry**: connect, open externally, edit, rename, duplicate, favorite, copy the host or password, [diagnose](diagnostic.md), export as .rdp, add to a group, move, delete.
 - **Right-click a folder**: new connection, new subfolder, new launch group, folder settings, rename, icon and color, move up or down, delete.
 - **Right-click in empty space**: new connection or new folder, even when the notebook is empty.
+- **Undo a deletion**: from the notification, with Ctrl+Z, or with a right-click on empty space. Entries, groups, settings and passwords go back to their place, until the next deletion or until you close Hublot.
 
-> **Delete folder and its content…** also erases its subfolders, its entries and their saved passwords. Hublot shows the list first, and warns you if an entry is used as an SSH jump host or if a session is open. It's permanent: only a [backup](sauvegardes.md) lets you go back.
+> **Delete folder and its content…** also erases its subfolders, its entries and their saved passwords. Hublot shows the list first, and warns you if an entry is used as an SSH jump host or if a session is open. Ctrl+Z undoes it until the next deletion or until you close Hublot; after that, only a [backup](sauvegardes.md) lets you go back.
 
 While a filter is active, the order can't be changed: some of the lines are hidden.
 
@@ -81,6 +82,14 @@ The panes on the left move the same way. Closing a pane hides it; **menu › Lay
 Closing the tab of a connected session (RDP, SSH, VNC, PowerShell), or Hublot with open sessions, asks for confirmation. You can turn it off in **Settings › Connections › Sessions**.
 
 **Menu › Layout › Reset layout** puts everything back in its original place.
+
+## Discreet mode
+
+The crossed-out eye, at the top right, covers client and server names, IP addresses, domains and contacts with a bar, for example while you share your screen. Click it again to bring them back. It is always off when Hublot starts.
+
+![Discreet mode](../img/en/discret.png)
+
+> An RDP or VNC desktop and a web page stay visible, and so does a name that is not in your notebook. A folder with an everyday name, such as “Client” or “Servers”, is not covered. Check the screen before you share it.
 
 ## Processor temperature
 

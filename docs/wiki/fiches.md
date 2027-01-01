@@ -60,6 +60,20 @@ Aruba, HPE, vCenter, ESXi, Hyper-V, SSH, VNC, iLO et Sophos ont un repère **des
 
 Choisis une icône du jeu intégré ou importe une image PNG, SVG ou ICO de 2 Mio au plus. Elle est copiée dans `icons/`, à côté de `hublot.exe`. La couleur se prend dans la palette ou au choix. Les dossiers ont les mêmes réglages, par un clic droit.
 
+## Performances du serveur
+
+La fiche d'un serveur RDP, PowerShell ou SSH montre son processeur, sa mémoire, son disque le plus rempli et son réseau. **Détails techniques** ajoute les programmes les plus actifs, l'activité des disques, les cartes réseau et la version exacte du système.
+
+![Les performances d'un serveur, sur sa fiche](img/performances.png)
+
+- Windows est lu par WMI : il faut un compte **administrateur** du serveur, et la règle « Infrastructure de gestion Windows (WMI) » ouverte dans son pare-feu. Linux est lu par SSH, avec le compte de la fiche ; ouvre une session une première fois pour accepter la clé du serveur.
+- Rien n'est installé sur le serveur. La lecture se fait toutes les 3 secondes, **seulement tant que la fiche est à l'écran**.
+- Un compte refusé n'est jamais renvoyé tout seul : **Lire les performances** réessaie.
+- Derrière un VPN, les mesures arrivent quand une session l'utilise. À travers un rebond SSH, seul Linux se lit. À travers une passerelle RDP, rien.
+- **Réglages › Connexions** permet de ne lire que sur un clic.
+
+> Essayé sur ce PC et sur des serveurs simulés seulement, voir [Ce qui a été essayé](fiabilite.md).
+
 ## Voir le mot de passe
 
 **Afficher**, à côté du mot de passe, le montre en clair sur la fiche ou dans l'éditeur. Coffre verrouillé, Hublot demande d'abord le mot de passe maître.
@@ -67,6 +81,10 @@ Choisis une icône du jeu intégré ou importe une image PNG, SVG ou ICO de 2 Mi
 - Il se masque seul au bout de 30 secondes, quand le coffre se verrouille, ou avec **Masquer**.
 - Une fiche qui utilise un compte partagé montre celui du compte.
 - Pour t'en servir ailleurs, préfère **Copier le mot de passe** : ce que tu sélectionnes à la main dans l'éditeur entre dans l'historique de Windows.
+
+## Anciens mots de passe
+
+Quand un mot de passe change, le coffre garde les cinq précédents, avec la date du changement. **… anciens**, à côté du mot de passe, les liste : tu peux en afficher ou en copier un, ou **Tout effacer…**. Supprimer la fiche les efface aussi.
 
 ## Mot de passe copié
 

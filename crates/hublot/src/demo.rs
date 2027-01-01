@@ -286,7 +286,7 @@ signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server 
     meta.client = hublot_core::client::ClientInfo {
         contacts: vec![
             contact("Camille Marin", tr!("Responsable informatique"), "01 99 00 12 34", "camille@armateur.example"),
-            contact("Accueil", tr!("Standard"), "01 99 00 12 00", ""),
+            contact("Dominique Roy", tr!("Standard"), "01 99 00 12 00", ""),
         ],
         contract: "CT-2026-018".into(),
         notes: tr!("Appeler Camille avant tout redémarrage.\nPas d'intervention le vendredi après 16 h.").into(),

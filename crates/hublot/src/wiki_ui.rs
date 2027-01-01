@@ -128,6 +128,9 @@ macro_rules! images {
 }
 images!(
     "accueil",
+    "performances",
+    "client",
+    "discret",
     "benchmark",
     "bienvenue",
     "bilan",

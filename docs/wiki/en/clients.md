@@ -65,6 +65,18 @@ Check **Show whether servers respond** in the folder settings. Hublot then tests
 - Each test opens then closes a connection: some servers record it in their log.
 - A port that responds doesn't prove the service works.
 
+## Client page
+
+Right-click a folder, **Client page…**: the contacts, the contract number and the instructions to read before you start. Everything is saved with the folder as you type. Each entry in the folder then shows a link to this page.
+
+![A client's page](../img/en/client.png)
+
+> Don't write any password there: the notebook is not the vault.
+
+## Inventory
+
+Right-click a folder, **Inventory…**: the list of its connections with their name, type, address, folder and tags, on a page to print or send. It contains no account, no password and no note.
+
 ## Launch groups
 
 A group opens several connections in one go: the desktops, the web page and the terminal for a site visit, for example.

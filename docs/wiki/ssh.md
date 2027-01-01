@@ -67,6 +67,7 @@ Le bouton **Fichiers** ouvre un volet SFTP à côté du terminal.
 
 - **Double-clic** : ouvre un dossier ou télécharge un fichier. Tu peux aussi taper un chemin.
 - **Envoyer des fichiers…** : choisis-les sur ton PC. Hublot demande avant de remplacer.
+- **Glisser depuis l'Explorateur** : des fichiers lâchés sur le volet partent dans le dossier affiché. Lâchés sur le terminal, le volet s'ouvre et Hublot demande où les envoyer. Les dossiers ne s'envoient pas.
 - **Clic droit** : télécharger, renommer, copier le chemin, supprimer.
 - La suppression est définitive, et un dossier doit être vide.
 

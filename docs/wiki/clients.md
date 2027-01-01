@@ -65,6 +65,18 @@ Coche **Montrer si les serveurs répondent** dans les réglages du dossier. Hubl
 - Chaque test ouvre puis referme une connexion : certains serveurs l'inscrivent dans leur journal.
 - Un port qui répond ne prouve pas que le service fonctionne.
 
+## Page client
+
+Clic droit sur un dossier, **Page client…** : les contacts, le numéro de contrat et les consignes à lire avant d'intervenir. Tout s'enregistre pendant la saisie, avec le dossier. Ensuite, chaque fiche du dossier montre un lien vers cette page.
+
+![La page d'un client](img/client.png)
+
+> N'y écris aucun mot de passe : le carnet n'est pas le coffre.
+
+## Inventaire
+
+Clic droit sur un dossier, **Inventaire…** : la liste de ses connexions avec leur nom, leur type, leur adresse, leur dossier et leurs étiquettes, dans une page à imprimer ou à envoyer. Elle ne contient ni compte, ni mot de passe, ni note.
+
 ## Groupes de lancement
 
 Un groupe ouvre plusieurs connexions d'un coup : les bureaux, la page web et le terminal d'une régie, par exemple.

@@ -60,6 +60,20 @@ Aruba, HPE, vCenter, ESXi, Hyper-V, SSH, VNC, iLO y Sophos tienen un símbolo **
 
 Elige un icono del juego integrado o importa una imagen PNG, SVG o ICO de 2 MiB como máximo. Se copia en `icons/`, junto a `hublot.exe`. El color se toma de la paleta o a tu gusto. Las carpetas tienen los mismos ajustes, con un clic derecho.
 
+## Rendimiento del servidor
+
+La ficha de un servidor RDP, PowerShell o SSH muestra su procesador, su memoria, su disco más lleno y su red. **Detalles técnicos** añade los programas más activos, la actividad de los discos, las tarjetas de red y la versión exacta del sistema.
+
+![El rendimiento de un servidor, en su ficha](../img/es/performances.png)
+
+- Windows se lee por WMI: hace falta una cuenta de **administrador** del servidor y la regla «Instrumental de administración de Windows (WMI)» abierta en su cortafuegos. Linux se lee por SSH, con la cuenta de la ficha; abre una sesión una vez para aceptar la clave del servidor.
+- No se instala nada en el servidor. Se lee cada 3 segundos, **solo mientras la ficha está en pantalla**.
+- Una cuenta rechazada nunca se vuelve a enviar sola: **Leer el rendimiento** lo intenta de nuevo.
+- Detrás de una VPN, los datos llegan cuando una sesión la usa. A través de un host de salto SSH solo se lee Linux. A través de una puerta de enlace RDP, nada.
+- **Ajustes › Conexiones** permite leer solo con un clic.
+
+> Probado solo en este PC y con servidores simulados, consulta [Qué se ha probado](fiabilite.md).
+
 ## Ver la contraseña
 
 **Mostrar**, junto a la contraseña, la enseña en claro en la ficha o en el editor. Con la bóveda bloqueada, Hublot pide primero la contraseña maestra.
@@ -67,6 +81,10 @@ Elige un icono del juego integrado o importa una imagen PNG, SVG o ICO de 2 MiB 
 - Se oculta sola al cabo de 30 segundos, cuando se bloquea la bóveda, o con **Ocultar**.
 - Una ficha que usa una cuenta compartida muestra la de la cuenta.
 - Para usarla en otro sitio, mejor **Copiar la contraseña**: lo que seleccionas a mano en el editor entra en el historial de Windows.
+
+## Contraseñas anteriores
+
+Cuando cambia una contraseña, la bóveda conserva las cinco anteriores, con la fecha del cambio. **… anteriores**, junto a la contraseña, las muestra: puedes ver o copiar una, o **Borrar todo…**. Al eliminar la ficha también se borran.
 
 ## Contraseña copiada
 

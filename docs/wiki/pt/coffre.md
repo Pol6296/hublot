@@ -13,6 +13,7 @@ O cofre criptografa todas as suas senhas no `vault.bin`, com uma **senha mestra*
 - Em **Configurações › Senhas**, um controle deslizante ajusta esse tempo, de 5 minutos a 8 horas. A opção **Pedir a senha mestra apenas ao iniciar** o substitui.
 - **Apenas ao iniciar**: essa opção mantém o cofre aberto até o Hublot ser fechado, mesmo com o Windows bloqueado. Bloqueie-o com Ctrl+L se for deixar o PC com alguém.
 - **Mostrar** exibe a senha de uma entrada por 30 segundos, veja [Entradas](fiches.md).
+- O cofre também guarda as cinco senhas anteriores de cada entrada e de cada conta, criptografadas da mesma forma, veja [Entradas](fiches.md).
 - O bloqueio apaga as senhas da memória. As sessões abertas continuam; para abrir outra, ou restabelecer uma sessão interrompida, o Hublot pede a senha mestra de novo.
 - **Menu › Alterar senha mestra…** recriptografa o cofre inteiro.
 

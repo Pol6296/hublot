@@ -165,7 +165,7 @@ impl Toasts {
                             ui.horizontal(|ui| {
                                 ui.label(theme::icon(glyph, 14.0).color(color));
                                 ui.label(egui::RichText::new(&t.text).color(p.text));
-                                undo |= t.undo && ui.button(tr!("Annuler")).on_hover_text("Ctrl+Z").clicked();
+                                undo |= t.undo && ui.button(tr!("Annuler la suppression")).on_hover_text("Ctrl+Z").clicked();
                             });
                         });
                     ui.add_space(theme::SPACE_M);

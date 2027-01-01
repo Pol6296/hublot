@@ -11,6 +11,7 @@
 | F2 | Renomear |
 | Ctrl+D | Duplicar |
 | Del | Excluir a entrada ou as entradas escolhidas, após confirmação |
+| Ctrl+Z | Desfazer a última exclusão |
 | Shift+clique | Escolher todas as entradas até esta |
 | Ctrl+Shift+clique | Adicionar ou remover uma entrada da seleção |
 | Alt+↑ / Alt+↓ | Subir ou descer a entrada selecionada |

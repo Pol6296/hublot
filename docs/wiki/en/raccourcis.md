@@ -11,6 +11,7 @@
 | F2 | Rename |
 | Ctrl+D | Duplicate |
 | Del | Delete the chosen entry or entries, after confirmation |
+| Ctrl+Z | Undo the last deletion |
 | Shift+click | Select all entries up to this one |
 | Ctrl+Shift+click | Add or remove an entry from the selection |
 | Alt+↑ / Alt+↓ | Move the selected entry up or down |

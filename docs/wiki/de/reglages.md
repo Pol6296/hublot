@@ -18,6 +18,7 @@ Elf Designs, sofort angewendet. **Wie Windows** folgt dem hellen oder dunklen Mo
 
 - **Sitzungen**: ob der Tab beim Abmelden geschlossen wird, siehe [RDP](rdp.md), und ob vor dem Schließen einer verbundenen Sitzung gefragt wird.
 - **Beim Start die Sitzungen vom letzten Mal wieder öffnen**: fragen, immer oder nie, siehe unten.
+- **Leistung**: ob die [Leistung eines Servers](fiches.md) gelesen wird, sobald sein Eintrag erscheint.
 - **OpenVPN**: der Client, den die [OpenVPN](openvpn.md)-Einträge verwenden.
 - **Terminal**: das Programm, mit dem SSH außerhalb von Hublot geöffnet wird.
 - **Befehle zum externen Öffnen**: für VNC, Web und PowerShell, siehe [VNC und PowerShell](vnc.md).

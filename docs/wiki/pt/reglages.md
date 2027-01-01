@@ -18,6 +18,7 @@ Onze temas, aplicados na hora. **Igual ao Windows** segue o modo claro ou escuro
 
 - **Sessões**: fechar ou não a aba quando você se desconecta, veja [RDP](rdp.md), e perguntar antes de fechar uma sessão conectada.
 - **Na inicialização, reabrir as sessões da última vez**: perguntar, sempre ou nunca, veja abaixo.
+- **Desempenho**: ler ou não o [desempenho de um servidor](fiches.md) assim que a entrada dele aparece.
 - **OpenVPN**: o cliente usado pelas entradas [OpenVPN](openvpn.md).
 - **Terminal**: programa usado para abrir SSH fora do Hublot.
 - **Comandos de abertura externa**: para VNC, Web e PowerShell, veja [VNC e PowerShell](vnc.md).

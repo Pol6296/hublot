@@ -13,6 +13,7 @@ This page separates what has run on real hardware from what has only been tried 
 | iLO and iDRAC, web page | Imitation sign-in pages | **Never tried** |
 | iLO and iDRAC, health | Simulated cards | **Never tried** |
 | SSH, SFTP, jump host and tunnels | Test SSH server, on this PC | No real equipment |
+| Server performance | Windows: this PC. Linux: test SSH server | **Never tried** remotely |
 | VNC | Test server, on this PC | No real equipment |
 | Telnet | Simulated server, on this PC | **Never tried** |
 | Serial port | Simulated port, and port missing from this PC | **Never tried** |

@@ -11,6 +11,7 @@
 | F2 | Umbenennen |
 | Strg+D | Duplizieren |
 | Entf | Den oder die gewählten Einträge löschen, nach Bestätigung |
+| Strg+Z | Letztes Löschen rückgängig machen |
 | Umschalt+Klick | Alle Einträge bis zu diesem auswählen |
 | Strg+Umschalt+Klick | Einen Eintrag zur Auswahl hinzufügen oder daraus entfernen |
 | Alt+↑ / Alt+↓ | Den ausgewählten Eintrag nach oben oder unten verschieben |

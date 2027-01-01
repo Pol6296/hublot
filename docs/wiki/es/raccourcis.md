@@ -11,6 +11,7 @@
 | F2 | Cambiar el nombre |
 | Ctrl+D | Duplicar |
 | Supr | Eliminar la ficha o las fichas elegidas, previa confirmación |
+| Ctrl+Z | Deshacer la última eliminación |
 | Mayús+clic | Elegir todas las fichas hasta esta |
 | Ctrl+Mayús+clic | Añadir o quitar una ficha de la selección |
 | Alt+↑ / Alt+↓ | Subir o bajar la ficha seleccionada |

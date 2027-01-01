@@ -4,6 +4,18 @@ Lo que cada versión de Hublot ha añadido, mejorado y corregido. La más recien
 
 > Probado solo con simulaciones: Windows Hello, iLO, iDRAC, Proxmox, vCenter, Hyper-V, Veeam, NAS, Telnet y puerto serie. Consulta [Qué se ha probado](fiabilite.md).
 
+## 0.21.0 · Rendimiento, páginas de cliente y derecho a equivocarse
+
+1 de enero de 2027
+
+- **Rendimiento de un servidor** en su ficha: procesador, memoria, discos y red, con los detalles técnicos. Windows y Linux, sin instalar nada.
+- **Página del cliente**: contactos, número de contrato e instrucciones, a un clic de cada ficha.
+- **Deshacer una eliminación**: con un botón o Ctrl+Z, contraseñas incluidas.
+- **Contraseñas anteriores**: las cinco últimas de cada ficha quedan en la bóveda, con su fecha.
+- **Inventario de un cliente**: la lista de sus servidores, para imprimir o enviar, sin cuentas ni contraseñas.
+- **Archivos arrastrados** del Explorador a un servidor SSH.
+- **Modo discreto**: un botón oculta los nombres de clientes y las direcciones al compartir la pantalla.
+
 ## 0.20.0 · Lectura más cómoda, informes y avisos
 
 1 de enero de 2027

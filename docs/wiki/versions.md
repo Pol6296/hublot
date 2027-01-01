@@ -4,6 +4,18 @@ Ce que chaque version de Hublot a ajouté, amélioré et corrigé. La plus réce
 
 > Essayé seulement sur des simulations : Windows Hello, iLO, iDRAC, Proxmox, vCenter, Hyper-V, Veeam, NAS, Telnet et port série. Voir [Ce qui a été essayé](fiabilite.md).
 
+## 0.21.0 · Performances, pages client et droit à l'erreur
+
+1er janvier 2027
+
+- **Performances d'un serveur** sur sa fiche : processeur, mémoire, disques et réseau, avec les détails techniques. Windows et Linux, sans rien installer.
+- **Page client** : contacts, numéro de contrat et consignes, à un clic de chaque fiche.
+- **Annuler une suppression** : bouton ou Ctrl+Z, mots de passe compris.
+- **Anciens mots de passe** : les cinq précédents de chaque fiche restent dans le coffre, avec leur date.
+- **Inventaire d'un client** : la liste de ses serveurs, à imprimer ou à envoyer, sans compte ni mot de passe.
+- **Fichiers glissés** de l'Explorateur vers un serveur SSH.
+- **Mode discret** : un bouton cache les noms de clients et les adresses pendant un partage d'écran.
+
 ## 0.20.0 · Confort de lecture, rapports et alertes
 
 1er janvier 2027

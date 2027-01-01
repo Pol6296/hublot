@@ -459,8 +459,7 @@ impl SshHost {
         // Windows ne donne pas la souris à egui pendant ce glissement.
         let Some(at) = crate::cursor::position(ui.ctx()).filter(|at| rect.contains(*at)) else { return };
         if arrived {
-            let paths =
-                ui.input_mut(|i| std::mem::take(&mut i.raw.dropped_files)).iter().map(|f| f.path().to_path_buf()).collect();
+            let paths = ui.input_mut(|i| std::mem::take(&mut i.raw.dropped_files)).iter().map(|f| f.path().to_path_buf()).collect();
             self.receive(paths, files.is_some_and(|f| f.contains(at)));
             return;
         }
@@ -479,7 +478,7 @@ impl SshHost {
     fn receive(&mut self, paths: Vec<PathBuf>, in_files: bool) {
         let (dirs, files): (Vec<_>, Vec<_>) = paths.into_iter().partition(|p| p.is_dir());
         let f = self.client().files();
-        if in_files && dirs.is_empty() && !f.busy && f.error.is_none() && self.confirm.is_none() {
+        if in_files && dirs.is_empty() && !f.path.is_empty() && !f.busy && f.error.is_none() && self.confirm.is_none() {
             let mut cmds = vec![];
             self.upload(files, &f, &mut cmds);
             cmds.into_iter().for_each(|c| self.client().file(c));
@@ -578,6 +577,33 @@ mod tests {
         assert_eq!(super::human_size(512), "512 o");
         assert_eq!(super::human_size(1536), "1,5 Kio");
         assert_eq!(super::human_size(5 * 1024 * 1024), "5,0 Mio");
+    }
+
+    /// Des fichiers déposés ne remplacent rien et ne partent nulle part sans réponse.
+    #[test]
+    fn fichiers_deposes_sur_le_terminal() {
+        use hublot_core::ssh::{FileCmd, Files, RemoteFile, Target};
+        let dir = tempfile::tempdir().unwrap();
+        let (new, old) = (dir.path().join("neuf.txt"), dir.path().join("present.txt"));
+        [&new, &old].into_iter().for_each(|f| std::fs::write(f, "x").unwrap());
+        let known_hosts = dir.path().join("known_hosts");
+        let target = Target { known_hosts, keys: vec![], ..Target::new("127.77.21.1", 9, "essai", None) };
+        let mut host = super::SshHost::new(&eframe::egui::Context::default(), target);
+        host.receive(vec![], true);
+        assert!(!host.files_open && host.dropped.is_none());
+        // Dossier distant pas encore lu : la question est posée, même lâchés sur le volet.
+        host.receive(vec![new.clone(), dir.path().to_path_buf()], true);
+        assert_eq!(host.dropped, Some((vec![new.clone()], 1)));
+        assert!(host.files_open && host.confirm.is_none());
+        let there = RemoteFile { name: "present.txt".into(), dir: false, link: false, size: 1, modified: None };
+        let files = Files { path: "/srv".into(), entries: vec![there].into(), ..Default::default() };
+        let mut cmds = vec![];
+        host.upload(vec![new.clone()], &files, &mut cmds);
+        assert!(matches!(&cmds[..], [FileCmd::Upload { local, remote }] if *local == new && remote == "/srv/neuf.txt"));
+        cmds.clear();
+        host.upload(vec![new, old], &files, &mut cmds);
+        let (question, waiting) = host.confirm.take().unwrap();
+        assert!(cmds.is_empty() && waiting.len() == 2 && question.contains("present.txt") && !question.contains("neuf.txt"), "{question}");
     }
 
     /// Entrée valide la réponse, et le champ reste prêt pour la suivante après un refus.

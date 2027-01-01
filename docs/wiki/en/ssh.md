@@ -67,6 +67,7 @@ The **Files** button opens an SFTP pane next to the terminal.
 
 - **Double-click**: opens a folder or downloads a file. You can also type a path.
 - **Upload files…**: choose them on your PC. Hublot asks before replacing.
+- **Drag from Explorer**: files dropped on the pane go to the folder shown. Dropped on the terminal, the pane opens and Hublot asks where to send them. Folders can't be sent.
 - **Right-click**: download, rename, copy the path, delete.
 - Deletion is permanent, and a folder must be empty.
 

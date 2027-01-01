@@ -13,6 +13,7 @@ Der Tresor verschlüsselt alle deine Passwörter in `vault.bin`, mit einem **Mas
 - Unter **Einstellungen › Passwörter** stellst du diese Zeit mit einem Schieberegler ein, von 5 Minuten bis 8 Stunden. Das Kästchen **Masterpasswort nur beim Start abfragen** ersetzt ihn.
 - **Nur beim Start**: Mit diesem Kästchen bleibt der Tresor offen, bis Hublot geschlossen wird, auch wenn Windows gesperrt ist. Sperre ihn mit Strg+L, wenn du den PC jemand anderem überlässt.
 - **Anzeigen** zeigt das Passwort eines Eintrags 30 Sekunden lang, siehe [Einträge](fiches.md).
+- Der Tresor behält auch die fünf früheren Passwörter jedes Eintrags und jedes Kontos, genauso verschlüsselt, siehe [Einträge](fiches.md).
 - Das Sperren löscht die Passwörter aus dem Arbeitsspeicher. Offene Sitzungen laufen weiter; um eine weitere zu öffnen oder eine getrennte wiederherzustellen, fragt Hublot erneut nach dem Masterpasswort.
 - **Menü › Masterpasswort ändern…** verschlüsselt den ganzen Tresor neu.
 

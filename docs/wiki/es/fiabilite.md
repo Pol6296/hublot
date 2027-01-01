@@ -13,6 +13,7 @@ Esta página separa lo que ha funcionado en equipos reales de lo que solo se ha 
 | iLO e iDRAC, página web | Páginas de inicio de sesión imitadas | **Nunca probado** |
 | iLO e iDRAC, estado del hardware | Tarjetas simuladas | **Nunca probado** |
 | SSH, SFTP, saltos y túneles | Servidor SSH de prueba, en este PC | Ningún equipo real |
+| Rendimiento de un servidor | Windows: este PC. Linux: servidor SSH de prueba | **Nunca probado** a distancia |
 | VNC | Servidor de prueba, en este PC | Ningún equipo real |
 | Telnet | Servidor simulado, en este PC | **Nunca probado** |
 | Puerto serie | Puerto simulado, y puerto ausente de este PC | **Nunca probado** |

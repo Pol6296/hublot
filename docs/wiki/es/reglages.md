@@ -18,6 +18,7 @@ Once temas, que se aplican al instante. **Como Windows** sigue el modo claro u o
 
 - **Sesiones**: cerrar o no la pestaña cuando te desconectas, consulta [RDP](rdp.md), y preguntar antes de cerrar una sesión conectada.
 - **Al iniciar, reabrir las sesiones de la última vez**: preguntar, siempre o nunca, ver más abajo.
+- **Rendimiento**: leer o no el [rendimiento de un servidor](fiches.md) en cuanto se muestra su ficha.
 - **OpenVPN**: el cliente que usan las fichas [OpenVPN](openvpn.md).
 - **Terminal**: programa usado para abrir SSH fuera de Hublot.
 - **Comandos de apertura externa**: para VNC, Web y PowerShell, consulta [VNC y PowerShell](vnc.md).

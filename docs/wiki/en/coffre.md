@@ -13,6 +13,7 @@ The vault encrypts all your passwords in `vault.bin`, with a **master password**
 - In **Settings › Passwords**, a slider sets this delay, from 5 minutes to 8 hours. The **Ask for the master password only at launch** box replaces it.
 - **Only at launch**: this box keeps the vault open until Hublot is closed, even when Windows is locked. Lock it with Ctrl+L if you leave the PC to someone else.
 - **Show** displays an entry's password for 30 seconds, see [Entries](fiches.md).
+- The vault also keeps the five previous passwords of each entry and each account, encrypted the same way, see [Entries](fiches.md).
 - Locking erases the passwords from memory. Open sessions carry on; to open another one, or to restore a dropped session, Hublot asks for the master password again.
 - **Menu › Change master password…** re-encrypts the whole vault.
 

@@ -13,6 +13,7 @@ Cette page sépare ce qui a tourné sur du vrai matériel de ce qui n'a été es
 | iLO et iDRAC, page web | Pages de connexion imitées | **Jamais essayé** |
 | iLO et iDRAC, santé | Cartes simulées | **Jamais essayé** |
 | SSH, SFTP, rebond et tunnels | Serveur SSH de test, sur ce PC | Aucun équipement réel |
+| Performances d'un serveur | Windows : ce PC. Linux : serveur SSH de test | **Jamais essayé** à distance |
 | VNC | Serveur de test, sur ce PC | Aucun équipement réel |
 | Telnet | Serveur simulé, sur ce PC | **Jamais essayé** |
 | Port série | Port simulé, et port absent de ce PC | **Jamais essayé** |

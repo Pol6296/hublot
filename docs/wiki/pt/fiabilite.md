@@ -13,6 +13,7 @@ Esta página separa o que rodou em equipamentos reais do que só foi testado em 
 | iLO e iDRAC, página web | Páginas de login imitadas | **Nunca testado** |
 | iLO e iDRAC, integridade | Placas simuladas | **Nunca testado** |
 | SSH, SFTP, host de salto e túneis | Servidor SSH de teste, neste PC | Nenhum equipamento real |
+| Desempenho de um servidor | Windows: este PC. Linux: servidor SSH de teste | **Nunca testado** à distância |
 | VNC | Servidor de teste, neste PC | Nenhum equipamento real |
 | Telnet | Servidor simulado, neste PC | **Nunca testado** |
 | Porta serial | Porta simulada e porta ausente deste PC | **Nunca testado** |

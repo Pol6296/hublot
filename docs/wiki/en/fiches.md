@@ -60,6 +60,20 @@ Aruba, HPE, vCenter, ESXi, Hyper-V, SSH, VNC, iLO and Sophos have a marker **dra
 
 Choose an icon from the built-in set or import a PNG, SVG or ICO image of up to 2 MiB. It is copied into `icons/`, next to `hublot.exe`. The color is picked from the palette or chosen freely. Folders have the same settings, with a right-click.
 
+## Server performance
+
+The entry of an RDP, PowerShell or SSH server shows its processor, its memory, its fullest disk and its network. **Technical details** adds the busiest programs, disk activity, network cards and the exact system version.
+
+![A server's performance, on its entry](../img/en/performances.png)
+
+- Windows is read through WMI: you need an **administrator** account on the server, and the “Windows Management Instrumentation (WMI)” rule open in its firewall. Linux is read through SSH, with the entry's account; open a session once to accept the server's key.
+- Nothing is installed on the server. Readings are taken every 3 seconds, **only while the entry is on screen**.
+- A refused account is never sent again on its own: **Read performance** tries again.
+- Behind a VPN, readings arrive while a session is using it. Through an SSH jump host, only Linux can be read. Through an RDP gateway, nothing can.
+- **Settings › Connections** lets you read only on a click.
+
+> Tried only on this PC and on simulated servers, see [What was tried](fiabilite.md).
+
 ## Seeing the password
 
 **Show**, next to the password, displays it in plain text on the entry or in the editor. When the vault is locked, Hublot asks for the master password first.
@@ -67,6 +81,10 @@ Choose an icon from the built-in set or import a PNG, SVG or ICO image of up to 
 - It hides itself after 30 seconds, when the vault locks, or with **Hide**.
 - An entry that uses a shared account shows the account's password.
 - To use it elsewhere, prefer **Copy password**: what you select by hand in the editor goes into the Windows history.
+
+## Previous passwords
+
+When a password changes, the vault keeps the five before it, with the date of the change. **… previous**, next to the password, lists them: you can show or copy one, or **Erase all…**. Deleting the entry erases them too.
 
 ## Copied password
 

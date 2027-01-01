@@ -67,6 +67,7 @@ Die Schaltfläche **Dateien** öffnet einen SFTP-Bereich neben dem Terminal.
 
 - **Doppelklick**: öffnet einen Ordner oder lädt eine Datei herunter. Du kannst auch einen Pfad eintippen.
 - **Dateien hochladen…**: wähle sie auf deinem PC aus. Hublot fragt vor dem Ersetzen.
+- **Aus dem Explorer ziehen**: Auf dem Bereich abgelegte Dateien gehen in den angezeigten Ordner. Auf dem Terminal abgelegt, öffnet sich der Bereich und Hublot fragt nach dem Ziel. Ordner lassen sich nicht senden.
 - **Rechtsklick**: herunterladen, umbenennen, Pfad kopieren, löschen.
 - Das Löschen ist endgültig, und ein Ordner muss leer sein.
 

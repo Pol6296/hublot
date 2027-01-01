@@ -65,8 +65,9 @@ Una carpeta plegada también muestra si alguna de sus fichas está abierta. Deja
 - **Clic derecho en una ficha**: conectar, abrir externamente, editar, cambiar el nombre, duplicar, favoritos, copiar el host o la contraseña, [diagnosticar](diagnostic.md), exportar a .rdp, añadir a un grupo, mover, eliminar.
 - **Clic derecho en una carpeta**: nueva conexión, nueva subcarpeta, nuevo grupo de inicio, ajustes de la carpeta, cambiar el nombre, icono y color, subir o bajar, eliminar.
 - **Clic derecho en un hueco**: nueva conexión o nueva carpeta, incluso con la libreta vacía.
+- **Deshacer una eliminación**: desde la notificación, con Ctrl+Z o con un clic derecho en el vacío. Fichas, grupos, ajustes y contraseñas vuelven a su sitio, hasta la próxima eliminación o hasta cerrar Hublot.
 
-> **Eliminar la carpeta y su contenido…** borra también sus subcarpetas, sus fichas y las contraseñas guardadas de estas. Hublot muestra primero la lista y avisa si una ficha sirve de host de salto SSH o si hay una sesión abierta. Es definitivo: solo una [copia de seguridad](sauvegardes.md) permite volver atrás.
+> **Eliminar la carpeta y su contenido…** borra también sus subcarpetas, sus fichas y las contraseñas guardadas de estas. Hublot muestra primero la lista y avisa si una ficha sirve de host de salto SSH o si hay una sesión abierta. Ctrl+Z lo deshace hasta la próxima eliminación o hasta cerrar Hublot; después, solo una [copia de seguridad](sauvegardes.md) permite volver atrás.
 
 Mientras haya un filtro activo, el orden no se puede cambiar: parte de las líneas está oculta.
 
@@ -81,6 +82,14 @@ Los paneles de la izquierda se mueven de la misma forma. Cerrar un panel lo ocul
 Cerrar la pestaña de una sesión conectada (RDP, SSH, VNC, PowerShell), o Hublot con sesiones abiertas, pide confirmación. Se desactiva en **Ajustes › Conexiones › Sesiones**.
 
 **Menú › Disposición › Restablecer disposición** devuelve todo a su sitio original.
+
+## Modo discreto
+
+El ojo tachado, arriba a la derecha, cubre con una banda los nombres de clientes y servidores, las direcciones IP, los dominios y los contactos, por ejemplo al compartir la pantalla. Otro clic los muestra de nuevo. Siempre está desactivado al iniciar Hublot.
+
+![El modo discreto](../img/es/discret.png)
+
+> Un escritorio RDP o VNC y una página web siguen visibles, igual que un nombre que no está en tu libreta. Una carpeta con un nombre corriente, como «Cliente» o «Servidores», no se cubre. Comprueba la pantalla antes de compartirla.
 
 ## Temperatura del procesador
 

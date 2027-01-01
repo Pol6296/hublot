@@ -1646,7 +1646,7 @@ impl HublotApp {
                 // Une suppression encore annulable garde les siens.
                 let kept = |id| db.owns_secret(id) || self.deleted.as_ref().is_some_and(|d| d.has(id));
                 // Base illisible ou absente : ne surtout pas purger les mots de passe « orphelins ».
-                let purged = if self.read_only || db.entries.is_empty() { 0 } else { vault.retain(|id| kept(id)).unwrap_or(0) };
+                let purged = if self.read_only || db.entries.is_empty() { 0 } else { vault.retain(kept).unwrap_or(0) };
                 // Des mots de passe attendus ont pu être saisis entre-temps.
                 if hublot_core::rdm::prune_pending(&mut self.db, Some(&vault)) {
                     self.save();
@@ -2567,7 +2567,7 @@ pub(crate) mod tests {
         let folder = || Removal { entries: vec![], folder: Some("Clients".into()) };
         app.delete(&folder());
         step(&mut app, vec![]);
-        click(&mut app, "Annuler");
+        click(&mut app, "Annuler la suppression");
         assert_eq!(saved(&app), 6);
         app.delete(&folder());
         app.delete(&Removal { entries: vec![b], folder: None });
@@ -2599,6 +2599,42 @@ pub(crate) mod tests {
         step(app, vec![egui::Event::PointerMoved(pos)]);
         step(app, vec![button(pos, true)]);
         step(app, vec![button(pos, false)]);
+    }
+
+    /// La page client s'enregistre quand la saisie est finie, suit son dossier et disparaît avec lui.
+    #[test]
+    fn page_client_enregistree_avec_son_dossier() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = tree_app(dir.path());
+        app.demo = false;
+        app.save();
+        app.open_client("Clients");
+        let contract = |app: &HublotApp, folder: &str| Database::load(&app.db_path).unwrap().folder_meta(folder).client.contract;
+        step(&mut app, vec![]);
+        let below = text_at(&step(&mut app, vec![]), "Numéro de contrat") + egui::vec2(0.0, 26.0);
+        click_at(&mut app, below);
+        step(&mut app, vec![egui::Event::Text("CT-7".into())]);
+        step(&mut app, vec![]);
+        assert_eq!(app.db.folder_meta("Clients").client.contract, "CT-7");
+        app.save_clients(false);
+        assert_eq!(contract(&app, "Clients"), "", "pas d'écriture à chaque lettre");
+        // Cliquer ailleurs finit la saisie.
+        let title = text_at(&step(&mut app, vec![]), "Contrat et consignes");
+        click_at(&mut app, title);
+        app.save_clients(false);
+        assert_eq!(contract(&app, "Clients"), "CT-7");
+        let x = app.db.entries.iter().find(|e| e.name == "fx").unwrap().clone();
+        assert_eq!(app.client_of(&x).as_deref(), Some("Clients"));
+        app.db.rename_folder("Clients", "Nord");
+        app.follow_folder("Clients", "Nord");
+        let shown = texts(&step(&mut app, vec![]));
+        assert!(shown.contains("CT-7") || app.db.folder_meta("Nord").client.contract == "CT-7", "{shown}");
+        assert!(!shown.contains("Ce dossier n'existe plus."), "{shown}");
+        app.delete(&Removal { entries: app.db.entries_in("Nord"), folder: Some("Nord".into()) });
+        assert!(texts(&step(&mut app, vec![])).contains("Ce dossier n'existe plus."));
+        app.undo_delete();
+        step(&mut app, vec![]);
+        assert_eq!(app.db.folder_meta("Nord").client.contract, "CT-7");
     }
 
     /// La langue se choisit avant tout le reste, et reste choisie.

@@ -350,7 +350,7 @@ fn percent(part: f32) -> String {
 }
 
 fn speed(n: f64) -> String {
-    format!("{}/s", human_size(n as u64))
+    tr!("{}/s", human_size(n as u64))
 }
 
 /// Gauge et couleur d'alerte ; le chiffre à côté dit la même chose.
@@ -408,7 +408,9 @@ fn tiles(ui: &mut egui::Ui, p: &Palette, v: Option<&Vitals>) {
                 (_, Some(d)) => percent(d.share()),
             },
             gauge: fullest.map(|d| (d.share(), level(p, d.share(), 0.85, 0.95))),
-            below: fullest.map(|d| tr!("{name} : {free} libres", name = d.name, free = human_size(d.total - d.used))).unwrap_or_default(),
+            below: fullest
+                .map(|d| tr!("{name} : {free} libres", name = d.name.trim_end_matches(':'), free = human_size(d.total - d.used)))
+                .unwrap_or_default(),
         },
         Tile {
             icon: ic::NETWORK,
@@ -455,7 +457,7 @@ fn uptime(seconds: u64) -> String {
     match seconds {
         s if s < 3600 => tr!("allumé depuis {} min", s / 60),
         s if s < 2 * 86_400 => tr!("allumé depuis {} h", s / 3600),
-        s => tr!("allumé depuis {} jours", s / 86_400),
+        s => trn!("allumé depuis {} jours", s / 86_400),
     }
 }
 
@@ -491,7 +493,8 @@ fn details(ui: &mut egui::Ui, p: &Palette, v: &Vitals) {
     };
     let m = &v.machine;
     let pair = |used: u64, total: u64| format!("{} / {}", human_size(used), human_size(total));
-    let mut system = vec![vec![tr!("Version").to_string(), m.build.clone()], vec![tr!("Processeur").into(), m.processor.clone()]];
+    let mut system =
+        vec![vec![tr!("Version du système").to_string(), m.build.clone()], vec![tr!("Processeur").into(), m.processor.clone()]];
     if v.swap.1 > 0 {
         system.push(vec![tr!("Mémoire d'échange").into(), pair(v.swap.0, v.swap.1)]);
     }
