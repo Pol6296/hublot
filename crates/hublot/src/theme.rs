@@ -371,6 +371,9 @@ pub mod ic {
     /// Tout déplier / tout replier.
     pub const EXPAND_ALL: &str = "\u{E70D}";
     pub const COLLAPSE_ALL: &str = "\u{E70E}";
+    pub const CONTACT: &str = "\u{E779}";
+    /// Œil barré : mode discret.
+    pub const HIDE: &str = "\u{ED1A}";
     pub const CPU: &str = "\u{EEA1}";
     pub const RAM: &str = "\u{E950}";
     pub const DISK: &str = "\u{EDA2}";

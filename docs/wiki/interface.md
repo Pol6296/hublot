@@ -65,8 +65,9 @@ Un dossier replié montre aussi si l'une de ses fiches est ouverte. Laisse la so
 - **Clic droit sur une fiche** : se connecter, ouvrir en externe, modifier, renommer, dupliquer, favoris, copier l'hôte ou le mot de passe, [diagnostiquer](diagnostic.md), exporter en .rdp, ajouter à un groupe, déplacer, supprimer.
 - **Clic droit sur un dossier** : nouvelle connexion, nouveau sous-dossier, nouveau groupe de lancement, réglages du dossier, renommer, icône et couleur, monter ou descendre, supprimer.
 - **Clic droit dans le vide** : nouvelle connexion ou nouveau dossier, même quand le carnet est vide.
+- **Annuler une suppression** : depuis la notification, avec Ctrl+Z, ou par un clic droit dans le vide. Fiches, groupes, réglages et mots de passe reviennent à leur place, jusqu'à la suppression suivante ou la fermeture de Hublot.
 
-> **Supprimer le dossier et son contenu…** efface aussi ses sous-dossiers, ses fiches et leurs mots de passe enregistrés. Hublot montre d'abord la liste, et prévient si une fiche sert de rebond SSH ou si une session est ouverte. C'est définitif : seule une [sauvegarde](sauvegardes.md) permet de revenir en arrière.
+> **Supprimer le dossier et son contenu…** efface aussi ses sous-dossiers, ses fiches et leurs mots de passe enregistrés. Hublot montre d'abord la liste, et prévient si une fiche sert de rebond SSH ou si une session est ouverte. Ctrl+Z l'annule jusqu'à la suppression suivante ou la fermeture de Hublot ; ensuite, seule une [sauvegarde](sauvegardes.md) permet de revenir en arrière.
 
 Tant qu'un filtre est actif, l'ordre ne se change pas : une partie des lignes est cachée.
 
@@ -81,6 +82,14 @@ Les volets de gauche se déplacent de la même façon. Fermer un volet le masque
 Fermer l'onglet d'une session connectée (RDP, SSH, VNC, PowerShell), ou Hublot avec des sessions ouvertes, demande une confirmation. Elle se coupe dans **Réglages › Connexions › Sessions**.
 
 **Menu › Disposition › Réinitialiser la disposition** remet tout à sa place d'origine.
+
+## Mode discret
+
+L'œil barré, en haut à droite, couvre d'un bandeau les noms de clients et de serveurs, les adresses IP, les domaines et les contacts, pendant un partage d'écran par exemple. Un second clic les rend. Il est toujours coupé au démarrage de Hublot.
+
+![Le mode discret](img/discret.png)
+
+> Un bureau RDP ou VNC et une page web restent visibles, comme un nom qui n'est pas dans ton carnet. Un dossier au nom courant, comme « Clients » ou « Serveurs », n'est pas couvert. Vérifie l'écran avant de le partager.
 
 ## Température du processeur
 

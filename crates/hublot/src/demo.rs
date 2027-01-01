@@ -277,6 +277,20 @@ signscope:s:Full Address,GatewayHostname,LoadBalanceInfo,Use Redirection Server 
         vpn: Some(hublot_core::vpn::Vpn::Windows { name: "VPN Armateur".into() }),
         live: true,
     };
+    let contact = |name: &str, role: &str, phone: &str, email: &str| hublot_core::client::Contact {
+        name: name.into(),
+        role: role.into(),
+        phone: phone.into(),
+        email: email.into(),
+    };
+    meta.client = hublot_core::client::ClientInfo {
+        contacts: vec![
+            contact("Camille Marin", tr!("Responsable informatique"), "01 99 00 12 34", "camille@armateur.example"),
+            contact("Dominique Roy", tr!("Standard"), "01 99 00 12 00", ""),
+        ],
+        contract: "CT-2026-018".into(),
+        notes: tr!("Appeler Camille avant tout redémarrage.\nPas d'intervention le vendredi après 16 h.").into(),
+    };
     db.set_folder_meta(folder, meta);
     db.upsert_credential(account);
     let entries = db.entries.iter().filter(|e| e.folder == folder).map(|e| e.id).collect();
@@ -386,4 +400,53 @@ pub fn diagnosis() -> Vec<hublot_core::diag::Step> {
             &[tr!("Vérifie que le pare-feu autorise ce PC sur ce port."), tr!("Vérifie le numéro de port de la fiche.")],
         ),
     ]
+}
+
+/// Performances fictives : un Windows dont un disque se remplit, ou un Linux tranquille.
+pub fn vitals(e: &Entry) -> hublot_core::vitals::Vitals {
+    use hublot_core::vitals::{Flow, Machine, Process, Vitals, Volume};
+    const GB: u64 = 1 << 30;
+    let volume =
+        |name: &str, label: &str, used, total| Volume { name: name.into(), label: label.into(), used: used * GB, total: total * GB };
+    let process = |name: &str, cpu, mb: u64| Process { name: name.into(), cpu, memory: mb << 20 };
+    let flow = |name: &str, received, sent| Flow { name: name.into(), received, sent, link: 1_000_000_000 };
+    if e.protocol == Protocol::Ssh {
+        return Vitals {
+            machine: Machine {
+                system: "Debian GNU/Linux 12 (bookworm)".into(),
+                build: "6.1.0-28-amd64".into(),
+                processor: "AMD EPYC 7313P".into(),
+                cores: 4,
+                uptime: 63 * 86_400,
+            },
+            cpu: 0.07,
+            memory: (2 * GB + GB / 2, 8 * GB),
+            swap: (0, 2 * GB),
+            volumes: vec![volume("/var", "/dev/sdb1", 120, 200), volume("/", "/dev/sda1", 9, 40)],
+            disk: Some((40_960.0, 212_992.0)),
+            flows: vec![flow("ens18", 84_200.0, 412_000.0)],
+            processes: vec![process("nginx", 0.021, 96), process("postgres", 0.016, 640), process("sshd", 0.001, 11)],
+        };
+    }
+    Vitals {
+        machine: Machine {
+            system: "Windows Server 2022 Standard".into(),
+            build: "10.0.20348".into(),
+            processor: "Intel Xeon Silver 4314 CPU @ 2.40GHz".into(),
+            cores: 8,
+            uptime: 26 * 86_400,
+        },
+        cpu: 0.34,
+        memory: (21 * GB + GB / 2, 32 * GB),
+        swap: (GB / 2, 5 * GB),
+        volumes: vec![volume("D:", "Données", 892, 1000), volume("C:", "Système", 71, 120)],
+        disk: Some((3_400_000.0, 1_250_000.0)),
+        flows: vec![flow("Broadcom NetXtreme Gigabit Ethernet", 2_450_000.0, 918_000.0)],
+        processes: vec![
+            process("sqlservr", 0.182, 9_830),
+            process("w3wp", 0.061, 1_204),
+            process("MsMpEng", 0.024, 388),
+            process("svchost", 0.011, 142),
+        ],
+    }
 }

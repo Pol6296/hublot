@@ -60,10 +60,10 @@ impl Row {
     fn get(&self, k: &str) -> &Value {
         self.0.get(k).unwrap_or(&Value::Null)
     }
-    fn text(&self, k: &str) -> &str {
+    pub(crate) fn text(&self, k: &str) -> &str {
         self.get(k).text()
     }
-    fn num(&self, k: &str) -> Option<u64> {
+    pub(crate) fn num(&self, k: &str) -> Option<u64> {
         self.get(k).num()
     }
 }

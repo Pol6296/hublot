@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use eframe::egui;
 use hublot_core::applog;
 use hublot_core::external::safe_target;
+use hublot_core::shared::Effective;
 use hublot_core::ssh::Target;
 use hublot_core::{launch, store, CredentialMode, Database, Entry, EntryStatus, Item, OpenMode, Protocol, Spot, Vault};
 use uuid::Uuid;
@@ -36,6 +37,8 @@ pub enum Tab {
     Log(Box<crate::log_ui::LogState>),
     Report(Box<crate::report_ui::ReportState>),
     Dashboard,
+    /// Contacts, contrat et consignes d'un client.
+    Client(Box<crate::client_ui::ClientPage>),
     Wiki,
     /// Notes de chaque version.
     Versions,
@@ -78,6 +81,7 @@ impl Tab {
             | (Tab::Wiki, Tab::Wiki)
             | (Tab::Versions, Tab::Versions)
             | (Tab::Dashboard, Tab::Dashboard) => true,
+            (Tab::Client(a), Tab::Client(b)) => a.folder == b.folder,
             (Tab::Health(a), Tab::Health(b)) => a.entry_id() == b.entry_id(),
             (Tab::MultiPing(_), Tab::MultiPing(_)) | (Tab::Scanner(_), Tab::Scanner(_)) => true,
             (Tab::Journal(_), Tab::Journal(_)) | (Tab::Log(_), Tab::Log(_)) | (Tab::Report(_), Tab::Report(_)) => true,
@@ -95,6 +99,13 @@ pub enum Way {
     External,
     /// Relevé de santé d'une carte de gestion.
     Health,
+}
+
+/// Ce qui empêche de prendre un compte sans rien demander.
+pub enum Shut {
+    Vault,
+    Bitwarden,
+    Why(String),
 }
 
 /// Résultat d'un lancement fait dans un thread.
@@ -196,6 +207,10 @@ pub struct HublotApp {
     pub bulk: Option<crate::bulk_ui::BulkEdit>,
     pub bulk_undo: Option<hublot_core::bulk::Undo>,
     pub pending_undo: bool,
+    pub former: Option<crate::former_ui::Former>,
+    pub discreet: crate::discreet::Discreet,
+    /// Dernière suppression, tant qu'elle peut être annulée.
+    pub deleted: Option<hublot_core::removal::Removed>,
     pub cleanup: Option<Vec<hublot_core::copies::OldCopy>>,
     pub copies_seen: Option<(Instant, Vec<hublot_core::copies::OldCopy>)>,
     /// Dossier dont on modifie l'icône et la couleur.
@@ -251,6 +266,8 @@ pub struct HublotApp {
     /// Dossier qui vient d'être déplié : ses lignes apparaissent en fondu.
     pub unfolding: Option<(String, Instant)>,
     pub health: crate::live_ui::HealthState,
+    /// Performances du serveur dont la fiche est affichée.
+    pub vitals: crate::vitals_ui::VitalsState,
     /// Windows a été verrouillé depuis la dernière lecture.
     windows_locked: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     pub live: crate::journal_ui::Live,
@@ -403,6 +420,10 @@ impl HublotApp {
                 app.show_tools_pane();
             }
             Some("bilan") => app.open_report(),
+            Some("discret") => app.toggle_discreet(),
+            Some("performances") => app.vitals.show_details(),
+            Some("client") => app.open_client("Clients/Armateur du Nord"),
+            Some("anciens") => app.open_former(Uuid::nil(), "SRV-AD01"),
             Some("tableau") => app.open_dashboard(),
             Some("panne") => {
                 app.open_multiping();
@@ -554,6 +575,9 @@ impl HublotApp {
             bulk: None,
             bulk_undo: None,
             pending_undo: false,
+            former: None,
+            discreet: Default::default(),
+            deleted: None,
             cleanup: None,
             copies_seen: None,
             folder_look: None,
@@ -594,6 +618,7 @@ impl HublotApp {
             os_animations: crate::perf_ui::windows_animations(),
             unfolding: None,
             health: crate::live_ui::HealthState::new(ctx),
+            vitals: Default::default(),
             launch_tx,
             launch_rx,
         }
@@ -715,6 +740,9 @@ impl HublotApp {
 
     pub fn close_tab(&mut self, i: usize) {
         if i < self.tabs.len() {
+            if matches!(self.tabs[i], Tab::Client(_)) {
+                self.save_clients(true);
+            }
             self.take_tab(i);
         }
     }
@@ -788,6 +816,7 @@ impl HublotApp {
             || self.restore.is_some()
             || self.protection_open()
             || self.diagnosis.is_some()
+            || self.former.is_some()
             || self.broadcast.is_some()
             || self.signature_prompt.is_some()
             || self.unsaved_prompt.is_some()
@@ -1009,55 +1038,68 @@ impl HublotApp {
         self.connect_with(id, Way::Health);
     }
 
-    /// Serveurs de rebond de la fiche, avec leurs identifiants. Une erreur est affichée ;
-    /// un coffre fermé est demandé, puis la connexion reprend.
-    fn jump_target(&mut self, id: Uuid, way: Way) -> Result<Option<Target>, ()> {
-        let Some(e) = self.db.get(id) else { return Err(()) };
-        let own_gateway = e.uses_gateway() && e.jump().is_some();
-        let chain = match self.db.jumps(e) {
-            Ok(_) if own_gateway => Err(tr!("une passerelle Bureau à distance et un rebond SSH ne vont pas ensemble").to_string()),
-            Ok(chain) => match chain.iter().find(|j| j.status == EntryStatus::Locked || !safe_target(j)) {
-                Some(j) => Err(tr!("rebond par « {} » impossible, cette fiche est verrouillée ou invalide", j.name)),
-                None => Ok(chain.into_iter().cloned().collect::<Vec<_>>()),
-            },
-            Err(why) => Err(why.to_string()),
-        };
-        let chain = match chain {
-            Ok(c) => c,
-            Err(why) => {
-                self.toasts.error(tr!("{} : {why}", self.db.get(id).map_or("", |e| e.name.as_str()), why = why));
-                return Err(());
+    /// Fiche et mot de passe à employer, pris dans Bitwarden ou dans le coffre s'ils sont ouverts.
+    pub fn quiet_account(&self, eff: &Effective) -> Result<(Entry, Option<Zeroizing<String>>), Shut> {
+        let mut e = eff.entry.clone();
+        if let Some(item) = e.bitwarden_item.as_deref() {
+            if !self.bw.vault.is_unlocked() {
+                return Err(Shut::Bitwarden);
             }
-        };
+            let Some(it) = self.bw.vault.peek(item) else {
+                return Err(Shut::Why(tr!("{} : élément Bitwarden lié introuvable", e.name)));
+            };
+            let password = Zeroizing::new(it.password.to_string());
+            if !it.username.is_empty() {
+                e.username = it.username.clone();
+            }
+            return Ok((e, Some(password)));
+        }
+        if e.credentials != CredentialMode::Stored {
+            return Ok((e, None));
+        }
+        if self.vault.is_none() && Vault::exists(&self.vault_path) {
+            return Err(Shut::Vault);
+        }
+        let password = self.vault.as_ref().and_then(|v| v.get(eff.secret_id())).map(|p| Zeroizing::new(p.to_string()));
+        Ok((e, password))
+    }
+
+    /// Serveurs de rebond de la fiche, avec leurs identifiants.
+    pub fn hops(&self, e: &Entry) -> Result<Option<Target>, Shut> {
+        let why = |t: String| Shut::Why(tr!("{} : {why}", e.name, why = t));
+        let chain = self.db.jumps(e).map_err(|err| why(err.to_string()))?;
+        if e.uses_gateway() && e.jump().is_some() {
+            return Err(why(tr!("une passerelle Bureau à distance et un rebond SSH ne vont pas ensemble").into()));
+        }
+        if let Some(j) = chain.iter().find(|j| j.status == EntryStatus::Locked || !safe_target(j)) {
+            return Err(why(tr!("rebond par « {} » impossible, cette fiche est verrouillée ou invalide", j.name)));
+        }
         let mut via = None;
         for j in chain.iter().rev() {
-            let eff = self.effective(j);
-            let (secret, mut e) = (eff.secret_id(), eff.entry);
-            let mut password = None;
-            if let Some(item) = e.bitwarden_item.as_deref() {
-                if !self.bw.vault.is_unlocked() {
-                    self.ask_bitwarden(crate::bw_ui::BwPending::Connect(id, way));
-                    return Err(());
-                }
-                let Some(it) = self.bw.vault.get(item) else {
-                    self.toasts.error(tr!("{} : élément Bitwarden lié introuvable", j.name));
-                    return Err(());
-                };
-                if !it.username.is_empty() {
-                    e.username = it.username.clone();
-                }
-                password = Some(Zeroizing::new(it.password.to_string()));
-            } else if e.credentials == CredentialMode::Stored {
-                if self.vault.is_none() && Vault::exists(&self.vault_path) {
-                    self.pending_connect = Some((id, way));
-                    self.ask_vault();
-                    return Err(());
-                }
-                password = self.vault.as_ref().and_then(|v| v.get(secret)).map(|p| Zeroizing::new(p.to_string()));
-            }
-            via = Some(Target::new(&e.host, e.port, &e.username, password).through(via));
+            let (j, password) = self.quiet_account(&self.effective(j))?;
+            via = Some(Target::new(&j.host, j.port, &j.username, password).through(via));
         }
         Ok(via)
+    }
+
+    /// Comme [`Self::hops`], pour se connecter : une erreur est affichée, un coffre fermé est
+    /// demandé, puis la connexion reprend.
+    fn jump_target(&mut self, id: Uuid, way: Way) -> Result<Option<Target>, ()> {
+        let Some(e) = self.db.get(id) else { return Err(()) };
+        let linked: Vec<String> = self.db.jumps(e).into_iter().flatten().filter_map(|j| j.bitwarden_item.clone()).collect();
+        let hops = self.hops(e);
+        // Une connexion compte comme un usage de Bitwarden.
+        for item in &linked {
+            let _ = self.bw.vault.get(item);
+        }
+        hops.map_err(|shut| match shut {
+            Shut::Why(why) => self.toasts.error(why),
+            Shut::Bitwarden => self.ask_bitwarden(crate::bw_ui::BwPending::Connect(id, way)),
+            Shut::Vault => {
+                self.pending_connect = Some((id, way));
+                self.ask_vault();
+            }
+        })
     }
 
     pub fn connect_with(&mut self, id: Uuid, way: Way) {
@@ -1250,12 +1292,14 @@ impl HublotApp {
     }
 
     /// Met un mot de passe au presse-papiers pour 30 s.
-    fn copy_secret(&mut self, secret: &str) {
+    /// Faux, avec un message, si le presse-papiers n'a pas pu être écrit.
+    pub fn copy_secret(&mut self, secret: &str) -> bool {
         if !crate::clip::copy_secret(secret) {
             self.toasts.error(tr!("Presse-papiers occupé par un autre programme : rien n'a été copié"));
-            return;
+            return false;
         }
         self.clipboard_clear = Some((Instant::now() + Duration::from_secs(30), Zeroizing::new(secret.to_string())));
+        true
     }
 
     /// Efface le mot de passe copié, à l'heure prévue ou tout de suite (fermeture).
@@ -1363,17 +1407,15 @@ impl HublotApp {
         self.toasts.ok(msg);
     }
 
-    /// Supprime des fiches, ou un dossier et tout son contenu, avec leurs mots de passe.
+    /// Supprime des fiches, ou un dossier et tout son contenu. Leurs mots de passe restent dans le
+    /// coffre tant que la suppression peut être annulée.
     pub fn delete(&mut self, removal: &Removal) {
-        let gone: Vec<Entry> = match &removal.folder {
-            Some(folder) => self.db.remove_folder(folder),
-            None => removal.entries.iter().filter_map(|id| self.db.remove(*id)).collect(),
+        self.forget_deleted();
+        let gone = match &removal.folder {
+            Some(folder) => self.db.take_folder(folder),
+            None => self.db.take_entries(&removal.entries),
         };
-        let is_gone = |id: Uuid| gone.iter().any(|e| e.id == id);
-        // Coffre verrouillé : le mot de passe orphelin sera purgé au prochain déverrouillage.
-        if let Some(v) = self.vault.as_mut() {
-            let _ = v.retain(|id| !is_gone(id));
-        }
+        let is_gone = |id: Uuid| gone.has(id);
         if self.selected.is_some_and(is_gone) {
             self.selected = None;
         }
@@ -1384,11 +1426,43 @@ impl HublotApp {
             self.close_tab(i);
         }
         self.save();
-        self.toasts.ok(match (&removal.folder, gone.as_slice()) {
-            (Some(f), _) => tr!("Dossier « {f} » supprimé, {}", trn!("{} connexion(s)", gone.len()), f = f),
+        self.toasts.undoable(match (&removal.folder, gone.entries.as_slice()) {
+            (Some(f), all) => tr!("Dossier « {f} » supprimé, {}", trn!("{} connexion(s)", all.len()), f = f),
             (None, [e]) => tr!("{} supprimée", e.name),
-            (None, _) => trn!("{} connexion(s) supprimée(s)", gone.len()),
+            (None, all) => trn!("{} connexion(s) supprimée(s)", all.len()),
         });
+        self.deleted = Some(gone);
+    }
+
+    /// Remet la dernière suppression à sa place, mots de passe compris.
+    pub fn undo_delete(&mut self) {
+        if self.read_only {
+            return;
+        }
+        let Some(gone) = self.deleted.take() else { return };
+        self.toasts.done();
+        let text = match (&gone.folder, gone.entries.as_slice()) {
+            (Some(f), _) => tr!("Dossier « {f} » remis à sa place", f = f),
+            (None, [e]) => tr!("{} remise à sa place", e.name),
+            (None, all) => trn!("{} connexion(s) remise(s) à leur place", all.len()),
+        };
+        let show = gone.folder.clone().or_else(|| gone.entries.first().map(|e| e.folder.clone())).unwrap_or_default();
+        self.db.put_back(gone);
+        self.reveal(&show);
+        self.save();
+        self.toasts.ok(text);
+    }
+
+    /// La dernière suppression devient définitive. Coffre verrouillé : ses mots de passe sont purgés
+    /// à la prochaine ouverture.
+    fn forget_deleted(&mut self) {
+        let Some(gone) = self.deleted.take() else { return };
+        self.toasts.done();
+        if let Some(v) = self.vault.as_mut() {
+            if let Err(e) = v.retain(|id| !gone.has(id)) {
+                applog::warn(&format!("Mots de passe supprimés encore dans le coffre : {e:#}"));
+            }
+        }
     }
 
     /// Range des éléments de l'arbre à l'endroit voulu.
@@ -1446,15 +1520,17 @@ impl HublotApp {
     fn follow_folder(&mut self, from: &str, to: &str) {
         use hublot_core::store::normalize_folder;
         let below = format!("{from}/");
-        self.open_folders = std::mem::take(&mut self.open_folders)
-            .into_iter()
-            .map(|f| match f.strip_prefix(&below) {
-                Some(rest) => normalize_folder(&format!("{to}/{rest}")),
-                None if f == from => to.to_string(),
-                None => f,
-            })
-            .filter(|f| !f.is_empty())
-            .collect();
+        let follow = |f: String| match f.strip_prefix(&below) {
+            Some(rest) => normalize_folder(&format!("{to}/{rest}")),
+            None if f == from => to.to_string(),
+            None => f,
+        };
+        for t in &mut self.tabs {
+            if let Tab::Client(c) = t {
+                c.folder = follow(std::mem::take(&mut c.folder));
+            }
+        }
+        self.open_folders = std::mem::take(&mut self.open_folders).into_iter().map(follow).filter(|f| !f.is_empty()).collect();
         if !self.demo {
             if let Err(e) = hublot_core::scandiff::rename_client(&hublot_core::scandiff::path_for(&self.db_path), from, to) {
                 self.toasts.warn(tr!("Scans enregistrés non rattachés au nouveau nom : {e}", e = format_args!("{e:#}")));
@@ -1567,8 +1643,10 @@ impl HublotApp {
                     return;
                 }
                 let db = &self.db;
+                // Une suppression encore annulable garde les siens.
+                let kept = |id| db.owns_secret(id) || self.deleted.as_ref().is_some_and(|d| d.has(id));
                 // Base illisible ou absente : ne surtout pas purger les mots de passe « orphelins ».
-                let purged = if self.read_only || db.entries.is_empty() { 0 } else { vault.retain(|id| db.owns_secret(id)).unwrap_or(0) };
+                let purged = if self.read_only || db.entries.is_empty() { 0 } else { vault.retain(kept).unwrap_or(0) };
                 // Des mots de passe attendus ont pu être saisis entre-temps.
                 if hublot_core::rdm::prune_pending(&mut self.db, Some(&vault)) {
                     self.save();
@@ -1631,7 +1709,7 @@ impl HublotApp {
             None => tr!("Supprimer {} connexions ?", entries.len()),
         };
         let what = if one {
-            tr!("La fiche et son mot de passe enregistré seront effacés. Cette action est définitive.").to_string()
+            tr!("La fiche et son mot de passe enregistré seront effacés. Tu pourras annuler, jusqu'à la suppression suivante ou la fermeture de Hublot.").to_string()
         } else {
             let subs = self.db.folder_tree().iter().filter(|f| within(f)).count().saturating_sub(1);
             let mut parts = vec![trn!("{} connexion(s)", entries.len())];
@@ -1641,7 +1719,7 @@ impl HublotApp {
             if !inner.is_empty() {
                 parts.push(trn!("{} groupe(s) de lancement", inner.len()));
             }
-            tr!("Seront effacés, avec les mots de passe enregistrés : {}. Cette action est définitive.", parts.join(", "))
+            tr!("Seront effacés, avec les mots de passe enregistrés : {}. Tu pourras annuler, jusqu'à la suppression suivante ou la fermeture de Hublot.", parts.join(", "))
         };
         let jumps: Vec<&str> = self
             .db
@@ -1749,6 +1827,7 @@ impl eframe::App for HublotApp {
     fn on_exit(&mut self) {
         use crate::quit::step;
         step("enregistrement");
+        self.forget_deleted();
         self.poll_clipboard(true);
         self.close_journal();
         self.save_readings(true);
@@ -1808,6 +1887,8 @@ impl HublotApp {
         self.poll_vpn();
         self.poll_openvpn(ctx);
         self.poll_health(ctx);
+        self.vitals.poll();
+        self.save_clients(false);
         self.poll_certs(ctx);
         self.poll_pings(ctx);
         self.save_readings(false);
@@ -1820,6 +1901,7 @@ impl HublotApp {
     pub(crate) fn draw(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.follow_text_size(&ctx);
+        self.follow_discreet();
         if ctx.input(|i| !i.events.is_empty() || i.pointer.is_moving()) {
             self.last_activity = Instant::now();
         }
@@ -1861,6 +1943,7 @@ impl HublotApp {
         self.confirm_delete_modal(&ctx);
         self.resume_modal(&ctx);
         self.cleanup_modal(&ctx);
+        self.former_modal(&ctx);
         self.update_modal(&ctx);
         // Menu ouvert ou fermé après le dessin des sessions : elles s'y adaptent à l'image suivante.
         let overlay = self.overlay_open();
@@ -1868,7 +1951,9 @@ impl HublotApp {
             ctx.request_repaint();
         }
         crate::log_ui::log_clicks(&ctx);
-        self.toasts.show(&ctx);
+        if self.toasts.show(&ctx) {
+            self.undo_delete();
+        }
         crate::cursor::calm(&ctx);
         if let Some(c) = self.capture.as_mut() {
             // Un onglet masqué n'est plus suivi : seul celui à l'écran compte.
@@ -2468,11 +2553,27 @@ pub(crate) mod tests {
             "{shown}"
         );
         click(&mut app, "Supprimer 2 connexions");
-        let v = app.vault.as_ref().unwrap();
-        assert_eq!((v.get(a), v.get(x), v.get(b)), (None, None, Some("fictif")));
+        let kept = |app: &HublotApp| [a, x, b].map(|i| app.vault.as_ref().unwrap().get(i).is_some());
         assert!(app.db.folder_tree().is_empty() && app.tabs.iter().all(|t| !matches!(t, Tab::Editor(_))));
-        let saved = Database::load(&app.db_path).unwrap();
-        assert_eq!(saved.entries.len(), 4, "écrit sur le disque");
+        let saved = |app: &HublotApp| Database::load(&app.db_path).unwrap().entries.len();
+        assert_eq!(saved(&app), 4, "écrit sur le disque");
+        assert_eq!(kept(&app), [true; 3], "gardés tant que l'on peut annuler");
+        // Ctrl+Z remet le dossier, ses fiches et leurs mots de passe.
+        let (pressed, modifiers) = (true, egui::Modifiers::CTRL);
+        step(&mut app, vec![egui::Event::Key { key: egui::Key::Z, physical_key: None, pressed, repeat: false, modifiers }]);
+        assert!(app.deleted.is_none() && app.db.get(a).is_some_and(|e| e.folder == "Clients/Nord"));
+        assert_eq!((saved(&app), kept(&app)), (6, [true; 3]));
+        // Le bouton « Annuler » de la notification, puis la suppression suivante : la première devient définitive.
+        let folder = || Removal { entries: vec![], folder: Some("Clients".into()) };
+        app.delete(&folder());
+        step(&mut app, vec![]);
+        click(&mut app, "Annuler la suppression");
+        assert_eq!(saved(&app), 6);
+        app.delete(&folder());
+        app.delete(&Removal { entries: vec![b], folder: None });
+        assert_eq!(kept(&app), [false, false, true]);
+        app.forget_deleted();
+        assert_eq!(kept(&app), [false; 3]);
     }
 
     /// Déplacer ou mettre en favori pendant l'édition ne doit pas être annulé à l'enregistrement.
@@ -2498,6 +2599,41 @@ pub(crate) mod tests {
         step(app, vec![egui::Event::PointerMoved(pos)]);
         step(app, vec![button(pos, true)]);
         step(app, vec![button(pos, false)]);
+    }
+
+    /// La page client s'enregistre quand la saisie est finie, suit son dossier et disparaît avec lui.
+    #[test]
+    fn page_client_enregistree_avec_son_dossier() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = tree_app(dir.path());
+        app.demo = false;
+        app.save();
+        app.open_client("Clients");
+        let contract = |app: &HublotApp, folder: &str| Database::load(&app.db_path).unwrap().folder_meta(folder).client.contract;
+        step(&mut app, vec![]);
+        let below = text_at(&step(&mut app, vec![]), "Numéro de contrat") + egui::vec2(0.0, 26.0);
+        click_at(&mut app, below);
+        step(&mut app, vec![egui::Event::Text("CT-7".into())]);
+        step(&mut app, vec![]);
+        assert_eq!(app.db.folder_meta("Clients").client.contract, "CT-7");
+        app.save_clients(false);
+        assert_eq!(contract(&app, "Clients"), "", "pas d'écriture à chaque lettre");
+        // Cliquer ailleurs finit la saisie.
+        let title = text_at(&step(&mut app, vec![]), "Contrat et consignes");
+        click_at(&mut app, title);
+        app.save_clients(false);
+        assert_eq!(contract(&app, "Clients"), "CT-7");
+        let x = app.db.entries.iter().find(|e| e.name == "fx").unwrap().clone();
+        assert_eq!(app.client_of(&x).as_deref(), Some("Clients"));
+        app.db.rename_folder("Clients", "Nord");
+        app.follow_folder("Clients", "Nord");
+        let shown = texts(&step(&mut app, vec![]));
+        assert!(shown.contains("CT-7") && !shown.contains("Ce dossier n'existe plus."), "{shown}");
+        app.delete(&Removal { entries: app.db.entries_in("Nord"), folder: Some("Nord".into()) });
+        assert!(texts(&step(&mut app, vec![])).contains("Ce dossier n'existe plus."));
+        app.undo_delete();
+        step(&mut app, vec![]);
+        assert_eq!(app.db.folder_meta("Nord").client.contract, "CT-7");
     }
 
     /// La langue se choisit avant tout le reste, et reste choisie.

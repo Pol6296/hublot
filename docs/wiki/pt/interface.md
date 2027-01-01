@@ -65,8 +65,9 @@ Uma pasta recolhida também mostra se uma das entradas dela está aberta. Deixe 
 - **Clique direito em uma entrada**: conectar, abrir externamente, editar, renomear, duplicar, favoritos, copiar o host ou a senha, [diagnosticar](diagnostic.md), exportar para .rdp, adicionar a um grupo, mover, excluir.
 - **Clique direito em uma pasta**: nova conexão, nova subpasta, novo grupo de abertura, configurações da pasta, renomear, ícone e cor, subir ou descer, excluir.
 - **Clique direito no vazio**: nova conexão ou nova pasta, mesmo com o caderno vazio.
+- **Desfazer uma exclusão**: pela notificação, com Ctrl+Z ou com um clique do botão direito no vazio. Entradas, grupos, configurações e senhas voltam ao lugar, até a próxima exclusão ou até fechar o Hublot.
 
-> **Excluir a pasta e o conteúdo…** também apaga as subpastas, as entradas e as senhas salvas delas. O Hublot mostra antes a lista e avisa se uma entrada serve de host de salto SSH ou se há uma sessão aberta. É definitivo: só um [backup](sauvegardes.md) permite voltar atrás.
+> **Excluir a pasta e o conteúdo…** também apaga as subpastas, as entradas e as senhas salvas delas. O Hublot mostra antes a lista e avisa se uma entrada serve de host de salto SSH ou se há uma sessão aberta. Ctrl+Z desfaz até a próxima exclusão ou até fechar o Hublot; depois disso, só um [backup](sauvegardes.md) permite voltar atrás.
 
 Enquanto um filtro está ativo, a ordem não muda: parte das linhas está oculta.
 
@@ -81,6 +82,14 @@ Os painéis da esquerda são movidos da mesma forma. Fechar um painel o oculta; 
 Fechar a aba de uma sessão conectada (RDP, SSH, VNC, PowerShell), ou o Hublot com sessões abertas, pede confirmação. Ela pode ser desativada em **Configurações › Conexões › Sessões**.
 
 **Menu › Layout › Redefinir layout** devolve tudo ao lugar original.
+
+## Modo discreto
+
+O olho riscado, no canto superior direito, cobre com uma faixa os nomes de clientes e servidores, os endereços IP, os domínios e os contatos, por exemplo ao compartilhar a tela. Outro clique mostra tudo de novo. Ele está sempre desativado quando o Hublot inicia.
+
+![O modo discreto](../img/pt/discret.png)
+
+> Uma área de trabalho RDP ou VNC e uma página web continuam visíveis, assim como um nome que não está no seu caderno. Uma pasta com um nome comum, como “Cliente” ou “Servidores”, não é coberta. Confira a tela antes de compartilhar.
 
 ## Temperatura do processador
 

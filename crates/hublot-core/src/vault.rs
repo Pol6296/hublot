@@ -8,6 +8,7 @@
 //!
 //! Clé : Argon2id(mot de passe maître, sel) → 32 octets.
 //! Chiffrement : XChaCha20-Poly1305 d'un JSON `{uuid: mot de passe}`.
+//! Les anciens mots de passe y sont un JSON de plus, sous [`HISTORY_ID`].
 //! Chaque sauvegarde tire un nouveau nonce ; le sel ne change qu'avec le mot de passe maître.
 
 use std::collections::BTreeMap;
@@ -29,6 +30,11 @@ const SALT_LEN: usize = 16;
 const NONCE_LEN: usize = 24;
 const HEADER_LEN: usize = 4 + 1 + 12 + SALT_LEN;
 
+/// Place des anciens mots de passe dans le coffre. Elle n'appartient à aucune fiche.
+pub const HISTORY_ID: Uuid = Uuid::from_u128(0x4855_424c_4f54_4b45_5900_0000_0000_0002);
+/// Anciens mots de passe gardés pour une fiche ou un compte.
+const FORMER: usize = 5;
+
 /// Paramètres Argon2id, stockés dans l'en-tête pour pouvoir évoluer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KdfParams {
@@ -49,6 +55,7 @@ pub struct Vault {
     salt: [u8; SALT_LEN],
     key: Zeroizing<[u8; 32]>,
     secrets: BTreeMap<Uuid, String>,
+    history: History,
 }
 
 impl Drop for Vault {
@@ -56,6 +63,44 @@ impl Drop for Vault {
         for v in self.secrets.values_mut() {
             v.zeroize();
         }
+    }
+}
+
+/// Mots de passe remplacés ou effacés, avec la date du changement (secondes Unix), le plus récent d'abord.
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+struct History(BTreeMap<Uuid, Vec<(u64, String)>>);
+
+impl History {
+    /// `old` vient d'être remplacé par `new` (vide : effacé). Le mot de passe en service n'y figure jamais.
+    fn note(&mut self, id: Uuid, old: &str, new: &str, now: u64) {
+        if old == new || id == crate::sealed::KEY_ID {
+            return;
+        }
+        let list = self.0.entry(id).or_default();
+        for (_, p) in list.iter_mut().filter(|(_, p)| p == old || p == new) {
+            p.zeroize();
+        }
+        if !old.is_empty() {
+            list.insert(0, (now, old.to_string()));
+        }
+        list.iter_mut().skip(FORMER).for_each(|(_, p)| p.zeroize());
+        list.retain(|(_, p)| !p.is_empty());
+        if list.is_empty() {
+            self.0.remove(&id);
+        }
+    }
+
+    fn forget(&mut self, id: Uuid) -> bool {
+        let list = self.0.remove(&id);
+        let any = list.is_some();
+        list.into_iter().flatten().for_each(|(_, mut p)| p.zeroize());
+        any
+    }
+}
+
+impl Drop for History {
+    fn drop(&mut self) {
+        self.0.values_mut().flatten().for_each(|(_, p)| p.zeroize());
     }
 }
 
@@ -121,7 +166,14 @@ impl Vault {
             bail!(tr!("le mot de passe maître doit faire au moins 8 caractères"));
         }
         let salt = random::<SALT_LEN>()?;
-        let vault = Self { path: path.to_path_buf(), params, salt, key: derive(master, &salt, params)?, secrets: BTreeMap::new() };
+        let vault = Self {
+            path: path.to_path_buf(),
+            params,
+            salt,
+            key: derive(master, &salt, params)?,
+            secrets: BTreeMap::new(),
+            history: History::default(),
+        };
         vault.save()?;
         Ok(vault)
     }
@@ -145,8 +197,11 @@ impl Vault {
                 .decrypt(&XNonce::from(nonce), Payload { msg: &raw[HEADER_LEN + NONCE_LEN..], aad: &raw[..HEADER_LEN] })
                 .map_err(|_| anyhow::anyhow!(tr!("mot de passe maître incorrect (ou coffre altéré)")))?,
         );
-        let secrets = serde_json::from_slice(&plain).context(tr!("contenu du coffre illisible"))?;
-        Ok(Self { path: path.to_path_buf(), params, salt, key, secrets })
+        let mut secrets: BTreeMap<Uuid, String> = serde_json::from_slice(&plain).context(tr!("contenu du coffre illisible"))?;
+        // Un historique abîmé ne prive pas des mots de passe en service.
+        let history = secrets.remove(&HISTORY_ID).map(Zeroizing::new);
+        let history = history.and_then(|h| serde_json::from_str(&h).ok()).unwrap_or_default();
+        Ok(Self { path: path.to_path_buf(), params, salt, key, secrets, history })
     }
 
     pub(crate) fn key(&self) -> &[u8; 32] {
@@ -174,7 +229,12 @@ impl Vault {
     pub fn save(&self) -> Result<()> {
         let header = self.header();
         let nonce = random::<NONCE_LEN>()?;
-        let plain = Zeroizing::new(serde_json::to_vec(&self.secrets)?);
+        let history = Zeroizing::new(serde_json::to_string(&self.history)?);
+        let mut all: BTreeMap<Uuid, &str> = self.secrets.iter().map(|(id, p)| (*id, p.as_str())).collect();
+        if !self.history.0.is_empty() {
+            all.insert(HISTORY_ID, &history);
+        }
+        let plain = Zeroizing::new(serde_json::to_vec(&all)?);
         let cipher = XChaCha20Poly1305::new(&Key::from(*self.key));
         let sealed = cipher
             .encrypt(&XNonce::from(nonce), Payload { msg: &plain, aad: &header })
@@ -194,23 +254,40 @@ impl Vault {
         self.secrets.get(&id).map(String::as_str)
     }
 
+    /// Anciens mots de passe, le plus récent d'abord, avec la date de leur remplacement.
+    pub fn former(&self, id: Uuid) -> &[(u64, String)] {
+        self.history.0.get(&id).map_or(&[], Vec::as_slice)
+    }
+
+    /// Efface les anciens mots de passe d'une fiche ou d'un compte.
+    pub fn forget_former(&mut self, id: Uuid) -> Result<()> {
+        if self.history.forget(id) {
+            self.save()?;
+        }
+        Ok(())
+    }
+
+    /// Change un mot de passe en mémoire (vide : aucun) et range l'ancien dans l'historique.
+    fn put(&mut self, id: Uuid, password: &str) -> Zeroizing<String> {
+        let old = if password.is_empty() { self.secrets.remove(&id) } else { self.secrets.insert(id, password.to_string()) };
+        let old = Zeroizing::new(old.unwrap_or_default());
+        self.history.note(id, &old, password, crate::store::now_secs());
+        old
+    }
+
     /// Enregistre (ou efface si vide) puis sauvegarde.
     pub fn set(&mut self, id: Uuid, password: &str) -> Result<()> {
-        if password.is_empty() {
-            return self.remove(id);
+        if password.is_empty() && !self.secrets.contains_key(&id) {
+            return Ok(());
         }
-        if let Some(mut old) = self.secrets.insert(id, password.to_string()) {
-            old.zeroize();
-        }
+        self.put(id, password);
         self.save()
     }
 
     /// Enregistre plusieurs mots de passe (vides ignorés) avec une seule sauvegarde.
     pub fn set_many<'a>(&mut self, items: impl IntoIterator<Item = (Uuid, &'a str)>) -> Result<()> {
         for (id, password) in items.into_iter().filter(|(_, p)| !p.is_empty()) {
-            if let Some(mut old) = self.secrets.insert(id, password.to_string()) {
-                old.zeroize();
-            }
+            self.put(id, password);
         }
         self.save()
     }
@@ -218,24 +295,20 @@ impl Vault {
     /// Remplace plusieurs mots de passe (vide = aucun) en une écriture, et rend les anciens.
     /// Si elle échoue, rien ne change, en mémoire non plus.
     pub fn replace(&mut self, items: Vec<(Uuid, Zeroizing<String>)>) -> Result<Vec<(Uuid, Zeroizing<String>)>> {
+        let history = self.history.clone();
         let old = self.swap(items);
         match self.save() {
             Ok(()) => Ok(old),
             Err(e) => {
                 self.swap(old);
+                self.history = history;
                 Err(e)
             }
         }
     }
 
     fn swap(&mut self, items: Vec<(Uuid, Zeroizing<String>)>) -> Vec<(Uuid, Zeroizing<String>)> {
-        let mut old: Vec<_> = items
-            .into_iter()
-            .map(|(id, p)| {
-                let before = if p.is_empty() { self.secrets.remove(&id) } else { self.secrets.insert(id, p.to_string()) };
-                (id, Zeroizing::new(before.unwrap_or_default()))
-            })
-            .collect();
+        let mut old: Vec<_> = items.into_iter().map(|(id, p)| (id, self.put(id, &p))).collect();
         // Remis dans l'autre sens : un identifiant répété retrouve sa première valeur.
         old.reverse();
         old
@@ -258,15 +331,16 @@ impl Vault {
             .map_err(|_| anyhow::anyhow!(tr!("contenu du coffre illisible")))
     }
 
+    /// Efface le mot de passe et les anciens.
     pub fn remove(&mut self, id: Uuid) -> Result<()> {
-        if let Some(mut old) = self.secrets.remove(&id) {
-            old.zeroize();
+        let old = self.secrets.remove(&id).map(Zeroizing::new);
+        if self.history.forget(id) || old.is_some() {
             self.save()?;
         }
         Ok(())
     }
 
-    /// Supprime les mots de passe des entrées qui n'existent plus.
+    /// Supprime les mots de passe des entrées qui n'existent plus, et leurs anciens.
     pub fn retain(&mut self, keep: impl Fn(Uuid) -> bool) -> Result<usize> {
         let orphans: Vec<Uuid> = self.secrets.keys().copied().filter(|id| !keep(*id)).collect();
         for id in &orphans {
@@ -274,7 +348,11 @@ impl Vault {
                 old.zeroize();
             }
         }
-        if !orphans.is_empty() {
+        let former: Vec<Uuid> = self.history.0.keys().copied().filter(|id| !keep(*id)).collect();
+        for id in &former {
+            self.history.forget(*id);
+        }
+        if !orphans.is_empty() || !former.is_empty() {
             self.save()?;
         }
         Ok(orphans.len())
@@ -302,7 +380,7 @@ impl Vault {
 }
 
 fn passwords(secrets: &BTreeMap<Uuid, String>) -> usize {
-    secrets.keys().filter(|id| **id != crate::sealed::KEY_ID).count()
+    secrets.keys().filter(|id| ![crate::sealed::KEY_ID, HISTORY_ID].contains(id)).count()
 }
 
 /// Déchiffre en mémoire une copie du coffre pour s'assurer qu'elle est lisible.
@@ -428,6 +506,55 @@ mod tests {
         assert_eq!(v.get(a), None);
         assert_eq!(v.retain(|id| id != b).unwrap(), 1);
         assert!(v.is_empty());
+    }
+
+    /// Cinq anciens au plus, jamais celui en service, et rien en clair dans le fichier.
+    #[test]
+    fn anciens_mots_de_passe() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, mut v) = new_vault(&dir);
+        let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
+        let former = |v: &Vault, id| v.former(id).iter().map(|(_, p)| p.clone()).collect::<Vec<_>>();
+        for n in 1..=7 {
+            v.set(a, &format!("MotDePasse-{n}")).unwrap();
+        }
+        v.set(a, "MotDePasse-7").unwrap();
+        assert_eq!(former(&v, a), ["MotDePasse-6", "MotDePasse-5", "MotDePasse-4", "MotDePasse-3", "MotDePasse-2"]);
+        assert!(v.former(a)[0].0 > 1_700_000_000, "daté");
+        // Revenir à un ancien le sort de la liste ; l'effacer l'y remet.
+        v.set(a, "MotDePasse-5").unwrap();
+        assert_eq!(former(&v, a)[..2], ["MotDePasse-7", "MotDePasse-6"]);
+        v.set(a, "").unwrap();
+        assert_eq!(former(&v, a)[0], "MotDePasse-5");
+        v.set_many([(b, "un"), (b, "deux")]).unwrap();
+        v.replace(vec![(b, Zeroizing::new("trois".into()))]).unwrap();
+        v.set(crate::sealed::KEY_ID, "clé-1").unwrap();
+        v.set(crate::sealed::KEY_ID, "clé-2").unwrap();
+        drop(v);
+        assert!(!fs::read(&path).unwrap().windows(10).any(|w| w == b"MotDePasse"));
+        let mut v = Vault::open(&path, "maître-123").unwrap();
+        assert_eq!((former(&v, a).len(), former(&v, b)), (5, vec!["deux".to_string(), "un".into()]));
+        assert!(v.former(crate::sealed::KEY_ID).is_empty() && v.get(HISTORY_ID).is_none() && v.len() == 1);
+        assert_eq!(v.checker().verify(&fs::read(&path).unwrap()).unwrap(), 1, "l'historique n'est pas un mot de passe de plus");
+        // La fiche supprimée emporte ses anciens mots de passe.
+        assert_eq!(v.retain(|id| id != a).unwrap(), 0);
+        v.forget_former(b).unwrap();
+        drop(v);
+        let v = Vault::open(&path, "maître-123").unwrap();
+        assert!(v.former(a).is_empty() && v.former(b).is_empty() && v.get(b) == Some("trois"));
+    }
+
+    /// Écriture impossible : ni les mots de passe ni l'historique ne bougent.
+    #[test]
+    fn remplacement_rate_laisse_l_historique() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, mut v) = new_vault(&dir);
+        let id = Uuid::new_v4();
+        v.set(id, "un").unwrap();
+        v.set(id, "deux").unwrap();
+        fs::create_dir(path.with_extension("bin.tmp")).unwrap();
+        assert!(v.replace(vec![(id, Zeroizing::new("trois".into()))]).is_err());
+        assert_eq!((v.get(id), v.former(id).len(), v.former(id)[0].1.as_str()), (Some("deux"), 1, "un"));
     }
 
     #[test]

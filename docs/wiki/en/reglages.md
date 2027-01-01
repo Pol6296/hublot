@@ -18,6 +18,7 @@ Eleven themes, applied immediately. **Same as Windows** follows the Windows ligh
 
 - **Sessions**: whether or not to close the tab when you disconnect, see [RDP](rdp.md), and ask before closing a connected session.
 - **At startup, reopen the sessions from last time**: ask, always or never, see below.
+- **Performance**: whether to read a [server's performance](fiches.md) as soon as its entry is shown.
 - **OpenVPN**: the client used by [OpenVPN](openvpn.md) entries.
 - **Terminal**: program used to open SSH outside Hublot.
 - **External launch commands**: for VNC, Web and PowerShell, see [VNC and PowerShell](vnc.md).

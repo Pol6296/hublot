@@ -4,6 +4,18 @@ What each version of Hublot added, improved and fixed. The latest is at the top.
 
 > Tried only on simulations: Windows Hello, iLO, iDRAC, Proxmox, vCenter, Hyper-V, Veeam, NAS, Telnet and serial port. See [What was tried](fiabilite.md).
 
+## 0.21.0 · Performance, client pages and room for mistakes
+
+January 1, 2027
+
+- **Server performance** on its entry: processor, memory, disks and network, with the technical details. Windows and Linux, with nothing to install.
+- **Client page**: contacts, contract number and instructions, one click away from each entry.
+- **Undo a deletion**: with a button or Ctrl+Z, passwords included.
+- **Previous passwords**: the last five of each entry stay in the vault, with their date.
+- **Client inventory**: the list of its servers, to print or send, with no account or password.
+- **Files dragged** from Explorer to an SSH server.
+- **Discreet mode**: a button hides client names and addresses while you share your screen.
+
 ## 0.20.0 · Easier reading, reports and alerts
 
 January 1, 2027

@@ -65,8 +65,9 @@ Ein eingeklappter Ordner zeigt ebenfalls an, ob einer seiner Einträge offen ist
 - **Rechtsklick auf einen Eintrag**: verbinden, extern öffnen, bearbeiten, umbenennen, duplizieren, Favoriten, Host oder Passwort kopieren, [Diagnose](diagnostic.md), als .rdp exportieren, zu einer Gruppe hinzufügen, verschieben, löschen.
 - **Rechtsklick auf einen Ordner**: neue Verbindung, neuer Unterordner, neue Startgruppe, Ordnereinstellungen, umbenennen, Symbol und Farbe, nach oben oder unten, löschen.
 - **Rechtsklick ins Leere**: neue Verbindung oder neuer Ordner, auch wenn das Notizbuch leer ist.
+- **Löschen rückgängig machen**: über die Benachrichtigung, mit Strg+Z oder per Rechtsklick ins Leere. Einträge, Gruppen, Einstellungen und Passwörter kehren an ihren Platz zurück, bis zum nächsten Löschen oder bis Hublot geschlossen wird.
 
-> **Ordner samt Inhalt löschen…** entfernt auch seine Unterordner, seine Einträge und deren gespeicherte Passwörter. Hublot zeigt zuerst die Liste und warnt, wenn ein Eintrag als SSH-Sprunghost dient oder eine Sitzung offen ist. Das ist endgültig: Nur eine [Sicherung](sauvegardes.md) bringt dich zurück.
+> **Ordner samt Inhalt löschen…** entfernt auch seine Unterordner, seine Einträge und deren gespeicherte Passwörter. Hublot zeigt zuerst die Liste und warnt, wenn ein Eintrag als SSH-Sprunghost dient oder eine Sitzung offen ist. Strg+Z macht es rückgängig, bis zum nächsten Löschen oder bis Hublot geschlossen wird; danach bringt dich nur eine [Sicherung](sauvegardes.md) zurück.
 
 Solange ein Filter aktiv ist, lässt sich die Reihenfolge nicht ändern: Ein Teil der Zeilen ist ausgeblendet.
 
@@ -81,6 +82,14 @@ Die Bereiche links lassen sich genauso verschieben. Schließt du einen Bereich, 
 Den Tab einer verbundenen Sitzung (RDP, SSH, VNC, PowerShell) oder Hublot mit offenen Sitzungen zu schließen, verlangt eine Bestätigung. Sie lässt sich unter **Einstellungen › Verbindungen › Sitzungen** abschalten.
 
 **Menü › Layout › Layout zurücksetzen** bringt alles wieder an seinen ursprünglichen Platz.
+
+## Diskreter Modus
+
+Das durchgestrichene Auge oben rechts überdeckt Kunden- und Servernamen, IP-Adressen, Domänen und Kontakte mit einem Balken, zum Beispiel beim Teilen des Bildschirms. Ein zweiter Klick zeigt sie wieder. Beim Start von Hublot ist er immer aus.
+
+![Der diskrete Modus](../img/de/discret.png)
+
+> Ein RDP- oder VNC-Desktop und eine Webseite bleiben sichtbar, ebenso ein Name, der nicht in deinem Notizbuch steht. Ein Ordner mit einem gängigen Namen, etwa „Kunde“ oder „Server“, wird nicht überdeckt. Prüfe den Bildschirm, bevor du ihn teilst.
 
 ## Prozessortemperatur
 

@@ -66,12 +66,15 @@ double-clic la remplace par la session. « Ouvrir en externe » reste possible.
   où ça bloque et quoi vérifier, sans jamais envoyer de mot de passe.
 - **RDP complet** : affichage, ressources locales, RemoteApp, NLA, passerelle RD
   Gateway, fichiers `.rdp` signés conservés à l'octet près.
-- **SFTP** à côté du terminal SSH : parcourir, envoyer, télécharger.
+- **SFTP** à côté du terminal SSH : parcourir, envoyer, télécharger, ou glisser des
+  fichiers depuis l'Explorateur.
 - **iLO et iDRAC** : la page s'ouvre et les identifiants se remplissent, seulement
   à l'adresse de la fiche. L'avertissement de certificat peut être levé fiche par
   fiche.
 - **Santé d'un serveur** : disques, RAID, alimentations, ventilateurs et températures lus
   dans l'iLO ou l'iDRAC, à la demande.
+- **Performances d'un serveur**, sur sa fiche : processeur, mémoire, disques et réseau, avec les
+  détails techniques. Windows par WMI, Linux par SSH, sans rien installer.
 - **Telnet et port série** : la console d'un switch dans un onglet, avec le signal Break.
 - **NAS Synology et QNAP** : l'identifiant et le mot de passe sont saisis sur leurs
   deux pages, et envoyés une seule fois pour ne pas te faire bloquer.
@@ -170,6 +173,9 @@ montre les fiches ouvertes dans un onglet, et lequel est affiché.
 
 ### Régler un client une seule fois
 
+- **Page client** : contacts, numéro de contrat et consignes, à un clic de chaque fiche.
+- **Inventaire** : la liste des serveurs d'un client, à imprimer ou à envoyer, sans compte
+  ni mot de passe.
 - **Comptes partagés** : un compte administrateur sert à toutes les fiches du
   client. Tu changes le mot de passe à un seul endroit. Hublot repère les comptes
   répétés et propose de les regrouper.
@@ -248,6 +254,11 @@ Journal technique, filtre « Erreurs et plantages ».
 - **Windows Hello**, au choix : le coffre s'ouvre par empreinte, visage ou code PIN. Coupé au
   départ, et le mot de passe maître marche toujours.
 - **Bitwarden** : identifiants fournis par la CLI officielle `bw`, gardés en mémoire.
+- **Anciens mots de passe** : les cinq précédents de chaque fiche, avec leur date.
+- **Suppression annulable** : un bouton ou Ctrl+Z remet fiches et mots de passe, jusqu'à la
+  suppression suivante ou la fermeture.
+- **Mode discret** : un bouton cache les noms de clients et les adresses pendant un partage
+  d'écran.
 - **Mot de passe affiché** : sur demande, 30 secondes au plus, coffre ouvert.
 - **Mot de passe copié** : absent de l'historique Windows (Win+V), effacé après 30 s.
 - **Sauvegardes planifiées** vers un ou plusieurs dossiers, chacun avec sa fréquence
@@ -302,6 +313,7 @@ changé, depuis la première.
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> / <kbd>F2</kbd> | Modifier / renommer |
 | <kbd>Ctrl</kbd>+<kbd>D</kbd> | Dupliquer |
 | <kbd>Suppr</kbd> | Supprimer (avec confirmation) |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Annuler la dernière suppression |
 | <kbd>Maj</kbd>+clic | Choisir plusieurs fiches ; <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+clic en ajoute ou en retire une |
 | <kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>Alt</kbd>+<kbd>↓</kbd> | Monter / descendre la fiche dans l'arbre |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> | Filtrer l'arbre |

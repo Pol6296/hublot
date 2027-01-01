@@ -65,6 +65,18 @@ Marque **Mostrar se os servidores respondem** nas configurações da pasta. O Hu
 - Cada teste abre e fecha uma conexão: alguns servidores a registram no log deles.
 - Uma porta que responde não prova que o serviço funciona.
 
+## Página do cliente
+
+Clique com o botão direito em uma pasta, **Página do cliente…**: os contatos, o número do contrato e as instruções para ler antes de intervir. Tudo é salvo com a pasta enquanto você digita. Depois, cada entrada da pasta mostra um link para essa página.
+
+![A página de um cliente](../img/pt/client.png)
+
+> Não escreva nenhuma senha ali: o caderno não é o cofre.
+
+## Inventário
+
+Clique com o botão direito em uma pasta, **Inventário…**: a lista das conexões com nome, tipo, endereço, pasta e etiquetas, em uma página para imprimir ou enviar. Ela não contém contas, senhas nem notas.
+
 ## Grupos de abertura
 
 Um grupo abre várias conexões de uma vez: as áreas de trabalho remotas, a página web e o terminal de um atendimento no cliente, por exemplo.

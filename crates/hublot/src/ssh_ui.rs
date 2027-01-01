@@ -1,5 +1,7 @@
 //! Onglet SSH : questions de connexion (clé d'hôte, mot de passe), terminal et
 //! volet de fichiers SFTP sur la même connexion.
+use std::path::PathBuf;
+
 use eframe::egui::{self, CornerRadius, RichText, Stroke};
 use hublot_core::session_end::End;
 use hublot_core::ssh::{self, FileCmd, Question, RemoteFile, Status, Target};
@@ -25,6 +27,8 @@ pub struct SshHost {
     shown_path: String,
     edit: Option<Edit>,
     confirm: Option<(String, Vec<FileCmd>)>,
+    /// Fichiers déposés dont il reste à confirmer le dossier, et nombre de dossiers laissés de côté.
+    dropped: Option<(Vec<PathBuf>, usize)>,
 }
 
 enum Edit {
@@ -133,6 +137,7 @@ impl SshHost {
             shown_path: String::new(),
             edit: None,
             confirm: None,
+            dropped: None,
         }
     }
 
@@ -255,6 +260,10 @@ impl SshHost {
                         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(term_rect));
                         self.term.ui(&mut child);
                     }
+                    if status == Status::Ready {
+                        let files = egui::Rect::from_min_max(egui::pos2(term_rect.max.x, rect.min.y), rect.max);
+                        self.take_drop(ui, rect, split.then_some(files));
+                    }
                     if split {
                         let area = egui::Rect::from_min_max(egui::pos2(term_rect.max.x, rect.min.y), rect.max);
                         ui.painter().rect_filled(area, 0.0, p.bg);
@@ -303,6 +312,7 @@ impl SshHost {
             }
         });
         self.edit_ui(ui, &f.path, &mut cmds);
+        self.drop_ui(ui, p, &f, &mut cmds);
         if let Some((text, _)) = &self.confirm {
             ui.label(RichText::new(text).color(p.warn));
             ui.horizontal(|ui| {
@@ -434,7 +444,78 @@ impl SshHost {
     }
 
     fn pick_upload(&mut self, f: &ssh::Files, cmds: &mut Vec<FileCmd>) {
-        let Some(paths) = rfd::FileDialog::new().set_title(tr!("Envoyer vers le serveur")).pick_files() else { return };
+        if let Some(paths) = rfd::FileDialog::new().set_title(tr!("Envoyer vers le serveur")).pick_files() {
+            self.upload(paths, f, cmds);
+        }
+    }
+
+    /// Fichiers glissés depuis l'Explorateur. Sur le volet des fichiers, ils partent dans le dossier affiché ;
+    /// sur le terminal, le volet s'ouvre et demande où les envoyer.
+    fn take_drop(&mut self, ui: &egui::Ui, rect: egui::Rect, files: Option<egui::Rect>) {
+        let (over, arrived) = ui.input(|i| (!i.raw.hovered_files.is_empty(), !i.raw.dropped_files.is_empty()));
+        if !over && !arrived {
+            return;
+        }
+        // Windows ne donne pas la souris à egui pendant ce glissement.
+        let Some(at) = crate::cursor::position(ui.ctx()).filter(|at| rect.contains(*at)) else { return };
+        if arrived {
+            let paths = ui.input_mut(|i| std::mem::take(&mut i.raw.dropped_files)).iter().map(|f| f.path().to_path_buf()).collect();
+            self.receive(paths, files.is_some_and(|f| f.contains(at)));
+            return;
+        }
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
+        let p = theme::palette(ui.ctx());
+        let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, ui.scope_id().with("depot")));
+        let zone = files.filter(|f| f.contains(at)).unwrap_or(rect).shrink(4.0);
+        painter.rect(zone, CornerRadius::same(8), p.accent.gamma_multiply(0.15), Stroke::new(2.0, p.accent), egui::StrokeKind::Inside);
+        let text = tr!("Déposer pour envoyer vers {}", self.target.host);
+        let galley = painter.layout(text, egui::FontId::proportional(16.0), p.text, (zone.width() - 48.0).max(40.0));
+        let bubble = egui::Rect::from_center_size(zone.center(), galley.size() + egui::vec2(24.0, 16.0));
+        painter.rect(bubble, CornerRadius::same(8), p.surface, Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
+        painter.galley(bubble.shrink2(egui::vec2(12.0, 8.0)).min, galley, p.text);
+    }
+
+    fn receive(&mut self, paths: Vec<PathBuf>, in_files: bool) {
+        let (dirs, files): (Vec<_>, Vec<_>) = paths.into_iter().partition(|p| p.is_dir());
+        let f = self.client().files();
+        if in_files && dirs.is_empty() && !f.path.is_empty() && !f.busy && f.error.is_none() && self.confirm.is_none() {
+            let mut cmds = vec![];
+            self.upload(files, &f, &mut cmds);
+            cmds.into_iter().for_each(|c| self.client().file(c));
+        } else if !files.is_empty() || !dirs.is_empty() {
+            self.files_open = true;
+            self.dropped = Some((files, dirs.len()));
+        }
+    }
+
+    /// Demande où envoyer les fichiers déposés : le dossier affiché, que l'on peut changer avant de répondre.
+    fn drop_ui(&mut self, ui: &mut egui::Ui, p: &Palette, f: &ssh::Files, cmds: &mut Vec<FileCmd>) {
+        let Some((files, dirs)) = &self.dropped else { return };
+        if *dirs > 0 {
+            ui.label(RichText::new(trn!("{} dossier(s) laissé(s) de côté : seuls les fichiers s'envoient.", *dirs)).color(p.warn));
+        }
+        let (mut send, mut cancel) = (false, false);
+        if !files.is_empty() {
+            ui.label(tr!("Envoyer {} dans {} ?", trn!("{} fichier(s)", files.len()), if f.path.is_empty() { "…" } else { &f.path }));
+        }
+        ui.horizontal(|ui| {
+            if files.is_empty() {
+                cancel = ui.button("OK").clicked();
+                return;
+            }
+            let ready = !f.busy && f.error.is_none() && !f.path.is_empty() && self.confirm.is_none();
+            send = ui.add_enabled(ready, egui::Button::new(tr!("Envoyer ici"))).clicked();
+            cancel = ui.button(tr!("Annuler")).clicked();
+        });
+        if send || cancel {
+            let files = self.dropped.take().map(|(files, _)| files).unwrap_or_default();
+            if send {
+                self.upload(files, f, cmds);
+            }
+        }
+    }
+
+    fn upload(&mut self, paths: Vec<PathBuf>, f: &ssh::Files, cmds: &mut Vec<FileCmd>) {
         let mut replaced = Vec::new();
         let mut up = Vec::new();
         for local in paths {
@@ -496,6 +577,33 @@ mod tests {
         assert_eq!(super::human_size(512), "512 o");
         assert_eq!(super::human_size(1536), "1,5 Kio");
         assert_eq!(super::human_size(5 * 1024 * 1024), "5,0 Mio");
+    }
+
+    /// Des fichiers déposés ne remplacent rien et ne partent nulle part sans réponse.
+    #[test]
+    fn fichiers_deposes_sur_le_terminal() {
+        use hublot_core::ssh::{FileCmd, Files, RemoteFile, Target};
+        let dir = tempfile::tempdir().unwrap();
+        let (new, old) = (dir.path().join("neuf.txt"), dir.path().join("present.txt"));
+        [&new, &old].into_iter().for_each(|f| std::fs::write(f, "x").unwrap());
+        let known_hosts = dir.path().join("known_hosts");
+        let target = Target { known_hosts, keys: vec![], ..Target::new("127.77.21.1", 9, "essai", None) };
+        let mut host = super::SshHost::new(&eframe::egui::Context::default(), target);
+        host.receive(vec![], true);
+        assert!(!host.files_open && host.dropped.is_none());
+        // Dossier distant pas encore lu : la question est posée, même lâchés sur le volet.
+        host.receive(vec![new.clone(), dir.path().to_path_buf()], true);
+        assert_eq!(host.dropped, Some((vec![new.clone()], 1)));
+        assert!(host.files_open && host.confirm.is_none());
+        let there = RemoteFile { name: "present.txt".into(), dir: false, link: false, size: 1, modified: None };
+        let files = Files { path: "/srv".into(), entries: vec![there].into(), ..Default::default() };
+        let mut cmds = vec![];
+        host.upload(vec![new.clone()], &files, &mut cmds);
+        assert!(matches!(&cmds[..], [FileCmd::Upload { local, remote }] if *local == new && remote == "/srv/neuf.txt"));
+        cmds.clear();
+        host.upload(vec![new, old], &files, &mut cmds);
+        let (question, waiting) = host.confirm.take().unwrap();
+        assert!(cmds.is_empty() && waiting.len() == 2 && question.contains("present.txt") && !question.contains("neuf.txt"), "{question}");
     }
 
     /// Entrée valide la réponse, et le champ reste prêt pour la suivante après un refus.

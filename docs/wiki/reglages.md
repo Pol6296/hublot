@@ -18,6 +18,7 @@ Onze thèmes, appliqués immédiatement. **Comme Windows** suit le mode clair ou
 
 - **Sessions** : fermer ou non l'onglet quand tu te déconnectes, voir [RDP](rdp.md), et demander avant de fermer une session connectée.
 - **Au démarrage, rouvrir les sessions de la dernière fois** : demander, toujours ou jamais, voir ci-dessous.
+- **Performances** : lire ou non les [performances d'un serveur](fiches.md) dès que sa fiche s'affiche.
 - **OpenVPN** : le client utilisé par les fiches [OpenVPN](openvpn.md).
 - **Terminal** : programme utilisé pour ouvrir SSH hors de Hublot.
 - **Commandes d'ouverture externe** : pour VNC, Web et PowerShell, voir [VNC et PowerShell](vnc.md).

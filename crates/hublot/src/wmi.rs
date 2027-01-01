@@ -1,5 +1,5 @@
-//! Lien WMI vers un hôte Hyper-V, par DCOM : connexion, lecture et appel de
-//! méthode. Ce que tout cela veut dire est dans `hublot_core::hyper::hyperv`.
+//! Lien WMI vers un hôte Hyper-V ou un serveur Windows, par DCOM : connexion, lecture et appel de
+//! méthode. Ce que tout cela veut dire est dans `hublot_core::hyper::hyperv` et `hublot_core::vitals`.
 //!
 //! Un appel DCOM vers un hôte muet peut durer des minutes et ne s'interrompt
 //! pas : COM vit dans son propre fil, abandonné quand la réponse tarde trop.
@@ -40,6 +40,8 @@ type Win<T> = windows::core::Result<T>;
 struct Account {
     host: String,
     namespace: &'static str,
+    /// Message pour un code d'erreur : les droits nécessaires dépendent de ce qui est lu.
+    explain: fn(u32) -> Error,
     /// Vide : compte Windows de l'utilisateur.
     user: String,
     password: Zeroizing<String>,
@@ -77,23 +79,29 @@ pub struct Link {
 
 /// Ouvre `root\virtualization\v2` sur l'hôte. À appeler hors du fil d'affichage.
 pub fn connect(host: &str, user: &str, password: &str) -> Result<Link, Error> {
-    open(host, user, password, NAMESPACE)
+    open(host, user, password, NAMESPACE, failure)
 }
 
-fn open(host: &str, user: &str, password: &str, namespace: &'static str) -> Result<Link, Error> {
+/// Ouvre la description générale d'un serveur Windows, pour ses performances.
+pub fn connect_system(host: &str, user: &str, password: &str) -> Result<Link, Error> {
+    use hublot_core::vitals;
+    open(host, user, password, vitals::NAMESPACE, vitals::windows_failure)
+}
+
+fn open(host: &str, user: &str, password: &str, namespace: &'static str, explain: fn(u32) -> Error) -> Result<Link, Error> {
     let host = host.trim().trim_matches(['[', ']']);
     if host.is_empty() || host.contains(|c: char| c.is_whitespace() || c.is_control() || "\\/".contains(c)) {
         return Err(Error::Other(tr!("Adresse de l'hôte incorrecte : écris seulement son nom ou son adresse IP").into()));
     }
-    let account = Account { host: host.into(), namespace, user: user.trim().into(), password: Zeroizing::new(password.into()) };
+    let account = Account { host: host.into(), namespace, explain, user: user.trim().into(), password: Zeroizing::new(password.into()) };
     let mut link = Link { account: Arc::new(account), line: None };
     link.line()?;
     Ok(link)
 }
 
 /// L'hôte écoute-t-il ? Réponse rapide, là où DCOM attendrait longtemps.
-fn reach(host: &str) -> Result<(), Error> {
-    let closed = || failure(0x8007_06BA);
+fn reach(host: &str, explain: fn(u32) -> Error) -> Result<(), Error> {
+    let closed = || explain(0x8007_06BA);
     let until = Instant::now() + REACH;
     for a in (host, DCOM_PORT).to_socket_addrs().map_err(|_| closed())? {
         let left = until.saturating_duration_since(Instant::now());
@@ -107,7 +115,7 @@ fn reach(host: &str) -> Result<(), Error> {
 impl Link {
     fn line(&mut self) -> Result<&Line, Error> {
         if self.line.is_none() {
-            reach(&self.account.host)?;
+            reach(&self.account.host, self.account.explain)?;
             let ((tx, asks), (answers, rx)) = (channel(), channel());
             let account = self.account.clone();
             std::thread::spawn(move || serve(&account, asks, answers));
@@ -143,7 +151,7 @@ fn serve(account: &Account, asks: Receiver<Ask>, answers: Sender<Answer>) {
     let failed = |e: windows::core::Error| {
         let code = e.code().0 as u32;
         applog::warn(&format!("WMI vers {} : 0x{code:08X}", account.host));
-        failure(code)
+        (account.explain)(code)
     };
     // SAFETY : COM est initialisé et libéré sur ce fil ; toutes les interfaces sont lâchées avant.
     unsafe {
@@ -429,7 +437,13 @@ mod tests {
     #[test]
     fn hote_muet() {
         let ((tx, asks), (answers, rx)) = (channel(), channel());
-        let account = Account { host: "hote.invalid".into(), namespace: NAMESPACE, user: String::new(), password: Default::default() };
+        let account = Account {
+            host: "hote.invalid".into(),
+            namespace: NAMESPACE,
+            explain: failure,
+            user: String::new(),
+            password: Default::default(),
+        };
         let mut link = Link { account: Arc::new(account), line: None };
         let line = Line { tx, rx };
         assert_eq!(line.ask(Ask::Query("SELECT".into()), Duration::from_millis(20)), Err(Error::Timeout));
@@ -458,7 +472,7 @@ mod tests {
     #[test]
     #[ignore = "dépend du poste : service WMI local"]
     fn lecture_locale() {
-        let mut link = open("localhost", "", "", r"root\cimv2").unwrap();
+        let mut link = open("localhost", "", "", r"root\cimv2", failure).unwrap();
         let rows = link.query("SELECT * FROM Win32_ComputerSystem").unwrap();
         let get = |k: &str| rows[0].0[k].clone();
         assert!(matches!(get("NumberOfLogicalProcessors"), Value::Int(n) if n > 0));
@@ -477,9 +491,26 @@ mod tests {
         assert_eq!(out.0["ReturnValue"], Value::Int(0));
         assert!(matches!(&out.0["sValue"], Value::Text(b) if b.parse::<u32>().is_ok()));
         assert!(link.query("SELECT FROM").is_err());
-        assert!(matches!(open("localhost", "", "", r"root\absent"), Err(Error::Other(m)) if m.contains("Hyper-V est absent")));
+        assert!(matches!(open("localhost", "", "", r"root\absent", failure), Err(Error::Other(m)) if m.contains("Hyper-V est absent")));
         // Compte explicite sur ce PC : WMI le refuse, le compte Windows courant prend le relais.
-        assert!(open("localhost", "fictif", "secret-fictif", r"root\cimv2").is_ok());
+        assert!(open("localhost", "fictif", "secret-fictif", r"root\cimv2", failure).is_ok());
+    }
+
+    /// Performances de ce PC, deux lectures : toutes les classes existent et donnent des valeurs plausibles.
+    #[test]
+    #[ignore = "dépend du poste : service WMI local"]
+    fn performances_locales() {
+        use hublot_core::vitals::{Meter, Source, Windows};
+        let mut w = Windows::new(Box::new(connect_system("localhost", "", "").unwrap()));
+        let mut m = Meter::default();
+        assert!(m.add(w.read(true).unwrap()).is_none());
+        std::thread::sleep(Duration::from_secs(1));
+        let t = Instant::now();
+        let v = m.add(w.read(true).unwrap()).unwrap();
+        println!("lecture en {:?} : {v:#?}", t.elapsed());
+        assert!(v.machine.system.contains("Windows") && v.machine.cores > 0 && v.machine.uptime > 0);
+        assert!(v.memory.0 > 0 && v.memory.0 < v.memory.1 && !v.volumes.is_empty() && v.disk.is_some());
+        assert!(!v.flows.is_empty() && v.processes.len() > 3);
     }
 
     /// Une liste d'entiers arrive telle quelle dans les valeurs d'entrée, sans appeler la méthode,
@@ -487,7 +518,13 @@ mod tests {
     #[test]
     #[ignore = "dépend du poste : service WMI local"]
     fn liste_en_entree_et_protection() {
-        let account = Account { host: "localhost".into(), namespace: r"root\cimv2", user: String::new(), password: Default::default() };
+        let account = Account {
+            host: "localhost".into(),
+            namespace: r"root\cimv2",
+            explain: failure,
+            user: String::new(),
+            password: Default::default(),
+        };
         std::thread::spawn(move || unsafe {
             CoInitializeEx(None, COINIT_MULTITHREADED).ok().unwrap();
             let list = Value::List([0, 4, 101].map(Value::Int).to_vec());

@@ -175,6 +175,11 @@ impl Bitwarden {
         self.items.iter().find(|i| i.id == id)
     }
 
+    /// Comme [`Self::get`], sans compter comme un usage : ne retarde pas le verrouillage.
+    pub fn peek(&self, id: &str) -> Option<&Item> {
+        self.items.iter().find(|i| i.id == id)
+    }
+
     /// Éléments dont une URI a exactement l'origine de `page`.
     pub fn for_page(&mut self, page: &str) -> Vec<&Item> {
         self.last_use = Instant::now();

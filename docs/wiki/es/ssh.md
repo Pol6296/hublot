@@ -67,6 +67,7 @@ El botón **Archivos** abre un panel SFTP junto al terminal.
 
 - **Doble clic**: abre una carpeta o descarga un archivo. También puedes teclear una ruta.
 - **Enviar archivos…**: elígelos en tu PC. Hublot pregunta antes de sustituir.
+- **Arrastrar desde el Explorador**: los archivos soltados en el panel van a la carpeta mostrada. Si los sueltas en el terminal, el panel se abre y Hublot pregunta adónde enviarlos. Las carpetas no se envían.
 - **Clic derecho**: descargar, cambiar el nombre, copiar la ruta, eliminar.
 - La eliminación es definitiva, y una carpeta debe estar vacía.
 

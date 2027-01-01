@@ -13,6 +13,7 @@ Diese Seite trennt, was auf echter Hardware gelaufen ist, von dem, was nur an **
 | iLO und iDRAC, Webseite | Nachgebildete Anmeldeseiten | **Nie getestet** |
 | iLO und iDRAC, Zustand | Simulierte Karten | **Nie getestet** |
 | SSH, SFTP, Sprunghost und Tunnel | Test-SSH-Server auf diesem PC | Kein echtes Gerät |
+| Leistung eines Servers | Windows: dieser PC. Linux: SSH-Testserver | Aus der Ferne **nie geprüft** |
 | VNC | Testserver auf diesem PC | Kein echtes Gerät |
 | Telnet | Simulierter Server auf diesem PC | **Nie getestet** |
 | Serieller Port | Simulierter Port und ein an diesem PC nicht vorhandener Port | **Nie getestet** |

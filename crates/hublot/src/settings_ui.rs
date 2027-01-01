@@ -299,6 +299,12 @@ impl HublotApp {
         block(ui, p, tr!("Sessions"), hint, |ui| {
             changed |= ui.checkbox(&mut s.close_on_disconnect, tr!("Fermer l'onglet quand je me déconnecte")).changed();
             changed |= ui.checkbox(&mut s.confirm_close, tr!("Demander avant de fermer une session connectée")).changed();
+            changed |= ui
+                .checkbox(&mut s.server_vitals, tr!("Lire les performances d'un serveur quand j'affiche sa fiche"))
+                .on_hover_text(tr!(
+                    "Hublot s'y connecte avec le compte de la fiche, tant qu'elle est à l'écran. Décoché : seulement sur un clic."
+                ))
+                .changed();
             ui.add_space(theme::SPACE_S);
             ui.horizontal_wrapped(|ui| {
                 let label = ui.label(tr!("Au démarrage, rouvrir les sessions de la dernière fois"));
