@@ -1783,8 +1783,8 @@ impl HublotApp {
         ctx.set_zoom_factor(f32::from(self.zoom_seen) / 100.0);
         // shortcut: à 150 %, la fenêtre demande 1140 points de large ; Ctrl 0 revient en arrière sur un écran plus étroit.
         ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(crate::MIN_SIZE.into()));
-        // Carnet chiffré pas encore ouvert, ou illisible : rien à enregistrer.
-        if by_keyboard && !self.read_only {
+        // Carnet chiffré pas encore ouvert, ou illisible : rien à enregistrer. Pendant l'accueil, c'est sa fin qui écrit le carnet.
+        if by_keyboard && !self.read_only && !self.ask_language && self.welcome.is_none() {
             self.save();
         }
     }
@@ -2265,6 +2265,25 @@ pub(crate) mod tests {
         step(&mut app, vec![]);
         assert_eq!(app.db.settings.text_scale, 150);
         assert!((app.ctx.zoom_factor() - 1.5).abs() < 0.001);
+    }
+
+    /// Un carnet écrit pendant l'accueil ferait croire, au lancement suivant, que le premier démarrage a déjà eu lieu.
+    #[test]
+    fn agrandir_au_premier_demarrage_n_ecrit_rien() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        app.ask_language = true;
+        app.welcome = Some(Welcome::new(Page::Intro));
+        let bigger = || vec![key(egui::Key::Plus, egui::Modifiers::COMMAND)];
+        step(&mut app, bigger());
+        step(&mut app, vec![]);
+        app.ask_language = false;
+        step(&mut app, bigger());
+        step(&mut app, vec![]);
+        assert!(!app.db_path.exists());
+        app.finish_welcome();
+        assert_eq!(Database::load(&app.db_path).unwrap().settings.text_scale, 120);
     }
 
     #[test]

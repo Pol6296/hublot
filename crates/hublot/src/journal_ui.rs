@@ -116,6 +116,19 @@ impl JournalState {
     }
 }
 
+/// Ouvre une page enregistrée dans le navigateur de l'utilisateur. Pas par `explorer.exe` : il coupe un chemin à ses virgules.
+fn open_page(path: &std::path::Path) -> Result<(), std::io::Error> {
+    use windows::core::{w, HSTRING};
+    use windows::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+    // SAFETY : les textes vivent pendant l'appel. Au-delà de 32, c'est réussi.
+    let done = unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(path), None, None, SW_SHOWNORMAL) };
+    if done.0 as usize > 32 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
 impl HublotApp {
     pub fn open_journal(&mut self) {
         let st = if self.demo { JournalState::demo(&self.db, crate::backup_ui::now_unix()) } else { JournalState::default() };
@@ -301,8 +314,7 @@ impl HublotApp {
                 match std::fs::write(&to, page) {
                     Ok(()) => {
                         self.toasts.ok(tr!("Rapport enregistré : {}", to.display()));
-                        // L'Explorateur l'ouvre dans le navigateur de l'utilisateur.
-                        if let Err(e) = std::process::Command::new("explorer.exe").arg(&to).spawn() {
+                        if let Err(e) = open_page(&to) {
                             self.toasts.error(tr!("Ouverture impossible : {e}", e = e));
                         }
                     }
