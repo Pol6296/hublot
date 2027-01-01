@@ -20,7 +20,12 @@ impl HublotApp {
                 ui.horizontal(|ui| {
                     ui.add(egui::Image::new(&logo).fit_to_exact_size(egui::vec2(24.0, 24.0)));
                     ui.label(RichText::new("Hublot").size(17.0).family(theme::semibold()));
-                    ui.add_space(theme::SPACE_L);
+                    let tip =
+                        if self.column_hidden.is_some() { tr!("Afficher la colonne (Ctrl+B)") } else { tr!("Masquer la colonne (Ctrl+B)") };
+                    if theme::ghost_icon(ui, ic::SIDE, tip).clicked() {
+                        self.toggle_column();
+                    }
+                    ui.add_space(theme::SPACE_S);
 
                     // Champ de recherche factice : ouvre la palette.
                     // La droite (Nouvelle + 4 boutons) prend environ 250 points : le champ
@@ -334,10 +339,13 @@ impl HublotApp {
             || self.rdm.is_some()
             || self.updates.open;
         // Dans un terminal ou un bureau VNC, le clavier est au serveur (Ctrl+L, Ctrl+K,
-        // Ctrl+F… y servent) : seule Ctrl+Maj+K reste à Hublot.
+        // Ctrl+F… y servent) : seules Ctrl+Maj+K et Ctrl+Maj+B restent à Hublot.
         if !dialog && self.palette.is_none() && crate::session::keyboard_taken(ctx) {
             if pressed(Modifiers::CTRL | Modifiers::SHIFT, Key::K) {
                 self.palette = Some(PaletteState::default());
+            }
+            if pressed(Modifiers::CTRL | Modifiers::SHIFT, Key::B) {
+                self.toggle_column();
             }
             return;
         }
@@ -350,7 +358,11 @@ impl HublotApp {
         }
         // Raccourcis sûrs même pendant la saisie.
         if pressed(Modifiers::CTRL, Key::F) {
+            self.show_column();
             self.focus_filter = true;
+        }
+        if pressed(Modifiers::CTRL, Key::B) {
+            self.toggle_column();
         }
         if pressed(Modifiers::CTRL, Key::L) {
             self.lock();

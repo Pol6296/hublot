@@ -224,6 +224,62 @@ pub fn parse_hosts(text: &str) -> Vec<String> {
     out
 }
 
+/// Échecs de suite avant de dire qu'un hôte est tombé : un paquet perdu n'est pas une panne.
+const DOWN_AFTER: usize = 3;
+
+/// Hôtes déjà annoncés en panne.
+#[derive(Default)]
+pub struct Watch(std::collections::HashSet<String>);
+
+/// Ce qui a changé depuis le dernier regard.
+#[derive(Debug, Default, PartialEq)]
+pub struct Changes {
+    pub down: Vec<String>,
+    pub up: Vec<String>,
+}
+
+impl Watch {
+    /// Un hôte qui n'a jamais répondu n'est pas tombé : rien à annoncer.
+    pub fn changes(&mut self, stats: &[HostStats]) -> Changes {
+        let mut out = Changes::default();
+        self.0.retain(|h| stats.iter().any(|s| s.host == *h));
+        for s in stats {
+            let lost = s.history.len() >= DOWN_AFTER && s.history.iter().rev().take(DOWN_AFTER).all(Option::is_none);
+            if lost && s.ok > 0 && self.0.insert(s.host.clone()) {
+                out.down.push(s.host.clone());
+            } else if s.last_success == Some(true) && self.0.remove(&s.host) {
+                out.up.push(s.host.clone());
+            }
+        }
+        out
+    }
+}
+
+/// Titre et texte d'un avis ; `None` si rien n'a changé.
+pub fn announce(c: &Changes, now: u64) -> Option<(String, String)> {
+    const NAMES: usize = 6;
+    let title = |hosts: &[String], one: fn(&str) -> String, many: fn(usize) -> String| match hosts {
+        [h] => one(h),
+        _ => many(hosts.len()),
+    };
+    let down = |h: &[String]| title(h, |h| tr!("{host} ne répond plus", host = h), |n| tr!("{} hôtes ne répondent plus", n));
+    let up = |h: &[String]| title(h, |h| tr!("{host} répond de nouveau", host = h), |n| tr!("{} hôtes répondent de nouveau", n));
+    let (first, rest, head) = match (c.down.is_empty(), c.up.is_empty()) {
+        (true, true) => return None,
+        (false, true) => (&c.down, None, down(&c.down)),
+        (false, false) => (&c.down, Some(up(&c.up)), down(&c.down)),
+        (true, false) => (&c.up, None, up(&c.up)),
+    };
+    let mut lines = Vec::new();
+    if first.len() > 1 {
+        let more = if first.len() > NAMES { ", …" } else { "" };
+        lines.push(first[..first.len().min(NAMES)].join(", ") + more);
+    }
+    lines.extend(rest);
+    lines.push(tr!("Multi-ping, {}", fmt_local_time(now)));
+    Some((head, lines.join("\n")))
+}
+
 /// Surveillance en cours : un fil par hôte ; arrêtée quand elle est lâchée.
 pub struct Monitor {
     stats: Arc<Mutex<Vec<HostStats>>>,
@@ -314,6 +370,11 @@ impl Monitor {
         self.stats.lock().unwrap().clone()
     }
 
+    /// Ce que `watch` n'a pas encore annoncé, sans copier les statistiques.
+    pub fn changes(&self, watch: &mut Watch) -> Changes {
+        watch.changes(&self.stats.lock().unwrap())
+    }
+
     pub fn is_running(&self) -> bool {
         self.running
     }
@@ -365,6 +426,34 @@ fn probe(ip: IpAddr, timeout: &AtomicU64) -> (Option<Echo>, Option<String>) {
 mod tests {
     use super::*;
     use std::time::Instant;
+
+    /// Trois échecs après une réponse : panne. La première réponse ensuite : retour. Chacun une seule fois.
+    #[test]
+    fn a_fall_and_a_return_are_told_once() {
+        let mut stats = vec![HostStats::new("a"), HostStats::new("jamais-vu")];
+        let mut w = Watch::default();
+        let mut play = |reply: Option<Echo>| {
+            stats[0].record(reply, 1);
+            stats[1].record(None, 1);
+            let c = w.changes(&stats);
+            (c.down.join(","), c.up.join(","))
+        };
+        let (none, down, up) = ((String::new(), String::new()), ("a".to_string(), String::new()), (String::new(), "a".to_string()));
+        let seen = [echo(1), None, None, echo(1), None, None, None, None, echo(1), echo(1)].map(|r| play(r));
+        assert_eq!(seen, [&none, &none, &none, &none, &none, &none, &down, &none, &up, &none].map(Clone::clone));
+    }
+
+    #[test]
+    fn several_hosts_make_one_message() {
+        let names = |n: usize| (1..=n).map(|i| format!("h{i}")).collect::<Vec<_>>();
+        assert_eq!(announce(&Changes::default(), 0), None);
+        let (title, text) = announce(&Changes { down: names(1), up: vec![] }, 0).unwrap();
+        assert_eq!((title.as_str(), text.lines().count()), ("h1 ne répond plus", 1));
+        let (title, text) = announce(&Changes { down: names(8), up: names(2) }, 0).unwrap();
+        assert_eq!(title, "8 hôtes ne répondent plus");
+        assert!(text.starts_with("h1, h2, h3, h4, h5, h6, …\n2 hôtes répondent de nouveau\nMulti-ping, "), "{text}");
+        assert_eq!(announce(&Changes { down: vec![], up: names(1) }, 0).unwrap().0, "h1 répond de nouveau");
+    }
 
     fn echo(ms: u32) -> Option<Echo> {
         Some(Echo { rtt_ms: ms, ttl: Some(128) })

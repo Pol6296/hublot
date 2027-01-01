@@ -10,6 +10,8 @@ Onze temas, aplicados na hora. **Igual ao Windows** segue o modo claro ou escuro
 
 ![Os temas](../img/pt/themes.png)
 
+**Tamanho do texto**: toda a interface, de 80 a 150%, e o terminal à parte, de 9 a 24. Ctrl e +, Ctrl e - também mudam o primeiro. O Hublot guarda os dois de uma inicialização para outra.
+
 **Coluna esquerda**: três layouts, Clássico, Compacto e Confortável, veja [Interface](interface.md).
 
 ## Conexões

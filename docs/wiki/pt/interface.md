@@ -3,7 +3,7 @@
 ## A janela
 
 - **No alto**: a busca (Ctrl+K), **+ Nova**, as ferramentas de rede, o tema, o cadeado do cofre e o menu.
-- **À esquerda**: os favoritos e as conexões recentes, depois a árvore de conexões. A aba **Ferramentas**, ao lado, abre as [ferramentas de rede](outils.md).
+- **À esquerda**: os favoritos e as conexões recentes, depois a árvore de conexões. A aba **Ferramentas**, ao lado, abre as [ferramentas de rede](outils.md). Ctrl+B, ou o botão à direita do nome Hublot, a oculta e a traz de volta.
 - **No centro**: as abas, onde abrem as entradas, as sessões e as ferramentas.
 - **Embaixo**: um aviso se um [backup](sauvegardes.md) tiver problema, a versão e a busca de [atualização](securite.md), o número de conexões, o estado do cofre e, depois, o processador, a memória, o disco do sistema e a taxa de rede do PC.
 

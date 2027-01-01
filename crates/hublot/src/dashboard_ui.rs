@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, RichText};
-use hublot_core::overview::{self, age, Content, Reading, Readings};
+use hublot_core::overview::{self, age, cert_text, CertReading, CertState, Content, Reading, Readings};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
@@ -13,6 +13,8 @@ use crate::theme::{self, Palette};
 
 /// Au-delà, un relevé est signalé comme ancien.
 const OLD: u64 = 24 * 3600;
+/// Largeur de la page : une carte et son cadre.
+pub const WIDTH: f32 = crate::settings_ui::PAGE_W + 26.0;
 /// Noms cités avant « et N autres ».
 const NAMES: usize = 4;
 
@@ -21,6 +23,13 @@ pub struct Dashboard {
     pub readings: Readings,
     dirty: Option<Instant>,
     only_alerts: bool,
+}
+
+impl Dashboard {
+    /// À enregistrer bientôt.
+    pub fn touch(&mut self) {
+        self.dirty.get_or_insert_with(Instant::now);
+    }
 }
 
 /// Ce que montre la carte d'un client.
@@ -34,6 +43,9 @@ struct Card {
     /// Hyperviseurs et serveurs Veeam, avec leur dernier relevé.
     servers: Vec<(Uuid, String, Option<Reading>)>,
     recent: Vec<(Uuid, String, u64)>,
+    /// Certificats expirés ou qui vont l'être.
+    certs: Vec<(Uuid, String, CertReading)>,
+    expired: bool,
 }
 
 impl Card {
@@ -43,7 +55,9 @@ impl Card {
 
     /// Une erreur constatée ; une donnée absente ou une machine éteinte n'en est pas une.
     fn alert(&self) -> bool {
-        !self.down.is_empty() || self.servers.iter().any(|(_, _, r)| r.as_ref().and_then(|r| r.ok.as_ref()).is_some_and(|(_, c)| broken(c)))
+        !self.down.is_empty()
+            || self.expired
+            || self.servers.iter().any(|(_, _, r)| r.as_ref().and_then(|r| r.ok.as_ref()).is_some_and(|(_, c)| broken(c)))
     }
 }
 
@@ -126,10 +140,10 @@ impl HublotApp {
         }
         let r = self.dashboard.readings.entry(id).or_default();
         match read {
-            Ok(c) => *r = Reading { ok: Some((now_unix(), c)), failed: None },
+            Ok(c) => (r.ok, r.failed) = (Some((now_unix(), c)), None),
             Err(why) => r.failed = Some((now_unix(), why)),
         }
-        self.dashboard.dirty.get_or_insert_with(Instant::now);
+        self.dashboard.touch();
     }
 
     /// Écrit les relevés, une fois par minute au plus.
@@ -147,6 +161,7 @@ impl HublotApp {
 
     fn cards(&self) -> Vec<Card> {
         let clients = overview::clients(&self.db, self.db.settings.client_level);
+        let now = now_unix();
         clients
             .into_iter()
             .map(|(name, ids)| {
@@ -160,8 +175,13 @@ impl HublotApp {
                     }
                     let reading = self.dashboard.readings.get(&e.id);
                     // Une carte de gestion n'apparaît qu'une fois sa santé relevée.
-                    if e.is_hypervisor() || e.is_veeam() || (e.is_board() && reading.is_some()) {
+                    if e.is_hypervisor() || e.is_veeam() || (e.is_board() && reading.is_some_and(|r| r.ok.is_some() || r.failed.is_some()))
+                    {
                         c.servers.push((e.id, e.name.clone(), reading.cloned()));
+                    }
+                    if let Some(cert) = self.cert_of(e).filter(|c| c.state(now) != CertState::Good) {
+                        c.expired |= cert.state(now) == CertState::Expired;
+                        c.certs.push((e.id, e.name.clone(), cert.clone()));
                     }
                     if let Some(at) = e.last_used {
                         c.recent.push((e.id, e.name.clone(), at));
@@ -284,6 +304,16 @@ fn card_ui(ui: &mut egui::Ui, p: &Palette, c: &Card, now: u64, open: &mut Option
                     ui.vertical(|ui| server_ui(ui, p, reading.as_ref(), now));
                     ui.end_row();
                 }
+                if !c.certs.is_empty() {
+                    head(ui, tr!("Certificats"));
+                    ui.horizontal_wrapped(|ui| {
+                        for (id, name, cert) in &c.certs {
+                            let color = if cert.state(now) == CertState::Expired { p.danger } else { p.warn };
+                            link(ui, *id, &tr!("{name} : certificat {}", cert_text(cert, now), name = name), color, open);
+                        }
+                    });
+                    ui.end_row();
+                }
                 if !c.recent.is_empty() {
                     head(ui, tr!("Dernières visites"));
                     ui.horizontal_wrapped(|ui| {
@@ -350,7 +380,7 @@ mod tests {
     use super::*;
 
     fn card(content: Option<Content>) -> Card {
-        let r = content.map(|c| Reading { ok: Some((1, c)), failed: None });
+        let r = content.map(|c| Reading { ok: Some((1, c)), ..Default::default() });
         Card { servers: vec![(Uuid::nil(), "s".into(), r)], ..Default::default() }
     }
 
@@ -364,7 +394,7 @@ mod tests {
         let jobs = |failed, warnings| Content::Backups { jobs: 2, failed, warnings, unknown: 0, repositories_down: vec![] };
         assert!(!card(Some(jobs(vec![], vec!["w".into()]))).alert());
         assert!(card(Some(jobs(vec!["f".into()], vec![]))).alert());
-        let failed = Reading { ok: None, failed: Some((2, "délai".into())) };
+        let failed = Reading { failed: Some((2, "délai".into())), ..Default::default() };
         assert!(!Card { servers: vec![(Uuid::nil(), "s".into(), Some(failed))], ..Default::default() }.alert());
     }
 

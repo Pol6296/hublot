@@ -12,12 +12,13 @@
 | Un hipervisor | La última lectura de su ficha [Proxmox](proxmox.md), [vCenter](vcenter.md) o [Hyper-V](hyperv.md) |
 | Una iLO o una iDRAC | La última lectura del [estado del hardware](web.md), pedida desde su ficha |
 | Un servidor Veeam | La última lectura de su ficha [Veeam](veeam.md) |
+| Certificados | Los de las páginas web que han caducado o van a caducar, ver [Páginas web](web.md) |
 | Últimas visitas | Las tres últimas conexiones con ese cliente |
 
 ## Leer los colores
 
-- **Rojo**: un error constatado. Un servidor que no responde, una copia de seguridad fallida, un repositorio o un nodo sin conexión. La tarjeta se enmarca entonces en rojo.
-- **Naranja**: una advertencia, una lectura imposible o un dato de hace más de 24 horas.
+- **Rojo**: un error constatado. Un servidor que no responde, una copia de seguridad fallida, un repositorio o un nodo sin conexión, un certificado caducado. La tarjeta se enmarca entonces en rojo.
+- **Naranja**: una advertencia, un certificado que caduca en menos de 30 días, una lectura imposible o un dato de hace más de 24 horas.
 - **Gris**: un dato ausente. «Sin lectura» o «Estado en directo no activado» no quieren decir que todo vaya bien.
 - **Una máquina apagada** aparece en la lista sin contar como error: quizá esté apagada a propósito.
 

@@ -12,12 +12,13 @@
 | Um hipervisor | A última leitura da entrada [Proxmox](proxmox.md), [vCenter](vcenter.md) ou [Hyper-V](hyperv.md) dele |
 | Uma iLO ou uma iDRAC | A última leitura de [integridade](web.md), pedida pela entrada dela |
 | Um servidor Veeam | A última leitura da entrada [Veeam](veeam.md) dele |
+| Certificados | Os das páginas web que expiraram ou vão expirar, veja [Páginas web](web.md) |
 | Últimas visitas | As três últimas conexões nesse cliente |
 
 ## Ler as cores
 
-- **Vermelho**: um erro constatado. Servidor que não responde, backup com falha, repositório ou nó offline. O cartão fica então com a borda vermelha.
-- **Laranja**: um aviso, uma leitura impossível ou um dado com mais de 24 horas.
+- **Vermelho**: um erro constatado. Servidor que não responde, backup com falha, repositório ou nó offline, certificado expirado. O cartão fica então com a borda vermelha.
+- **Laranja**: um aviso, um certificado que expira em menos de 30 dias, uma leitura impossível ou um dado com mais de 24 horas.
 - **Cinza**: um dado ausente. “Nunca lido” ou “Status em tempo real não ativado” não significam que está tudo bem.
 - **Uma máquina desligada** é listada sem contar como erro: talvez esteja assim de propósito.
 

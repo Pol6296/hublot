@@ -74,6 +74,47 @@ impl From<&Overview> for Content {
     }
 }
 
+/// Un certificat est annoncé tant de jours avant sa fin.
+const CERT_DAYS: u64 = 30;
+
+/// Certificat présenté par une page web.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CertReading {
+    /// Date de la lecture.
+    pub at: u64,
+    pub expires: u64,
+    /// Page lue : une fiche peut changer d'adresse.
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CertState {
+    Good,
+    Soon,
+    Expired,
+}
+
+impl CertReading {
+    pub fn state(&self, now: u64) -> CertState {
+        match self.expires {
+            e if e <= now => CertState::Expired,
+            e if e < now + CERT_DAYS * 86_400 => CertState::Soon,
+            _ => CertState::Good,
+        }
+    }
+}
+
+/// « expire le 12/03/2027, dans 70 jours ».
+pub fn cert_text(c: &CertReading, now: u64) -> String {
+    let [y, m, d, ..] = crate::multiping::local_parts(c.expires);
+    let day = crate::lang::date(y.into(), m.into(), d.into());
+    match c.expires.saturating_sub(now) / 86_400 {
+        _ if c.expires <= now => tr!("expiré depuis le {day}", day = day),
+        0 => tr!("expire le {day}, dans moins d'un jour", day = day),
+        n => trn!("expire le {day}, dans {} jour(s)", n, day = day),
+    }
+}
+
 /// Dernier relevé d'une fiche.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "Stored", into = "Stored")]
@@ -82,6 +123,7 @@ pub struct Reading {
     pub ok: Option<(u64, Content)>,
     /// Lecture ratée depuis : les données affichées datent.
     pub failed: Option<(u64, String)>,
+    pub cert: Option<CertReading>,
 }
 
 /// Forme enregistrée. La santé a son champ à part : avant la 0.19.0, `ok` refuse un contenu
@@ -93,18 +135,20 @@ struct Stored {
     failed: Option<(u64, String)>,
     #[serde(skip_serializing_if = "Option::is_none")]
     health: Option<(u64, Content)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cert: Option<CertReading>,
 }
 
 impl From<Stored> for Reading {
     fn from(s: Stored) -> Self {
-        Self { ok: s.ok.or(s.health), failed: s.failed }
+        Self { ok: s.ok.or(s.health), failed: s.failed, cert: s.cert }
     }
 }
 
 impl From<Reading> for Stored {
     fn from(r: Reading) -> Self {
         let (health, ok) = if matches!(r.ok, Some((_, Content::Health { .. }))) { (r.ok, None) } else { (None, r.ok) };
-        Self { ok, failed: r.failed, health }
+        Self { ok, failed: r.failed, health, cert: r.cert }
     }
 }
 
@@ -204,7 +248,7 @@ mod tests {
         let path = path_for(&dir.path().join("data.json"));
         assert!(load(&path).unwrap().is_empty());
         let content = Content::Backups { jobs: 2, failed: vec!["Nuit".into()], warnings: vec![], unknown: 0, repositories_down: vec![] };
-        let r = Readings::from([(Uuid::from_u128(1), Reading { ok: Some((5, content)), failed: Some((9, "délai".into())) })]);
+        let r = Readings::from([(Uuid::from_u128(1), Reading { ok: Some((5, content)), failed: Some((9, "délai".into())), cert: None })]);
         save(&path, &r).unwrap();
         assert_eq!(load(&path).unwrap(), r);
         std::fs::write(&path, "{").unwrap();
@@ -215,10 +259,25 @@ mod tests {
     #[test]
     fn health_does_not_break_an_older_version() {
         let health = Content::Health { model: "M".into(), serial: "S".into(), problems: vec![], warnings: vec![], unknown: 0, ok: 3 };
-        let r = Reading { ok: Some((5, health)), failed: None };
+        let cert = Some(CertReading { at: 6, expires: 7, url: "https://a".into() });
+        let r = Reading { ok: Some((5, health)), failed: None, cert };
         let json = serde_json::to_value(&r).unwrap();
         assert!(json["ok"].is_null() && json["health"][0] == 5, "{json}");
         assert_eq!(serde_json::from_value::<Reading>(json).unwrap(), r);
+    }
+
+    #[test]
+    fn certificates_are_announced_a_month_before() {
+        let now = 1_773_576_000;
+        let cert = |expires| CertReading { at: now, expires, url: String::new() };
+        let day = 86_400;
+        assert_eq!(cert(now + 31 * day).state(now), CertState::Good);
+        assert_eq!(cert(now + 29 * day).state(now), CertState::Soon);
+        assert_eq!(cert(now).state(now), CertState::Expired);
+        assert_eq!(cert_text(&cert(now + 29 * day + 5), now), "expire le 13/04/2026, dans 29 jours");
+        assert_eq!(cert_text(&cert(now + day + 5), now), "expire le 16/03/2026, dans 1 jour");
+        assert_eq!(cert_text(&cert(now + 60), now), "expire le 15/03/2026, dans moins d'un jour");
+        assert_eq!(cert_text(&cert(now - 2 * day), now), "expiré depuis le 13/03/2026");
     }
 
     /// Une machine éteinte n'est pas une panne ; un état inconnu n'est pas « éteinte ».

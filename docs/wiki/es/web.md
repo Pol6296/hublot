@@ -28,6 +28,14 @@ Para no volver a verla, abre la ficha con **Editar** y marca **Certificado › A
 
 > La identidad del sitio ya no se verifica: alguien que desvíe la red podría recibir la contraseña rellenada. Reserva la opción para una red de confianza o una VPN.
 
+## Fin del certificado
+
+Hublot te avisa cuando el certificado de una página `https` caduca en menos de 30 días o ya ha caducado: una vez al día como máximo. La fecha también figura en la ficha y en el [panel general](tableau.md).
+
+- La lee cuando la página se abre en una pestaña, y una vez al día para las fichas que responden al [estado en directo](clients.md).
+- La conexión se corta en cuanto se recibe el certificado: no se pide ninguna página ni se envía ninguna credencial.
+- Una página abierta detrás de un servidor SSH no se vigila.
+
 ## Detrás de otro servidor
 
 Elige un servidor SSH en **Pasar por**: la página se abre como desde ese servidor, consulta [SSH](ssh.md). Tiene su propio perfil en `webview/via-…`: hay que iniciar sesión en él una primera vez.

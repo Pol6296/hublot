@@ -3,7 +3,7 @@
 ## Das Fenster
 
 - **Oben**: die Suche (Strg+K), **+ Neu**, die Netzwerktools, das Design, das Schloss des Tresors und das Menü.
-- **Links**: die Favoriten und die zuletzt verwendeten Verbindungen, darunter der Baum der Verbindungen. Der Tab **Tools** daneben öffnet die [Netzwerktools](outils.md).
+- **Links**: die Favoriten und die zuletzt verwendeten Verbindungen, darunter der Baum der Verbindungen. Der Tab **Tools** daneben öffnet die [Netzwerktools](outils.md). Strg+B oder die Schaltfläche rechts neben dem Namen Hublot blendet sie aus und wieder ein.
 - **In der Mitte**: die Tabs, in denen sich Einträge, Sitzungen und Werkzeuge öffnen.
 - **Unten**: eine Warnung, wenn eine [Sicherung](sauvegardes.md) Probleme macht, die Version und die Suche nach [Updates](securite.md), die Zahl der Verbindungen, der Zustand des Tresors, dann Prozessor, Arbeitsspeicher, Systemlaufwerk und Netzwerkdurchsatz des PCs.
 

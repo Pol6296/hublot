@@ -28,6 +28,14 @@ To stop seeing it, open the entry with **Edit** and check **Certificate › Open
 
 > The site's identity is no longer verified: someone who hijacks the network could receive the filled-in password. Keep the option for a trusted network or a VPN.
 
+## Certificate end date
+
+Hublot warns you when the certificate of an `https` page expires in less than 30 days, or has expired: once a day at most. The date is also in the entry and in the [dashboard](tableau.md).
+
+- It reads it when the page opens in a tab, and once a day for the entries that respond to the [live status](clients.md).
+- The link is cut as soon as the certificate is received: no page is requested, no credentials are sent.
+- A page opened behind an SSH server is not tracked.
+
 ## Behind another server
 
 Choose an SSH server in **Connect via**: the page opens as if from that server, see [SSH](ssh.md). It has its own profile in `webview/via-…`: you have to sign in to it a first time.

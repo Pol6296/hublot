@@ -28,6 +28,14 @@ Damit du sie nicht mehr siehst, öffne den Eintrag mit **Bearbeiten** und hake *
 
 > Die Identität der Website wird nicht mehr geprüft: Wer das Netzwerk umleitet, könnte das ausgefüllte Passwort empfangen. Nutze die Option nur in einem vertrauenswürdigen Netzwerk oder VPN.
 
+## Ablauf des Zertifikats
+
+Hublot warnt dich, wenn das Zertifikat einer `https`-Seite in weniger als 30 Tagen abläuft oder abgelaufen ist: höchstens einmal am Tag. Das Datum steht auch im Eintrag und im [Dashboard](tableau.md).
+
+- Es wird gelesen, wenn die Seite in einem Tab geöffnet wird, und einmal am Tag für die Einträge, die auf den [Live-Status](clients.md) antworten.
+- Die Verbindung wird getrennt, sobald das Zertifikat da ist: Es wird keine Seite angefordert und es werden keine Zugangsdaten gesendet.
+- Eine Seite, die hinter einem SSH-Server geöffnet wird, wird nicht überwacht.
+
 ## Hinter einem anderen Server
 
 Wähle unter **Verbinden über** einen SSH-Server: Die Seite öffnet sich wie von diesem Server aus, siehe [SSH](ssh.md). Sie hat ein eigenes Profil in `webview/via-…`: Du musst dich dort einmal neu anmelden.

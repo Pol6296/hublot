@@ -28,6 +28,14 @@ Para não vê-lo mais, abra a entrada com **Editar** e marque **Certificado › 
 
 > A identidade do site deixa de ser verificada: alguém que desvie a rede poderia receber a senha preenchida. Reserve a opção para uma rede confiável ou uma VPN.
 
+## Fim do certificado
+
+O Hublot avisa quando o certificado de uma página `https` expira em menos de 30 dias ou já expirou: no máximo uma vez por dia. A data também aparece na entrada e na [visão geral](tableau.md).
+
+- Ele a lê quando a página abre em uma aba, e uma vez por dia para as entradas que respondem ao [status em tempo real](clients.md).
+- A conexão é cortada assim que o certificado é recebido: nenhuma página é pedida, nenhuma credencial é enviada.
+- Uma página aberta atrás de um servidor SSH não é acompanhada.
+
 ## Atrás de outro servidor
 
 Escolha um servidor SSH em **Conectar via**: a página abre como se fosse a partir desse servidor, veja [SSH](ssh.md). Ela tem o próprio perfil em `webview/via-…`: é preciso fazer login nela uma primeira vez.

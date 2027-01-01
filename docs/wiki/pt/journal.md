@@ -9,8 +9,9 @@ O Hublot mantém dois registros: um das conexões e outro para entender um probl
 ![O registro de conexões](../img/pt/journal.png)
 
 - Cada linha mostra o início, a duração, a entrada, a pasta, a conta usada e o usuário do Windows.
-- Filtre por pasta ou por texto. O total das durações exibidas é calculado.
+- Filtre por pasta, por período ou por texto. O total das durações exibidas é calculado.
 - **Exportar (CSV)** salva as linhas exibidas: prático para comprovar um atendimento.
+- **Relatório de intervenção** cria uma página para enviar ao cliente, veja abaixo.
 - Um clique em uma linha abre a entrada, se ela ainda existir.
 
 Para saber:
@@ -18,6 +19,16 @@ Para saber:
 - Uma sessão é registrada quando está de fato conectada, não quando falha.
 - Uma conexão aberta fora do Hublot também é registrada, mas só a duração do `mstsc` pode ser acompanhada. As outras aparecem como “desconhecida”.
 - O registro fica em `journal.jsonl`. Ele não contém nenhuma senha, mas não é criptografado.
+
+## Relatório de intervenção
+
+1. Escolha a pasta do cliente e depois o período. A busca também conta.
+2. Clique em **Relatório de intervenção** e salve a página. Ela abre no seu navegador.
+3. Envie o arquivo ou clique em **Imprimir ou salvar em PDF**.
+
+O relatório traz as datas, as durações, o nome das entradas e o usuário do Windows de cada conexão. Não contém endereço nem conta. Leia-o antes de enviar: os nomes das entradas aparecem como você os escreveu.
+
+> **Tempo de presença**: duas conexões abertas ao mesmo tempo pela mesma pessoa contam uma só vez. Uma conexão sem duração conhecida não é contada, e o relatório informa isso.
 
 ## Registro técnico
 

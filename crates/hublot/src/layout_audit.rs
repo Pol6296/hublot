@@ -9,7 +9,7 @@ use crate::capture::Args;
 use crate::settings_ui::SettingsPage;
 use crate::theme::ic;
 
-const DIALOGS: [&str; 80] = [
+const DIALOGS: [&str; 82] = [
     "colonne",
     "openvpn",
     "maj",
@@ -17,6 +17,8 @@ const DIALOGS: [&str; 80] = [
     "maj-echec",
     "maj-installee",
     "tableau",
+    "panne",
+    "sans-colonne",
     "diagnostic",
     "chiffrer",
     "verrouille",

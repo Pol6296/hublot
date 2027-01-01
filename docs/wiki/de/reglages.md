@@ -10,6 +10,8 @@ Elf Designs, sofort angewendet. **Wie Windows** folgt dem hellen oder dunklen Mo
 
 ![Die Designs](../img/de/themes.png)
 
+**Textgröße**: die gesamte Oberfläche von 80 bis 150 % und getrennt davon das Terminal von 9 bis 24. Strg und +, Strg und - ändern ebenfalls die erste. Hublot behält beide von einem Start zum nächsten.
+
 **Linke Spalte**: drei Darstellungen, Klassisch, Kompakt und Komfort, siehe [Oberfläche](interface.md).
 
 ## Verbindungen

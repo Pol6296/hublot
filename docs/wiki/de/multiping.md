@@ -25,6 +25,16 @@ Er überwacht mehrere Hosts dauerhaft, wie PingInfoView.
 
 **Exportieren (CSV)** öffnet sich direkt in Excel. **Zähler zurücksetzen** behält die Hosts.
 
+## Bei einem Ausfall gewarnt werden
+
+**Melden, wenn ein Host ausfällt oder zurückkehrt** ist anfangs aktiviert. Windows zeigt eine Benachrichtigung, auch wenn Hublot minimiert ist. Ein Klick darauf holt Hublot mit dem Multi-Ping nach vorn.
+
+- Ein Ausfall sind drei verlorene Pings in Folge nach mindestens einer Antwort. Ein Host, der nie geantwortet hat, wird nicht gemeldet.
+- Mehrere gleichzeitig betroffene Hosts ergeben eine einzige Benachrichtigung.
+- Die Überwachung endet, wenn du den Tab oder Hublot schließt.
+
+> Der Windows-Modus „Nicht stören“ kann diese Benachrichtigungen ausblenden.
+
 ## Vorlagen
 
 **Vorlagen** speichert die Liste und ihre Einstellungen unter einem Namen, um sie mit einem Klick erneut zu starten.

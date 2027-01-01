@@ -143,8 +143,48 @@ fn parse_delay(text: &str) -> Option<f64> {
     }
 }
 
+/// Colonne centrée dans la page, large de `width` au plus.
+pub fn centered<R>(ui: &mut egui::Ui, width: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let page = ui.available_rect_before_wrap();
+    let width = page.width().min(width);
+    let left = (page.center().x - width / 2.0).round();
+    let column = egui::Rect::from_min_size(egui::pos2(left, page.top()), egui::vec2(width, page.height()));
+    ui.scope_builder(egui::UiBuilder::new().max_rect(column), add).inner
+}
+
+/// Un bloc et ses marges, à droite d'un menu large de `rail`.
+pub fn page_with_rail(ui: &egui::Ui, rail: f32) -> f32 {
+    PAGE_W + 34.0 + rail + theme::SPACE_L + ui.spacing().item_spacing.x
+}
+
+/// Nombre réglé par deux boutons ; `back` : valeur de départ, rendue par un troisième.
+fn stepper(ui: &mut egui::Ui, value: &mut u16, range: std::ops::RangeInclusive<u16>, step: u16, back: u16, unit: &str) -> bool {
+    let before = *value;
+    ui.horizontal(|ui| {
+        let less = ui.add_enabled_ui(*value > *range.start(), |ui| theme::ghost_icon(ui, ic::LESS, tr!("Réduire")).clicked()).inner;
+        ui.add_sized([56.0, 20.0], egui::Label::new(RichText::new(format!("{value}{unit}")).strong()));
+        let more = ui.add_enabled_ui(*value < *range.end(), |ui| theme::ghost_icon(ui, ic::ADD, tr!("Agrandir")).clicked()).inner;
+        if less {
+            *value = value.saturating_sub(step);
+        }
+        if more {
+            *value = value.saturating_add(step);
+        }
+        *value = (*value).clamp(*range.start(), *range.end());
+        if *value != back && ui.button(tr!("Taille normale")).clicked() {
+            *value = back;
+        }
+    });
+    *value != before
+}
+
 impl HublotApp {
     pub fn settings_ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
+        let rail = rail_width(ui, SettingsPage::ALL.iter().map(|page| page.label())).clamp(RAIL_W, RAIL_MAX);
+        centered(ui, page_with_rail(ui, rail), |ui| self.settings_body(ui, p));
+    }
+
+    fn settings_body(&mut self, ui: &mut egui::Ui, p: &Palette) {
         ui.label(RichText::new(tr!("Réglages")).heading());
         ui.add_space(theme::SPACE_L);
         let width = rail_width(ui, SettingsPage::ALL.iter().map(|page| page.label()));
@@ -217,6 +257,19 @@ impl HublotApp {
                     }
                 }
             });
+        });
+        let hint = tr!("Ctrl et + agrandissent l'interface, Ctrl et - la réduisent, Ctrl et 0 la remettent à 100 %.");
+        block(ui, p, tr!("Taille du texte"), hint, |ui| {
+            egui::Grid::new("text-size").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
+                ui.label(tr!("Toute l'interface"));
+                changed |= stepper(ui, &mut s.text_scale, hublot_core::store::TEXT_SCALE, 10, 100, " %");
+                ui.end_row();
+                ui.label(tr!("Terminal"));
+                changed |= stepper(ui, &mut s.terminal_size, hublot_core::store::TERMINAL_SIZE, 1, 13, "");
+                ui.end_row();
+            });
+            let sample = RichText::new("root@srv-web-01:~# df -h").font(egui::FontId::monospace(s.terminal_size.into()));
+            ui.add(egui::Label::new(sample.color(p.muted)).truncate());
         });
         let hint = tr!("S'applique tout de suite. Favoris, dossiers, recherche et raccourcis restent les mêmes.");
         block(ui, p, tr!("Colonne de gauche"), hint, |ui| {

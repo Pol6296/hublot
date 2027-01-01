@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
 use crate::icon_ui;
+use crate::settings_ui::{centered, PAGE_W};
 use crate::theme::{self, ic, Palette};
 
 pub fn tab_title(app: &HublotApp, t: &Tab) -> (&'static str, String) {
@@ -60,13 +61,7 @@ impl HublotApp {
             Tab::Editor(_) => self.editor_ui(ui, i),
             Tab::Tools => {
                 let menu = !self.tools_in_front;
-                let width = ui.available_width().min(crate::tools_ui::page_width(ui, menu));
-                let column = ui.available_rect_before_wrap();
-                let column = egui::Rect::from_min_size(
-                    egui::pos2((column.center().x - width / 2.0).round(), column.top()),
-                    egui::vec2(width, column.height()),
-                );
-                ui.scope_builder(egui::UiBuilder::new().max_rect(column), |ui| {
+                centered(ui, crate::tools_ui::page_width(ui, menu), |ui| {
                     ui.label(RichText::new(tr!("Outils réseau")).heading());
                     ui.add_space(theme::SPACE_L);
                     if menu {
@@ -78,18 +73,28 @@ impl HublotApp {
                 });
             }
             Tab::Settings => self.settings_ui(ui, p),
-            Tab::Import(_) => self.import_ui(ui, p, i),
-            Tab::MultiPing(_) => self.multiping_ui(ui, p, i),
+            Tab::Import(st) => {
+                // La liste des fiches à importer garde toute la largeur.
+                let width = if st.choosing() { f32::INFINITY } else { PAGE_W };
+                centered(ui, width, |ui| self.import_ui(ui, p, i));
+            }
+            Tab::MultiPing(_) => {
+                let before = self.db.settings.ping_alerts;
+                self.multiping_ui(ui, p, i);
+                if self.db.settings.ping_alerts != before {
+                    self.save();
+                }
+            }
             Tab::Scanner(_) => self.scanner_ui(ui, p, i),
             Tab::Journal(_) => self.journal_ui(ui, p, i),
             Tab::Log(_) => self.log_ui(ui, p, i),
             Tab::Report(_) => self.report_ui(ui, p, i),
-            Tab::Dashboard => self.dashboard_ui(ui, p),
+            Tab::Dashboard => centered(ui, crate::dashboard_ui::WIDTH, |ui| self.dashboard_ui(ui, p)),
             Tab::Wiki => self.wiki_ui(ui, p),
             Tab::Versions => self.versions_ui(ui, p),
             Tab::Health(_) => {
                 let Some(Tab::Health(h)) = self.tabs.get_mut(i) else { return };
-                for a in h.ui(ui, p) {
+                for a in centered(ui, PAGE_W, |ui| h.ui(ui, p)) {
                     self.hyper_action(i, a);
                 }
             }
@@ -337,6 +342,18 @@ impl HublotApp {
                     if e.protocol == hublot_core::Protocol::Web {
                         let nav = if e.open_mode == hublot_core::OpenMode::Integrated { tr!("Hublot (onglet)") } else { e.browser.label() };
                         line(ui, tr!("Navigateur"), nav.to_string(), false);
+                    }
+                    if let Some(c) = self.cert_of(&e) {
+                        use hublot_core::overview::{cert_text, CertState};
+                        let now = crate::backup_ui::now_unix();
+                        let color = match c.state(now) {
+                            CertState::Good => p.text,
+                            CertState::Soon => p.warn,
+                            CertState::Expired => p.danger,
+                        };
+                        ui.label(RichText::new(tr!("Certificat")).color(p.muted));
+                        ui.add(egui::Label::new(RichText::new(cert_text(c, now)).color(color)).wrap());
+                        ui.end_row();
                     }
                     line(ui, tr!("Tags"), e.tags.join(", "), false);
                     line(ui, tr!("Dernière connexion"), e.last_used.map(fmt_when).unwrap_or_default(), false);

@@ -8,7 +8,7 @@ use eframe::egui;
 use hublot_core::applog;
 use hublot_core::external::safe_target;
 use hublot_core::ssh::Target;
-use hublot_core::{launch, CredentialMode, Database, Entry, EntryStatus, Item, OpenMode, Protocol, Spot, Vault};
+use hublot_core::{launch, store, CredentialMode, Database, Entry, EntryStatus, Item, OpenMode, Protocol, Spot, Vault};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
@@ -158,6 +158,7 @@ pub struct HublotApp {
     pub protection: crate::notebook_ui::Protection,
     pub diagnosis: Option<crate::diag_ui::Diagnosis>,
     pub dashboard: crate::dashboard_ui::Dashboard,
+    pub certs: crate::certs::Certs,
     /// Fenêtre principale, parente des bureaux RDP intégrés.
     pub hwnd: Option<isize>,
     /// Dernière disposition écrite dans `layout.json`.
@@ -178,6 +179,10 @@ pub struct HublotApp {
     pub side_sizes: crate::dock::SideSizes,
     /// Le volet « Outils » est devant : la page des outils ne répète pas son menu.
     pub tools_in_front: bool,
+    /// Disposition complète, pendant que la colonne de gauche est masquée.
+    pub column_hidden: Option<egui_dock::DockState<crate::dock::Pane>>,
+    /// Agrandissement déjà appliqué, en pour cent.
+    zoom_seen: u16,
     pub wiki: crate::wiki_ui::WikiState,
     pub folder_rename: Option<(String, String)>,
     pub group_editor: Option<crate::groups::GroupEditor>,
@@ -293,6 +298,11 @@ impl HublotApp {
             app
         };
         app.demo = args.demo;
+        if let Some(f) = args.scale {
+            app.zoom_seen = (f * 100.0).round() as u16;
+            app.db.settings.text_scale = app.zoom_seen;
+        }
+        app.follow_text_size(ctx);
         if !app.demo {
             app.windows_locked = Some(crate::winlock::watch(&app.ctx));
         }
@@ -386,6 +396,7 @@ impl HublotApp {
                 }
             }
             Some("volet-outils") => app.show_tools_pane(),
+            Some("sans-colonne") => app.toggle_column(),
             Some(d) if d.starts_with("reseau") => {
                 app.open_tab(Tab::Tools);
                 app.tools.show_net(d, &app.db.settings);
@@ -393,6 +404,10 @@ impl HublotApp {
             }
             Some("bilan") => app.open_report(),
             Some("tableau") => app.open_dashboard(),
+            Some("panne") => {
+                app.open_multiping();
+                app.tell_pings(ctx, &hublot_core::multiping::Changes { down: vec!["srv-ad01.armateur.lan".into()], up: vec![] });
+            }
             Some(stage @ ("maj" | "maj-cours" | "maj-echec" | "maj-installee")) => app.demo_update(stage),
             Some("chiffrer") => app.protection.demo(),
             Some("verrouille") => app.locked_notebook = Some(Default::default()),
@@ -514,6 +529,7 @@ impl HublotApp {
             protection: Default::default(),
             diagnosis: None,
             dashboard: Default::default(),
+            certs: Default::default(),
             hwnd: None,
             layout_saved: String::new(),
             layout_check: Instant::now(),
@@ -528,6 +544,8 @@ impl HublotApp {
             renaming: None,
             side_sizes: Default::default(),
             tools_in_front: false,
+            column_hidden: None,
+            zoom_seen: 100,
             folder_rename: None,
             group_editor: None,
             launch_queue: Default::default(),
@@ -1735,6 +1753,7 @@ impl eframe::App for HublotApp {
         self.close_journal();
         self.save_readings(true);
         self.write_layout();
+        crate::tray::remove();
         step("onglets");
         self.close_tabs();
         crate::health_ui::wait_sessions(std::time::Duration::from_secs(3));
@@ -1749,6 +1768,27 @@ impl eframe::App for HublotApp {
 }
 
 impl HublotApp {
+    /// Applique les tailles de texte choisies, et retient celle que donnent Ctrl + et Ctrl -.
+    fn follow_text_size(&mut self, ctx: &egui::Context) {
+        let s = &mut self.db.settings;
+        theme::set_terminal_size(ctx, s.terminal_size.clamp(*store::TERMINAL_SIZE.start(), *store::TERMINAL_SIZE.end()));
+        let (min, max) = (*store::TEXT_SCALE.start(), *store::TEXT_SCALE.end());
+        let shown = (ctx.zoom_factor() * 100.0).round() as u16;
+        let by_keyboard = s.text_scale == self.zoom_seen && shown != self.zoom_seen;
+        if s.text_scale == self.zoom_seen && !by_keyboard {
+            return;
+        }
+        s.text_scale = if by_keyboard { shown } else { s.text_scale }.clamp(min, max);
+        self.zoom_seen = s.text_scale;
+        ctx.set_zoom_factor(f32::from(self.zoom_seen) / 100.0);
+        // shortcut: à 150 %, la fenêtre demande 1140 points de large ; Ctrl 0 revient en arrière sur un écran plus étroit.
+        ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(crate::MIN_SIZE.into()));
+        // Carnet chiffré pas encore ouvert, ou illisible : rien à enregistrer.
+        if by_keyboard && !self.read_only {
+            self.save();
+        }
+    }
+
     /// Applique le réglage « Veille ». La démo ne touche pas aux réglages de Windows.
     pub fn apply_awake(&mut self) {
         if self.demo {
@@ -1768,6 +1808,8 @@ impl HublotApp {
         self.poll_vpn();
         self.poll_openvpn(ctx);
         self.poll_health(ctx);
+        self.poll_certs(ctx);
+        self.poll_pings(ctx);
         self.save_readings(false);
         self.poll_clipboard(false);
         self.auto_lock(ctx);
@@ -1777,6 +1819,7 @@ impl HublotApp {
     /// Une image complète de l'interface.
     pub(crate) fn draw(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        self.follow_text_size(&ctx);
         if ctx.input(|i| !i.events.is_empty() || i.pointer.is_moving()) {
             self.last_activity = Instant::now();
         }
@@ -2111,6 +2154,117 @@ pub(crate) mod tests {
                 assert!((b.center().x - page.center().x).abs() < 2.0, "{width} : bloc {b:?} dans {page:?}");
             }
         }
+    }
+
+    /// Réglages, tableau de bord et import : autant de place à gauche qu'à droite, quelle que soit la largeur.
+    #[test]
+    fn les_pages_sont_centrees() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.toggle_column();
+        for (tab, width) in [
+            (Tab::Settings, crate::settings_ui::PAGE_W + 34.0),
+            (Tab::Dashboard, crate::dashboard_ui::WIDTH),
+            (Tab::Import(Box::default()), crate::settings_ui::PAGE_W),
+        ] {
+            app.tabs.clear();
+            app.open_tab(tab);
+            for window in [1000.0, 1400.0, 2600.0] {
+                let ctx = app.ctx.clone();
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(window, 1400.0));
+                let mut left = f32::MAX;
+                for _ in 0..3 {
+                    let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                    let mut out = ctx.run_ui(input, |ui| app.draw(ui));
+                    out.textures_delta.clear();
+                    let title = crate::tabs::tab_title(&app, &app.tabs[0]).1;
+                    left = out
+                        .shapes
+                        .iter()
+                        .filter_map(|s| match &s.shape {
+                            egui::Shape::Text(t) if t.galley.text() == title && t.pos.y > 80.0 => Some(t.visual_bounding_rect().left()),
+                            _ => None,
+                        })
+                        .fold(f32::MAX, f32::min);
+                }
+                // Les réglages ont en plus leur menu, à gauche.
+                let rail = if matches!(app.tabs[0], Tab::Settings) { 230.0 } else { 0.0 };
+                let want = ((window - width - rail) / 2.0).max(0.0);
+                assert!((left - want).abs() < 40.0, "{window} : titre à {left}, attendu vers {want}");
+            }
+        }
+    }
+
+    /// Ctrl+B masque la colonne et la rend telle quelle, avec les documents arrangés entre-temps.
+    #[test]
+    fn colonne_masquee_puis_rendue() {
+        use crate::dock::Pane;
+        use crate::sidebar::SidePane;
+        let ctrl_b = || vec![key(egui::Key::B, egui::Modifiers::CTRL)];
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        app.open_tab(Tab::Tools);
+        step(&mut app, vec![]);
+        app.write_layout();
+        let file = crate::layout::path_for(&app.db_path);
+        let before = std::fs::read_to_string(&file).unwrap();
+        let sides = |app: &HublotApp| app.dock.iter_all_tabs().filter(|(_, p)| matches!(p, Pane::Side(_))).count();
+        assert_eq!(sides(&app), 3);
+
+        step(&mut app, ctrl_b());
+        assert_eq!(sides(&app), 0);
+        step(&mut app, vec![]);
+        app.write_layout();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "masquer la colonne n'est pas la perdre");
+
+        // Documents séparés en deux pendant ce temps.
+        app.open_tab(Tab::Settings);
+        step(&mut app, vec![]);
+        let second = Pane::Doc(app.tab_key(1).unwrap());
+        crate::dock::remove_pane(&mut app.dock, &second);
+        app.dock.main_surface_mut().split_below(egui_dock::NodeIndex::root(), 0.5, vec![second]);
+        step(&mut app, ctrl_b());
+        step(&mut app, vec![]);
+        assert_eq!(sides(&app), 3);
+        assert!(crate::layout::is_sound(&app.dock));
+        let zone = |p: Pane| app.dock.find_tab(&p).map(|t| t.node).unwrap();
+        assert_ne!(zone(Pane::Doc(app.tab_key(0).unwrap())), zone(second), "les deux documents restent séparés");
+        assert_eq!(zone(Pane::Side(SidePane::Tree)), zone(Pane::Side(SidePane::Tools)), "volets empilés comme avant");
+        assert_ne!(zone(Pane::Side(SidePane::Tree)), zone(Pane::Side(SidePane::Favorites)));
+
+        // La recherche a besoin de la colonne : elle revient.
+        step(&mut app, ctrl_b());
+        step(&mut app, vec![key(egui::Key::F, egui::Modifiers::CTRL)]);
+        assert_eq!(sides(&app), 3);
+    }
+
+    /// La taille du texte suit le réglage et le clavier, et se retrouve au lancement suivant.
+    #[test]
+    fn taille_du_texte_gardee() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = false;
+        for _ in 0..2 {
+            step(&mut app, vec![key(egui::Key::Plus, egui::Modifiers::COMMAND)]);
+        }
+        step(&mut app, vec![]);
+        assert_eq!(app.db.settings.text_scale, 120);
+        assert_eq!(Database::load(&app.db_path).unwrap().settings.text_scale, 120);
+        app.db.settings.text_scale = 90;
+        app.db.settings.terminal_size = 18;
+        step(&mut app, vec![]);
+        step(&mut app, vec![]);
+        assert!((app.ctx.zoom_factor() - 0.9).abs() < 0.001);
+        assert_eq!(theme::terminal_font(&app.ctx).size, 18.0);
+        // Hors bornes, au clavier comme dans un carnet modifié à la main.
+        app.db.settings.text_scale = 900;
+        step(&mut app, vec![]);
+        step(&mut app, vec![key(egui::Key::Plus, egui::Modifiers::COMMAND)]);
+        step(&mut app, vec![]);
+        step(&mut app, vec![]);
+        assert_eq!(app.db.settings.text_scale, 150);
+        assert!((app.ctx.zoom_factor() - 1.5).abs() < 0.001);
     }
 
     #[test]

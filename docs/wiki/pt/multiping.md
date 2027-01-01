@@ -25,6 +25,16 @@ Ele monitora vários hosts continuamente, como o PingInfoView.
 
 **Exportar (CSV)** abre direto no Excel. **Zerar contadores** mantém os hosts.
 
+## Ser avisado de uma queda
+
+**Avisar quando um host cair ou voltar** vem marcado no início. O Windows mostra uma notificação, mesmo com o Hublot minimizado. Um clique nela traz o Hublot de volta, no multi-ping.
+
+- Uma queda são três pings perdidos seguidos depois de pelo menos uma resposta. Um host que nunca respondeu não é anunciado.
+- Vários hosts afetados juntos geram uma só notificação.
+- O monitoramento para quando você fecha a aba ou o Hublot.
+
+> O modo "Não perturbe" do Windows pode ocultar essas notificações.
+
 ## Modelos
 
 **Modelos** salva a lista e as configurações dela com um nome, para executá-la de novo com um clique.

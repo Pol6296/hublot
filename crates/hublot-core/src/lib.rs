@@ -55,6 +55,7 @@ pub mod tunnel;
 pub mod update;
 pub mod vault;
 pub mod veeam;
+pub mod visits;
 pub mod vnc;
 pub mod vpn;
 pub mod wincred;

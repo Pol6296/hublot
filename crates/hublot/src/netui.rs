@@ -201,12 +201,30 @@ pub struct MultiPingState {
     monitor: Monitor,
     sort: (usize, bool),
     template_name: String,
+    watch: multiping::Watch,
 }
 
 impl MultiPingState {
+    /// Hôtes tombés ou revenus depuis le dernier appel.
+    pub fn changes(&mut self) -> multiping::Changes {
+        self.monitor.changes(&mut self.watch)
+    }
+
+    pub fn is_running(&self) -> bool {
+        self.monitor.is_running()
+    }
+
     pub fn new(demo: bool) -> Self {
         let (hosts_text, monitor) = if demo { demo_multiping() } else { (String::new(), Monitor::idle(Vec::new())) };
-        Self { hosts_text, interval_s: 5, timeout_ms: 1000, monitor, sort: (1, true), template_name: String::new() }
+        Self {
+            hosts_text,
+            interval_s: 5,
+            timeout_ms: 1000,
+            monitor,
+            sort: (1, true),
+            template_name: String::new(),
+            watch: Default::default(),
+        }
     }
 
     fn template(&self, name: String) -> PingTemplate {
@@ -557,6 +575,50 @@ enum Act {
 }
 
 impl HublotApp {
+    /// Annonce les hôtes tombés ou revenus, même fenêtre réduite. Un clic sur la notification ramène le multi-ping devant.
+    pub fn poll_pings(&mut self, ctx: &egui::Context) {
+        if crate::tray::clicked() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            if let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::MultiPing(_))) {
+                self.active = i;
+            }
+        }
+        if self.demo {
+            return;
+        }
+        let mut changes = multiping::Changes::default();
+        let mut running = false;
+        for t in &mut self.tabs {
+            if let Tab::MultiPing(st) = t {
+                if st.is_running() {
+                    running = true;
+                    let c = st.changes();
+                    changes.down.extend(c.down);
+                    changes.up.extend(c.up);
+                }
+            }
+        }
+        if !running {
+            crate::tray::remove();
+        } else if self.db.settings.ping_alerts {
+            self.tell_pings(ctx, &changes);
+        }
+    }
+
+    pub fn tell_pings(&mut self, ctx: &egui::Context, changes: &multiping::Changes) {
+        let Some((title, text)) = multiping::announce(changes, multiping::now_unix()) else { return };
+        let fall = !changes.down.is_empty();
+        if fall {
+            self.toasts.warn(title.clone());
+        } else {
+            self.toasts.ok(title.clone());
+        }
+        if !crate::tray::show(ctx, &title, &text, fall) {
+            hublot_core::applog::warn("Notification refusée par Windows");
+        }
+    }
+
     pub fn open_multiping(&mut self) {
         let demo = self.demo;
         self.open_tab(Tab::MultiPing(Box::new(MultiPingState::new(demo))));
@@ -776,6 +838,9 @@ impl HublotApp {
                     }
                     ui.end_row();
                 });
+                ui.checkbox(&mut self.db.settings.ping_alerts, tr!("Me prévenir quand un hôte tombe ou revient")).on_hover_text(tr!(
+                    "Notification de Windows, même quand Hublot est réduit. Trois pings perdus de suite comptent comme une panne."
+                ));
                 ui.add_space(theme::SPACE_M);
                 ui.label(RichText::new(tr!("Depuis le carnet")).strong());
                 ui.horizontal_wrapped(|ui| {

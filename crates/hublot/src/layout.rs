@@ -124,7 +124,7 @@ impl HublotApp {
     fn saved_layout(&self) -> LayoutFile {
         // Les onglets non durables (éditeurs, imports) deviennent l'accueil :
         // la structure des zones reste intacte.
-        let dock = self.dock.map_tabs(|p| match *p {
+        let dock = self.whole_dock().map_tabs(|p| match *p {
             Pane::Side(s) => saved_side(s),
             Pane::Home => SavedPane::Home,
             Pane::Doc(k) => match self.tab_keys.iter().position(|x| *x == k).and_then(|i| self.tabs.get(i)) {

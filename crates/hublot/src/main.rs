@@ -13,6 +13,7 @@ mod broadcast;
 mod bulk_ui;
 mod bw_ui;
 mod capture;
+mod certs;
 mod chrome;
 mod clip;
 mod closing;
@@ -71,6 +72,7 @@ mod theme;
 mod toast;
 mod tools_ui;
 mod trace_ui;
+mod tray;
 mod tunnel_ui;
 mod update_ui;
 mod vault_ui;
@@ -105,6 +107,9 @@ fn graphics(fast: bool) -> eframe::egui_wgpu::WgpuConfiguration {
     config
 }
 
+/// Plus petite fenêtre, en points.
+const MIN_SIZE: [f32; 2] = [760.0, 440.0];
+
 fn main() {
     // Avant tout le reste : lancé avec les droits d'administrateur, Hublot n'ouvre ni fenêtre, ni carnet, ni journal.
     if let Some(code) = elevate::entry() {
@@ -118,7 +123,7 @@ fn main() {
             .with_title("Hublot")
             .with_icon(icon)
             .with_inner_size(args.size.unwrap_or([1180.0, 740.0]))
-            .with_min_inner_size([760.0, 440.0]),
+            .with_min_inner_size(MIN_SIZE),
         wgpu_options: graphics(!args.demo && perf_ui::wants_fast_gpu()),
         ..Default::default()
     };

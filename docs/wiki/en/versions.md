@@ -4,6 +4,17 @@ What each version of Hublot added, improved and fixed. The latest is at the top.
 
 > Tried only on simulations: Windows Hello, iLO, iDRAC, Proxmox, vCenter, Hyper-V, Veeam, NAS, Telnet and serial port. See [What was tried](fiabilite.md).
 
+## 0.20.0 · Easier reading, reports and alerts
+
+January 1, 2027
+
+- **Service report**: one page per client, with dates, durations and servers, to send or print.
+- **Certificates**: Hublot warns you before the one of a web page expires.
+- **Host outage**: multi-ping sends a Windows notification when a host goes down or comes back, even with Hublot minimized.
+- **Text size** can be set, for the interface and for the terminal, and is kept from one start to the next.
+- **Left column** hidden or brought back with Ctrl+B.
+- **Centered pages**: Settings, Dashboard, Health and Import, like Network tools.
+
 ## 0.19.1 · Clearer network tools
 
 January 1, 2027

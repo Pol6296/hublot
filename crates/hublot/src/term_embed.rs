@@ -260,7 +260,7 @@ impl Terminal {
 
     /// Dessine la grille et envoie le clavier au programme quand la zone a le focus.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
-        let font = FontId::monospace(13.0);
+        let font = crate::theme::terminal_font(ui.ctx());
         let (cw, ch) = ui.fonts_mut(|f| (f.glyph_width(&font, 'M'), f.row_height(&font)));
         let avail = ui.available_size();
         let (rect, resp) = ui.allocate_exact_size(avail, Sense::click_and_drag());

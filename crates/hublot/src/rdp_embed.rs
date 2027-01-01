@@ -249,7 +249,8 @@ impl RdpHost {
             self.poll();
         }
         if self.state == State::Connected {
-            self.track_resize(want, ppp);
+            // Agrandir Hublot ne grossit pas le bureau distant.
+            self.track_resize(want, ui.ctx().native_pixels_per_point().unwrap_or(1.0));
         }
         // Connecté, le bureau se dessine seul : on ne surveille que la déconnexion et la taille.
         let wait = match self.state {

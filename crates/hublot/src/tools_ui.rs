@@ -10,7 +10,7 @@ use hublot_core::lang::tr;
 use hublot_core::tools::{self, PasswordSpec, Subnet};
 
 use crate::netprofile_ui::{self, NetState};
-use crate::settings_ui::{block, rail_item, rail_width, PAGE_W, RAIL_MAX, RAIL_W};
+use crate::settings_ui::{block, page_with_rail, rail_item, rail_width, PAGE_W, RAIL_MAX, RAIL_W};
 use crate::theme::{self, ic, Palette};
 use crate::trace_ui::TraceView;
 
@@ -192,7 +192,11 @@ fn menu_width(ui: &egui::Ui) -> f32 {
 
 /// Largeur utile de la page : un bloc et ses marges, plus le menu quand elle le montre.
 pub fn page_width(ui: &egui::Ui, menu: bool) -> f32 {
-    PAGE_W + 34.0 + if menu { menu_width(ui) + theme::SPACE_L + ui.spacing().item_spacing.x } else { 0.0 }
+    if menu {
+        page_with_rail(ui, menu_width(ui))
+    } else {
+        PAGE_W + 34.0
+    }
 }
 
 const HOST_HINT: &str = msg!("192.168.1.1 ou srv-fichiers.lan");

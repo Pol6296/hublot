@@ -9,8 +9,9 @@ Hublot führt zwei Protokolle: eines für die Verbindungen, eines zum Untersuche
 ![Das Verbindungsprotokoll](../img/de/journal.png)
 
 - Jede Zeile enthält Beginn, Dauer, Eintrag, Ordner, verwendetes Konto und Windows-Benutzer.
-- Filtere nach Ordner oder Text. Die Summe der angezeigten Dauern wird berechnet.
+- Filtere nach Ordner, Zeitraum oder Text. Die Summe der angezeigten Dauern wird berechnet.
 - **Exportieren (CSV)** speichert die angezeigten Zeilen: praktisch, um einen Einsatz zu belegen.
+- **Einsatzbericht** erstellt eine Seite für den Kunden, siehe unten.
 - Ein Klick auf eine Zeile öffnet den Eintrag, falls er noch existiert.
 
 Gut zu wissen:
@@ -18,6 +19,16 @@ Gut zu wissen:
 - Eine Sitzung wird erfasst, wenn sie wirklich verbunden ist, nicht wenn sie scheitert.
 - Auch eine außerhalb von Hublot geöffnete Verbindung wird erfasst, aber nur die Dauer von `mstsc` lässt sich verfolgen. Bei den anderen steht „unbekannt“.
 - Das Protokoll liegt in `journal.jsonl`. Es enthält kein Passwort, ist aber nicht verschlüsselt.
+
+## Einsatzbericht
+
+1. Wähle den Ordner des Kunden, dann den Zeitraum. Auch die Suche zählt.
+2. Klicke auf **Einsatzbericht** und speichere die Seite. Sie öffnet sich in deinem Browser.
+3. Sende die Datei oder klicke auf **Drucken oder als PDF speichern**.
+
+Der Bericht nennt Datum, Dauer, Namen des Eintrags und Windows-Benutzer jeder Verbindung. Er enthält weder Adresse noch Konto. Lies ihn vor dem Senden durch: Die Namen der Einträge stehen so darin, wie du sie geschrieben hast.
+
+> **Einsatzzeit**: Zwei Verbindungen, die dieselbe Person gleichzeitig geöffnet hat, zählen nur einmal. Eine Verbindung ohne bekannte Dauer wird nicht gezählt, und der Bericht weist darauf hin.
 
 ## Technisches Protokoll
 

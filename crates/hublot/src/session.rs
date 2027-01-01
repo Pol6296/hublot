@@ -458,7 +458,12 @@ impl HublotApp {
         }
         for a in actions {
             match a {
-                WebAction::Loaded(url) => self.web_fill(i, &url, true),
+                WebAction::Loaded(url) => {
+                    if let Some(id) = self.tabs.get(i).and_then(Tab::entry_id) {
+                        self.cert_of_page(id, &url);
+                    }
+                    self.web_fill(i, &url, true);
+                }
                 WebAction::Fill => {
                     let url = match self.tabs.get(i) {
                         Some(Tab::Session(s)) => match s.web() {

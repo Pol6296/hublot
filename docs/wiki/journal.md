@@ -9,8 +9,9 @@ Hublot tient deux journaux : un pour les connexions, un pour comprendre un probl
 ![Le journal des connexions](img/journal.png)
 
 - Chaque ligne donne le début, la durée, la fiche, le dossier, le compte utilisé et l'utilisateur Windows.
-- Filtre par dossier ou par texte. Le total des durées affichées est calculé.
+- Filtre par dossier, par période ou par texte. Le total des durées affichées est calculé.
 - **Exporter (CSV)** enregistre les lignes affichées : pratique pour justifier une intervention.
+- **Rapport d'intervention** crée une page à envoyer au client, voir ci-dessous.
 - Un clic sur une ligne ouvre la fiche, si elle existe encore.
 
 À savoir :
@@ -18,6 +19,16 @@ Hublot tient deux journaux : un pour les connexions, un pour comprendre un probl
 - Une session est notée quand elle est réellement connectée, pas quand elle échoue.
 - Une connexion ouverte hors de Hublot est notée aussi, mais seule la durée de `mstsc` peut être suivie. Les autres indiquent « inconnue ».
 - Le journal est dans `journal.jsonl`. Il ne contient aucun mot de passe, mais il n'est pas chiffré.
+
+## Rapport d'intervention
+
+1. Choisis le dossier du client, puis la période. La recherche compte aussi.
+2. Clique sur **Rapport d'intervention** et enregistre la page. Elle s'ouvre dans ton navigateur.
+3. Envoie le fichier, ou clique sur **Imprimer ou enregistrer en PDF**.
+
+Le rapport donne les dates, les durées, le nom des fiches et l'utilisateur Windows de chaque connexion. Il ne contient ni adresse ni compte. Relis-le avant de l'envoyer : les noms des fiches y sont tels que tu les as écrits.
+
+> **Temps de présence** : deux connexions ouvertes en même temps par la même personne comptent une seule fois. Une connexion sans durée connue n'est pas comptée, et le rapport le dit.
 
 ## Journal technique
 

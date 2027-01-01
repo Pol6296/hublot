@@ -162,6 +162,10 @@ pub struct PerfSettings {
 /// Délai par défaut avant que le coffre se referme.
 pub const VAULT_LOCK_MINUTES: u32 = 180;
 
+/// Agrandissements possibles de l'interface, en pour cent, et tailles du texte des terminaux, en points.
+pub const TEXT_SCALE: std::ops::RangeInclusive<u16> = 80..=150;
+pub const TERMINAL_SIZE: std::ops::RangeInclusive<u16> = 9..=24;
+
 /// Réglages globaux de l'application.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -222,6 +226,12 @@ pub struct Settings {
     pub reopen_sessions: Reopen,
     /// Version de Hublot qui a déjà proposé de supprimer les anciennes copies du carnet.
     pub copies_asked: String,
+    /// Agrandissement de l'interface, en pour cent.
+    pub text_scale: u16,
+    /// Taille du texte des terminaux, en points.
+    pub terminal_size: u16,
+    /// Le multi-ping prévient quand un hôte tombe ou revient.
+    pub ping_alerts: bool,
 }
 
 /// Que faire au démarrage des sessions ouvertes la dernière fois.
@@ -329,6 +339,9 @@ impl Default for Settings {
             rdm_pending: Vec::new(),
             reopen_sessions: Reopen::default(),
             copies_asked: String::new(),
+            text_scale: 100,
+            terminal_size: 13,
+            ping_alerts: true,
         }
     }
 }
