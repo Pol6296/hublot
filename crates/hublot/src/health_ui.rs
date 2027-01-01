@@ -197,7 +197,6 @@ impl HealthHost {
         };
         // L'âge affiché est à la minute près.
         ui.ctx().request_repaint_after(Duration::from_secs(60));
-        ui.set_max_width(ui.available_width().min(crate::settings_ui::PAGE_W));
         let mut again = false;
         ui.label(RichText::new(tr!("Santé de {}", self.entry.name)).heading());
         ui.add_space(theme::SPACE_S);

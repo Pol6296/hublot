@@ -10,6 +10,8 @@ Eleven themes, applied immediately. **Same as Windows** follows the Windows ligh
 
 ![The themes](../img/en/themes.png)
 
+**Text size**: the whole interface, from 80 to 150%, and the terminal separately, from 9 to 24. Ctrl and +, Ctrl and - also change the first one. Hublot keeps both from one start to the next.
+
 **Left column**: three layouts, Classic, Compact and Comfortable, see [Interface](interface.md).
 
 ## Connections

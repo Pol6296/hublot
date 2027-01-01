@@ -28,6 +28,14 @@ Pour ne plus le voir, ouvre la fiche avec **Modifier** et coche **Certificat ›
 
 > L'identité du site n'est plus vérifiée : quelqu'un qui détourne le réseau pourrait recevoir le mot de passe rempli. Réserve l'option à un réseau de confiance ou à un VPN.
 
+## Fin du certificat
+
+Hublot t'avertit quand le certificat d'une page `https` expire dans moins de 30 jours, ou a expiré : une fois par jour au plus. La date figure aussi dans la fiche et dans le [tableau de bord](tableau.md).
+
+- Il la lit quand la page s'ouvre dans un onglet, et une fois par jour pour les fiches qui répondent à l'[état en direct](clients.md).
+- La liaison est coupée dès que le certificat est reçu : aucune page n'est demandée, aucun identifiant n'est envoyé.
+- Une page ouverte derrière un serveur SSH n'est pas suivie.
+
 ## Derrière un autre serveur
 
 Choisis un serveur SSH dans **Passer par** : la page s'ouvre comme depuis ce serveur, voir [SSH](ssh.md). Elle a son propre profil dans `webview/via-…` : il faut s'y connecter une première fois.

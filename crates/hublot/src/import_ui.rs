@@ -172,6 +172,11 @@ pub struct ImportState {
 }
 
 impl ImportState {
+    /// Fichier lu, fiches à cocher.
+    pub fn choosing(&self) -> bool {
+        self.result.is_some() && self.error.is_none() && self.report.is_none()
+    }
+
     pub fn start(ctx: &egui::Context, path: PathBuf) -> Self {
         if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("kdbx")) {
             return Self { path: Some(path), locked: Some(Locked::default()), ..Default::default() };

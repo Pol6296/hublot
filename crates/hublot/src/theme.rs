@@ -337,6 +337,10 @@ pub mod ic {
     pub const SEARCH: &str = "\u{E721}";
     pub const SETTINGS: &str = "\u{E713}";
     pub const ADD: &str = "\u{E710}";
+    pub const PRINT: &str = "\u{E749}";
+    pub const LESS: &str = "\u{E738}";
+    /// Colonne sur la gauche de la fenêtre.
+    pub const SIDE: &str = "\u{E90C}";
     pub const STAR: &str = "\u{E734}";
     pub const STAR_FILLED: &str = "\u{E735}";
     pub const RECENT: &str = "\u{E81C}";
@@ -386,6 +390,15 @@ pub mod ic {
     pub const BACKUP: &str = "\u{E777}";
     /// Couches empilées : un hyperviseur.
     pub const LAYERS: &str = "\u{E81E}";
+}
+
+/// Police des terminaux, à la taille choisie dans les réglages.
+pub fn terminal_font(ctx: &egui::Context) -> FontId {
+    FontId::monospace(ctx.data(|d| d.get_temp(egui::Id::unique("terminal"))).unwrap_or(13.0))
+}
+
+pub fn set_terminal_size(ctx: &egui::Context, size: u16) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique("terminal"), f32::from(size)));
 }
 
 /// Contenu d'un long menu : défile quand la fenêtre est trop basse pour lui.
@@ -726,6 +739,11 @@ pub fn primary_button(ui: &mut egui::Ui, glyph: &str, label: &str) -> egui::Resp
 
 /// Bouton secondaire : icône + libellé.
 pub fn icon_button(ui: &mut egui::Ui, glyph: &str, label: &str) -> egui::Response {
+    icon_button_if(ui, true, glyph, label)
+}
+
+/// Le même, grisé si `enabled` est faux. Il passe à la ligne entier, sans plier son texte.
+pub fn icon_button_if(ui: &mut egui::Ui, enabled: bool, glyph: &str, label: &str) -> egui::Response {
     let p = palette(ui.ctx());
     let mut job = egui::text::LayoutJob::default();
     job.append(
@@ -743,7 +761,7 @@ pub fn icon_button(ui: &mut egui::Ui, glyph: &str, label: &str) -> egui::Respons
         7.0,
         egui::TextFormat { font_id: FontId::proportional(14.0), color: p.text, valign: egui::Align::Center, ..Default::default() },
     );
-    ui.add(egui::Button::new(job).min_size(egui::vec2(0.0, 32.0)))
+    ui.add_enabled(enabled, egui::Button::new(job).min_size(egui::vec2(0.0, 32.0)))
 }
 
 /// Petit bouton icône seul, sans cadre, avec infobulle.

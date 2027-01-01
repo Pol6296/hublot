@@ -3,7 +3,7 @@
 ## La ventana
 
 - **Arriba**: la búsqueda (Ctrl+K), **+ Nueva**, las herramientas de red, el tema, el candado de la bóveda y el menú.
-- **A la izquierda**: los favoritos y las conexiones recientes, y después el árbol de conexiones. La pestaña **Herramientas**, al lado, abre las [herramientas de red](outils.md).
+- **A la izquierda**: los favoritos y las conexiones recientes, y después el árbol de conexiones. La pestaña **Herramientas**, al lado, abre las [herramientas de red](outils.md). Ctrl+B, o el botón a la derecha del nombre Hublot, la oculta y la recupera.
 - **En el centro**: las pestañas, donde se abren las fichas, las sesiones y las herramientas.
 - **Abajo**: una advertencia si una [copia de seguridad](sauvegardes.md) da problemas, la versión y la búsqueda de [actualizaciones](securite.md), el número de conexiones, el estado de la bóveda y después el procesador, la memoria, el disco del sistema y el tráfico de red del PC.
 

@@ -25,6 +25,16 @@ It monitors several hosts continuously, like PingInfoView.
 
 **Export (CSV)** opens directly in Excel. **Reset counters** keeps the hosts.
 
+## Being alerted to an outage
+
+**Alert me when a host goes down or comes back** is checked at first. Windows shows a notification, even when Hublot is minimized. Clicking it brings Hublot back on the multi-ping.
+
+- An outage is three lost pings in a row after at least one reply. A host that has never replied is not announced.
+- Several hosts affected together make a single notification.
+- Monitoring stops when you close the tab or Hublot.
+
+> Windows "Do not disturb" mode can hide these notifications.
+
 ## Templates
 
 **Templates** saves the list and its settings under a name, to run it again with one click.

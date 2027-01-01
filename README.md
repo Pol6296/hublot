@@ -127,7 +127,7 @@ Veeam et les NAS ont été essayés sur des serveurs simulés, pas encore sur de
 ### Voir l'état de chaque client
 
 Le **tableau de bord** réunit ce que Hublot sait déjà : serveurs injoignables,
-sauvegardes en échec, machines éteintes, dernières visites. Chaque information a son
+sauvegardes en échec, machines éteintes, certificats web qui vont expirer, dernières visites. Chaque information a son
 âge, et une donnée absente n'est pas montrée comme une erreur.
 
 <p align="center">
@@ -199,7 +199,7 @@ Tout est intégré, sans logiciel tiers. Seule l'application d'un profil réseau
 les droits administrateur, au moment voulu.
 
 - **Multi-ping** : temps, TTL, pourcentage d'échec et courbe pour chaque hôte.
-  Export CSV.
+  Notification de Windows quand un hôte tombe ou revient, même Hublot réduit. Export CSV.
 - **Scanner** : équipements de plusieurs plages à la fois, avec nom, adresse MAC,
   fabricant, ports ouverts et version des services. Ports les plus utilisés, ou les
   65 535. Un clic en fait une fiche.
@@ -225,7 +225,8 @@ les droits administrateur, au moment voulu.
 ### Savoir qui s'est connecté
 
 Le **journal des connexions** note qui, quand et combien de temps. Filtre par
-client, puis exporte en CSV. Une connexion ouverte hors de Hublot est notée aussi,
+client et par période, puis exporte en CSV. **Rapport d'intervention** en fait une page à
+envoyer au client : dates, durées et serveurs, sans adresse ni compte. Une connexion ouverte hors de Hublot est notée aussi,
 mais seule la durée de `mstsc` peut être suivie.
 
 <p align="center">

@@ -16,11 +16,15 @@
 | Alt+↑ / Alt+↓ | Subir o bajar la ficha seleccionada |
 | Esc | Anular la selección |
 | Ctrl+F | Filtrar el árbol |
+| Ctrl+B | Ocultar o recuperar la columna izquierda |
+| Ctrl y +, Ctrl y - | Agrandar o reducir toda la interfaz |
+| Ctrl+0 | Devolver la interfaz al 100 % |
 | Ctrl+Tab | Pestaña siguiente |
 | Ctrl+W | Cerrar la pestaña, salvo un editor en uso. Una sesión conectada pide confirmación |
 | Ctrl+S | Guardar en el editor |
 | Ctrl+L | Bloquear la bóveda |
 | Ctrl+, | Ajustes |
 | Ctrl+Mayús+K | Paleta desde un terminal o un escritorio VNC |
+| Ctrl+Mayús+B | Columna izquierda, desde un terminal o un escritorio VNC |
 
-> En un terminal o un escritorio VNC, el teclado es del servidor: Ctrl+L, Ctrl+K o F1 se le envían a él. Solo Ctrl+Mayús+K se queda en Hublot.
+> En un terminal o un escritorio VNC, el teclado es del servidor: Ctrl+L, Ctrl+K o F1 se le envían a él. Solo Ctrl+Mayús+K y Ctrl+Mayús+B se quedan en Hublot.

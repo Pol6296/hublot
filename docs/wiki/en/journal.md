@@ -9,8 +9,9 @@ Hublot keeps two logs: one for connections, one for understanding a problem.
 ![The connection log](../img/en/journal.png)
 
 - Each line gives the start, the duration, the entry, the folder, the account used and the Windows user.
-- Filter by folder or by text. The total of the durations shown is calculated.
+- Filter by folder, by period or by text. The total of the durations shown is calculated.
 - **Export (CSV)** saves the lines shown: handy to account for a job.
+- **Service report** creates a page to send to the client, see below.
 - Click a line to open the entry, if it still exists.
 
 Good to know:
@@ -18,6 +19,16 @@ Good to know:
 - A session is recorded when it actually connects, not when it fails.
 - A connection opened outside Hublot is recorded too, but only the duration of `mstsc` can be tracked. The others show “unknown”.
 - The log is in `journal.jsonl`. It contains no password, but it isn't encrypted.
+
+## Service report
+
+1. Choose the client's folder, then the period. The search counts too.
+2. Click **Service report** and save the page. It opens in your browser.
+3. Send the file, or click **Print or save as PDF**.
+
+The report gives the dates, durations, entry names and Windows user of each connection. It contains no address and no account. Read it before sending it: entry names appear exactly as you wrote them.
+
+> **Time on site**: two connections open at the same time by the same person count only once. A connection with no known duration is not counted, and the report says so.
 
 ## Technical log
 

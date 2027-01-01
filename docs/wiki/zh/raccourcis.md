@@ -16,11 +16,15 @@
 | Alt+↑ / Alt+↓ | 上移或下移选中的条目 |
 | Esc | 取消选择 |
 | Ctrl+F | 筛选连接树 |
+| Ctrl+B | 隐藏或恢复左侧栏 |
+| Ctrl 和 +、Ctrl 和 - | 放大或缩小整个界面 |
+| Ctrl+0 | 将界面恢复为 100% |
 | Ctrl+Tab | 下一个标签页 |
 | Ctrl+W | 关闭标签页，正在编辑的编辑器除外。已连接的会话会要求确认 |
 | Ctrl+S | 在编辑器中保存 |
 | Ctrl+L | 锁定保险库 |
 | Ctrl+, | 设置 |
 | Ctrl+Shift+K | 从终端或 VNC 桌面打开命令面板 |
+| Ctrl+Shift+B | 在终端或 VNC 桌面中切换左侧栏 |
 
-> 在终端或 VNC 桌面中，键盘属于服务器：Ctrl+L、Ctrl+K 或 F1 会发送给它。只有 Ctrl+Shift+K 仍归 Hublot。
+> 在终端或 VNC 桌面中，键盘属于服务器：Ctrl+L、Ctrl+K 或 F1 会发送给它。只有 Ctrl+Shift+K 和 Ctrl+Shift+B 仍归 Hublot。

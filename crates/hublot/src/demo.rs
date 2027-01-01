@@ -349,10 +349,19 @@ pub fn readings(db: &Database) -> hublot_core::overview::Readings {
     let of = |keep: fn(&Entry) -> bool| db.entries.iter().filter(move |e| keep(e)).map(|e| e.id);
     let vms = of(Entry::is_hypervisor).enumerate().map(|(i, id)| {
         let failed = (i == 1).then(|| (now - 1800, tr!("Le serveur ne répond pas").to_string()));
-        (id, Reading { ok: Some((now - 2400 - i as u64 * 200_000, (&machines(hublot_core::WebKind::Proxmox)).into())), failed })
+        (id, Reading { ok: Some((now - 2400 - i as u64 * 200_000, (&machines(hublot_core::WebKind::Proxmox)).into())), failed, cert: None })
     });
-    let jobs = of(Entry::is_veeam).map(|id| (id, Reading { ok: Some((now - 5400, (&backups()).into())), failed: None }));
-    vms.chain(jobs).collect()
+    let jobs = of(Entry::is_veeam).map(|id| (id, Reading { ok: Some((now - 5400, (&backups()).into())), ..Default::default() }));
+    let mut out: hublot_core::overview::Readings = vms.chain(jobs).collect();
+    // Un certificat expiré et un autre qui va l'être.
+    for (name, days) in [("pare-feu", -3), ("NAS-SAUVEGARDE", 12)] {
+        if let Some(e) = db.entries.iter().find(|e| e.name == name) {
+            let expires = now.saturating_add_signed(days * 86_400 + 3600);
+            let url = hublot_core::launch::web_url(e);
+            out.entry(e.id).or_default().cert = Some(hublot_core::overview::CertReading { at: now - 3600, expires, url });
+        }
+    }
+    out
 }
 
 /// Diagnostic fictif : une machine en ligne dont le port ne répond pas.

@@ -10,6 +10,8 @@ Onze thèmes, appliqués immédiatement. **Comme Windows** suit le mode clair ou
 
 ![Les thèmes](img/themes.png)
 
+**Taille du texte** : toute l'interface, de 80 à 150 %, et le terminal à part, de 9 à 24. Ctrl et +, Ctrl et - changent aussi la première. Hublot garde les deux d'un démarrage à l'autre.
+
 **Colonne de gauche** : trois présentations, Classique, Compact et Confort, voir [Interface](interface.md).
 
 ## Connexions

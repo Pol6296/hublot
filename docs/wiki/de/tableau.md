@@ -12,12 +12,13 @@
 | Ein Hypervisor | Das letzte Auslesen seines Eintrags vom Typ [Proxmox](proxmox.md), [vCenter](vcenter.md) oder [Hyper-V](hyperv.md) |
 | Eine iLO oder eine iDRAC | Der letzte Abruf des [Zustands](web.md), aus ihrem Eintrag angefordert |
 | Ein Veeam-Server | Das letzte Auslesen seines [Veeam](veeam.md)-Eintrags |
+| Zertifikate | Die von Webseiten, die abgelaufen sind oder bald ablaufen, siehe [Webseiten](web.md) |
 | Letzte Besuche | Die drei letzten Verbindungen bei diesem Kunden |
 
 ## Die Farben lesen
 
-- **Rot**: ein festgestellter Fehler. Ein Server, der nicht antwortet, eine fehlgeschlagene Sicherung, ein Repository oder Knoten, der offline ist. Die Karte ist dann rot umrandet.
-- **Orange**: eine Warnung, ein nicht möglicher Abruf oder ein Stand, der älter als 24 Stunden ist.
+- **Rot**: ein festgestellter Fehler. Ein Server, der nicht antwortet, eine fehlgeschlagene Sicherung, ein Repository oder Knoten, der offline ist, ein abgelaufenes Zertifikat. Die Karte ist dann rot umrandet.
+- **Orange**: eine Warnung, ein Zertifikat, das in weniger als 30 Tagen abläuft, ein nicht möglicher Abruf oder ein Stand, der älter als 24 Stunden ist.
 - **Grau**: fehlende Daten. „Noch nie ausgelesen“ oder „Live-Status für diesen Ordner nicht aktiviert“ heißen nicht, dass alles in Ordnung ist.
 - **Eine ausgeschaltete Maschine** wird aufgeführt, zählt aber nicht als Fehler: Vielleicht ist das Absicht.
 

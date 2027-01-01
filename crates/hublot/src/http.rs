@@ -254,6 +254,8 @@ struct Cert {
     sha1: String,
     /// SHA-256 de la clé publique, en base64 (format attendu par Chromium).
     spki: String,
+    /// Fin de validité (secondes Unix).
+    expires: u64,
 }
 
 /// SHA-256 de la clé publique, en base64.
@@ -282,10 +284,13 @@ unsafe fn cert_hashes(req: *mut c_void) -> Option<Cert> {
     };
     let (sha256, sha1) = (hash(CERT_SHA256_HASH_PROP_ID), hash(CERT_HASH_PROP_ID));
     let spki = spki_hash(cert).unwrap_or_default();
+    // Date Windows : centaines de nanosecondes depuis 1601.
+    let end = (*cert).pCertInfo.as_ref().map_or(0, |i| u64::from(i.NotAfter.dwHighDateTime) << 32 | u64::from(i.NotAfter.dwLowDateTime));
+    let expires = (end / 10_000_000).saturating_sub(11_644_473_600);
     let _ = CertFreeCertificateContext(Some(cert));
     let hex = sha256?.iter().map(|b| format!("{b:02x}")).collect();
     let sha1 = sha1?.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":");
-    Some(Cert { sha256: hex, sha1, spki })
+    Some(Cert { sha256: hex, sha1, spki, expires })
 }
 
 /// Appelée par WinHTTP, liaison chiffrée établie et rien encore envoyé : une
@@ -318,6 +323,15 @@ pub fn untrusted_key(base: &str) -> Option<String> {
     let check = Check { pinned: String::new(), seen: Default::default(), refused: Cell::new(false) };
     let _ = http.once(&r, Some(&check));
     Some(check.seen.take().spki).filter(|k| !k.is_empty())
+}
+
+/// Fin de validité du certificat de `base`. La liaison est coupée dès qu'il est lu : rien n'est demandé au site.
+pub fn cert_expiry(base: &str) -> Option<u64> {
+    let http = WinHttp::new(base, None, 10_000, Default::default()).ok()?;
+    let r = Request { method: "GET", path: "/".into(), headers: Vec::new(), body: Default::default() };
+    let check = Check { pinned: String::new(), seen: Default::default(), refused: Cell::new(false) };
+    let _ = http.once(&r, Some(&check));
+    Some(check.seen.take().expires).filter(|e| *e > 0)
 }
 
 impl Transport for WinHttp {

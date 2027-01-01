@@ -3,7 +3,7 @@
 //! bord pour créer une zone, focus propre à chaque zone.
 use eframe::egui::{self, RichText, WidgetText};
 use egui_dock::tab_viewer::OnCloseResponse;
-use egui_dock::{DockArea, DockState, Node, NodeIndex, TabViewer, Tree};
+use egui_dock::{DockArea, DockState, Node, NodeIndex, Split, TabViewer, Tree};
 
 use crate::app::{HublotApp, Tab};
 use crate::sidebar::SidePane;
@@ -129,6 +129,69 @@ fn learn_sides(tree: &Tree<Pane>, size: egui::Vec2, held: &[(NodeIndex, f32)], s
             }
         }
     }
+}
+
+/// Première zone sous `node` : ses onglets et celui de devant.
+fn first_leaf(tree: &Tree<Pane>, node: NodeIndex) -> Option<(Vec<Pane>, egui_dock::TabIndex)> {
+    match tree.iter().nth(node.0)? {
+        Node::Empty => None,
+        Node::Leaf(l) => Some((l.tabs().to_vec(), l.active)),
+        _ => first_leaf(tree, node.left()),
+    }
+}
+
+/// Recopie dans la zone `at`, qui en a déjà la première zone, l'arbre `from` à partir de `node`.
+fn graft(tree: &mut Tree<Pane>, at: NodeIndex, from: &Tree<Pane>, node: NodeIndex) {
+    let (split, fraction) = match from.iter().nth(node.0) {
+        Some(Node::Horizontal(s)) => (Split::Right, s.fraction),
+        Some(Node::Vertical(s)) => (Split::Below, s.fraction),
+        _ => {
+            if let (Some(Node::Leaf(l)), Some((_, active))) = (tree.iter_mut().nth(at.0), first_leaf(from, node)) {
+                l.active = active;
+            }
+            return;
+        }
+    };
+    let Some((tabs, _)) = first_leaf(from, node.right()) else { return };
+    let [first, second] = tree.split_tabs(at, split, fraction, tabs);
+    graft(tree, first, from, node.left());
+    graft(tree, second, from, node.right());
+}
+
+/// `docs` entouré des volets latéraux de `full`, chacun à sa place.
+fn with_sides(docs: &DockState<Pane>, full: &DockState<Pane>) -> DockState<Pane> {
+    let from = full.main_surface();
+    // De l'extérieur vers les documents.
+    let mut around = Vec::new();
+    let mut node = NodeIndex::root();
+    while let Some(Node::Horizontal(s) | Node::Vertical(s)) = from.iter().nth(node.0) {
+        let horizontal = matches!(from.iter().nth(node.0), Some(Node::Horizontal(_)));
+        let (side, split, rest) = match (side_only(from, node.left()), side_only(from, node.right())) {
+            (Some(_), None) => (node.left(), if horizontal { Split::Left } else { Split::Above }, node.right()),
+            (None, Some(_)) => (node.right(), if horizontal { Split::Right } else { Split::Below }, node.left()),
+            _ => break,
+        };
+        around.push((side, split, s.fraction));
+        node = rest;
+    }
+    let mut out = docs.clone();
+    let tree = out.main_surface_mut();
+    for (side, split, fraction) in around.into_iter().rev() {
+        let Some((tabs, _)) = first_leaf(from, side) else { continue };
+        let [_, new] = tree.split_tabs(NodeIndex::root(), split, fraction, tabs);
+        graft(tree, new, from, side);
+    }
+    // Volet coincé entre deux documents : il revient à gauche.
+    let lost: Vec<Pane> = full.iter_all_tabs().map(|(_, p)| *p).filter(|p| !p.is_doc_area() && out.find_tab(p).is_none()).collect();
+    if !lost.is_empty() {
+        out.main_surface_mut().split_left(NodeIndex::root(), 0.23, lost);
+    }
+    // Ajouter une zone lui donne le focus : il reste au document.
+    let front = docs.focused_leaf().and_then(|path| docs.leaf(path).ok()).and_then(|l| l.tabs().get(l.active.0));
+    if let Some(path) = front.and_then(|p| out.find_tab(p)) {
+        out.set_focused_node_and_surface(path.node_path());
+    }
+    out
 }
 
 /// Ajoute `new` dans la zone de `beside`, sans le mettre devant ; `false` si cette zone n'existe pas.
@@ -271,8 +334,47 @@ impl HublotApp {
         }
     }
 
+    /// Masque tous les volets latéraux, ou les remet à leur place.
+    pub fn toggle_column(&mut self) {
+        if self.column_hidden.is_some() {
+            self.show_column();
+            return;
+        }
+        let sides: Vec<Pane> = self.dock.iter_all_tabs().map(|(_, p)| *p).filter(|p| !p.is_doc_area()).collect();
+        if sides.is_empty() {
+            // Volets fermés un par un : la touche rend au moins les connexions.
+            self.toggle_side(SidePane::Tree);
+            return;
+        }
+        // Les documents d'abord : sans eux, retirer les volets viderait la fenêtre.
+        self.sync_dock();
+        self.column_hidden = Some(self.dock.clone());
+        for s in sides {
+            remove_pane(&mut self.dock, &s);
+        }
+    }
+
+    pub fn show_column(&mut self) {
+        if self.column_hidden.is_some() {
+            self.dock = self.whole_dock();
+            self.column_hidden = None;
+            self.dock_synced = None;
+        }
+    }
+
+    /// Disposition à enregistrer : une colonne masquée y garde sa place.
+    pub fn whole_dock(&self) -> DockState<Pane> {
+        self.column_hidden.as_ref().map_or_else(|| self.dock.clone(), |full| with_sides(&self.dock, full))
+    }
+
     /// Affiche ou masque un volet latéral.
     pub fn toggle_side(&mut self, pane: SidePane) {
+        if self.column_hidden.is_some() {
+            self.show_column();
+            if self.side_visible(pane) {
+                return;
+            }
+        }
         if self.side_visible(pane) {
             remove_pane(&mut self.dock, &Pane::Side(pane));
         } else if self.dock.main_surface().is_empty() {
@@ -288,6 +390,7 @@ impl HublotApp {
 
     pub fn reset_layout(&mut self) {
         self.dock = default_layout();
+        self.column_hidden = None;
         self.side_sizes.clear();
         self.dock_synced = None;
         self.show_status_bar = true;

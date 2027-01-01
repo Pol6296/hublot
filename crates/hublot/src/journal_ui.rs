@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use eframe::egui::{self, Align2, FontId, RichText, Sense};
 use hublot_core::journal::{self, Record};
+use hublot_core::visits::{self, Period};
 use uuid::Uuid;
 
 use crate::app::{HublotApp, Tab};
@@ -26,6 +27,7 @@ pub struct JournalState {
     folders: Vec<String>,
     folder: String,
     query: String,
+    period: Period,
     /// Taille du fichier à la dernière lecture.
     seen: Option<u64>,
     dirty: bool,
@@ -108,8 +110,22 @@ impl JournalState {
             let fields = [&r.name, &r.host, &r.account, &r.windows_user, &r.folder];
             q.is_empty() || fields.iter().any(|f| f.to_lowercase().contains(&q))
         };
-        let keep = |r: &Record| journal::in_folder(r, &self.folder) && hit(r);
+        let now = crate::backup_ui::now_unix();
+        let keep = |r: &Record| journal::in_folder(r, &self.folder) && self.period.holds(r.start, now) && hit(r);
         self.shown = self.all.iter().enumerate().filter(|(_, r)| keep(r)).map(|(i, _)| i).collect();
+    }
+}
+
+/// Ouvre une page enregistrée dans le navigateur de l'utilisateur. Pas par `explorer.exe` : il coupe un chemin à ses virgules.
+fn open_page(path: &std::path::Path) -> Result<(), std::io::Error> {
+    use windows::core::{w, HSTRING};
+    use windows::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+    // SAFETY : les textes vivent pendant l'appel. Au-delà de 32, c'est réussi.
+    let done = unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(path), None, None, SW_SHOWNORMAL) };
+    if done.0 as usize > 32 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
     }
 }
 
@@ -180,7 +196,7 @@ impl HublotApp {
         ui.add_space(theme::SPACE_S);
         ui.label(RichText::new(tr!("Qui s'est connecté, quand et combien de temps. Aucun mot de passe n'y figure.")).color(p.muted));
         ui.add_space(theme::SPACE_L);
-        let mut export = false;
+        let (mut export, mut report) = (false, false);
         ui.horizontal_wrapped(|ui| {
             let shown = if st.folder.is_empty() { tr!("Tous les dossiers") } else { &st.folder };
             let before = st.folder.clone();
@@ -190,9 +206,22 @@ impl HublotApp {
                     ui.selectable_value(&mut st.folder, f.clone(), f);
                 }
             });
+            let period = st.period;
+            egui::ComboBox::from_id_salt("journal-period").selected_text(st.period.label()).show_ui(ui, |ui| {
+                for p in Period::ALL {
+                    ui.selectable_value(&mut st.period, p, p.label());
+                }
+            });
+            st.dirty |= st.period != period;
             let search = egui::TextEdit::singleline(&mut st.query).hint_text(tr!("Nom, adresse, compte…")).desired_width(220.0);
             st.dirty |= ui.add(search).changed() | (before != st.folder);
             export = theme::icon_button(ui, ic::EXPORT, tr!("Exporter (CSV)")).on_hover_text(tr!("Les connexions affichées")).clicked();
+            // Sans dossier choisi, un client lirait les connexions des autres.
+            let client = !st.folder.is_empty() && !st.shown.is_empty();
+            report = theme::icon_button_if(ui, client, ic::PRINT, tr!("Rapport d'intervention"))
+                .on_hover_text(tr!("Une page à envoyer au client ou à imprimer : dates, durées et serveurs, sans adresse ni compte"))
+                .on_disabled_hover_text(tr!("Choisis d'abord le dossier d'un client"))
+                .clicked();
         });
         st.filter();
         ui.add_space(theme::SPACE_M);
@@ -273,6 +302,24 @@ impl HublotApp {
                 Some(Ok(m)) => self.toasts.ok(m),
                 Some(Err(m)) => self.toasts.error(m),
                 None => {}
+            }
+        }
+        if report {
+            let client = st.folder.rsplit('/').next().unwrap_or_default();
+            let live = |r: &Record| self.live.open.get(&r.entry) == Some(&r.id);
+            let rows: Vec<&Record> = st.shown.iter().map(|i| &st.all[*i]).collect();
+            let page = visits::html(client, &rows, &live, crate::backup_ui::now_unix());
+            let name: String = tr!("rapport-{client}.html", client = client).chars().filter(|c| !"\\/:*?\"<>|".contains(*c)).collect();
+            if let Some(to) = rfd::FileDialog::new().set_file_name(name).add_filter("HTML", &["html"]).save_file() {
+                match std::fs::write(&to, page) {
+                    Ok(()) => {
+                        self.toasts.ok(tr!("Rapport enregistré : {}", to.display()));
+                        if let Err(e) = open_page(&to) {
+                            self.toasts.error(tr!("Ouverture impossible : {e}", e = e));
+                        }
+                    }
+                    Err(e) => self.toasts.error(tr!("Export impossible : {e}", e = e)),
+                }
             }
         }
         if let Some(id) = open {

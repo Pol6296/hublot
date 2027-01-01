@@ -3,7 +3,7 @@
 ## The window
 
 - **At the top**: the search (Ctrl+K), **+ New**, the network tools, the theme, the vault padlock and the menu.
-- **On the left**: favorites and recent connections, then the connection tree. The **Tools** tab, next to it, opens the [network tools](outils.md).
+- **On the left**: favorites and recent connections, then the connection tree. The **Tools** tab, next to it, opens the [network tools](outils.md). Ctrl+B, or the button to the right of the Hublot name, hides it and brings it back.
 - **In the middle**: the tabs, where entries, sessions and tools open.
 - **At the bottom**: a warning if a [backup](sauvegardes.md) has a problem, the version and the [update](securite.md) check, the number of connections, the vault state, then the PC's processor, memory, system disk and network throughput.
 

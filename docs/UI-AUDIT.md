@@ -186,6 +186,14 @@ Les écrans nouveaux sont dans le même test : modification groupée, reprise de
 | 62 | Outils réseau : la page répétait le menu du volet de gauche. | Le menu de la page disparaît quand le volet « Outils » est devant, et revient sinon. |
 | 63 | Outils réseau sur un grand écran : contenu collé à gauche, cartes et blocs de largeurs différentes. | Colonne centrée, bords alignés, à toutes les largeurs. |
 
+## Lecture, rapports et alertes (0.20.0)
+
+| # | Problème | Correction |
+|---|---|---|
+| 64 | Réglages, Tableau de bord, Santé et Import collés à gauche sur un grand écran. | Colonne centrée, comme les Outils réseau. |
+| 65 | Ctrl et + agrandissait l'interface, mais la taille était perdue à la fermeture. | Gardée, et réglable dans Réglages › Apparence. |
+| 66 | Un bouton grisé en bout de ligne pliait son texte sur trois lignes. | Il passe entier à la ligne suivante. |
+
 ## Non vérifié ici
 
 Le test ne voit pas l'intérieur d'une vraie session (bureau RDP, page web, console), ni le scintillement pendant un redimensionnement.

@@ -16,11 +16,15 @@
 | Alt+↑ / Alt+↓ | Move the selected entry up or down |
 | Esc | Clear the selection |
 | Ctrl+F | Filter the tree |
+| Ctrl+B | Hide or bring back the left column |
+| Ctrl and +, Ctrl and - | Make the whole interface larger or smaller |
+| Ctrl+0 | Set the interface back to 100% |
 | Ctrl+Tab | Next tab |
 | Ctrl+W | Close the tab, except an editor in progress. A connected session asks for confirmation |
 | Ctrl+S | Save in the editor |
 | Ctrl+L | Lock the vault |
 | Ctrl+, | Settings |
 | Ctrl+Shift+K | Palette from a terminal or a VNC desktop |
+| Ctrl+Shift+B | Left column, from a terminal or a VNC desktop |
 
-> In a terminal or a VNC desktop, the keyboard belongs to the server: Ctrl+L, Ctrl+K or F1 are sent to it. Only Ctrl+Shift+K stays with Hublot.
+> In a terminal or a VNC desktop, the keyboard belongs to the server: Ctrl+L, Ctrl+K or F1 are sent to it. Only Ctrl+Shift+K and Ctrl+Shift+B stay with Hublot.
