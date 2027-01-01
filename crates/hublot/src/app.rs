@@ -3051,10 +3051,11 @@ pub(crate) mod tests {
         app.db.set_folder_meta("Client", meta);
 
         let ctx = app.ctx.clone();
+        // Plus long que le délai de Hublot (45 s) : c'est lui qui dit pourquoi le VPN n'est pas là.
         let wait = |app: &mut HublotApp, what: &str, done: &dyn Fn(&HublotApp) -> bool| {
             let t = Instant::now();
             while !done(app) {
-                assert!(t.elapsed() < Duration::from_secs(25), "délai dépassé : {what}");
+                assert!(t.elapsed() < Duration::from_secs(60), "délai dépassé : {what}, messages : {:?}", app.toasts.texts());
                 app.background(&ctx);
                 std::thread::sleep(Duration::from_millis(10));
             }
