@@ -46,7 +46,7 @@ December 30, 2026
 - **OpenVPN**: an entry opens a client's profile through OpenVPN GUI.
 - **Logos** for Aruba, HPE, vCenter, ESXi and Hyper-V, drawn for Hublot.
 - **Backups**: a history of attempts, and a reminder to try a restore.
-- **Confirmation** before closing a connected session.
+- **Hublot asks** before closing a connected session.
 - **Changed**: each password is rated on its own, without flagging those used by several entries.
 
 ## 0.17.0 · Hublot updates itself

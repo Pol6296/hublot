@@ -101,6 +101,7 @@ fn clicked_screens() -> Vec<(String, Args, Clicks)> {
     let mut v: Vec<(String, Args, Clicks)> = vec![
         ("menu principal".into(), demo(), vec![(ic::MENU, false)]),
         ("menu disposition".into(), demo(), vec![(ic::MENU, false), ("Disposition", false)]),
+        ("notes par le menu".into(), demo(), vec![(ic::MENU, false), ("Notes de version", false)]),
         ("menu nouvelle".into(), demo(), vec![("+  Nouvelle", false)]),
         ("menu fiche".into(), demo(), vec![("pare-feu", true)]),
         ("menu dossier".into(), demo(), vec![("Clients", true)]),

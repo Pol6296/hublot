@@ -177,6 +177,7 @@ Les écrans nouveaux sont dans le même test : modification groupée, reprise de
 | 58 | Barre d'une session série : les boutons sortaient à droite à 760 points. | Les commandes enregistrées laissent la place aux boutons fixes. |
 | 59 | Traceroute : l'adresse d'un saut sans nom était plus haute que le reste de sa ligne. | Centrée comme les autres cellules. |
 | 60 | Clic droit dans le vide : « Annuler la modification » restait proposé quand l'annulation ne pouvait plus réussir. | Proposé seulement tant qu'elle est possible. |
+| 61 | Menu ≡ trop long pour une fenêtre basse, avec les notes de version. | Il défile. |
 
 ## Non vérifié ici
 

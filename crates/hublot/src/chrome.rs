@@ -65,77 +65,79 @@ impl HublotApp {
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let menu = ui.menu_button(theme::icon(ic::MENU, 14.0), |ui| {
-                            if ui.button(tr!("Importer des connexions…")).clicked() {
-                                ui.close();
-                                self.start_import();
-                            }
-                            if ui.button(tr!("Migrer depuis RDM…")).clicked() {
-                                ui.close();
-                                self.open_migration();
-                            }
-                            if ui.button(tr!("Exporter le carnet (JSON)…")).clicked() {
-                                ui.close();
-                                self.export_json();
-                            }
-                            ui.separator();
-                            if ui.button(tr!("Tableau de bord")).clicked() {
-                                ui.close();
-                                self.open_dashboard();
-                            }
-                            if ui.button(tr!("Multi-ping")).clicked() {
-                                ui.close();
-                                self.open_multiping();
-                            }
-                            if ui.button(tr!("Scanner réseau")).clicked() {
-                                ui.close();
-                                self.open_scanner();
-                            }
-                            ui.separator();
-                            if ui.button(tr!("Journal des connexions")).clicked() {
-                                ui.close();
-                                self.open_journal();
-                            }
-                            if ui.button(tr!("Journal technique")).clicked() {
-                                ui.close();
-                                self.open_log();
-                            }
-                            if ui.button(tr!("Bilan des mots de passe")).clicked() {
-                                ui.close();
-                                self.open_report();
-                            }
-                            ui.separator();
-                            ui.menu_button(tr!("Disposition"), |ui| {
-                                use crate::sidebar::SidePane;
-                                for (pane, label) in SidePane::ALL {
-                                    let mut on = self.side_visible(pane);
-                                    if ui.checkbox(&mut on, hublot_core::lang::tr(label)).clicked() {
-                                        self.toggle_side(pane);
-                                    }
-                                }
-                                ui.checkbox(&mut self.show_status_bar, tr!("Barre d'état"));
-                                ui.separator();
-                                if ui.button(tr!("Réinitialiser la disposition")).clicked() {
+                            theme::menu_list(ui, |ui| {
+                                if ui.button(tr!("Importer des connexions…")).clicked() {
                                     ui.close();
-                                    self.reset_layout();
+                                    self.start_import();
                                 }
-                            });
-                            ui.separator();
-                            if self.vault.is_some() && ui.button(tr!("Changer le mot de passe maître…")).clicked() {
-                                ui.close();
-                                self.vault_dialog = Some(VaultDialog::new(Mode::ChangeMaster));
-                            }
-                            if ui.button(tr!("Réglages")).clicked() {
-                                ui.close();
-                                self.open_tab(Tab::Settings);
-                            }
-                            if ui.add(egui::Button::new(tr!("Wiki")).shortcut_text("F1")).clicked() {
-                                ui.close();
-                                self.open_wiki("");
-                            }
-                            if ui.button(tr!("Notes de version")).clicked() {
-                                ui.close();
-                                self.open_tab(Tab::Versions);
-                            }
+                                if ui.button(tr!("Migrer depuis RDM…")).clicked() {
+                                    ui.close();
+                                    self.open_migration();
+                                }
+                                if ui.button(tr!("Exporter le carnet (JSON)…")).clicked() {
+                                    ui.close();
+                                    self.export_json();
+                                }
+                                ui.separator();
+                                if ui.button(tr!("Tableau de bord")).clicked() {
+                                    ui.close();
+                                    self.open_dashboard();
+                                }
+                                if ui.button(tr!("Multi-ping")).clicked() {
+                                    ui.close();
+                                    self.open_multiping();
+                                }
+                                if ui.button(tr!("Scanner réseau")).clicked() {
+                                    ui.close();
+                                    self.open_scanner();
+                                }
+                                ui.separator();
+                                if ui.button(tr!("Journal des connexions")).clicked() {
+                                    ui.close();
+                                    self.open_journal();
+                                }
+                                if ui.button(tr!("Journal technique")).clicked() {
+                                    ui.close();
+                                    self.open_log();
+                                }
+                                if ui.button(tr!("Bilan des mots de passe")).clicked() {
+                                    ui.close();
+                                    self.open_report();
+                                }
+                                ui.separator();
+                                ui.menu_button(tr!("Disposition"), |ui| {
+                                    use crate::sidebar::SidePane;
+                                    for (pane, label) in SidePane::ALL {
+                                        let mut on = self.side_visible(pane);
+                                        if ui.checkbox(&mut on, hublot_core::lang::tr(label)).clicked() {
+                                            self.toggle_side(pane);
+                                        }
+                                    }
+                                    ui.checkbox(&mut self.show_status_bar, tr!("Barre d'état"));
+                                    ui.separator();
+                                    if ui.button(tr!("Réinitialiser la disposition")).clicked() {
+                                        ui.close();
+                                        self.reset_layout();
+                                    }
+                                });
+                                ui.separator();
+                                if self.vault.is_some() && ui.button(tr!("Changer le mot de passe maître…")).clicked() {
+                                    ui.close();
+                                    self.vault_dialog = Some(VaultDialog::new(Mode::ChangeMaster));
+                                }
+                                if ui.button(tr!("Réglages")).clicked() {
+                                    ui.close();
+                                    self.open_tab(Tab::Settings);
+                                }
+                                if ui.add(egui::Button::new(tr!("Wiki")).shortcut_text("F1")).clicked() {
+                                    ui.close();
+                                    self.open_wiki("");
+                                }
+                                if ui.button(tr!("Notes de version")).clicked() {
+                                    ui.close();
+                                    self.open_tab(Tab::Versions);
+                                }
+                            })
                         });
                         theme::named(menu.response, tr!("Menu"));
                         let (lock_glyph, lock_tip) = match (&self.vault, self.vault_exists()) {
