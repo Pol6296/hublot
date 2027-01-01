@@ -8,6 +8,7 @@ Tout est à côté de `hublot.exe`.
 |---|---|---|
 | `data.json` | Fiches, dossiers, groupes, réglages | Au choix |
 | `vault.bin` | Mots de passe | Oui |
+| `hello.bin` | Clé du coffre, si [Windows Hello](coffre.md) est activé | Oui |
 | `journal.jsonl` | Journal des connexions | Au choix |
 | `hublot.log`, `hublot-ancien.log` | Journal technique | Non |
 | `scans.json` | Scans réseau enregistrés | Au choix |
@@ -42,6 +43,15 @@ Les limites à connaître :
 - L'optimisation « Utiliser la carte graphique la plus puissante » n'est pas appliquée : ce réglage se lit avant l'ouverture du carnet.
 - Une version de Hublot plus ancienne que la 0.15 ne lit pas un carnet chiffré. **Remettre en clair…** d'abord.
 
+## Windows Hello, ce que ça change
+
+Sans l'option, seul le mot de passe maître ouvre le coffre. Avec elle, il y a une **seconde façon d'entrer** : qui connaît ton code PIN Windows et utilise ta session peut ouvrir le coffre.
+
+- `hello.bin` contient la clé du coffre, chiffrée. Pour la lire, il faut une signature que Windows ne donne qu'après ton empreinte, ton visage ou ton code PIN. La clé de Windows ne quitte pas le PC.
+- Le mot de passe maître n'est écrit nulle part, même chiffré. `vault.bin` ne change pas.
+- `hello.bin` n'entre dans aucune sauvegarde. Copié sur un autre PC, il ne sert à rien.
+- Un code PIN court protège moins bien qu'un long mot de passe maître. Un programme malveillant lancé dans ta session peut aussi afficher une demande Windows Hello : n'accepte que celle que tu viens de demander.
+
 ## Ce que Hublot fait sur le réseau
 
 Il contacte seulement les machines de tes fiches, celles que tu indiques aux outils réseau, le VPN d'un dossier et, si tu l'utilises, Bitwarden par `bw`. À chaque démarrage, il demande aussi à GitHub le numéro de la dernière version, sans rien envoyer de ton carnet ni de ton PC. Il n'envoie aucune statistique et n'installe rien sans ton accord.
@@ -73,4 +83,4 @@ Si une étape échoue, la version en place reste en service. Les préversions ne
 
 ## Revenir à une version précédente
 
-Une nouvelle version peut convertir le carnet. Elle garde l'ancien en `data.json.vN.bak`. Pour revenir de la 0.18.2 à la 0.18.1 : ferme Hublot, garde `data.json` de côté, renomme `data.json.v17.bak` en `data.json`, puis remets l'exe de la 0.18.1, disponible dans les versions publiées sur GitHub. Tu retrouves le carnet d'avant la mise à jour ; `vault.bin` ne change pas. Une version trop ancienne refuse d'enregistrer un carnet plus récent, pour ne pas l'abîmer.
+Une nouvelle version peut convertir le carnet. Elle garde l'ancien en `data.json.vN.bak`. Pour revenir de la 0.19.0 à la 0.18.2 : ferme Hublot, garde `data.json` de côté, renomme `data.json.v18.bak` en `data.json`, puis remets l'exe de la 0.18.2, disponible dans les versions publiées sur GitHub. Tu retrouves le carnet d'avant la mise à jour ; `vault.bin` ne change pas. Une version trop ancienne refuse d'enregistrer un carnet plus récent, pour ne pas l'abîmer.

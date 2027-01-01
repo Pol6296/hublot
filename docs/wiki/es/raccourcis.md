@@ -7,7 +7,7 @@
 | Intro | Conectar con la ficha seleccionada |
 | Ctrl+Intro | En la paleta: abrir la ficha |
 | Ctrl+N | Nueva conexión |
-| Ctrl+E | Editar la ficha seleccionada |
+| Ctrl+E | Editar la ficha seleccionada o todas las seleccionadas |
 | F2 | Cambiar el nombre |
 | Ctrl+D | Duplicar |
 | Supr | Eliminar la ficha o las fichas elegidas, previa confirmación |

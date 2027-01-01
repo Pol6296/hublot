@@ -15,6 +15,7 @@ O mesmo conteúdo abre no Hublot com F1, sem conexão.
 
 - [Área de Trabalho Remota (RDP)](rdp.md)
 - [SSH e arquivos (SFTP)](ssh.md)
+- [Telnet e porta serial](telnet.md)
 - [VNC e PowerShell](vnc.md)
 - [Páginas web, iLO, iDRAC](web.md)
 - [NAS Synology e QNAP](nas.md)
@@ -24,6 +25,7 @@ O mesmo conteúdo abre no Hublot com F1, sem conexão.
 
 - [Proxmox](proxmox.md)
 - [vCenter e ESXi](vcenter.md)
+- [Hyper-V](hyperv.md)
 - [Veeam](veeam.md)
 
 ## Senhas
@@ -47,3 +49,4 @@ O mesmo conteúdo abre no Hublot com F1, sem conexão.
 - [Diagnóstico](diagnostic.md)
 - [Solução de problemas](depannage.md)
 - [O que foi testado](fiabilite.md)
+- [Notas de versão](versions.md)

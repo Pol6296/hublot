@@ -169,6 +169,9 @@ impl HublotApp {
         } else if self.active > i {
             self.active -= 1;
         }
+        if matches!(tab, Tab::Tools) {
+            self.tools.stop_trace();
+        }
         tab
     }
 

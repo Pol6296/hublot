@@ -36,6 +36,14 @@ Cada cópia é uma pasta `hublot-YYYYMMDD-HHMMSS` com o caderno, o cofre sempre 
 
 Não são copiados: o registro técnico, o layout dos painéis e os logins mantidos pelas páginas web.
 
+## Cópias antigas do caderno
+
+O Hublot copia o caderno antes de cada mudança de formato, ao lado do exe (`data.json.vN.bak`). Depois de uma atualização, ele oferece uma vez excluir as mais antigas. **Configurações › Backups › Cópias antigas do caderno** faz isso quando você quiser.
+
+![A lista das cópias a excluir](../img/pt/copies.png)
+
+As **duas mais recentes** sempre ficam, assim como a que permite voltar à versão anterior. Nada é excluído sem a sua autorização. Uma cópia de um formato mais recente que o do seu Hublot nunca é oferecida.
+
 ## Restaurar
 
 **Configurações › Backups › Restaurar um backup…** devolve o caderno e o cofre a uma data passada.

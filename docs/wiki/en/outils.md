@@ -9,6 +9,7 @@ The **Tools** tab, next to **Connections** in the left bar, gives all the tools 
 | Tool | What it does |
 |---|---|
 | Ping | Sends four pings and shows the response times |
+| Traceroute | Shows the routers crossed on the way to a host, hop by hop |
 | Ports | Tests TCP ports. Write `22, 80, 443-445` |
 | DNS | Gives the IP addresses behind a name |
 | Wake-on-LAN | Turns on a machine from its MAC address |
@@ -20,6 +21,19 @@ The **Tools** tab, next to **Connections** in the left bar, gives all the tools 
 - **Wake-on-LAN**: the machine must allow it in its BIOS and network adapter. The broadcast address `255.255.255.255` doesn't leave the local network.
 
 Two more complete tools open in the same place: [multi-ping](multiping.md) and the [network scanner](scanner.md).
+
+## Traceroute
+
+To find out **where** a connection gets lost between your PC and a server.
+
+![The route to a server, hop by hop](../img/en/route.png)
+
+Enter a host and click **Trace route**. The same button is on the entry and in the [diagnostics](diagnostic.md). Hublot makes three attempts per hop, 30 hops at most, in IPv4 or IPv6. **Stop** interrupts right away.
+
+- **“no response”**: this router ignores the request, which is common. The measurement carries on, and only the last hop really counts.
+- **Routing loop**: two routers send the packets back to each other. Fixing it is up to whoever manages them.
+- **Destination not reached**: the server may ignore ping. Test its ports.
+- **Export (CSV)** and **Copy** let you keep the table for a ticket.
 
 ## Network profiles
 

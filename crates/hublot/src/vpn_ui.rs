@@ -11,7 +11,7 @@ use hublot_core::vpn::{contains_secret, Tracker, Vpn};
 use hublot_core::Entry;
 use uuid::Uuid;
 
-use crate::app::{HublotApp, Tab};
+use crate::app::{HublotApp, Tab, Way};
 use crate::theme::{self, Palette};
 use crate::vpn_run::{self, Opening};
 
@@ -19,7 +19,7 @@ use crate::vpn_run::{self, Opening};
 struct Waiting {
     vpn: Vpn,
     opening: Opening,
-    entries: Vec<(Uuid, bool)>,
+    entries: Vec<(Uuid, Way)>,
 }
 
 #[derive(Default)]
@@ -194,7 +194,7 @@ impl HublotApp {
     }
 
     /// Établit le VPN de la fiche s'il en faut un. `true` : la connexion peut s'ouvrir maintenant.
-    pub fn vpn_ready(&mut self, id: Uuid, external: bool) -> bool {
+    pub fn vpn_ready(&mut self, id: Uuid, way: Way) -> bool {
         let Some(e) = self.db.get(id) else { return false };
         let Some(vpn) = self.db.vpn_of(&e.folder).map(|(_, v)| v.clone()).filter(|v| !v.is_empty()) else {
             self.vpn.tabs.remove(&id);
@@ -206,7 +206,7 @@ impl HublotApp {
         if let Some(w) = &mut self.vpn.waiting {
             if w.vpn == vpn {
                 if !w.entries.iter().any(|(e, _)| *e == id) {
-                    w.entries.push((id, external));
+                    w.entries.push((id, way));
                 }
             } else {
                 self.toasts.info(tr!("Un autre VPN est en cours d'ouverture : réessaie ensuite"));
@@ -222,7 +222,7 @@ impl HublotApp {
             return false;
         }
         let opening = Opening::start(&self.ctx, vpn.clone(), probe);
-        self.vpn.waiting = Some(Waiting { vpn, opening, entries: vec![(id, external)] });
+        self.vpn.waiting = Some(Waiting { vpn, opening, entries: vec![(id, way)] });
         false
     }
 
@@ -261,8 +261,8 @@ impl HublotApp {
                         self.toasts.info(tr!("Le serveur répond déjà : VPN {} non lancé", w.vpn.label()));
                     }
                     self.vpn.fresh = Some(w.vpn);
-                    for (id, external) in w.entries {
-                        self.connect_with(id, external);
+                    for (id, way) in w.entries {
+                        self.connect_with(id, way);
                     }
                 }
                 Err(e) => {
@@ -271,14 +271,14 @@ impl HublotApp {
                 }
             }
         }
-        let open: Vec<Uuid> = self.tabs.iter().filter(|t| matches!(t, Tab::Session(_))).filter_map(Tab::entry_id).collect();
+        let open: Vec<Uuid> = self.tabs.iter().filter_map(Tab::server).collect();
         self.vpn.tabs.retain(|id, _| open.contains(id));
         self.vpn.externals.retain(|(_, alive)| alive.load(Ordering::Relaxed));
         let mut used: Vec<Vpn> = self.vpn.tabs.values().cloned().chain(self.vpn.externals.iter().map(|(v, _)| v.clone())).collect();
         used.extend(self.vpn.fresh.take());
         used.extend(self.vpn.waiting.as_ref().map(|w| w.vpn.clone()));
         // Connexion en attente du coffre, juste après l'ouverture du VPN.
-        used.extend(self.pending_connect.and_then(|id| self.db.vpn_of(&self.db.get(id)?.folder)).map(|(_, v)| v.clone()));
+        used.extend(self.pending_connect.and_then(|(id, _)| self.db.vpn_of(&self.db.get(id)?.folder)).map(|(_, v)| v.clone()));
         for vpn in self.vpn.tracker.sync(&used, Instant::now()) {
             self.vpn.closing.push((vpn.label(), vpn_run::close(vpn)));
         }
@@ -315,7 +315,7 @@ impl HublotApp {
         let Some(id) = self.db.entries.first().map(|e| e.id) else { return };
         let vpn = Vpn::Command { connect: "ping.exe -n 20 127.0.0.1".into(), disconnect: String::new() };
         let opening = Opening::start(&self.ctx, vpn.clone(), None);
-        self.vpn.waiting = Some(Waiting { vpn, opening, entries: vec![(id, false)] });
+        self.vpn.waiting = Some(Waiting { vpn, opening, entries: vec![(id, Way::Usual)] });
     }
 
     pub fn vpn_window(&mut self, ctx: &egui::Context) {

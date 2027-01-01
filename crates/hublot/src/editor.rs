@@ -183,7 +183,9 @@ impl HublotApp {
             }
             ui.end_row();
 
-            if e.protocol == Protocol::Web {
+            if e.only_here() {
+                // Rien à choisir : aucun programme de Windows ne prend le relais.
+            } else if e.protocol == Protocol::Web {
                 ui.label(tr!("Navigateur"));
                 theme::wrapped(ui, |ui| {
                     ui.selectable_value(&mut e.open_mode, OpenMode::Integrated, "Hublot").on_hover_text(if e.is_hypervisor() {
@@ -248,7 +250,11 @@ impl HublotApp {
             }
 
             let vpn = e.protocol == Protocol::OpenVpn;
-            ui.label(if e.protocol == Protocol::Web {
+            let serial = e.protocol == Protocol::Serial;
+            if serial {
+                crate::line_ui::serial_fields(ui, e);
+            } else {
+            ui.label(if e.protocol == Protocol::Web && !e.is_hyperv() {
                 "URL"
             } else if vpn {
                 tr!("Profil")
@@ -267,6 +273,7 @@ impl HublotApp {
                         (Protocol::Web, WebKind::Veeam) => tr!("10.0.0.5 (port 9419), le serveur Veeam"),
                         (Protocol::Web, WebKind::Synology) => tr!("10.0.0.5 (port 5001) ou http://nas.lan:5000"),
                         (Protocol::Web, WebKind::Qnap) => tr!("10.0.0.5 (port 443) ou http://nas.lan:8080"),
+                        (Protocol::Web, WebKind::HyperV) => tr!("srv-hv01.domaine.lan, l'hôte Hyper-V"),
                         (Protocol::Web, _) => tr!("10.0.0.5 ou https://ilo-srv01.domaine.lan"),
                         _ => tr!("srv01.domaine.lan ou 10.0.0.5"),
                     },
@@ -278,6 +285,7 @@ impl HublotApp {
             });
             }
             ui.end_row();
+            }
 
             if e.can_jump() && (e.via.is_some() || !jumps.is_empty()) {
                 ui.label(tr!("Passer par"));
@@ -320,8 +328,8 @@ impl HublotApp {
             });
             ui.end_row();
 
-            // OpenVPN GUI demande lui-même l'identifiant.
-            if vpn {
+            // OpenVPN GUI demande lui-même l'identifiant ; une liaison série n'en a pas.
+            if vpn || serial {
                 return;
             }
             ui.label(tr!("Utilisateur"));
@@ -332,7 +340,7 @@ impl HublotApp {
                 (Protocol::Web, WebKind::Idrac) => "root",
                 (Protocol::Web, WebKind::Proxmox) => tr!("root@pam, ou un jeton : hublot@pve!jeton"),
                 (Protocol::Web, WebKind::VCenter) => "administrator@vsphere.local",
-                (Protocol::Web, WebKind::Veeam) => "SERVEUR\\administrateur",
+                (Protocol::Web, WebKind::Veeam | WebKind::HyperV) => "SERVEUR\\administrateur",
                 (Protocol::Web, WebKind::Synology | WebKind::Qnap) => "admin",
                 _ => "",
             };
@@ -346,6 +354,16 @@ impl HublotApp {
             if !linked {
                 ui.label(tr!("Domaine"));
                 ui.add(egui::TextEdit::singleline(&mut e.domain).hint_text(&given.entry.domain).desired_width(320.0));
+                ui.end_row();
+            }
+
+            if e.protocol == Protocol::Telnet {
+                ui.label("");
+                ui.vertical(|ui| {
+                    ui.checkbox(&mut e.telnet_login, tr!("Envoyer l'utilisateur et le mot de passe à la connexion"));
+                    let text = tr!("Telnet ne chiffre rien : le mot de passe passe en clair sur le réseau.");
+                    ui.label(RichText::new(text).small().color(p.warn));
+                });
                 ui.end_row();
             }
 

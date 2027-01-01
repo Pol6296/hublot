@@ -21,4 +21,5 @@ Cada etapa diz o que foi **constatado**. Quando o Hublot supõe uma causa, ele e
 - **Nenhuma senha é enviada.** Uma tentativa a mais poderia bloquear a conta. Por isso, uma recusa de credenciais vem da última tentativa de conexão, não do diagnóstico.
 - Atrás de um host de salto SSH ou de um gateway RDP, só esse primeiro servidor é testado. A máquina final não é visível daqui.
 - Um ping sem resposta não prova nada: muitos firewalls o bloqueiam.
+- **Traçar rota** mostra por quais roteadores a conexão passa, veja [Ferramentas de rede](outils.md).
 - **Copiar resultado** gera um texto sem senha, com as ações sugeridas, para colar em um chamado. Ele contém o nome e o endereço do servidor.

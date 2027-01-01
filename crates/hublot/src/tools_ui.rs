@@ -12,11 +12,13 @@ use hublot_core::tools::{self, PasswordSpec, Subnet};
 use crate::netprofile_ui::{self, NetState};
 use crate::settings_ui::{block, rail_item, rail_width, RAIL_MAX, RAIL_W};
 use crate::theme::{self, ic, Palette};
+use crate::trace_ui::TraceView;
 
 #[derive(Default, PartialEq, Clone, Copy)]
 enum Tab {
     #[default]
     Ping,
+    Trace,
     Ports,
     Dns,
     Wol,
@@ -27,8 +29,9 @@ enum Tab {
 
 impl Tab {
     /// Icône, nom et utilité de l'outil.
-    const ALL: [(Tab, &'static str, &'static str, &'static str); 7] = [
+    const ALL: [(Tab, &'static str, &'static str, &'static str); 8] = [
         (Tab::Ping, ic::NETWORK, "Ping", msg!("Quatre pings vers un hôte, avec le temps de réponse.")),
+        (Tab::Trace, ic::FORWARD, "Traceroute", msg!("Les routeurs traversés jusqu'à un hôte, saut par saut.")),
         (Tab::Ports, ic::CHECK, msg!("Ports"), msg!("Vérifie si des ports TCP répondent sur un hôte.")),
         (Tab::Dns, ic::GLOBE, "DNS", msg!("Adresses IP derrière un nom.")),
         (Tab::Wol, ic::PLAY, "Wake-on-LAN", msg!("Allume à distance une machine du réseau local.")),
@@ -145,6 +148,7 @@ pub struct ToolsState {
     /// Message sous l'outil ; `false` = erreur.
     note: Option<(bool, String)>,
     pub net: NetState,
+    pub(crate) trace: TraceView,
 }
 
 impl Default for ToolsState {
@@ -161,6 +165,7 @@ impl Default for ToolsState {
             job: Job::default(),
             note: None,
             net: NetState::default(),
+            trace: TraceView::default(),
         }
     }
 }
@@ -187,6 +192,18 @@ impl ToolsState {
     pub fn prefill_host(&mut self, host: &str) {
         self.host = host.to_string();
         self.select(Tab::Ping);
+    }
+
+    /// Ouvre le traceroute vers `host` ; la mesure part au prochain dessin.
+    pub fn trace_to(&mut self, host: &str) {
+        self.host = host.to_string();
+        self.select(Tab::Trace);
+        self.trace.pending = true;
+    }
+
+    /// Arrête la mesure en cours (outil quitté, onglet fermé) : ses fils se terminent.
+    pub fn stop_trace(&mut self) {
+        self.trace.stop();
     }
 
     /// Icône, nom et utilité de chaque outil, pour le volet de gauche.
@@ -226,6 +243,8 @@ impl ToolsState {
     }
 
     fn select(&mut self, tab: Tab) {
+        self.stop_trace();
+        self.trace = TraceView::default();
         self.tab = tab;
         self.job = Job::default();
         self.note = None;
@@ -271,6 +290,7 @@ impl ToolsState {
         block(ui, p, tr(title), tr(hint), |ui| {
             match tab {
                 Tab::Ping => self.ping(ui),
+                Tab::Trace => self.traceroute(ui, demo),
                 Tab::Ports => self.ports(ui),
                 Tab::Dns => self.dns(ui),
                 Tab::Wol => self.wol(ui),
@@ -283,6 +303,9 @@ impl ToolsState {
                 ui.label(RichText::new(text).color(if *ok { p.ok } else { p.danger }));
             }
         });
+        if tab == Tab::Trace {
+            self.trace.results(ui, p, &mut self.note);
+        }
         show_job(ui, p, &self.job);
         false
     }
@@ -300,6 +323,30 @@ impl ToolsState {
             let host = self.host.trim().to_string();
             run(ui.ctx(), &mut self.job, move || tools::ping(&host, 4).map(Out::Text));
         }
+    }
+
+    fn traceroute(&mut self, ui: &mut egui::Ui, demo: bool) {
+        if demo && self.trace.is_empty() {
+            if self.host.trim().is_empty() {
+                self.host = "srv-ad01.armateur.lan".into();
+            }
+            self.trace.show_example(self.host.trim());
+        }
+        let enter = fields(ui, "trace", |ui| field(ui, tr!("Hôte"), &mut self.host, tr(HOST_HINT)));
+        let asked = ui
+            .horizontal_wrapped(|ui| {
+                let asked = self.go(ui, ic::PLAY, tr!("Tracer la route"), enter);
+                if self.trace.running() && theme::icon_button(ui, crate::trace_ui::STOP, tr!("Arrêter")).clicked() {
+                    self.stop_trace();
+                }
+                asked
+            })
+            .inner;
+        if std::mem::take(&mut self.trace.pending) && !self.host.trim().is_empty() || asked {
+            self.note = None;
+            self.trace.start(self.host.trim(), demo, ui.ctx());
+        }
+        self.trace.poll();
     }
 
     fn ports(&mut self, ui: &mut egui::Ui) {

@@ -1,6 +1,6 @@
 //! Sauvegarde de la disposition (`layout.json` à côté de l'exe) : volets,
 //! zones, tailles et onglets durables. Les éditeurs, imports et sessions
-//! ne sont pas restaurés. Un fichier illisible ramène la disposition par défaut.
+//! ne sont pas restaurés ; `resume_ui` propose de rouvrir les sessions. Un fichier illisible ramène la disposition par défaut.
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
@@ -55,6 +55,9 @@ pub struct LayoutFile {
     /// Le volet Outils a déjà été proposé : fermé ensuite, il le reste.
     #[serde(default)]
     pub tools_pane: bool,
+    /// Fiches des sessions ouvertes, dans l'ordre : rien d'autre qu'un identifiant.
+    #[serde(default)]
+    pub sessions: Vec<Uuid>,
 }
 
 /// Les rectangles d'affichage sont recalculés à chaque image ; non dessinés,
@@ -146,6 +149,7 @@ impl HublotApp {
             open_folders: self.open_folders.iter().cloned().collect(),
             side_sizes,
             tools_pane: true,
+            sessions: self.sessions_to_keep(),
         }
     }
 
@@ -200,14 +204,22 @@ impl HublotApp {
             .collect();
         self.show_status_bar = file.status_bar;
         self.open_folders = file.open_folders.iter().cloned().collect();
+        self.plan_resume(&file.sessions);
+        self.sessions_kept = self.sessions_to_keep();
         self.layout_saved = to_json(&self.saved_layout());
     }
 
-    /// Écrit la disposition quand elle a changé (vérifié toutes les 2 s).
+    /// Écrit la disposition quand elle a changé : vérifié toutes les 2 s, et tout de suite
+    /// quand une session s'ouvre ou se ferme, pour survivre à un arrêt brutal.
     pub fn persist_layout(&mut self) {
-        if self.demo || self.layout_check.elapsed() < std::time::Duration::from_secs(2) {
+        if self.demo {
             return;
         }
+        let sessions = self.sessions_to_keep();
+        if self.sessions_kept == sessions && self.layout_check.elapsed() < std::time::Duration::from_secs(2) {
+            return;
+        }
+        self.sessions_kept = sessions;
         self.layout_check = std::time::Instant::now();
         self.write_layout();
     }
@@ -255,6 +267,7 @@ mod tests {
             open_folders: vec!["Clients".into(), "Clients/Armateur".into()],
             side_sizes: vec![(SavedPane::Tree, true, 300.0)],
             tools_pane: false,
+            sessions: vec![b, a],
         }
     }
 
@@ -272,6 +285,7 @@ mod tests {
         assert!(!back.status_bar);
         assert_eq!(back.dock.main_surface().num_tabs(), 6);
         assert_eq!(back.open_folders, f.open_folders);
+        assert_eq!(back.sessions, f.sessions);
     }
 
     #[test]

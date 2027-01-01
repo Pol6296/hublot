@@ -161,6 +161,10 @@ impl WinHttp {
             while let Some(c) = header(&req, WINHTTP_QUERY_SET_COOKIE, Some(&mut index)) {
                 cookies.push(Zeroizing::new(c));
             }
+            let headers = [("X-Auth-Token", w!("X-Auth-Token")), ("Location", w!("Location"))]
+                .into_iter()
+                .filter_map(|(name, wide)| Some((name, Zeroizing::new(header_named(&req, WINHTTP_QUERY_CUSTOM, wide, None)?))))
+                .collect();
             let mut out = Zeroizing::new(Vec::with_capacity(1 << 16));
             let mut chunk = Zeroizing::new(vec![0u8; 1 << 14]);
             loop {
@@ -174,7 +178,7 @@ impl WinHttp {
                     return Err(ERROR_WINHTTP_RESPONSE_DRAIN_OVERFLOW);
                 }
             }
-            Ok(Response { status, reason, cookies, body: Zeroizing::new(String::from_utf8_lossy(&out).into_owned()) })
+            Ok(Response { status, reason, cookies, headers, body: Zeroizing::new(String::from_utf8_lossy(&out).into_owned()) })
         }
     }
 }
@@ -222,16 +226,21 @@ pub fn read_public(url: &str, timeout_ms: i32, mut sink: impl FnMut(&[u8]) -> bo
 
 /// En-tête de la réponse ; `index` avance d'un `Set-Cookie` à l'autre.
 fn header(req: &Handle, what: u32, index: Option<&mut u32>) -> Option<String> {
+    header_named(req, what, PCWSTR::null(), index)
+}
+
+/// `name` : en-tête cherché, avec `WINHTTP_QUERY_CUSTOM`.
+fn header_named(req: &Handle, what: u32, name: PCWSTR, index: Option<&mut u32>) -> Option<String> {
     let index = index.map_or(std::ptr::null_mut(), |i| i as *mut u32);
     let mut size = 0u32;
     // SAFETY : premier appel pour la taille, second dans un tampon de cette taille.
     unsafe {
-        let _ = WinHttpQueryHeaders(req.0, what, PCWSTR::null(), None, &mut size, index);
+        let _ = WinHttpQueryHeaders(req.0, what, name, None, &mut size, index);
         if size == 0 {
             return None;
         }
         let mut buf = vec![0u16; size as usize / 2 + 1];
-        WinHttpQueryHeaders(req.0, what, PCWSTR::null(), Some(buf.as_mut_ptr().cast()), &mut size, index).ok()?;
+        WinHttpQueryHeaders(req.0, what, name, Some(buf.as_mut_ptr().cast()), &mut size, index).ok()?;
         Some(String::from_utf16_lossy(&buf[..size as usize / 2]))
     }
 }

@@ -1,6 +1,6 @@
-# Coming from RDM or mRemoteNG
+# Coming from RDM, mRemoteNG or KeePass
 
-First Remote Desktop Manager (RDM), then [mRemoteNG](import.md) further down.
+First Remote Desktop Manager (RDM), then mRemoteNG and KeePass further down.
 
 Coming from RDM takes three steps, in this order. **Passwords come last, separately.**
 
@@ -28,7 +28,7 @@ Click **I have my file: choose it**. Nothing is added until you click **Import**
 
 ![The preview before import](../img/en/import.png)
 
-From **menu › Import connections…**, the preview lets you uncheck entries, put everything in one folder and choose what to do with duplicates: skip them, complete the existing entry or import anyway. This tab also accepts a `.csv` or `.rdp` file, mRemoteNG's `confCons.xml` and Hublot's JSON export.
+From **menu › Import connections…**, the preview lets you uncheck entries, put everything in one folder and choose what to do with duplicates: skip them, complete the existing entry or import anyway. This tab also accepts a `.csv` or `.rdp` file, mRemoteNG's `confCons.xml`, a KeePass `.kdbx` database and Hublot's JSON export.
 
 | In RDM | In Hublot |
 |---|---|
@@ -83,16 +83,31 @@ Import `confCons.xml` directly, in `%APPDATA%\mRemoteNG` (or next to the program
 | VNC, ARD | VNC |
 | HTTP, HTTPS | Web |
 | PowerShell | PowerShell |
-| Telnet, Rlogin, RAW, external program | Not brought over, listed |
+| Telnet | Telnet |
+| Rlogin, RAW, external program | Not brought over, listed |
 
 - **Passwords are not brought over**: mRemoteNG encrypts them and Hublot can't read them. The preview says how many. A [shared account](clients.md) saves you from typing them again one by one.
 - **Settings not brought over** lists what Hublot doesn't have, such as the MAC address or the PuTTY session, with the number of connections affected.
 - Folder inheritance is applied: each entry gets the inherited value.
 - A **fully** encrypted file is refused. Turn that option off in mRemoteNG, save, import, then turn it back on.
 
-## What about KeePass?
+## Coming from KeePass
 
-Not for now. Reading a `.kdbx` requires decryption that Hublot doesn't have, and the KeePass XML export writes all passwords to disk in plain text.
+Hublot reads a `.kdbx` database directly, without going through a plain-text export.
+
+![Opening a KeePass database](../img/en/keepass.png)
+
+1. **Menu › Import connections…**, then choose your database.
+2. Enter its password and, if it has one, choose its key file. Hublot uses them once and doesn't keep them.
+3. Check the preview, then import. The passwords go into your vault.
+
+- The type comes from the address: `rdp://`, `ssh://`, `https://`… Without any hint, choose it in **Type to assign**.
+- Groups become folders.
+- The recycle bin, history, attachments and custom fields are not brought over. The preview counts them.
+- A note protected in KeePass isn't brought over either: Hublot's notes aren't in the vault. Keep it in KeePass.
+- A password that refers to another entry (`{REF:…}`) stays empty.
+- Accepted formats: KDBX 3 and 4. A database protected by a YubiKey or encrypted with Twofish doesn't open.
+- Opening can take up to a minute if the database is set to be slow.
 
 ## Exporting the notebook
 

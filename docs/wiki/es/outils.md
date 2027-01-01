@@ -9,6 +9,7 @@ La pestaña **Herramientas**, junto a **Conexiones** en la barra izquierda, ofre
 | Herramienta | Qué hace |
 |---|---|
 | Ping | Envía cuatro pings y muestra los tiempos de respuesta |
+| Traceroute | Muestra los routers que se atraviesan hasta un host, salto a salto |
 | Puertos | Comprueba puertos TCP. Escribe `22, 80, 443-445` |
 | DNS | Da las direcciones IP que hay detrás de un nombre |
 | Wake-on-LAN | Enciende una máquina a partir de su dirección MAC |
@@ -20,6 +21,19 @@ La pestaña **Herramientas**, junto a **Conexiones** en la barra izquierda, ofre
 - **Wake-on-LAN**: la máquina debe permitirlo en su BIOS y en su adaptador de red. La dirección de difusión `255.255.255.255` no sale de la red local.
 
 Dos herramientas más completas se abren en el mismo sitio: el [multi-ping](multiping.md) y el [escáner de red](scanner.md).
+
+## Traceroute
+
+Para saber **dónde** se pierde una conexión entre tu PC y un servidor.
+
+![La ruta hacia un servidor, salto a salto](../img/es/route.png)
+
+Escribe un host y haz clic en **Trazar la ruta**. El mismo botón está en la ficha y en el [diagnóstico](diagnostic.md). Hublot hace tres intentos por salto, 30 saltos como máximo, en IPv4 o en IPv6. **Detener** lo interrumpe al momento.
+
+- **«no responde»**: ese router ignora la petición, algo habitual. La medición continúa y solo el último salto cuenta de verdad.
+- **Bucle de enrutamiento**: dos routers se devuelven los paquetes. Debe resolverlo quien los gestiona.
+- **Destino no alcanzado**: quizá el servidor ignore el ping. Prueba sus puertos.
+- **Exportar (CSV)** o **Copiar** conservan la tabla para un ticket.
 
 ## Perfiles de red
 

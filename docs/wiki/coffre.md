@@ -16,6 +16,21 @@ Le coffre chiffre tous tes mots de passe dans `vault.bin`, avec un **mot de pass
 - Le verrouillage efface les mots de passe de la mémoire. Les sessions ouvertes continuent ; pour en ouvrir une autre, ou rétablir une session coupée, Hublot redemande le mot de passe maître.
 - **Menu › Changer le mot de passe maître…** rechiffre tout le coffre.
 
+## Ouvrir avec Windows Hello
+
+**Réglages › Mots de passe › Windows Hello › Activer…** Ton empreinte, ton visage ou ton code PIN Windows ouvre alors le coffre. Facultatif, et coupé au départ.
+
+![L'activation de Windows Hello](img/hello.png)
+
+> **Jamais essayé sur un vrai PC**, seulement en simulation. Garde bien ton mot de passe maître : il ouvre toujours le coffre.
+
+- Hublot demande le mot de passe maître pour activer l'option, puis Windows te demande de confirmer deux ou trois fois.
+- La fenêtre du coffre montre ensuite un bouton **Windows Hello**. Annulé, bloqué ou en panne, il te laisse taper le mot de passe maître.
+- L'option se coupe seule quand tu changes le mot de passe maître ou que tu restaures une sauvegarde. Elle ne suit pas Hublot sur un autre PC.
+- **Couper**, au même endroit, supprime `hello.bin` et la clé gardée par Windows.
+
+Ce que ça change pour la sécurité : voir [Fichiers et sécurité](securite.md).
+
 ## Chiffrement
 
 | Élément | Choix |

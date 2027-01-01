@@ -36,6 +36,21 @@ Elige un servidor SSH en **Pasar por**: la página se abre como desde ese servid
 
 Estos dos tipos abren la página de una tarjeta de gestión HPE o Dell. Los formularios que aparecen tarde o dentro de un marco se esperan durante 20 segundos.
 
+## Estado del servidor
+
+![El estado de un servidor, leído desde su tarjeta iLO](../img/es/sante.png)
+
+**Hardware**, en la ficha o con el clic derecho, lee en la tarjeta el estado del servidor: discos, RAID, fuentes de alimentación, ventiladores, temperaturas y memoria, con el modelo, el número de serie y el firmware. Los problemas aparecen siempre arriba.
+
+- La lectura se hace **cuando tú la pides**, nunca sola. **Volver a leer** la actualiza. El [panel general](tableau.md) conserva el último resultado.
+- Hublot solo lee: no cambia nada y cierra su sesión en la tarjeta al terminar.
+- «No facilitado» quiere decir que la tarjeta no ha respondido nada. No es una avería.
+- La primera vez, Hublot muestra la huella del certificado y no envía nada antes de que la aceptes.
+- Una contraseña rechazada nunca se reenvía sola.
+- Hace falta la interfaz **Redfish**, por HTTPS: iLO 4, 5 o 6, iDRAC 8 o 9. Una iLO 3 o una iDRAC 7 antigua no la tienen.
+
+> Solo se ha probado con tarjetas **simuladas**, consulta [Qué se ha probado](fiabilite.md).
+
 ## Elegir el navegador
 
 En la ficha, **Navegador** ofrece Hublot, Predeterminado de Windows, Chrome, Edge o Firefox. Fuera de Hublot el relleno es imposible: la contraseña se copia durante 30 segundos para que la pegues.

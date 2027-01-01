@@ -25,6 +25,7 @@ Strg+K öffnet die Palette. Tippe ein paar Buchstaben in der richtigen Reihenfol
 
 `client:acme type:ssh pare` kombiniert zwei Filter und eine Suche. Derselbe Filter zweimal bedeutet „oder“. Setze den Wert in Anführungszeichen, wenn er ein Leerzeichen enthält: `client:"acme lyon"`. Die französischen Namen funktionieren auch: `nom:`, `hote:`, `compte:`, `etat:injoignable`.
 - Die Aktionen findest du dort ebenfalls: Tippe „Scanner“, „Protokoll“, „Design“ oder „Wiki“.
+- Das Menü ≡ oben rechts öffnet auch dieses Wiki und direkt darunter die **Versionshinweise**: was jede Version geändert hat, seit der ersten.
 
 ## Drei Darstellungen der linken Spalte
 
@@ -59,7 +60,7 @@ Ein eingeklappter Ordner zeigt ebenfalls an, ob einer seiner Einträge offen ist
 - **Ein Klick** zeigt den Eintrag, **ein Doppelklick** verbindet. **Strg+Klick** oder ein Klick mit dem Mausrad öffnet einen weiteren Tab.
 - **Ziehe einen Eintrag, einen Ordner oder eine Gruppe**: Eine Linie zeigt, wo er landet, über oder unter einer Zeile. Mitten auf einem Ordner losgelassen, wandert er hinein. Ein Eintrag, der auf einer Startgruppe losgelassen wird, kommt zu ihr hinzu. In der Nähe eines Rands scrollt die Liste.
 - **Ohne Maus**: Alt+↑ und Alt+↓, oder **Nach oben** und **Nach unten** im Rechtsklickmenü. **Inhalt nach Namen sortieren**, per Rechtsklick auf einen von Hand sortierten Ordner, stellt die automatische Reihenfolge wieder her.
-- **Mehrere Einträge gleichzeitig**: Klicke den ersten an, dann den letzten mit **Umschalt**. **Strg+Umschalt+Klick** fügt einen einzelnen Eintrag hinzu oder entfernt ihn. Ziehe sie zusammen, oder öffne sie per Rechtsklick, verschiebe sie, füge sie einer Gruppe hinzu oder lösche sie. Esc hebt die Auswahl auf.
+- **Mehrere Einträge gleichzeitig**: Klicke den ersten an, dann den letzten mit **Umschalt**. **Strg+Umschalt+Klick** fügt einen einzelnen Eintrag hinzu oder entfernt ihn. Ziehe sie zusammen, oder öffne sie per Rechtsklick, [bearbeite sie gemeinsam](fiches.md), verschiebe sie, füge sie einer Gruppe hinzu oder lösche sie. Esc hebt die Auswahl auf.
 - Das Feld **Filtern** behält nur die passenden Einträge. Die beiden Pfeile klappen alles auf oder zu.
 - **Rechtsklick auf einen Eintrag**: verbinden, extern öffnen, bearbeiten, umbenennen, duplizieren, Favoriten, Host oder Passwort kopieren, [Diagnose](diagnostic.md), als .rdp exportieren, zu einer Gruppe hinzufügen, verschieben, löschen.
 - **Rechtsklick auf einen Ordner**: neue Verbindung, neuer Unterordner, neue Startgruppe, Ordnereinstellungen, umbenennen, Symbol und Farbe, nach oben oder unten, löschen.

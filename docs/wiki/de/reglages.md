@@ -15,14 +15,26 @@ Elf Designs, sofort angewendet. **Wie Windows** folgt dem hellen oder dunklen Mo
 ## Verbindungen
 
 - **Sitzungen**: ob der Tab beim Abmelden geschlossen wird, siehe [RDP](rdp.md), und ob vor dem Schließen einer verbundenen Sitzung gefragt wird.
+- **Beim Start die Sitzungen vom letzten Mal wieder öffnen**: fragen, immer oder nie, siehe unten.
 - **OpenVPN**: der Client, den die [OpenVPN](openvpn.md)-Einträge verwenden.
 - **Terminal**: das Programm, mit dem SSH außerhalb von Hublot geöffnet wird.
 - **Befehle zum externen Öffnen**: für VNC, Web und PowerShell, siehe [VNC und PowerShell](vnc.md).
 - **SSH-Befehle**: die Schaltflächen über dem [Terminal](ssh.md).
 
+## Sitzungen wieder aufnehmen
+
+Hublot merkt sich die offenen Sitzungen, wenn du es schließt. Beim nächsten Start bietet es an, sie wieder zu öffnen: Kreuze an, welche du willst, dann **Wieder öffnen**. Über die Einstellung lassen sie sich auch ohne Nachfrage wieder öffnen, oder gar nicht.
+
+![Das Angebot, die Sitzungen wieder zu öffnen](../img/de/reprise.png)
+
+- Zuerst wird der Tresor geöffnet, falls eine Sitzung ihn braucht.
+- Die Sitzungen öffnen sich nacheinander. Schlägt eine fehl, hält das die folgenden nicht auf.
+- Ein gelöschter Eintrag oder einer mit dem Status „Gesperrt“ wird nicht angeboten.
+- Nach einem Absturz ist das Angebot dasselbe. Hublot merkt sich weder Passwörter noch Sitzungsinhalte.
+
 ## Passwörter
 
-Gemeinsame Konten, [Sperren des Tresors](coffre.md), [Verschlüsseln des Notizbuchs](securite.md), Bericht, [Bitwarden](bitwarden.md) und Abrufen aus [Remote Desktop Manager](import.md).
+Gemeinsame Konten, [Sperren des Tresors](coffre.md), [Verschlüsseln des Notizbuchs](securite.md), [Windows Hello](coffre.md), Bericht, [Bitwarden](bitwarden.md) und Abrufen aus [Remote Desktop Manager](import.md).
 
 ## Sicherungen
 

@@ -246,6 +246,19 @@ impl HublotApp {
         block(ui, p, tr!("Sessions"), hint, |ui| {
             changed |= ui.checkbox(&mut s.close_on_disconnect, tr!("Fermer l'onglet quand je me déconnecte")).changed();
             changed |= ui.checkbox(&mut s.confirm_close, tr!("Demander avant de fermer une session connectée")).changed();
+            ui.add_space(theme::SPACE_S);
+            ui.horizontal_wrapped(|ui| {
+                let label = ui.label(tr!("Au démarrage, rouvrir les sessions de la dernière fois"));
+                egui::ComboBox::from_id_salt("reopen-sessions")
+                    .selected_text(s.reopen_sessions.label())
+                    .show_ui(ui, |ui| {
+                        for r in hublot_core::Reopen::ALL {
+                            changed |= ui.selectable_value(&mut s.reopen_sessions, r, r.label()).changed();
+                        }
+                    })
+                    .response
+                    .labelled_by(label.id);
+            });
         });
         let hint =
             tr!("Les fiches OpenVPN passent par OpenVPN GUI, installé sur ce PC. OpenVPN Connect ne permet pas d'ouvrir un profil précis.");
@@ -346,6 +359,8 @@ impl HublotApp {
                 changed |= ui.checkbox(&mut s.lock_with_windows, tr!("Verrouiller aussi quand je verrouille Windows")).changed();
             }
         });
+        let hint = tr!("Facultatif, et coupé par défaut : ton empreinte, ton visage ou ton code PIN Windows ouvre le coffre à la place du mot de passe maître.");
+        block(ui, p, "Windows Hello", hint, |ui| self.hello_ui(ui, p));
         block(ui, p, tr!("Bilan"), tr!("Le score de chaque mot de passe, et ceux inchangés depuis plus d'un an."), |ui| {
             if theme::icon_button(ui, ic::KEY, tr!("Faire le bilan")).clicked() {
                 self.open_report();

@@ -9,7 +9,8 @@
 | 行 | 信息来源 |
 |---|---|
 | 服务器 | [实时状态](clients.md)（如果已为该文件夹启用） |
-| 虚拟化管理程序 | 其 [Proxmox](proxmox.md) 或 [vCenter](vcenter.md) 条目的最近一次读取 |
+| 虚拟化管理程序 | 其 [Proxmox](proxmox.md)、[vCenter](vcenter.md) 或 [Hyper-V](hyperv.md) 条目的最近一次读取 |
+| iLO 或 iDRAC | 从其条目发起的最近一次[健康状况](web.md)读取 |
 | Veeam 服务器 | 其 [Veeam](veeam.md) 条目的最近一次读取 |
 | 最近访问 | 在该客户处最近的三次连接 |
 
@@ -24,7 +25,7 @@
 
 ## 刷新
 
-点击虚拟化管理程序或 Veeam 服务器的名称，然后连接。只要其标签页打开着，数据就会更新。这些数据保存在 `releves.json` 中，不含密码。
+点击虚拟化管理程序、iLO 或 iDRAC 管理卡，或 Veeam 服务器的名称，然后连接。只要其标签页打开着，数据就会更新；iLO 或 iDRAC 管理卡除外，它只在你要求时才重新读取。这些数据保存在 `releves.json` 中，不含密码。
 
 ## 什么算一个客户
 

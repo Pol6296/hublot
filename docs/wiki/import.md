@@ -1,6 +1,6 @@
-# Venir de RDM ou de mRemoteNG
+# Venir de RDM, mRemoteNG ou KeePass
 
-D'abord Remote Desktop Manager (RDM), puis [mRemoteNG](import.md) plus bas.
+D'abord Remote Desktop Manager (RDM), puis mRemoteNG et KeePass plus bas.
 
 Venir de RDM se fait en trois étapes, dans cet ordre. **Les mots de passe viennent en dernier, à part.**
 
@@ -28,7 +28,7 @@ Clique sur **J'ai mon fichier : le choisir**. Rien n'est ajouté avant que tu cl
 
 ![L'aperçu avant l'import](img/import.png)
 
-Depuis **menu › Importer des connexions…**, l'aperçu permet de décocher des entrées, de tout ranger dans un dossier et de choisir pour les doublons : les ignorer, compléter la fiche existante ou importer quand même. Cet onglet accepte aussi un fichier `.csv` ou `.rdp`, le `confCons.xml` de mRemoteNG et l'export JSON de Hublot.
+Depuis **menu › Importer des connexions…**, l'aperçu permet de décocher des entrées, de tout ranger dans un dossier et de choisir pour les doublons : les ignorer, compléter la fiche existante ou importer quand même. Cet onglet accepte aussi un fichier `.csv` ou `.rdp`, le `confCons.xml` de mRemoteNG, une base KeePass `.kdbx` et l'export JSON de Hublot.
 
 | Dans RDM | Dans Hublot |
 |---|---|
@@ -83,16 +83,31 @@ Importe directement `confCons.xml`, dans `%APPDATA%\mRemoteNG` (ou à côté du 
 | VNC, ARD | VNC |
 | HTTP, HTTPS | Web |
 | PowerShell | PowerShell |
-| Telnet, Rlogin, RAW, programme externe | Non repris, listés |
+| Telnet | Telnet |
+| Rlogin, RAW, programme externe | Non repris, listés |
 
 - **Les mots de passe ne sont pas repris** : mRemoteNG les chiffre et Hublot ne sait pas les lire. L'aperçu dit combien. Un [compte partagé](clients.md) évite de les ressaisir un par un.
 - **Réglages non repris** liste ce que Hublot n'a pas, comme l'adresse MAC ou la session PuTTY, avec le nombre de connexions concernées.
 - L'héritage des dossiers est appliqué : chaque fiche reçoit la valeur héritée.
 - Un fichier chiffré **en entier** est refusé. Désactive cette option dans mRemoteNG, enregistre, importe, puis réactive-la.
 
-## Et KeePass ?
+## Venir de KeePass
 
-Pas pour l'instant. Lire un `.kdbx` demande un déchiffrement que Hublot n'a pas, et l'export XML de KeePass écrit tous les mots de passe en clair sur le disque.
+Hublot lit une base `.kdbx` directement, sans passer par un export en clair.
+
+![L'ouverture d'une base KeePass](img/keepass.png)
+
+1. **Menu › Importer des connexions…**, puis choisis ta base.
+2. Saisis son mot de passe et, si elle en a un, choisis son fichier-clé. Hublot s'en sert une fois et ne les garde pas.
+3. Vérifie l'aperçu, puis importe. Les mots de passe vont dans ton coffre.
+
+- Le type vient de l'adresse : `rdp://`, `ssh://`, `https://`… Sans indication, choisis-le dans **Type à donner**.
+- Les groupes deviennent des dossiers.
+- La corbeille, l'historique, les pièces jointes et les champs personnalisés ne sont pas repris. L'aperçu les compte.
+- Une note protégée dans KeePass n'est pas reprise non plus : les notes de Hublot ne sont pas dans le coffre. Garde-la dans KeePass.
+- Un mot de passe qui renvoie vers une autre entrée (`{REF:…}`) reste vide.
+- Formats acceptés : KDBX 3 et 4. Une base protégée par une YubiKey ou chiffrée en Twofish ne s'ouvre pas.
+- L'ouverture peut prendre jusqu'à une minute si la base est réglée pour être lente.
 
 ## Exporter le carnet
 

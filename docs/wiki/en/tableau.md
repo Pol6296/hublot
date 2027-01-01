@@ -9,7 +9,8 @@
 | Line | Where the information comes from |
 |---|---|
 | Servers | The [live status](clients.md), if it is turned on for the folder |
-| A hypervisor | The last reading of its [Proxmox](proxmox.md) or [vCenter](vcenter.md) entry |
+| A hypervisor | The last reading of its [Proxmox](proxmox.md), [vCenter](vcenter.md) or [Hyper-V](hyperv.md) entry |
+| An iLO or iDRAC | The last [health](web.md) reading, requested from its entry |
 | A Veeam server | The last reading of its [Veeam](veeam.md) entry |
 | Recent | The last three connections at this client |
 
@@ -24,7 +25,7 @@ When the last reading fails, Hublot keeps the previous one with its age and show
 
 ## Refreshing
 
-Click the name of the hypervisor or the Veeam server, then connect. While its tab is open, its figures are updated. They are kept in `releves.json`, without any password.
+Click the name of the hypervisor, the iLO or iDRAC card or the Veeam server, then connect. While its tab is open, its figures are updated, except for an iLO or iDRAC card, read again only when you ask. They are kept in `releves.json`, without any password.
 
 ## What a client is
 

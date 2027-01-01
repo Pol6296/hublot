@@ -25,6 +25,7 @@ Ctrl+K opens the palette. Type a few letters in order, without worrying about ac
 
 `client:acme type:ssh pare` combines two filters and a search. The same filter written twice means “or”. Use quotes if the value contains a space: `client:"acme lyon"`. The French names work too: `nom:`, `hote:`, `compte:`, `etat:injoignable`.
 - Actions are there too: type “scanner”, “log”, “theme” or “wiki”.
+- The ≡ menu, at the top right, also opens this wiki and, just below it, the **Release notes**: what each version changed, since the first one.
 
 ## Three layouts for the left column
 
@@ -59,7 +60,7 @@ A collapsed folder also shows whether one of its entries is open. Hover over a l
 - **One click** shows the entry, **a double-click** connects. **Ctrl+click** or a middle-click opens one more tab.
 - **Drag an entry, a folder or a group**: a line shows where it will land, above or below a row. Dropped in the middle of a folder, it goes inside. Dropped on a launch group, an entry is added to it. Near an edge, the list scrolls.
 - **Without the mouse**: Alt+↑ and Alt+↓, or **Move up** and **Move down** on right-click. **Sort its content by name**, on right-clicking a folder arranged by hand, restores the automatic order.
-- **Several entries at once**: click the first, then the last with **Shift**. **Ctrl+Shift+click** adds or removes a single entry. Drag them together, or right-click to open them, move them, add them to a group or delete them. Esc cancels the selection.
+- **Several entries at once**: click the first, then the last with **Shift**. **Ctrl+Shift+click** adds or removes a single entry. Drag them together, or right-click to open them, [edit them together](fiches.md), move them, add them to a group or delete them. Esc cancels the selection.
 - The **Filter** field keeps only the matching entries. The two arrows expand or collapse everything.
 - **Right-click an entry**: connect, open externally, edit, rename, duplicate, favorite, copy the host or password, [diagnose](diagnostic.md), export as .rdp, add to a group, move, delete.
 - **Right-click a folder**: new connection, new subfolder, new launch group, folder settings, rename, icon and color, move up or down, delete.

@@ -36,6 +36,14 @@ Jede Kopie ist ein Ordner `hublot-YYYYMMDD-HHMMSS` mit dem Notizbuch, dem stets 
 
 Nicht kopiert werden: das technische Protokoll, das Layout der Bereiche und die von den Webseiten gespeicherten Anmeldungen.
 
+## Alte Kopien des Notizbuchs
+
+Hublot kopiert das Notizbuch vor jeder Formatänderung, neben die exe (`data.json.vN.bak`). Nach einem Update bietet es einmal an, die ältesten zu löschen. **Einstellungen › Sicherungen › Alte Kopien des Notizbuchs** erledigt das, wann du willst.
+
+![Die Liste der zu löschenden Kopien](../img/de/copies.png)
+
+Die **zwei neuesten** bleiben immer erhalten, ebenso die, mit der du zur vorherigen Version zurückkehren kannst. Ohne deine Zustimmung wird nichts gelöscht. Eine Kopie in einem neueren Format als dein Hublot wird nie zum Löschen angeboten.
+
 ## Wiederherstellen
 
 **Einstellungen › Sicherungen › Sicherung wiederherstellen…** setzt Notizbuch und Tresor auf ein früheres Datum zurück.

@@ -9,6 +9,7 @@ Der Tab **Tools** neben **Verbindungen** in der linken Leiste bietet alle Werkze
 | Werkzeug | Was es tut |
 |---|---|
 | Ping | Sendet vier Pings und zeigt die Antwortzeiten |
+| Traceroute | Zeigt die Router auf dem Weg zu einem Host, Hop für Hop |
 | Ports | Prüft TCP-Ports. Schreib `22, 80, 443-445` |
 | DNS | Liefert die IP-Adressen hinter einem Namen |
 | Wake-on-LAN | Schaltet eine Maschine über ihre MAC-Adresse ein |
@@ -20,6 +21,19 @@ Der Tab **Tools** neben **Verbindungen** in der linken Leiste bietet alle Werkze
 - **Wake-on-LAN**: Die Maschine muss es im BIOS und in ihrer Netzwerkkarte erlauben. Die Broadcast-Adresse `255.255.255.255` verlässt das lokale Netzwerk nicht.
 
 Zwei umfangreichere Werkzeuge öffnen sich an derselben Stelle: der [Multi-Ping](multiping.md) und der [Netzwerkscanner](scanner.md).
+
+## Traceroute
+
+Um herauszufinden, **wo** eine Verbindung zwischen deinem PC und einem Server verloren geht.
+
+![Die Route zu einem Server, Hop für Hop](../img/de/route.png)
+
+Gib einen Host ein und klicke auf **Route verfolgen**. Dieselbe Schaltfläche gibt es im Eintrag und in der [Diagnose](diagnostic.md). Hublot macht drei Versuche pro Hop, höchstens 30 Hops, über IPv4 oder IPv6. **Stoppen** bricht sofort ab.
+
+- **„antwortet nicht“**: Dieser Router ignoriert die Anfrage, was häufig vorkommt. Die Messung läuft weiter, und nur der letzte Hop zählt wirklich.
+- **Routing-Schleife**: Zwei Router schicken sich die Pakete gegenseitig zu. Das Problem liegt bei dem, der sie verwaltet.
+- **Ziel nicht erreicht**: Vielleicht ignoriert der Server den Ping. Teste seine Ports.
+- **Exportieren (CSV)** oder **Kopieren** halten die Tabelle für ein Ticket fest.
 
 ## Netzwerkprofile
 

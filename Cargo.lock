@@ -2491,7 +2491,7 @@ dependencies = [
 
 [[package]]
 name = "hublot"
-version = "0.18.2"
+version = "0.19.0"
 dependencies = [
  "alacritty_terminal",
  "anyhow",
@@ -2514,19 +2514,25 @@ dependencies = [
 
 [[package]]
 name = "hublot-core"
-version = "0.18.2"
+version = "0.19.0"
 dependencies = [
+ "aes",
  "anyhow",
  "argon2",
+ "cbc",
+ "chacha20",
  "chacha20poly1305",
  "csv",
  "des",
  "flate2",
  "getrandom 0.4.4",
+ "hkdf",
+ "hmac",
  "rand",
  "roxmltree",
  "russh",
  "russh-sftp",
+ "salsa20",
  "serde",
  "serde_json",
  "sha2",

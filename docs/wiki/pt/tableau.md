@@ -9,7 +9,8 @@
 | Linha | De onde vem a informação |
 |---|---|
 | Servidores | O [status em tempo real](clients.md), se estiver ativado para a pasta |
-| Um hipervisor | A última leitura da entrada [Proxmox](proxmox.md) ou [vCenter](vcenter.md) dele |
+| Um hipervisor | A última leitura da entrada [Proxmox](proxmox.md), [vCenter](vcenter.md) ou [Hyper-V](hyperv.md) dele |
+| Uma iLO ou uma iDRAC | A última leitura de [integridade](web.md), pedida pela entrada dela |
 | Um servidor Veeam | A última leitura da entrada [Veeam](veeam.md) dele |
 | Últimas visitas | As três últimas conexões nesse cliente |
 
@@ -24,7 +25,7 @@ Quando a última leitura falha, o Hublot mantém a anterior, com a idade dela, e
 
 ## Atualizar
 
-Clique no nome do hipervisor ou do servidor Veeam e conecte-se. Enquanto a aba estiver aberta, os números são atualizados. Eles ficam guardados em `releves.json`, sem senha.
+Clique no nome do hipervisor, da placa iLO ou iDRAC ou do servidor Veeam e conecte-se. Enquanto a aba estiver aberta, os números são atualizados, exceto os de uma placa iLO ou iDRAC, relida só quando você pedir. Eles ficam guardados em `releves.json`, sem senha.
 
 ## O que é um cliente
 

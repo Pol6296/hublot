@@ -16,6 +16,21 @@ Der Tresor verschlüsselt alle deine Passwörter in `vault.bin`, mit einem **Mas
 - Das Sperren löscht die Passwörter aus dem Arbeitsspeicher. Offene Sitzungen laufen weiter; um eine weitere zu öffnen oder eine getrennte wiederherzustellen, fragt Hublot erneut nach dem Masterpasswort.
 - **Menü › Masterpasswort ändern…** verschlüsselt den ganzen Tresor neu.
 
+## Mit Windows Hello öffnen
+
+**Einstellungen › Passwörter › Windows Hello › Aktivieren…** Dann öffnet dein Fingerabdruck, dein Gesicht oder deine Windows-PIN den Tresor. Optional und anfangs ausgeschaltet.
+
+![Die Aktivierung von Windows Hello](../img/de/hello.png)
+
+> **Noch nie auf einem echten PC getestet**, nur in der Simulation. Behalte dein Masterpasswort gut: Es öffnet den Tresor immer.
+
+- Hublot fragt nach dem Masterpasswort, um die Option zu aktivieren, dann bittet Windows dich zwei- oder dreimal um Bestätigung.
+- Das Tresorfenster zeigt danach eine Schaltfläche **Windows Hello**. Wird die Abfrage abgebrochen, ist sie gesperrt oder gestört, kannst du weiterhin das Masterpasswort eingeben.
+- Die Option schaltet sich von selbst aus, wenn du das Masterpasswort änderst oder eine Sicherung wiederherstellst. Sie wandert nicht mit Hublot auf einen anderen PC.
+- **Ausschalten**, an derselben Stelle, löscht `hello.bin` und den von Windows aufbewahrten Schlüssel.
+
+Was sich dadurch für die Sicherheit ändert: siehe [Dateien und Sicherheit](securite.md).
+
 ## Verschlüsselung
 
 | Element | Wahl |

@@ -380,10 +380,18 @@ pub mod ic {
     pub const FORWARD: &str = "\u{E72A}";
     pub const REFRESH: &str = "\u{E72C}";
     pub const EXTERNAL: &str = "\u{E8A7}";
+    /// Cœur et son battement : la santé d'un serveur.
+    pub const PULSE: &str = "\u{E95E}";
     /// Flèche qui revient : les sauvegardes.
     pub const BACKUP: &str = "\u{E777}";
     /// Couches empilées : un hyperviseur.
     pub const LAYERS: &str = "\u{E81E}";
+}
+
+/// Contenu d'un long menu : défile quand la fenêtre est trop basse pour lui.
+pub fn menu_list<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let room = (ui.ctx().content_rect().height() - 2.0 * SPACE_L).max(100.0);
+    egui::ScrollArea::vertical().max_height(room).show(ui, add).inner
 }
 
 /// Fondu d'une page qui vient d'apparaître : première image, ou retour après avoir été masquée.
@@ -761,6 +769,8 @@ pub fn protocol_color(p: &Palette, proto: hublot_core::Protocol) -> Color32 {
         Web => Color32::from_rgb(0x4A, 0x9F, 0xD8),
         PowerShell => Color32::from_rgb(0x9C, 0x7B, 0xD8),
         OpenVpn => Color32::from_rgb(0xEA, 0x7E, 0x20),
+        Telnet => p.warn,
+        Serial => Color32::from_rgb(0x4F, 0xA8, 0xA0),
     }
 }
 
@@ -769,7 +779,7 @@ pub fn protocol_icon(proto: hublot_core::Protocol) -> &'static str {
     use hublot_core::Protocol::*;
     match proto {
         Rdp | Vnc => ic::DESKTOP,
-        Ssh | PowerShell => ic::TERMINAL,
+        Ssh | PowerShell | Telnet | Serial => ic::TERMINAL,
         Web => ic::GLOBE,
         OpenVpn => ic::NETWORK,
     }

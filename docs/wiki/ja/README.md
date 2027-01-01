@@ -15,6 +15,7 @@
 
 - [リモート デスクトップ（RDP）](rdp.md)
 - [SSH とファイル（SFTP）](ssh.md)
+- [Telnet とシリアル ポート](telnet.md)
 - [VNC と PowerShell](vnc.md)
 - [Web ページ、iLO、iDRAC](web.md)
 - [Synology と QNAP の NAS](nas.md)
@@ -24,13 +25,14 @@
 
 - [Proxmox](proxmox.md)
 - [vCenter と ESXi](vcenter.md)
+- [Hyper-V](hyperv.md)
 - [Veeam](veeam.md)
 
 ## パスワード
 
 - [保管庫と診断](coffre.md)
 - [Bitwarden](bitwarden.md)
-- [RDM・mRemoteNG からの移行](import.md)
+- [RDM・mRemoteNG・KeePass からの移行](import.md)
 
 ## ネットワークと監視
 
@@ -47,3 +49,4 @@
 - [診断](diagnostic.md)
 - [トラブルシューティング](depannage.md)
 - [試したこと](fiabilite.md)
+- [リリースノート](versions.md)

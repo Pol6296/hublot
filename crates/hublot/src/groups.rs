@@ -13,6 +13,8 @@ use crate::theme::{self, ic};
 
 /// Attente maximale d'une session avant d'ouvrir la suivante.
 const MAX_WAIT: Duration = Duration::from_secs(3);
+/// Au démarrage, chaque session se connecte avant la suivante : attente maximale.
+const RESUME_WAIT: Duration = Duration::from_secs(10);
 const ROW_H: f32 = 26.0;
 
 /// Connexions d'un groupe pas encore ouvertes.
@@ -22,11 +24,18 @@ pub struct LaunchQueue {
     /// Première fiche du groupe : son onglet revient devant à la fin.
     first: Option<Uuid>,
     current: Option<(Uuid, Instant)>,
+    /// Sessions de la dernière fois : la suivante attend que celle-ci soit connectée.
+    resume: bool,
 }
 
 impl LaunchQueue {
     pub fn busy(&self) -> bool {
         self.current.is_some() || !self.todo.is_empty()
+    }
+
+    /// Sessions de la dernière fois pas encore ouvertes.
+    pub fn resuming(&self) -> impl Iterator<Item = Uuid> + '_ {
+        self.current.iter().map(|c| c.0).chain(self.todo.iter().copied()).filter(|_| self.resume)
     }
 }
 
@@ -101,11 +110,22 @@ impl HublotApp {
         self.launch_all(todo);
     }
 
-    /// Ouvre plusieurs connexions, l'une après l'autre.
+    /// Ouvre plusieurs connexions, l'une après l'autre. Les sessions de la dernière fois qui attendent encore suivent.
     pub fn launch_all(&mut self, entries: impl Into<VecDeque<Uuid>>) {
-        let todo = entries.into();
-        self.launch_queue = LaunchQueue { first: todo.front().copied(), todo, current: None };
+        let mut todo = entries.into();
+        let first = todo.front().copied();
+        let LaunchQueue { todo: waiting, current, resume, .. } = std::mem::take(&mut self.launch_queue);
+        if resume {
+            let waiting: Vec<_> = waiting.into_iter().filter(|id| !todo.contains(id)).collect();
+            todo.extend(waiting);
+        }
+        self.launch_queue = LaunchQueue { first, todo, current: current.filter(|_| resume), resume };
         self.ctx.request_repaint();
+    }
+
+    pub fn launch_resumed(&mut self, sessions: Vec<Uuid>) {
+        self.launch_all(sessions);
+        self.launch_queue.resume = true;
     }
 
     /// Le coffre a été refusé : ne pas le redemander pour chaque fiche restante.
@@ -130,8 +150,10 @@ impl HublotApp {
         if let Some((id, since)) = self.launch_queue.current {
             // Un VPN du groupe s'établit avant les connexions qui en ont besoin.
             let vpn = self.db.get(id).is_some_and(|e| self.openvpn.connecting(e));
-            let waiting = vpn || self.tabs.iter().any(|t| matches!(t, Tab::Session(s) if s.entry_id == id && !Session::started(s)));
-            if waiting && since.elapsed() < MAX_WAIT {
+            let resume = self.launch_queue.resume;
+            let pending = |s: &Session| if resume { !s.connected() && !s.ended() } else { !s.started() };
+            let waiting = vpn || self.tabs.iter().any(|t| matches!(t, Tab::Session(s) if s.entry_id == id && pending(s)));
+            if waiting && since.elapsed() < if resume { RESUME_WAIT } else { MAX_WAIT } {
                 return;
             }
         }

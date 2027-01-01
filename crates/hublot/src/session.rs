@@ -16,6 +16,8 @@ pub enum SessionKind {
     Ssh(Box<crate::ssh_ui::SshHost>),
     /// PowerShell à distance, dans une pseudo-console.
     Shell(Box<crate::term_embed::Terminal>),
+    /// Telnet ou port série.
+    Line(Box<crate::line_ui::LineHost>),
     Vnc(Box<crate::vnc_ui::VncHost>),
     Rdp(Box<crate::rdp_embed::RdpHost>),
     Web(Box<crate::web_embed::WebHost>),
@@ -99,6 +101,7 @@ impl Session {
         match &self.kind {
             SessionKind::Ssh(h) => h.end(),
             SessionKind::Shell(t) => t.end(),
+            SessionKind::Line(h) => h.end(),
             SessionKind::Rdp(r) => r.end(),
             // VNC et consoles : le protocole ne dit pas qui a fermé.
             _ => None,
@@ -153,6 +156,7 @@ impl Session {
             }
             match &mut self.kind {
                 SessionKind::Ssh(h) => h.reconnect(ctx),
+                SessionKind::Line(h) => h.reconnect(ctx),
                 SessionKind::Rdp(r) => r.restart(ctx),
                 _ => {}
             }
@@ -164,6 +168,7 @@ impl Session {
         let (busy, may_retry) = match &self.kind {
             SessionKind::Ssh(h) => (h.busy(), true),
             SessionKind::Rdp(r) => (false, r.may_retry()),
+            SessionKind::Line(_) => (false, true),
             // Seul son tunnel peut être coupé.
             SessionKind::Web(_) => (false, true),
             _ => (false, false),
@@ -208,7 +213,7 @@ impl Session {
 
     pub fn glyph(&self) -> &'static str {
         match self.kind {
-            SessionKind::Ssh(_) | SessionKind::Shell(_) => ic::TERMINAL,
+            SessionKind::Ssh(_) | SessionKind::Shell(_) | SessionKind::Line(_) => ic::TERMINAL,
             SessionKind::Rdp(_) | SessionKind::Vnc(_) => ic::DESKTOP,
             SessionKind::Web(_) => ic::GLOBE,
             SessionKind::Hyper(_) => ic::LAYERS,
@@ -256,6 +261,7 @@ impl Session {
         match &self.kind {
             SessionKind::Ssh(h) => h.ready(),
             SessionKind::Shell(t) => !t.exited(),
+            SessionKind::Line(h) => h.ready(),
             SessionKind::Vnc(v) => !v.connecting() && !v.ended(),
             SessionKind::Rdp(r) => !r.connecting() && !r.ended(),
             SessionKind::Web(w) => w.open(),
@@ -272,6 +278,7 @@ impl Session {
         match &self.kind {
             SessionKind::Ssh(h) => h.ended(),
             SessionKind::Shell(t) => t.exited(),
+            SessionKind::Line(h) => h.ended(),
             SessionKind::Vnc(v) => v.ended(),
             SessionKind::Rdp(r) => r.ended(),
             SessionKind::Web(_) => false,
@@ -361,6 +368,8 @@ impl HublotApp {
             Some(Tab::Session(s)) => s.failure().is_some().then_some(s.entry_id),
             _ => None,
         };
+        // Le diagnostic parcourt le réseau : il n'a rien à dire d'un port série.
+        let failed = failed.filter(|id| self.db.get(*id).is_none_or(|e| e.protocol != hublot_core::Protocol::Serial));
         if let Some(id) = failed {
             let p = crate::theme::palette(ui.ctx());
             egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(12, 6)).show(ui, |ui| {
@@ -385,7 +394,7 @@ impl HublotApp {
             return t.ui(ui);
         }
         if active {
-            let keys = matches!(s.kind, SessionKind::Ssh(_) | SessionKind::Vnc(_) | SessionKind::Shell(_));
+            let keys = matches!(s.kind, SessionKind::Ssh(_) | SessionKind::Vnc(_) | SessionKind::Shell(_) | SessionKind::Line(_));
             let free = !blocked && ui.memory(|m| m.focused().is_none());
             if !keys {
                 forget_keyboard(ui.ctx());
@@ -397,6 +406,10 @@ impl HublotApp {
         let mut hyper = Vec::new();
         let actions = match &mut s.kind {
             SessionKind::Ssh(h) => {
+                asked = h.ui(ui, &self.db.settings.ssh_commands);
+                Vec::new()
+            }
+            SessionKind::Line(h) => {
                 asked = h.ui(ui, &self.db.settings.ssh_commands);
                 Vec::new()
             }
@@ -466,8 +479,8 @@ impl HublotApp {
         }
     }
 
-    /// Demande d'un onglet d'hyperviseur ; rend celles de sa page web.
-    fn hyper_action(&mut self, i: usize, a: crate::hyper_ui::HyperAction) -> Option<WebAction> {
+    /// Demande d'un onglet d'hyperviseur ou de santé ; rend celles de sa page web.
+    pub fn hyper_action(&mut self, i: usize, a: crate::hyper_ui::HyperAction) -> Option<WebAction> {
         use crate::hyper_ui::HyperAction as A;
         match a {
             A::Web(w) => return Some(w),
@@ -483,14 +496,18 @@ impl HublotApp {
             }
             A::Trust(sha) => {
                 let ctx = self.ctx.clone();
-                let Some(Tab::Session(s)) = self.tabs.get_mut(i) else { return None };
-                match &mut s.kind {
-                    SessionKind::Hyper(h) => h.trust(&ctx, &sha),
-                    SessionKind::Veeam(h) => h.trust(&ctx, &sha),
+                let tab = self.tabs.get_mut(i)?;
+                match tab {
+                    Tab::Health(h) => h.trust(&ctx, &sha),
+                    Tab::Session(s) => match &mut s.kind {
+                        SessionKind::Hyper(h) => h.trust(&ctx, &sha),
+                        SessionKind::Veeam(h) => h.trust(&ctx, &sha),
+                        _ => {}
+                    },
                     _ => {}
                 }
-                let id = s.entry_id;
-                if let Some(e) = self.db.entries.iter_mut().find(|e| e.id == id) {
+                let id = tab.server();
+                if let Some(e) = self.db.entries.iter_mut().find(|e| Some(e.id) == id) {
                     e.cert_sha256 = Some(sha);
                     self.save();
                 }
@@ -502,7 +519,7 @@ impl HublotApp {
             A::Ok(m) => self.toasts.ok(m),
             A::Error(m) => self.toasts.error(m),
             A::Reading(r) => {
-                if let Some(id) = self.tabs.get(i).and_then(Tab::entry_id) {
+                if let Some(id) = self.tabs.get(i).and_then(Tab::server) {
                     self.record_reading(id, r);
                 }
             }

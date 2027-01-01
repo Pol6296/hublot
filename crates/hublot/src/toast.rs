@@ -93,6 +93,11 @@ impl Toasts {
     }
 
     #[cfg(test)]
+    pub fn texts(&self) -> Vec<&str> {
+        self.items.iter().map(|t| t.text.as_str()).collect()
+    }
+
+    #[cfg(test)]
     pub fn last(&self) -> Option<&str> {
         self.items.last().map(|t| t.text.as_str())
     }

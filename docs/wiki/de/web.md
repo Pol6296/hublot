@@ -36,6 +36,21 @@ Wähle unter **Verbinden über** einen SSH-Server: Die Seite öffnet sich wie vo
 
 Diese beiden Typen öffnen die Seite einer Verwaltungskarte von HPE oder Dell. Auf Formulare, die verspätet oder in einem Frame erscheinen, wird 20 Sekunden lang gewartet.
 
+## Zustand des Servers
+
+![Der Zustand eines Servers, über seine iLO-Karte ausgelesen](../img/de/sante.png)
+
+**Zustand**, im Eintrag oder per Rechtsklick, liest den Zustand des Servers aus der Karte: Laufwerke, RAID, Netzteile, Lüfter, Temperaturen und Speicher, mit Modell, Seriennummer und Firmware. Probleme stehen immer oben.
+
+- Abgerufen wird, **wenn du es verlangst**, nie von selbst. **Erneut abrufen** aktualisiert. Das [Dashboard](tableau.md) behält das letzte Ergebnis.
+- Hublot liest nur: Es ändert nichts und schließt am Ende seine Sitzung auf der Karte.
+- „Keine Angabe“ heißt, dass die Karte dazu nichts geliefert hat. Das ist kein Defekt.
+- Beim ersten Mal zeigt Hublot den Fingerabdruck des Zertifikats und sendet nichts ohne deine Zustimmung.
+- Ein abgelehntes Passwort wird nie von selbst erneut gesendet.
+- Nötig ist die **Redfish**-Schnittstelle über HTTPS: iLO 4, 5 oder 6, iDRAC 8 oder 9. Eine iLO 3 oder eine alte iDRAC 7 hat sie nicht.
+
+> Nur an **simulierten** Karten getestet, siehe [Was geprüft wurde](fiabilite.md).
+
 ## Den Browser wählen
 
 Im Eintrag bietet **Browser** die Auswahl Hublot, Windows-Standard, Chrome, Edge oder Firefox. Außerhalb von Hublot ist das Ausfüllen nicht möglich: Das Passwort wird für 30 Sekunden kopiert, damit du es einfügst.

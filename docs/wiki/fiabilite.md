@@ -7,14 +7,20 @@ Cette page sépare ce qui a tourné sur du vrai matériel de ce qui n'a été es
 | Proxmox VE | Serveur simulé | **Jamais essayé** |
 | vCenter | Serveur simulé | **Jamais essayé** |
 | ESXi seul | Serveur simulé | **Jamais essayé** |
+| Hyper-V | Hôte simulé | **Jamais essayé** |
 | Veeam Backup & Replication | Serveur simulé | **Jamais essayé** |
 | NAS Synology et QNAP | Pages de connexion imitées | **Jamais essayé** |
-| iLO et iDRAC | Pages de connexion imitées | **Jamais essayé** |
+| iLO et iDRAC, page web | Pages de connexion imitées | **Jamais essayé** |
+| iLO et iDRAC, santé | Cartes simulées | **Jamais essayé** |
 | SSH, SFTP, rebond et tunnels | Serveur SSH de test, sur ce PC | Aucun équipement réel |
 | VNC | Serveur de test, sur ce PC | Aucun équipement réel |
+| Telnet | Serveur simulé, sur ce PC | **Jamais essayé** |
+| Port série | Port simulé, et port absent de ce PC | **Jamais essayé** |
 | RDP dans un onglet | Port fermé, clavier et curseur, sans bureau distant | Aucun serveur RDP dans les essais |
 | OpenVPN | Faux OpenVPN GUI, et tunnel isolé entre deux programmes de ce PC | Aucun VPN de client, aucun ordre donné au vrai OpenVPN GUI |
 | Import RDM, mRemoteNG | Fichiers fictifs | Aucun fichier mRemoteNG réel |
+| Import KeePass | Bases fictives, et bases d'essai publiques de KeePassXC | Aucune base personnelle |
+| Windows Hello | Signataire simulé | **Jamais essayé** |
 | Sauvegarde, restauration, carnet chiffré | Fichiers fictifs, dans l'application | Dossiers de ce PC seulement |
 
 ## Pannes simulées

@@ -11,7 +11,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 /// Version de schéma produite par ce programme.
-pub const LATEST: u32 = 18;
+pub const LATEST: u32 = 19;
 
 /// Version d'un JSON brut (`1` si absente).
 pub fn version_of(v: &Value) -> u32 {
@@ -70,12 +70,22 @@ pub fn migrate_value(value: &mut Value) -> Result<()> {
             15 => migrate_15_to_16(value),
             16 => migrate_16_to_17(value),
             17 => migrate_17_to_18(value),
+            18 => migrate_18_to_19(value),
             _ => bail!(tr!("aucune migration depuis le schéma {v}", v = v)),
         }
         v += 1;
         value["version"] = json!(v);
     }
     Ok(())
+}
+
+/// v19 : Telnet, port série, reprise des sessions, ménage des anciennes copies.
+fn migrate_18_to_19(value: &mut Value) {
+    if let Some(s) = value.as_object_mut().and_then(|o| o.entry("settings").or_insert_with(|| json!({})).as_object_mut()) {
+        for (k, v) in [("reopen_sessions", json!("Ask")), ("copies_asked", json!(""))] {
+            s.entry(k).or_insert(v);
+        }
+    }
 }
 
 /// v18 : profils de carte réseau, mots de passe RDM en attente, coffre fermé après 180 minutes par défaut.
@@ -504,6 +514,21 @@ mod tests {
             assert_eq!((s.vault_lock_minutes, s.vault_delay_notice), (after, told));
             assert!(s.net_profiles.is_empty() && s.net_previous.is_empty() && s.rdm_pending.is_empty());
         }
+    }
+
+    #[test]
+    fn v18_vers_v19() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("data.json");
+        let v18 = r#"{"version":18,"entries":[{"id":"6f9619ff-8b86-4d01-b42d-00cf4fc964ff","name":"srv","protocol":"Ssh","host":"h","port":2222,"notes":"à garder"}],"settings":{"vault_lock_minutes":30}}"#;
+        fs::write(&path, v18).unwrap();
+        let db = Database::load(&path).unwrap();
+        assert_eq!(fs::read_to_string(backup_path(&path, 18)).unwrap(), v18, "retour à la 0.18.2 possible");
+        let e = &db.entries[0];
+        assert_eq!((e.port, e.notes.as_str(), e.serial, e.telnet_login), (2222, "à garder", Default::default(), false));
+        let s = &db.settings;
+        assert_eq!((s.vault_lock_minutes, s.reopen_sessions, s.copies_asked.as_str()), (30, crate::Reopen::Ask, ""));
+        assert_eq!(Database::load(&path).unwrap(), db, "relu à l'identique");
     }
 
     #[test]

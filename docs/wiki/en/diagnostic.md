@@ -21,4 +21,5 @@ Each step says what was **observed**. When Hublot assumes a cause, it writes “
 - **No password is sent.** One more attempt could lock the account. A rejection of the credentials therefore comes from the last connection attempt, not from the diagnostics.
 - Behind an SSH jump host or an RDP gateway, only that first server is tested. The final machine isn't visible from here.
 - A ping with no reply proves nothing: many firewalls block it.
+- **Trace route** shows which routers the connection goes through, see [Network tools](outils.md).
 - **Copy result** gives a text without any password, with the suggested actions, to paste into a ticket. It contains the server's name and address.

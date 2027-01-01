@@ -7,14 +7,20 @@ Diese Seite trennt, was auf echter Hardware gelaufen ist, von dem, was nur an **
 | Proxmox VE | Simulierter Server | **Nie getestet** |
 | vCenter | Simulierter Server | **Nie getestet** |
 | Einzelner ESXi | Simulierter Server | **Nie getestet** |
+| Hyper-V | Simulierter Host | **Nie getestet** |
 | Veeam Backup & Replication | Simulierter Server | **Nie getestet** |
 | Synology- und QNAP-NAS | Nachgebildete Anmeldeseiten | **Nie getestet** |
-| iLO und iDRAC | Nachgebildete Anmeldeseiten | **Nie getestet** |
+| iLO und iDRAC, Webseite | Nachgebildete Anmeldeseiten | **Nie getestet** |
+| iLO und iDRAC, Zustand | Simulierte Karten | **Nie getestet** |
 | SSH, SFTP, Sprunghost und Tunnel | Test-SSH-Server auf diesem PC | Kein echtes Gerät |
 | VNC | Testserver auf diesem PC | Kein echtes Gerät |
+| Telnet | Simulierter Server auf diesem PC | **Nie getestet** |
+| Serieller Port | Simulierter Port und ein an diesem PC nicht vorhandener Port | **Nie getestet** |
 | RDP in einem Tab | Geschlossener Port, Tastatur und Mauszeiger, ohne Remotedesktop | Kein RDP-Server in den Tests |
 | OpenVPN | Nachgebildetes OpenVPN GUI und isolierter Tunnel zwischen zwei Programmen dieses PCs | Kein Kunden-VPN, kein Befehl an das echte OpenVPN GUI |
 | Import aus RDM, mRemoteNG | Fiktive Dateien | Keine echte mRemoteNG-Datei |
+| Import aus KeePass | Fiktive Datenbanken und öffentliche Testdatenbanken von KeePassXC | Keine persönliche Datenbank |
+| Windows Hello | Simulierter Signierer | **Nie getestet** |
 | Sicherung, Wiederherstellung, verschlüsseltes Notizbuch | Fiktive Dateien, in der Anwendung | Nur Ordner dieses PCs |
 
 ## Simulierte Störungen

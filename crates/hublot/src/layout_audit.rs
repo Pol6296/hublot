@@ -9,7 +9,7 @@ use crate::capture::Args;
 use crate::settings_ui::SettingsPage;
 use crate::theme::ic;
 
-const DIALOGS: [&str; 67] = [
+const DIALOGS: [&str; 80] = [
     "colonne",
     "openvpn",
     "maj",
@@ -63,6 +63,18 @@ const DIALOGS: [&str; 67] = [
     "bilan",
     "groupe",
     "supprimer",
+    "reprise",
+    "copies",
+    "hello",
+    "telnet",
+    "serie",
+    "sante",
+    "keepass",
+    "hyperv",
+    "hyperv-fiches",
+    "hyperv-snapshots",
+    "plusieurs",
+    "plusieurs-apercu",
     "supprimer-dossier",
     "renommer",
     "hyper",
@@ -72,6 +84,7 @@ const DIALOGS: [&str; 67] = [
     "wiki-ssh",
     "wiki-web",
     "wiki-reglages",
+    "versions",
     "reseau",
     "reseau-modifier",
     "reseau-confirmer",
@@ -88,6 +101,7 @@ fn clicked_screens() -> Vec<(String, Args, Clicks)> {
     let mut v: Vec<(String, Args, Clicks)> = vec![
         ("menu principal".into(), demo(), vec![(ic::MENU, false)]),
         ("menu disposition".into(), demo(), vec![(ic::MENU, false), ("Disposition", false)]),
+        ("notes par le menu".into(), demo(), vec![(ic::MENU, false), ("Notes de version", false)]),
         ("menu nouvelle".into(), demo(), vec![("+  Nouvelle", false)]),
         ("menu fiche".into(), demo(), vec![("pare-feu", true)]),
         ("menu dossier".into(), demo(), vec![("Clients", true)]),
@@ -95,7 +109,7 @@ fn clicked_screens() -> Vec<(String, Args, Clicks)> {
         ("icônes et logos".into(), Args { edit: Some("SRV-AD01".into()), ..demo() }, vec![("Interface", false)]),
         ("menu déplacer".into(), demo(), vec![("pare-feu", true), ("Déplacer vers", false)]),
     ];
-    for t in ["Ping", "DNS", "Wake-on-LAN", "Sous-réseau", "Profils réseau", "Mot de passe"] {
+    for t in ["Ping", "Traceroute", "DNS", "Wake-on-LAN", "Sous-réseau", "Profils réseau", "Mot de passe"] {
         v.push((format!("outil {t}"), Args { tools: true, ..demo() }, vec![(t, false)]));
     }
     for t in ["Affichage", "Ressources locales", "Programmes", "Expérience", "Authentification", "RD Gateway", "Avancé"] {
@@ -153,7 +167,18 @@ fn screens() -> Vec<(String, Args)> {
         v.push((format!("colonne {}", style.label()), Args { sidebar: Some(style), dialog: Some("colonne".into()), ..demo() }));
     }
     v.extend(SettingsPage::ALL.map(|p| (format!("réglages {}", p.label()), Args { settings: true, page: Some(p), ..demo() })));
-    for name in ["SRV-AD01", "pare-feu", "proxmox-01", "SRV-EXCH", "poste-labo", "Bureau RDS", "VPN Chantier Naval"] {
+    for name in [
+        "SRV-AD01",
+        "pare-feu",
+        "proxmox-01",
+        "SRV-EXCH",
+        "poste-labo",
+        "Bureau RDS",
+        "VPN Chantier Naval",
+        "Commutateur atelier",
+        "Hyper-V Atelier",
+        "Console SW-ARUBA-01",
+    ] {
         v.push((format!("éditeur {name}"), Args { edit: Some(name.into()), ..demo() }));
         v.push((format!("éditeur {name} interface"), Args { edit: Some(name.into()), look: true, ..demo() }));
     }

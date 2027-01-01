@@ -1,6 +1,6 @@
-# Umstieg von RDM oder mRemoteNG
+# Von RDM, mRemoteNG oder KeePass umsteigen
 
-Zuerst Remote Desktop Manager (RDM), weiter unten dann [mRemoteNG](import.md).
+Zuerst Remote Desktop Manager (RDM), weiter unten dann mRemoteNG und KeePass.
 
 Der Umstieg von RDM geschieht in drei Schritten, in dieser Reihenfolge. **Die Passwörter kommen zuletzt, separat.**
 
@@ -28,7 +28,7 @@ Klicke auf **Ich habe meine Datei: auswählen**. Nichts wird hinzugefügt, bevor
 
 ![Die Vorschau vor dem Import](../img/de/import.png)
 
-Unter **Menü › Verbindungen importieren…** kannst du in der Vorschau Einträge abwählen, alles in einen Ordner legen und festlegen, was mit Duplikaten geschieht: überspringen, den vorhandenen Eintrag ergänzen oder trotzdem importieren. Dieser Tab akzeptiert auch eine `.csv`- oder `.rdp`-Datei, die `confCons.xml` von mRemoteNG und den JSON-Export von Hublot.
+Unter **Menü › Verbindungen importieren…** kannst du in der Vorschau Einträge abwählen, alles in einen Ordner legen und festlegen, was mit Duplikaten geschieht: überspringen, den vorhandenen Eintrag ergänzen oder trotzdem importieren. Dieser Tab akzeptiert auch eine `.csv`- oder `.rdp`-Datei, die `confCons.xml` von mRemoteNG, eine KeePass-Datenbank `.kdbx` und den JSON-Export von Hublot.
 
 | In RDM | In Hublot |
 |---|---|
@@ -83,16 +83,31 @@ Importiere direkt `confCons.xml` aus `%APPDATA%\mRemoteNG` (oder bei der portabl
 | VNC, ARD | VNC |
 | HTTP, HTTPS | Web |
 | PowerShell | PowerShell |
-| Telnet, Rlogin, RAW, externes Programm | Nicht übernommen, aufgelistet |
+| Telnet | Telnet |
+| Rlogin, RAW, externes Programm | Nicht übernommen, aufgelistet |
 
 - **Die Passwörter werden nicht übernommen**: mRemoteNG verschlüsselt sie, und Hublot kann sie nicht lesen. Die Vorschau sagt, wie viele es sind. Mit einem [gemeinsamen Konto](clients.md) musst du sie nicht einzeln neu eingeben.
 - **Nicht übernommene Einstellungen** listet auf, was Hublot nicht hat, etwa die MAC-Adresse oder die PuTTY-Sitzung, mit der Zahl der betroffenen Verbindungen.
 - Die Vererbung der Ordner wird angewendet: Jeder Eintrag erhält den geerbten Wert.
 - Eine **vollständig** verschlüsselte Datei wird abgelehnt. Schalte diese Option in mRemoteNG aus, speichere, importiere und schalte sie dann wieder ein.
 
-## Und KeePass?
+## Umstieg von KeePass
 
-Vorerst nicht. Eine `.kdbx` zu lesen erfordert eine Entschlüsselung, die Hublot nicht hat, und der XML-Export von KeePass schreibt alle Passwörter im Klartext auf den Datenträger.
+Hublot liest eine `.kdbx`-Datenbank direkt, ohne Umweg über einen Klartext-Export.
+
+![Das Öffnen einer KeePass-Datenbank](../img/de/keepass.png)
+
+1. **Menü › Verbindungen importieren…**, dann wähle deine Datenbank.
+2. Gib ihr Passwort ein und wähle, falls sie eine hat, ihre Schlüsseldatei. Hublot nutzt beides einmal und speichert es nicht.
+3. Prüfe die Vorschau und importiere dann. Die Passwörter kommen in deinen Tresor.
+
+- Der Typ ergibt sich aus der Adresse: `rdp://`, `ssh://`, `https://`… Fehlt die Angabe, wähle ihn unter **Typ festlegen**.
+- Aus den Gruppen werden Ordner.
+- Papierkorb, Verlauf, Dateianhänge und benutzerdefinierte Felder werden nicht übernommen. Die Vorschau zählt sie.
+- Eine in KeePass geschützte Notiz wird ebenfalls nicht übernommen: Die Notizen von Hublot liegen nicht im Tresor. Behalte sie in KeePass.
+- Ein Passwort, das auf einen anderen Eintrag verweist (`{REF:…}`), bleibt leer.
+- Unterstützte Formate: KDBX 3 und 4. Eine Datenbank, die mit einem YubiKey geschützt oder mit Twofish verschlüsselt ist, lässt sich nicht öffnen.
+- Das Öffnen kann bis zu einer Minute dauern, wenn die Datenbank absichtlich langsam eingestellt ist.
 
 ## Das Notizbuch exportieren
 

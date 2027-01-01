@@ -51,6 +51,7 @@ fn broken(c: &Content) -> bool {
     match c {
         Content::Machines { nodes_down, .. } => !nodes_down.is_empty(),
         Content::Backups { failed, repositories_down, .. } => !failed.is_empty() || !repositories_down.is_empty(),
+        Content::Health { problems, .. } => !problems.is_empty(),
     }
 }
 
@@ -95,6 +96,14 @@ fn describe(c: &Content) -> Vec<(Tone, String)> {
             let good = jobs.saturating_sub(failed.len() + warnings.len() + unknown);
             out.push((Tone::Ok, trn!("{} (travail réussi|travaux réussis) sur {jobs}", good, jobs = jobs)));
         }
+        Content::Health { problems, warnings, unknown, ok, .. } => {
+            say(problems, Tone::Error, |n| trn!("{} composant(s) en panne", n));
+            say(warnings, Tone::Warning, |n| trn!("{} composant(s) à surveiller", n));
+            if *unknown > 0 {
+                out.push((Tone::Info, trn!("{} composant(s) sans état connu", *unknown)));
+            }
+            out.push((Tone::Ok, trn!("{} composant(s) en bon état", *ok)));
+        }
     }
     out
 }
@@ -110,7 +119,7 @@ impl HublotApp {
         }
     }
 
-    /// Retient ce qu'un onglet d'hyperviseur ou de Veeam vient de lire.
+    /// Retient ce qu'un onglet d'hyperviseur, de Veeam ou de santé vient de lire.
     pub fn record_reading(&mut self, id: Uuid, read: Result<Content, String>) {
         if self.demo {
             return;
@@ -149,8 +158,10 @@ impl HublotApp {
                         Some(Health::Unknown) => c.unknown += 1,
                         None => {}
                     }
-                    if e.is_hypervisor() || e.is_veeam() {
-                        c.servers.push((e.id, e.name.clone(), self.dashboard.readings.get(&e.id).cloned()));
+                    let reading = self.dashboard.readings.get(&e.id);
+                    // Une carte de gestion n'apparaît qu'une fois sa santé relevée.
+                    if e.is_hypervisor() || e.is_veeam() || (e.is_board() && reading.is_some()) {
+                        c.servers.push((e.id, e.name.clone(), reading.cloned()));
                     }
                     if let Some(at) = e.last_used {
                         c.recent.push((e.id, e.name.clone(), at));
@@ -355,6 +366,22 @@ mod tests {
         assert!(card(Some(jobs(vec!["f".into()], vec![]))).alert());
         let failed = Reading { ok: None, failed: Some((2, "délai".into())) };
         assert!(!Card { servers: vec![(Uuid::nil(), "s".into(), Some(failed))], ..Default::default() }.alert());
+    }
+
+    /// Santé d'un serveur : seule une panne alerte, et ce que la carte ne dit pas se lit.
+    #[test]
+    fn server_health_names_what_is_broken() {
+        let health = |problems, warnings| Content::Health { model: "M".into(), serial: "S".into(), problems, warnings, unknown: 2, ok: 9 };
+        assert!(!card(Some(health(vec![], vec!["Volume 1".into()]))).alert());
+        let bad = health(vec!["Disque 3".into()], vec!["Volume 1".into()]);
+        let want = [
+            (Tone::Error, "1 composant en panne : Disque 3"),
+            (Tone::Warning, "1 composant à surveiller : Volume 1"),
+            (Tone::Info, "2 composants sans état connu"),
+            (Tone::Ok, "9 composants en bon état"),
+        ];
+        assert_eq!(describe(&bad), want.map(|(t, s)| (t, s.to_string())));
+        assert!(card(Some(bad)).alert());
     }
 
     #[test]

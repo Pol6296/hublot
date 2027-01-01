@@ -16,7 +16,7 @@ use crate::theme::{self, ic, Palette};
 /// Ce qui attend le déverrouillage.
 #[derive(Clone, Copy)]
 pub enum BwPending {
-    Connect(Uuid),
+    Connect(Uuid, crate::app::Way),
     Nothing,
 }
 
@@ -105,8 +105,8 @@ impl HublotApp {
                         self.bw.vault = vault;
                         self.bw.prompt = None;
                         self.toasts.ok(trn!("Bitwarden déverrouillé : {n} identifiant(s)", n = n));
-                        if let Some(BwPending::Connect(id)) = self.bw.pending.take() {
-                            self.connect(id);
+                        if let Some(BwPending::Connect(id, way)) = self.bw.pending.take() {
+                            self.connect_with(id, way);
                         }
                     }
                     Err(e) => {

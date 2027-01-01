@@ -218,6 +218,31 @@ pub struct Settings {
     pub net_previous: BTreeMap<String, crate::netprofile::NetConfig>,
     /// Fiches importées de RDM dont le mot de passe n'est pas encore récupéré.
     pub rdm_pending: Vec<Uuid>,
+    /// Sessions de la dernière fois, au démarrage.
+    pub reopen_sessions: Reopen,
+    /// Version de Hublot qui a déjà proposé de supprimer les anciennes copies du carnet.
+    pub copies_asked: String,
+}
+
+/// Que faire au démarrage des sessions ouvertes la dernière fois.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Reopen {
+    #[default]
+    Ask,
+    Always,
+    Never,
+}
+
+impl Reopen {
+    pub const ALL: [Reopen; 3] = [Reopen::Ask, Reopen::Always, Reopen::Never];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Reopen::Ask => tr!("Demander"),
+            Reopen::Always => tr!("Toujours"),
+            Reopen::Never => tr!("Jamais"),
+        }
+    }
 }
 
 /// Présentation de la colonne de gauche.
@@ -302,6 +327,8 @@ impl Default for Settings {
             net_profiles: Vec::new(),
             net_previous: BTreeMap::new(),
             rdm_pending: Vec::new(),
+            reopen_sessions: Reopen::default(),
+            copies_asked: String::new(),
         }
     }
 }

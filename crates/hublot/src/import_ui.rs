@@ -1,12 +1,16 @@
-//! Import (Remote Desktop Manager .rdm/.xml, mRemoteNG, CSV, JSON) : lecture en tâche de
+//! Import (Remote Desktop Manager .rdm/.xml, mRemoteNG, KeePass, CSV, JSON) : lecture en tâche de
 //! fond, aperçu (arborescence, doublons, non reconnues), choix, puis rapport.
-use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use anyhow::Context;
 use eframe::egui::{self, CornerRadius, RichText, Stroke};
-use hublot_core::import::{self, BadFile, DupPolicy, ImportResult, Report};
-use hublot_core::{msg, tr, trn, Database, Vault};
+use hublot_core::import::{self, keepass, BadFile, DupPolicy, ImportResult, Report};
+use hublot_core::{msg, tr, trn, Database, Protocol, Vault};
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::app::{HublotApp, Tab};
 use crate::rdm_steps::{self, StepAct};
@@ -14,11 +18,141 @@ use crate::theme::{self, ic, Palette};
 
 type Parsed = Arc<Mutex<Option<Result<ImportResult, (String, Option<BadFile>)>>>>;
 
+/// Base KeePass choisie : elle ne s'ouvre qu'avec sa clé, demandée dans l'onglet.
+#[derive(Default)]
+struct Locked {
+    password: Zeroizing<String>,
+    key_file: Option<PathBuf>,
+    error: Option<String>,
+    /// La saisie a déjà été mise dans le champ : elle n'y revient qu'après une erreur.
+    focused: bool,
+    job: Option<Job>,
+}
+
+/// Ouverture en cours dans un fil à part.
+struct Job {
+    cancel: Arc<AtomicBool>,
+    out: Arc<Mutex<Option<Result<ImportResult, String>>>>,
+}
+
+/// Annulée, ou onglet fermé : le calcul s'arrête et son résultat est jeté.
+impl Drop for Job {
+    fn drop(&mut self) {
+        self.cancel.store(true, Ordering::Relaxed);
+    }
+}
+
+fn read_file(path: &Path) -> anyhow::Result<Zeroizing<Vec<u8>>> {
+    let why = || tr!("lecture de {}", path.display());
+    let file = std::fs::File::open(path).with_context(why)?;
+    let size = file.metadata().with_context(why)?.len();
+    if size > keepass::MAX_FILE as u64 {
+        anyhow::bail!(tr!("{} dépasse 256 Mo : Hublot ne l'ouvre pas.", path.display()));
+    }
+    // Taille réservée d'avance : un fichier-clé ne laisse pas de copie derrière lui.
+    let mut data = Zeroizing::new(Vec::with_capacity(size as usize + 1));
+    file.take(keepass::MAX_FILE as u64 + 1).read_to_end(&mut data).with_context(why)?;
+    Ok(data)
+}
+
+impl Locked {
+    fn open(&mut self, ctx: &egui::Context, path: PathBuf) {
+        // Champ vide avec un fichier-clé : pas de mot de passe. Sans fichier-clé : un mot de passe vide.
+        let password = Some(self.password.clone()).filter(|p| !p.is_empty() || self.key_file.is_none());
+        let key_file = self.key_file.clone();
+        let job = Job { cancel: Arc::default(), out: Arc::default() };
+        let (cancel, out, ctx) = (job.cancel.clone(), job.out.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let read = || -> anyhow::Result<ImportResult> {
+                let key = key_file.as_deref().map(read_file).transpose()?;
+                let data = read_file(&path)?;
+                Ok(keepass::read(&data, password.as_ref().map(|p| p.as_str()), key.as_ref().map(|k| &k[..]), &cancel)?)
+            };
+            *out.lock().unwrap() = Some(read().map_err(|e| format!("{e:#}")));
+            ctx.request_repaint();
+        });
+        (self.error, self.job) = (None, Some(job));
+    }
+
+    /// La base une fois ouverte ; une erreur reste affichée ici.
+    fn poll(&mut self) -> Option<ImportResult> {
+        let done = self.job.as_ref()?.out.lock().unwrap().take()?;
+        self.job = None;
+        match done {
+            Ok(res) => return Some(res),
+            Err(e) => {
+                self.error = Some(e);
+                self.password.zeroize();
+                self.focused = false;
+            }
+        }
+        None
+    }
+
+    /// Demande le mot de passe et le fichier-clé. Rend vrai pour choisir un autre fichier.
+    fn ui(&mut self, ui: &mut egui::Ui, p: &Palette, path: &Path) -> bool {
+        let mut other = false;
+        let busy = self.job.is_some();
+        ui.label(RichText::new(tr!("Ouvrir cette base KeePass")).size(16.0).family(theme::semibold()));
+        ui.label(RichText::new(tr!("Donne ce qui l'ouvre dans KeePass. Hublot s'en sert une fois et ne le garde pas.")).color(p.muted));
+        ui.add_space(theme::SPACE_M);
+        let mut go = false;
+        ui.add_enabled_ui(!busy, |ui| {
+            let label = ui.label(tr!("Mot de passe de la base"));
+            let field = egui::TextEdit::singleline(&mut *self.password).password(true).desired_width(320.0);
+            let field = ui.add(field).labelled_by(label.id);
+            if !busy && !std::mem::replace(&mut self.focused, true) {
+                field.request_focus();
+            }
+            go = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            ui.add_space(theme::SPACE_M);
+            ui.label(tr!("Fichier-clé, si ta base en a un"));
+            ui.horizontal_wrapped(|ui| {
+                if let Some(key) = &self.key_file {
+                    let name = key.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                    ui.label(RichText::new(name).monospace().size(12.0)).on_hover_text(key.display().to_string());
+                    if ui.button(tr!("Retirer le fichier-clé")).clicked() {
+                        self.key_file = None;
+                    }
+                } else if theme::icon_button(ui, ic::KEY, tr!("Choisir le fichier-clé")).clicked() {
+                    self.key_file = rfd::FileDialog::new().set_title(tr!("Fichier-clé de la base KeePass")).pick_file();
+                }
+            });
+        });
+        ui.add_space(theme::SPACE_M);
+        if let Some(e) = &self.error {
+            theme::error_text(ui, e);
+            ui.add_space(theme::SPACE_M);
+        }
+        if busy {
+            ui.horizontal_wrapped(|ui| {
+                ui.spinner();
+                ui.label(tr!("Ouverture de la base… Selon ses réglages, cela peut prendre un moment."));
+            });
+            ui.add_space(theme::SPACE_M);
+            if ui.button(tr!("Annuler")).clicked() {
+                self.job = None;
+            }
+            return false;
+        }
+        ui.horizontal_wrapped(|ui| {
+            go |= theme::primary_button(ui, ic::LOCK, tr!("Ouvrir la base")).clicked();
+            other = theme::icon_button(ui, ic::FOLDER_OPEN, tr!("Choisir un autre fichier")).clicked();
+        });
+        if go {
+            self.open(ui.ctx(), path.to_path_buf());
+        }
+        other
+    }
+}
+
 #[derive(Default)]
 pub struct ImportState {
     /// `None` : consignes affichées, fichier pas encore choisi.
     pub path: Option<PathBuf>,
     parsed: Parsed,
+    /// Base KeePass pas encore ouverte.
+    locked: Option<Locked>,
     pub result: Option<ImportResult>,
     pub error: Option<String>,
     /// Cause reconnue de `error`.
@@ -28,6 +162,8 @@ pub struct ImportState {
     /// Déjà présentes dans le carnet, et taille du carnet lors du calcul.
     dups: (usize, Vec<bool>),
     policy: DupPolicy,
+    /// Type choisi pour les adresses qui ne le disent pas.
+    kind: Option<Protocol>,
     /// Dossier parent facultatif (ex. « RDM ») pour ranger l'import à part.
     prefix: String,
     pub report: Option<Report>,
@@ -37,6 +173,9 @@ pub struct ImportState {
 
 impl ImportState {
     pub fn start(ctx: &egui::Context, path: PathBuf) -> Self {
+        if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("kdbx")) {
+            return Self { path: Some(path), locked: Some(Locked::default()), ..Default::default() };
+        }
         let parsed: Parsed = Arc::new(Mutex::new(None));
         let (out, p, ctx) = (parsed.clone(), path.clone(), ctx.clone());
         std::thread::spawn(move || {
@@ -58,17 +197,23 @@ impl ImportState {
     }
 
     pub fn poll(&mut self) {
+        // Les étapes de RDM n'ont pas de quoi ouvrir une base : l'onglet d'import s'en charge avant d'arriver ici.
+        if self.locked.take().is_some() {
+            self.error = Some(tr!("une base KeePass s'ouvre depuis le menu, « Importer des connexions »").into());
+        }
         if self.result.is_some() || self.error.is_some() {
             return;
         }
         let Some(r) = self.parsed.lock().unwrap().take() else { return };
         match r {
-            Ok(res) => {
-                self.include = vec![true; res.items.len()];
-                self.result = Some(res);
-            }
+            Ok(res) => self.loaded(res),
             Err((e, bad)) => (self.error, self.bad) = (Some(e), bad),
         }
+    }
+
+    fn loaded(&mut self, res: ImportResult) {
+        self.include = vec![true; res.items.len()];
+        self.result = Some(res);
     }
 
     /// Importe les entrées cochées ; rend le nombre de fiches ajoutées ou complétées.
@@ -95,6 +240,26 @@ impl ImportState {
         Ok(n)
     }
 }
+
+/// Ce qui reste dans la base KeePass, compté.
+fn keepass_note(ui: &mut egui::Ui, p: &Palette, res: &ImportResult) {
+    let Some(k) = res.keepass else { return };
+    let parts = [
+        (k.recycled, trn!("{} entrée(s) de la corbeille", k.recycled)),
+        (k.history, trn!("{} ancienne(s) version(s)", k.history)),
+        (k.attachments, trn!("{} pièce(s) jointe(s)", k.attachments)),
+        (k.fields, trn!("{} champ(s) personnalisé(s)", k.fields)),
+        (k.notes, trn!("{} note(s) protégée(s)", k.notes)),
+    ];
+    let parts: Vec<String> = parts.into_iter().filter(|(n, _)| *n > 0).map(|(_, text)| text).collect();
+    if !parts.is_empty() {
+        ui.label(RichText::new(tr!("Non importé : {}.", parts.join(", "))).color(p.muted));
+        ui.add_space(theme::SPACE_M);
+    }
+}
+
+/// Où trouver la base de KeePass.
+const KEEPASS_HELP: &str = msg!("Depuis KeePass ou KeePassXC : prends directement ta base .kdbx. Hublot demande son mot de passe.");
 
 /// Où trouver le fichier de mRemoteNG.
 const MREMOTENG_HELP: &str = msg!("Depuis mRemoteNG : prends directement confCons.xml, dans %APPDATA%\\mRemoteNG.");
@@ -142,7 +307,10 @@ pub fn mremoteng_note(ui: &mut egui::Ui, p: &Palette, st: &ImportState) {
 pub fn pick_file() -> Option<PathBuf> {
     rfd::FileDialog::new()
         .set_title(tr!("Importer des connexions"))
-        .add_filter(tr!("Remote Desktop Manager, mRemoteNG, CSV, export Hublot, fichier .rdp"), &["rdm", "xml", "csv", "json", "rdp"])
+        .add_filter(
+            tr!("Remote Desktop Manager, mRemoteNG, KeePass, CSV, export Hublot, fichier .rdp"),
+            &["rdm", "xml", "kdbx", "csv", "json", "rdp"],
+        )
         .pick_file()
 }
 
@@ -199,7 +367,13 @@ impl HublotApp {
         let vault_open = self.vault.is_some();
         let progress = self.rdm_progress();
         let Some(Tab::Import(st)) = self.tabs.get_mut(tab_index) else { return };
-        st.poll();
+        if let Some(res) = st.locked.as_mut().and_then(Locked::poll) {
+            st.locked = None;
+            st.loaded(res);
+        }
+        if st.locked.is_none() {
+            st.poll();
+        }
         let mut run = false;
         let mut ask_vault = false;
         let mut close = false;
@@ -209,6 +383,13 @@ impl HublotApp {
             ui.label(RichText::new(st.file_name()).monospace().size(12.0).color(p.muted)).on_hover_text(path.display().to_string());
         }
         ui.add_space(theme::SPACE_L);
+
+        if let (Some(locked), Some(path)) = (&mut st.locked, &st.path) {
+            if locked.ui(ui, p, path) {
+                self.import_step(tab_index, StepAct::PickFile);
+            }
+            return;
+        }
 
         // Pas encore de fichier lisible : les consignes, puis les autres origines.
         if st.path.is_none() || st.error.is_some() {
@@ -222,6 +403,7 @@ impl HublotApp {
                 ui.add_space(theme::SPACE_M);
                 ui.label(RichText::new(tr!("Depuis un autre logiciel")).size(16.0).family(theme::semibold()));
                 ui.label(RichText::new(hublot_core::lang::tr(MREMOTENG_HELP)).color(p.muted));
+                ui.label(RichText::new(hublot_core::lang::tr(KEEPASS_HELP)).color(p.muted));
                 ui.label(RichText::new(tr!("Hublot lit aussi un fichier CSV, un fichier .rdp et son propre export JSON.")).color(p.muted));
                 ui.add_space(theme::SPACE_M);
                 if theme::icon_button(ui, ic::FOLDER_OPEN, tr!("Choisir un fichier")).clicked() {
@@ -260,6 +442,7 @@ impl HublotApp {
             });
             ui.add_space(theme::SPACE_L);
             dropped_ui(ui, p, res);
+            keepass_note(ui, p, res);
             mremoteng_note(ui, p, st);
             let mut act = None;
             if res.rdm {
@@ -306,7 +489,7 @@ impl HublotApp {
         ui.horizontal_wrapped(|ui| {
             stat(ui, p, selected.len(), msg!("connexion(s) cochée(s)"), p.text);
             stat(ui, p, folders.len(), msg!("dossier(s)"), p.text);
-            stat(ui, p, n_pw, msg!("mot(s) de passe en clair"), p.ok);
+            stat(ui, p, n_pw, if res.keepass.is_some() { msg!("mot(s) de passe") } else { msg!("mot(s) de passe en clair") }, p.ok);
             stat(ui, p, n_dup, msg!("doublon(s)"), if n_dup > 0 { p.warn } else { p.muted });
             if n_enc > 0 {
                 stat(ui, p, n_enc, msg!("mot(s) de passe chiffré(s)"), p.warn);
@@ -322,6 +505,9 @@ impl HublotApp {
 
         // Options.
         let narrow = ui.available_width() < 640.0;
+        let mut kind = st.kind;
+        // Entrées cochées dont le type reste à choisir.
+        let waiting: BTreeSet<usize> = res.untyped.iter().map(|(i, _)| *i).filter(|i| st.kind.is_none() && st.include[*i]).collect();
         egui::Grid::new("import-opts").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
             ui.label(tr!("Doublons"));
             let across = if narrow { egui::Layout::top_down(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Center) };
@@ -331,6 +517,15 @@ impl HublotApp {
                 ui.selectable_value(&mut st.policy, DupPolicy::Duplicate, tr!("Importer quand même"));
             });
             ui.end_row();
+            if !res.untyped.is_empty() {
+                ui.label(tr!("Type à donner"));
+                ui.with_layout(across, |ui| {
+                    for proto in Protocol::ALL.into_iter().filter(|x| !matches!(x, Protocol::OpenVpn | Protocol::Serial)) {
+                        ui.selectable_value(&mut kind, Some(proto), proto.label());
+                    }
+                });
+                ui.end_row();
+            }
             ui.label(tr!("Ranger dans"));
             ui.add(
                 egui::TextEdit::singleline(&mut st.prefix)
@@ -339,6 +534,18 @@ impl HublotApp {
             );
             ui.end_row();
         });
+        if !res.untyped.is_empty() {
+            ui.add_space(theme::SPACE_M);
+            let text = trn!(
+                "{} adresse(s) ne (dit|disent) pas (son|leur) type de connexion : choisis-en un pour (elle|toutes).",
+                res.untyped.len()
+            );
+            ui.label(RichText::new(text).color(if waiting.is_empty() { p.muted } else { p.warn }));
+        }
+        if res.keepass.is_some_and(|k| k != Default::default()) {
+            ui.add_space(theme::SPACE_M);
+            keepass_note(ui, p, res);
+        }
         if n_enc > 0 && res.mremoteng {
             ui.add_space(theme::SPACE_M);
             let text = trn!(
@@ -365,11 +572,11 @@ impl HublotApp {
             });
         }
         ui.add_space(theme::SPACE_L);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             // Un doublon ignoré n'est pas importé, même coché.
             let n = selected.len() - if st.policy == DupPolicy::Skip { n_dup } else { 0 };
             let label = trn!("Importer {n} connexion(s)", n = n);
-            if ui.add_enabled_ui(n > 0, |ui| theme::primary_button(ui, ic::IMPORT, &label)).inner.clicked() {
+            if ui.add_enabled_ui(n > 0 && waiting.is_empty(), |ui| theme::primary_button(ui, ic::IMPORT, &label)).inner.clicked() {
                 run = true;
             }
             if ui.button(tr!("Annuler")).clicked() {
@@ -406,13 +613,20 @@ impl HublotApp {
                         ui.horizontal(|ui| {
                             let check = ui.checkbox(&mut st.include[i], "");
                             check.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, st.include[i], &it.entry.name));
-                            let c = theme::protocol_color(p, it.entry.protocol);
-                            ui.label(theme::icon(theme::protocol_icon(it.entry.protocol), 12.0).color(c));
+                            if waiting.contains(&i) {
+                                ui.label(RichText::new(tr!("type à choisir")).small().color(p.warn));
+                            } else {
+                                let c = theme::protocol_color(p, it.entry.protocol);
+                                ui.label(theme::icon(theme::protocol_icon(it.entry.protocol), 12.0).color(c));
+                            }
                             ui.label(&it.entry.name);
                             ui.label(RichText::new(&it.entry.host).monospace().size(12.0).color(p.muted));
                             if it.password.is_some() {
-                                ui.label(theme::icon(ic::KEY, 11.0).color(p.ok))
-                                    .on_hover_text(tr!("Mot de passe en clair : ira dans le coffre"));
+                                ui.label(theme::icon(ic::KEY, 11.0).color(p.ok)).on_hover_text(if res.keepass.is_some() {
+                                    tr!("Mot de passe : ira dans le coffre")
+                                } else {
+                                    tr!("Mot de passe en clair : ira dans le coffre")
+                                });
                             } else if it.encrypted_password {
                                 ui.label(theme::icon(ic::KEY, 11.0).color(p.warn)).on_hover_text(if res.mremoteng {
                                     tr!("Mot de passe chiffré par mRemoteNG : à ressaisir")
@@ -442,6 +656,12 @@ impl HublotApp {
                 });
         }
 
+        if let (true, Some(proto), Some(res)) = (kind != st.kind, kind, &mut st.result) {
+            res.set_untyped(proto);
+            st.kind = kind;
+            // Le type compte pour reconnaître un doublon.
+            st.dups = Default::default();
+        }
         if ask_vault {
             self.ask_vault();
         }
@@ -462,5 +682,192 @@ impl HublotApp {
             }
             Err(e) => self.toasts.error(tr!("Import interrompu : {e}", e = format_args!("{e:#}"))),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::tests::{click, drawn_app, step, texts, vault};
+    use std::time::{Duration, Instant};
+
+    const KEY: &str = "clé fictive";
+    /// Base KDBX 4 fictive, écrite en Python : « Bastion » en ssh://, « Routeur » sans type, un champ personnalisé.
+    const BASE: &str = "\
+        A9mimmf7S7UAAAQAAhAAAADWA4ori29MtaUkM5ox27WaAwQAAAABAAAABCAAAACXEjFcjy8AklsKoCmk/HZMgqGfqABHIRIZKIaMGfv+ygcMAAAACrMGgjA1\
+        Zhu426IcC4sAAAAAAUIFAAAAJFVVSUQQAAAAnimLGVbbR3OyPfw+xvCh5kIBAAAAUyAAAABpEQzvv+oBjf755Gat/BgXT4VTmuKBcRglwcGGy0SDhAQBAAAA\
+        UAQAAAACAAAABQEAAABNCAAAAAAAAQAAAAAABQEAAABJCAAAAAIAAAAAAAAABAEAAABWBAAAABMAAAAAAAQAAAANCg0K/I+sdteZFsne3JV/pTam2RbMiN8r\
+        6zvGy2RC7PtRT4te1gT42uOE37aAoKEAKyzIHUAhAxDp4U/pAPzkdAl0Wmby4qe956JYxmXu2ViHYL9TC+7kaK4fhUjmQkfNXXMaLAEAAP4rG2hpPs2IB3bS\
+        7SkxmjMeS9BI2taDhC0lu6I1q5cC3afWIuOKlnXmUG34u+e3PyoxdcByID3pbABbKawVt6MmTv32afadA9LR5EIrcSc8kxs8l+mkaEjwbkVsyxIfaAyCSrUM\
+        02R7khP0imMNyYMINFkj/JtfWjVWFTiRxS2q+kt1V8WU0A86QtqnuXTZ4ytlx5NdWHz2K0hYJcTXx2vegtPvVWHahLsR/5/pYAOxQmWAq2T2RP5E5aDksSZ0\
+        lyeQZUOR5nzbStpuK60Wfh1s+EiKoQGQmOij6vfoIbkIsayIut0OiGlJ/veYTmf+y+Be2crKLca+9em/IkZBjwrbtRWLxC6aKH04fSHJDyEzweyjBPZfYJom\
+        5aUi14ZvTmih93Gywlnlkt7cObwXbEAak1YEn7hyhZiMQrkbKaVbM9UoRQkdDGrQ3vouFgAAAByy7SX1E+0gJToslEWx32gaCpL/JsgsK7+w0U3crALmsIHx\
+        rKdEzoB8Ts2wKuTmLhAFgBmcPgAAAAA=";
+    /// En-tête valide, avec un milliard de tours d'AES-KDF : bien plus long que l'essai.
+    const SLOW: &str = "\
+        A9mimmf7S7UAAAQAAhAAAADWA4ori29MtaUkM5ox27WaAwQAAAABAAAABCAAAACXEjFcjy8AklsKoCmk/HZMgqGfqABHIRIZKIaMGfv+ygcMAAAACrMGgjA1\
+        Zhu426IcC10AAAAAAUIFAAAAJFVVSUQQAAAAydnzmmKKRGC/dA0IwYpP6kIBAAAAUyAAAABpEQzvv+oBjf755Gat/BgXT4VTmuKBcRglwcGGy0SDhAUBAAAA\
+        UggAAAAAypo7AAAAAAAABAAAAA0KDQoAhWhXpNT0zrWfatSqSACl/yXVwmThgAcinvpY0ODIngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+
+    fn with_base(dir: &Path, base: &str) -> HublotApp {
+        let mut app = drawn_app(dir);
+        app.demo = false;
+        app.db = Database::default();
+        app.vault = Some(vault(dir));
+        let file = dir.join("clients.kdbx");
+        std::fs::write(&file, hublot_core::rdpfile::b64_decode(base).unwrap()).unwrap();
+        app.open_tab(Tab::Import(Box::new(ImportState::start(&app.ctx, file))));
+        app
+    }
+
+    fn state(app: &mut HublotApp) -> &mut ImportState {
+        let Some(Tab::Import(st)) = app.tabs.last_mut() else { panic!("onglet d'import attendu") };
+        st
+    }
+
+    fn screen(app: &mut HublotApp) -> String {
+        step(app, vec![]);
+        texts(&step(app, vec![]))
+    }
+
+    fn until(app: &mut HublotApp, ready: impl Fn(&mut HublotApp) -> bool) {
+        let limit = Instant::now() + Duration::from_secs(60);
+        while !ready(app) {
+            assert!(Instant::now() < limit, "rien ne vient");
+            std::thread::sleep(Duration::from_millis(5));
+            step(app, vec![]);
+        }
+    }
+
+    /// Saisit le mot de passe au clavier, comme dans la fenêtre, puis valide par Entrée.
+    fn unlock(app: &mut HublotApp, password: &str) {
+        screen(app);
+        step(app, vec![egui::Event::Text(password.into())]);
+        let key = egui::Key::Enter;
+        step(app, vec![egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }]);
+        until(app, |app| state(app).locked.as_ref().is_none_or(|l| l.job.is_none()));
+    }
+
+    #[test]
+    fn base_keepass_du_mot_de_passe_aux_fiches() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = with_base(dir.path(), BASE);
+        let s = screen(&mut app);
+        assert!(s.contains("clients.kdbx") && s.contains("Ouvrir cette base KeePass"), "{s}");
+
+        unlock(&mut app, "autre");
+        let s = screen(&mut app);
+        assert!(s.contains("Mot de passe ou fichier-clé incorrect") && s.contains("clients.kdbx"), "{s}");
+        assert!(state(&mut app).locked.as_ref().unwrap().password.is_empty());
+
+        unlock(&mut app, KEY);
+        let s = screen(&mut app);
+        assert!(s.contains("Non importé : 1 champ personnalisé."), "{s}");
+        assert!(s.contains("1 adresse ne dit pas son type de connexion") && s.contains("type à choisir"), "{s}");
+        assert!(!s.contains("fictif-1") && !s.contains(KEY), "{s}");
+        // Sans type choisi, rien ne part.
+        click(&mut app, "Importer 2 connexions");
+        assert!(app.db.entries.is_empty());
+        click(&mut app, "SSH");
+        assert!(!screen(&mut app).contains("type à choisir"));
+        click(&mut app, "Importer 2 connexions");
+        let of = |app: &HublotApp, name: &str| {
+            let e = app.db.entries.iter().find(|e| e.name == name).unwrap();
+            let password = app.vault.as_ref().unwrap().get(e.id).unwrap().to_string();
+            (e.protocol, format!("{}|{}:{}|{}", e.folder, e.host, e.port, e.username), password)
+        };
+        assert_eq!(of(&app, "Bastion"), (Protocol::Ssh, "Clients|bastion.exemple:22|".into(), "fictif-1".into()));
+        assert_eq!(of(&app, "Routeur"), (Protocol::Ssh, "Clients|routeur.exemple:2022|root".into(), "fictif-2".into()));
+        assert!(!std::fs::read_to_string(&app.db_path).unwrap().contains("fictif-"));
+        assert!(screen(&mut app).contains("Non importé : 1 champ personnalisé."));
+    }
+
+    /// De la plus petite fenêtre à la plus grande, aucun texte n'est coupé sur le côté ni posé sur un autre.
+    #[test]
+    fn rien_de_coupe_ni_de_superpose() {
+        fn walk(shape: &egui::Shape, clip: egui::Rect, out: &mut Vec<(egui::Rect, egui::Rect, String)>) {
+            match shape {
+                egui::Shape::Text(t) => out.push((t.visual_bounding_rect(), clip, t.galley.text().to_string())),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, clip, out)),
+                _ => {}
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = with_base(dir.path(), BASE);
+        let check = |app: &mut HublotApp, what: &str| {
+            for size in [(760.0, 440.0), (760.0, 2400.0), (1180.0, 740.0), (1900.0, 1000.0)] {
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size.into());
+                let ctx = app.ctx.clone();
+                let mut texts = vec![];
+                for _ in 0..4 {
+                    let input = egui::RawInput { screen_rect: Some(screen), focused: true, ..Default::default() };
+                    let mut out = ctx.run_ui(input, |ui| app.draw(ui));
+                    out.textures_delta.clear();
+                    texts.clear();
+                    out.shapes.iter().for_each(|s| walk(&s.shape, s.clip_rect, &mut texts));
+                }
+                texts.retain(|(r, clip, t)| !t.trim().is_empty() && r.intersect(*clip).is_positive() && clip.height() > 26.0);
+                for (i, (r, clip, t)) in texts.iter().enumerate() {
+                    assert!(r.left() >= clip.left() - 2.0 && r.right() <= clip.right() + 2.0, "{what} {size:?} coupé : {t}");
+                    for (s, other, u) in &texts[i + 1..] {
+                        let both = r.shrink(2.0).intersect(s.shrink(2.0)).intersect(*clip).intersect(*other);
+                        assert!(!both.is_positive(), "{what} {size:?} superposés : {t} / {u}");
+                    }
+                }
+            }
+        };
+        check(&mut app, "mot de passe");
+        unlock(&mut app, "autre");
+        state(&mut app).locked.as_mut().unwrap().key_file = Some(format!("{}.keyx", "un-nom-de-fichier-cle-".repeat(6)).into());
+        check(&mut app, "erreur");
+        state(&mut app).locked.as_mut().unwrap().key_file = None;
+        unlock(&mut app, KEY);
+        check(&mut app, "aperçu");
+    }
+
+    /// Une entrée décochée n'a pas besoin de type.
+    #[test]
+    fn type_inutile_pour_une_entree_decochee() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = with_base(dir.path(), BASE);
+        unlock(&mut app, KEY);
+        let st = state(&mut app);
+        let i = st.result.as_ref().unwrap().untyped[0].0;
+        st.include[i] = false;
+        screen(&mut app);
+        click(&mut app, "Importer 1 connexion");
+        assert_eq!(app.db.entries.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["Bastion"]);
+    }
+
+    #[test]
+    fn annuler_arrete_le_calcul_et_garde_le_fichier() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = with_base(dir.path(), SLOW);
+        // Annulé, puis onglet fermé : dans les deux cas le fil s'arrête et rend ce qu'il tenait.
+        for close in [false, true] {
+            screen(&mut app);
+            click(&mut app, "Ouvrir la base");
+            let out = state(&mut app).locked.as_ref().unwrap().job.as_ref().expect("calcul lancé").out.clone();
+            assert!(screen(&mut app).contains("Ouverture de la base"));
+            if close {
+                app.close_tab(app.tabs.len() - 1);
+            } else {
+                click(&mut app, "Annuler");
+                let s = screen(&mut app);
+                assert!(s.contains("Ouvrir la base") && s.contains("clients.kdbx"), "{s}");
+            }
+            until(&mut app, |_| Arc::strong_count(&out) == 1);
+        }
+    }
+
+    /// L'assistant RDM ne sait pas demander le mot de passe : il le dit au lieu d'attendre sans fin.
+    #[test]
+    fn base_choisie_dans_l_assistant_rdm() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.open_migration();
+        app.welcome.as_mut().unwrap().import = Some(ImportState::start(&app.ctx, "clients.kdbx".into()));
+        let s = screen(&mut app);
+        assert!(s.contains("Importer des connexions") && !s.contains("Lecture du fichier"), "{s}");
     }
 }

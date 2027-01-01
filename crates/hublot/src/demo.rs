@@ -104,7 +104,7 @@ pub fn backups() -> hublot_core::veeam::Overview {
 }
 
 /// Machines fictives d'un hyperviseur.
-pub fn machines() -> Inventory {
+pub fn machines(kind: hublot_core::WebKind) -> Inventory {
     const GB: u64 = 1 << 30;
     let vm = |id: &str, name: &str, node: &str, on: bool, cpu: f64, mem: u64, max: u64, ip: &str, os| Vm {
         id: id.into(),
@@ -125,7 +125,7 @@ pub fn machines() -> Inventory {
     };
     let node = |name: &str, cpu, mem| Node { name: name.into(), online: true, cpu: Some(cpu), mem: mem * GB, mem_max: 128 * GB };
     let store = |name: &str, used, total| Storage { name: name.into(), used: used * GB, total: total * GB };
-    Inventory {
+    let mut inv = Inventory {
         product: "Proxmox VE 8.2.4".into(),
         vms: vec![
             vm("qemu/100", "SRV-AD01", "pve1", true, 0.06, 5, 8, "10.20.0.11", Os::Windows),
@@ -137,7 +137,16 @@ pub fn machines() -> Inventory {
         ],
         nodes: vec![node("pve1", 0.18, 61), node("pve2", 0.07, 40)],
         storages: vec![store("nas-vm", 3100, 8192), store("local-zfs (pve1)", 1730, 1800)],
+    };
+    if kind == hublot_core::WebKind::HyperV {
+        // Ce que donne un hôte seul : des GUID, sans conteneur, ni stockage, ni charge de l'hôte.
+        (inv.product, inv.storages) = ("Microsoft Hyper-V".into(), vec![]);
+        inv.nodes = vec![Node { name: "HV-ATELIER".into(), online: true, cpu: None, mem: 0, mem_max: 0 }];
+        for (i, vm) in inv.vms.iter_mut().enumerate() {
+            (vm.id, vm.node, vm.container) = (format!("5F1C0E77-0000-4000-8000-{i:012}"), "HV-ATELIER".into(), false);
+        }
     }
+    inv
 }
 
 /// Snapshots fictifs.
@@ -194,6 +203,9 @@ pub fn database() -> Database {
         e("proxmox-02", "Infra/Hyperviseurs", Protocol::Ssh, "192.168.10.6", "root", false),
         e("SRV-EXCH", "Infra/Messagerie", Protocol::PowerShell, "exch01.interne.lan", "adm-exch", false),
         e("SW-ARUBA-01", "Infra/Réseau", Protocol::Ssh, "192.168.10.2", "admin", false),
+        board("Hyper-V Atelier", "Infra", hublot_core::WebKind::HyperV, "hv-atelier.infra.lan", "HV-ATELIER\\admin"),
+        e("Commutateur atelier", "Infra/Réseau", Protocol::Telnet, "192.168.10.9", "admin", false),
+        e("Console SW-ARUBA-01", "Infra/Réseau", Protocol::Serial, "COM3", "", false),
         e("poste-labo", "Lab", Protocol::Vnc, "192.168.50.20", "", false),
         e("routeur-lab", "Lab", Protocol::Ssh, "192.168.50.1", "admin", false),
     ] {
@@ -337,7 +349,7 @@ pub fn readings(db: &Database) -> hublot_core::overview::Readings {
     let of = |keep: fn(&Entry) -> bool| db.entries.iter().filter(move |e| keep(e)).map(|e| e.id);
     let vms = of(Entry::is_hypervisor).enumerate().map(|(i, id)| {
         let failed = (i == 1).then(|| (now - 1800, tr!("Le serveur ne répond pas").to_string()));
-        (id, Reading { ok: Some((now - 2400 - i as u64 * 200_000, (&machines()).into())), failed })
+        (id, Reading { ok: Some((now - 2400 - i as u64 * 200_000, (&machines(hublot_core::WebKind::Proxmox)).into())), failed })
     });
     let jobs = of(Entry::is_veeam).map(|id| (id, Reading { ok: Some((now - 5400, (&backups()).into())), failed: None }));
     vms.chain(jobs).collect()

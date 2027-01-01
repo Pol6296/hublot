@@ -15,6 +15,7 @@ The same content opens in Hublot with F1, without a connection.
 
 - [Remote Desktop (RDP)](rdp.md)
 - [SSH and files (SFTP)](ssh.md)
+- [Telnet and serial port](telnet.md)
 - [VNC and PowerShell](vnc.md)
 - [Web pages, iLO, iDRAC](web.md)
 - [Synology and QNAP NAS](nas.md)
@@ -24,6 +25,7 @@ The same content opens in Hublot with F1, without a connection.
 
 - [Proxmox](proxmox.md)
 - [vCenter and ESXi](vcenter.md)
+- [Hyper-V](hyperv.md)
 - [Veeam](veeam.md)
 
 ## Passwords
@@ -47,3 +49,4 @@ The same content opens in Hublot with F1, without a connection.
 - [Diagnostics](diagnostic.md)
 - [Troubleshooting](depannage.md)
 - [What was tried](fiabilite.md)
+- [Release notes](versions.md)

@@ -23,6 +23,8 @@ use zeroize::{Zeroize, Zeroizing};
 
 const MAGIC: &[u8; 4] = b"RLVT";
 const VERSION: u8 = 1;
+/// Distingue ce qui est chiffré en mémoire du fichier du coffre.
+const MEMORY: &[u8] = b"hublot-memoire";
 const SALT_LEN: usize = 16;
 const NONCE_LEN: usize = 24;
 const HEADER_LEN: usize = 4 + 1 + 12 + SALT_LEN;
@@ -57,7 +59,7 @@ impl Drop for Vault {
     }
 }
 
-fn random<const N: usize>() -> Result<[u8; N]> {
+pub(crate) fn random<const N: usize>() -> Result<[u8; N]> {
     let mut b = [0u8; N];
     getrandom::fill(&mut b).map_err(|e| anyhow::anyhow!(tr!("aléa système indisponible : {e}", e = e)))?;
     Ok(b)
@@ -71,6 +73,29 @@ fn derive(master: &str, salt: &[u8], p: KdfParams) -> Result<Zeroizing<[u8; 32]>
         .hash_password_into(master.as_bytes(), salt, key.as_mut())
         .map_err(|e| anyhow::anyhow!(tr!("dérivation de clé : {e}", e = e)))?;
     Ok(key)
+}
+
+/// Contenu d'un fichier coffre, en-tête contrôlé.
+pub(crate) fn read(path: &Path) -> Result<Vec<u8>> {
+    let raw = fs::read(path).with_context(|| tr!("lecture de {}", path.display()))?;
+    if raw.len() < HEADER_LEN + NONCE_LEN || &raw[..4] != MAGIC {
+        bail!(tr!("ce fichier n'est pas un coffre Hublot"));
+    }
+    if raw[4] != VERSION {
+        bail!(tr!("version de coffre non gérée : {}", raw[4]));
+    }
+    Ok(raw)
+}
+
+/// En-tête authentifié : il ne change qu'avec le mot de passe maître.
+pub(crate) fn header_of(raw: &[u8]) -> &[u8] {
+    &raw[..HEADER_LEN]
+}
+
+fn kdf_of(raw: &[u8]) -> (KdfParams, [u8; SALT_LEN]) {
+    let u32_at = |i: usize| u32::from_le_bytes(raw[i..i + 4].try_into().unwrap());
+    let params = KdfParams { m_cost: u32_at(5), t_cost: u32_at(9), p_cost: u32_at(13) };
+    (params, raw[17..HEADER_LEN].try_into().unwrap())
 }
 
 impl Vault {
@@ -104,19 +129,16 @@ impl Vault {
     /// Ouvre le coffre. Un mauvais mot de passe et un fichier altéré donnent
     /// la même erreur : le chiffrement authentifié ne distingue pas les deux.
     pub fn open(path: &Path, master: &str) -> Result<Self> {
-        let raw = fs::read(path).with_context(|| tr!("lecture de {}", path.display()))?;
-        if raw.len() < HEADER_LEN + NONCE_LEN || &raw[..4] != MAGIC {
-            bail!(tr!("ce fichier n'est pas un coffre Hublot"));
-        }
-        if raw[4] != VERSION {
-            bail!(tr!("version de coffre non gérée : {}", raw[4]));
-        }
-        let u32_at = |i: usize| u32::from_le_bytes(raw[i..i + 4].try_into().unwrap());
-        let params = KdfParams { m_cost: u32_at(5), t_cost: u32_at(9), p_cost: u32_at(13) };
-        let salt: [u8; SALT_LEN] = raw[17..HEADER_LEN].try_into().unwrap();
-        let nonce: [u8; NONCE_LEN] = raw[HEADER_LEN..HEADER_LEN + NONCE_LEN].try_into().unwrap();
+        let raw = read(path)?;
+        let (params, salt) = kdf_of(&raw);
         let key = derive(master, &salt, params)?;
+        Self::open_with_key(path, &raw, key)
+    }
 
+    /// Ouvre avec la clé déjà dérivée (Windows Hello). `raw` vient de [`read`].
+    pub(crate) fn open_with_key(path: &Path, raw: &[u8], key: Zeroizing<[u8; 32]>) -> Result<Self> {
+        let (params, salt) = kdf_of(raw);
+        let nonce: [u8; NONCE_LEN] = raw[HEADER_LEN..HEADER_LEN + NONCE_LEN].try_into().unwrap();
         let cipher = XChaCha20Poly1305::new(&Key::from(*key));
         let plain = Zeroizing::new(
             cipher
@@ -127,7 +149,11 @@ impl Vault {
         Ok(Self { path: path.to_path_buf(), params, salt, key, secrets })
     }
 
-    fn header(&self) -> Vec<u8> {
+    pub(crate) fn key(&self) -> &[u8; 32] {
+        &self.key
+    }
+
+    pub(crate) fn header(&self) -> Vec<u8> {
         let mut h = Vec::with_capacity(HEADER_LEN);
         h.extend_from_slice(MAGIC);
         h.push(VERSION);
@@ -187,6 +213,49 @@ impl Vault {
             }
         }
         self.save()
+    }
+
+    /// Remplace plusieurs mots de passe (vide = aucun) en une écriture, et rend les anciens.
+    /// Si elle échoue, rien ne change, en mémoire non plus.
+    pub fn replace(&mut self, items: Vec<(Uuid, Zeroizing<String>)>) -> Result<Vec<(Uuid, Zeroizing<String>)>> {
+        let old = self.swap(items);
+        match self.save() {
+            Ok(()) => Ok(old),
+            Err(e) => {
+                self.swap(old);
+                Err(e)
+            }
+        }
+    }
+
+    fn swap(&mut self, items: Vec<(Uuid, Zeroizing<String>)>) -> Vec<(Uuid, Zeroizing<String>)> {
+        let mut old: Vec<_> = items
+            .into_iter()
+            .map(|(id, p)| {
+                let before = if p.is_empty() { self.secrets.remove(&id) } else { self.secrets.insert(id, p.to_string()) };
+                (id, Zeroizing::new(before.unwrap_or_default()))
+            })
+            .collect();
+        // Remis dans l'autre sens : un identifiant répété retrouve sa première valeur.
+        old.reverse();
+        old
+    }
+
+    /// Chiffre des données gardées en mémoire, lisibles seulement coffre ouvert.
+    pub(crate) fn seal(&self, plain: &[u8]) -> Result<Vec<u8>> {
+        let nonce = random::<NONCE_LEN>()?;
+        let sealed = XChaCha20Poly1305::new(&Key::from(*self.key))
+            .encrypt(&XNonce::from(nonce), Payload { msg: plain, aad: MEMORY })
+            .map_err(|_| anyhow::anyhow!(tr!("chiffrement impossible")))?;
+        Ok([&nonce[..], &sealed].concat())
+    }
+
+    pub(crate) fn unseal(&self, raw: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
+        let (nonce, msg) = raw.split_first_chunk::<NONCE_LEN>().context(tr!("contenu du coffre illisible"))?;
+        XChaCha20Poly1305::new(&Key::from(*self.key))
+            .decrypt(&XNonce::from(*nonce), Payload { msg, aad: MEMORY })
+            .map(Zeroizing::new)
+            .map_err(|_| anyhow::anyhow!(tr!("contenu du coffre illisible")))
     }
 
     pub fn remove(&mut self, id: Uuid) -> Result<()> {

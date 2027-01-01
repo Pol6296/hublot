@@ -36,6 +36,21 @@ Choose an SSH server in **Connect via**: the page opens as if from that server, 
 
 These two types open the page of an HPE or Dell management card. Hublot waits 20 seconds for forms that appear late or inside a frame.
 
+## Server health
+
+![A server's health, read through its iLO card](../img/en/sante.png)
+
+**Health**, on the entry or with a right-click, reads the server's status from the card: disks, RAID, power supplies, fans, temperatures and memory, with the model, serial number and firmware. Problems are always at the top.
+
+- The reading is made **when you ask for it**, never on its own. **Read again** updates it. The [dashboard](tableau.md) keeps the last result.
+- Hublot only reads: it changes nothing and closes its session on the card at the end.
+- “Not provided” means the card returned nothing. It isn't a failure.
+- The first time, Hublot shows the certificate fingerprint and sends nothing before you agree.
+- A refused password is never sent again on its own.
+- It needs the **Redfish** interface, over HTTPS: iLO 4, 5 or 6, iDRAC 8 or 9. An iLO 3 or an old iDRAC 7 doesn't have it.
+
+> Only tried against **simulated** cards, see [What was tried](fiabilite.md).
+
 ## Choosing the browser
 
 In the entry, **Browser** offers Hublot, Windows default, Chrome, Edge or Firefox. Outside Hublot, autofill isn't possible: the password is copied for 30 seconds for you to paste.

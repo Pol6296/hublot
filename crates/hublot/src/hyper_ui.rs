@@ -1,5 +1,5 @@
-//! Onglet d'un hyperviseur (Proxmox, vCenter, ESXi) : machines, interface web
-//! et consoles. Les appels au serveur vivent dans un fil ; l'interface n'attend jamais.
+//! Onglet d'un hyperviseur (Proxmox, vCenter, ESXi, Hyper-V) : machines, interface
+//! web et consoles. Les appels au serveur vivent dans un fil ; l'interface n'attend jamais.
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Color32, RichText};
+use hublot_core::hyper::hyperv::{self, HyperV};
 use hublot_core::hyper::{self, Details, Error, Hypervisor, Inventory, Matches, Page, Power, PowerOp, Snapshot, Task, Vm};
 use hublot_core::lang::percent;
 use hublot_core::{Database, Entry, Protocol, WebKind};
@@ -14,6 +15,7 @@ use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use crate::journal_ui::table_row;
+use crate::rdp_embed::RdpHost;
 use crate::sysmon::fmt_bytes;
 use crate::theme::{self, ic, Palette};
 use crate::web_embed::{WebAction, WebHost};
@@ -261,6 +263,12 @@ enum View {
     Console(String),
 }
 
+/// Console d'une machine : page de l'hyperviseur, ou RDP servi par l'hôte Hyper-V.
+enum Screen {
+    Web(Box<WebHost>),
+    Rdp(Box<RdpHost>),
+}
+
 struct SnapDialog {
     vm: Vm,
     list: Option<Result<Vec<Snapshot>, String>>,
@@ -273,6 +281,8 @@ struct CreateDialog {
     folder: String,
     /// Machine, cochée, type de fiche, dossier d'une fiche qui lui ressemble ailleurs.
     rows: Vec<(Vm, bool, Protocol, Option<String>)>,
+    /// Fiche Hyper-V : une machine sans adresse connue s'ouvre par la console de cet hôte.
+    host: Option<Entry>,
 }
 
 pub struct HyperHost {
@@ -297,7 +307,7 @@ pub struct HyperHost {
     selected: Option<String>,
     view: View,
     web: Option<WebHost>,
-    consoles: Vec<(Vm, WebHost)>,
+    consoles: Vec<(Vm, Screen)>,
     web_context: Option<wry::WebContext>,
     confirm: Option<(Vm, Act)>,
     snaps: Option<SnapDialog>,
@@ -390,7 +400,9 @@ pub fn door(
                     }
                     let hint = match entry.web_kind {
  WebKind::Proxmox => "root@pam",
- WebKind::Veeam => "SERVEUR\\administrateur",
+ WebKind::Veeam | WebKind::HyperV => "SERVEUR\\administrateur",
+ WebKind::Ilo => "Administrator",
+ WebKind::Idrac => "root",
  _ => "administrator@vsphere.local",
 };
                     ui.add(egui::TextEdit::singleline(&mut entry.username).hint_text(hint).desired_width(300.0));
@@ -402,8 +414,12 @@ pub fn door(
                     }
                     ui.add_space(theme::SPACE_S);
                     ui.label(RichText::new(tr!("Pour ne plus le saisir, enregistre-le dans la fiche.")).small().color(p.muted));
+                    let windows = entry.is_hyperv() && entry.username.trim().is_empty();
+                    if entry.is_hyperv() {
+                        ui.label(RichText::new(tr!("Utilisateur vide : ton compte Windows est utilisé.")).small().color(p.muted));
+                    }
                     ui.add_space(theme::SPACE_ML);
-                    let full = !password.is_empty() && !entry.username.trim().is_empty();
+                    let full = windows || !password.is_empty() && !entry.username.trim().is_empty();
                     if (theme::primary_button(ui, ic::PLAY, tr!("Se connecter")).clicked() || enter) && full {
  act = Some(Door::Restart);
 }
@@ -424,7 +440,9 @@ pub fn door(
 impl HyperHost {
     pub fn new(ctx: &egui::Context, entry: Entry, password: Option<Zeroizing<String>>) -> Self {
         let mut h = Self::idle(entry, password.unwrap_or_default());
-        if h.password.is_empty() || h.entry.username.trim().is_empty() {
+        let user = !h.entry.username.trim().is_empty();
+        // Hyper-V sans utilisateur : compte Windows courant.
+        if h.password.is_empty() && (user || !h.entry.is_hyperv()) || !user && !h.entry.is_hyperv() {
             h.state = State::Login(String::new());
         } else {
             h.start(ctx);
@@ -490,6 +508,9 @@ impl HyperHost {
         let (etx, erx) = channel();
         (self.tx, self.rx, self.state) = (tx, erx, State::Connecting);
         self.busy.clear();
+        if self.entry.is_hyperv() {
+            return self.start_hyperv(ctx, rx, etx);
+        }
         let http = crate::http::WinHttp::new(&base(&self.entry), self.entry.cert_sha256.as_deref(), TIMEOUT_MS, self.spki.clone());
         let client = http.map(|h| hyper::client(&self.entry, self.password.clone(), Box::new(h)));
         match client {
@@ -502,7 +523,24 @@ impl HyperHost {
         }
     }
 
+    /// La connexion WMI attend l'hôte : elle se fait dans le fil de travail.
+    fn start_hyperv(&self, ctx: &egui::Context, rx: Receiver<Cmd>, tx: Sender<Event>) {
+        let user = if self.entry.username.trim().is_empty() { String::new() } else { self.entry.full_username() };
+        let (host, password) = (self.entry.host.clone(), self.password.clone());
+        let (ctx, visible) = (ctx.clone(), self.visible.clone());
+        std::thread::spawn(move || match crate::wmi::connect(&host, &user, &password) {
+            Ok(link) => Worker { client: Box::new(HyperV::new(Box::new(link))), rx, tx, ctx, visible }.run(),
+            Err(e) => {
+                let _ = tx.send(Event::Failed(e));
+                ctx.request_repaint();
+            }
+        });
+    }
+
     pub fn connecting(&self) -> bool {
+        if let (State::Ready, Some(Screen::Rdp(r))) = (&self.state, self.console()) {
+            return r.connecting();
+        }
         match self.view {
             _ if matches!(self.state, State::Connecting) => true,
             _ if !matches!(self.state, State::Ready) => false,
@@ -529,8 +567,36 @@ impl HyperHost {
         match &self.view {
             View::Machines => None,
             View::Web => self.web.as_ref(),
-            View::Console(id) => self.consoles.iter().find(|(v, _)| v.id == *id).map(|(_, w)| w),
+            View::Console(_) => match self.console() {
+                Some(Screen::Web(w)) => Some(w),
+                _ => None,
+            },
         }
+    }
+
+    /// Console affichée en ce moment.
+    fn console(&self) -> Option<&Screen> {
+        let View::Console(id) = &self.view else { return None };
+        self.consoles.iter().find(|(v, _)| v.id == *id).map(|(_, s)| s)
+    }
+
+    fn console_entry(&self, vm: &Vm) -> Entry {
+        let mut e = hyperv::console_entry(&self.entry, vm, &self.entry.folder);
+        e.rdp.auth_level = self.entry.rdp.auth_level;
+        e
+    }
+
+    /// Ouvre la console, ou la rouvre.
+    fn open_console(&mut self, vm: Vm, out: &mut Vec<HyperAction>) {
+        if self.demo || !self.entry.is_hyperv() {
+            return self.send(Cmd::Console(vm), out);
+        }
+        let entry = self.console_entry(&vm);
+        // Sans mot de passe, le bureau le demande lui-même.
+        let password = Some(self.password.clone()).filter(|p| !p.is_empty());
+        self.view = View::Console(vm.id.clone());
+        self.consoles.retain(|(v, _)| v.id != vm.id);
+        self.consoles.push((vm, Screen::Rdp(Box::new(RdpHost::new(entry, password)))));
     }
 
     /// Une fenêtre de l'onglet est ouverte : les sessions voisines passent dessous.
@@ -541,9 +607,14 @@ impl HyperHost {
     /// Masque les pages non dessinées pendant l'image `frame` ; onglet caché, la liste n'est plus relue.
     pub fn hide_unseen(&self, frame: u64, tab_drawn: bool) {
         self.visible.store(tab_drawn, Ordering::Relaxed);
-        for w in self.web.iter().chain(self.consoles.iter().map(|(_, w)| w)) {
-            if w.shown_frame != frame {
-                w.hide();
+        if let Some(w) = self.web.as_ref().filter(|w| w.shown_frame != frame) {
+            w.hide();
+        }
+        for (_, s) in &self.consoles {
+            match s {
+                Screen::Web(w) if w.shown_frame != frame => w.hide(),
+                Screen::Rdp(r) if r.shown_frame != frame => r.hide(),
+                _ => {}
             }
         }
     }
@@ -623,7 +694,7 @@ impl HyperHost {
                     let w = self.page(page, true);
                     self.view = View::Console(vm.id.clone());
                     self.consoles.retain(|(v, _)| v.id != vm.id);
-                    self.consoles.push((vm, w));
+                    self.consoles.push((vm, Screen::Web(Box::new(w))));
                 }
                 Event::Console(vm, Err(e)) => out.push(HyperAction::Error(tr!("Console de {} : {e}", vm.name, e = e))),
                 Event::Web(page) => self.web = Some(self.page(page, false)),
@@ -670,6 +741,17 @@ impl HyperHost {
         let mut out = Vec::new();
         self.poll(&mut out);
         let p = theme::palette(ui.ctx());
+        if self.entry.is_hyperv() && self.entry.via.is_some() {
+            egui::Frame::new().fill(p.sidebar).inner_margin(egui::Margin::symmetric(12, 6)).show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(theme::icon(ic::WARNING, 13.0).color(p.warn));
+                    let text =
+                        tr!("Le rebond SSH de cette fiche n'est pas utilisé : il ne transporte pas DCOM. Hublot joint l'hôte directement.");
+                    ui.label(RichText::new(text).color(p.muted));
+                });
+            });
+        }
         if !matches!(self.state, State::Ready) {
             self.door_ui(ui, &p, &mut out);
             return out;
@@ -687,13 +769,22 @@ impl HyperHost {
             self.confirm_ui(ui.ctx(), &p, &mut out);
             return out;
         }
+        if let View::Console(id) = &self.view {
+            if let Some((_, Screen::Rdp(r))) = self.consoles.iter_mut().find(|(v, _)| v.id == *id) {
+                r.ui(ui, parent, blocked);
+                return out;
+            }
+        }
         if self.web_context.is_none() {
             // Profil à part : deux clients peuvent avoir la même adresse IP.
             self.web_context = Some(wry::WebContext::new(Some(profile)));
         }
         let web = match &self.view {
             View::Web => self.web.as_mut(),
-            View::Console(id) => self.consoles.iter_mut().find(|(v, _)| v.id == *id).map(|(_, w)| w),
+            View::Console(id) => self.consoles.iter_mut().find(|(v, _)| v.id == *id).and_then(|(_, s)| match s {
+                Screen::Web(w) => Some(&mut **w),
+                Screen::Rdp(_) => None,
+            }),
             View::Machines => None,
         };
         match web {
@@ -728,7 +819,7 @@ impl HyperHost {
             ui.set_min_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
                 ui.selectable_value(&mut self.view, View::Machines, tr!("Machines"));
-                if ui.selectable_label(self.view == View::Web, tr!("Interface web")).clicked() {
+                if !self.entry.is_hyperv() && ui.selectable_label(self.view == View::Web, tr!("Interface web")).clicked() {
                     self.view = View::Web;
                     if self.web.is_none() {
                         self.send(Cmd::Web, out);
@@ -751,7 +842,7 @@ impl HyperHost {
             });
         });
         if let Some(vm) = again {
-            self.send(Cmd::Console(vm), out);
+            self.open_console(vm, out);
         }
         if let Some(id) = close {
             self.consoles.retain(|(v, _)| v.id != id);
@@ -802,7 +893,12 @@ impl HyperHost {
             for n in &self.inv.nodes {
                 let cpu = n.cpu.map_or("—".into(), |c| percent(c * 100.0));
                 let mem = if n.mem_max > 0 { percent(n.mem as f64 / n.mem_max as f64 * 100.0) } else { "—".into() };
-                let text = if n.online { format!("{}  CPU {cpu}  RAM {mem}", n.name) } else { format!("{}  hors ligne", n.name) };
+                let text = match n.online {
+                    false => tr!("{} : hors ligne", n.name),
+                    // Hyper-V ne donne pas la charge de l'hôte.
+                    true if n.cpu.is_none() && n.mem_max == 0 => n.name.clone(),
+                    true => format!("{}  CPU {cpu}  RAM {mem}", n.name),
+                };
                 ui.label(RichText::new(text).small().color(if n.online { p.muted } else { p.danger }));
             }
             for s in &self.inv.storages {
@@ -853,7 +949,8 @@ impl HyperHost {
                 let lock = (!vm.lock.is_empty()).then(|| tr!("Verrou : {}", vm.lock));
                 let state = busy.or(lock).unwrap_or_else(|| vm.power.label().into());
                 let state_color = if vm.power == Power::On { p.ok } else { p.muted };
-                let name = format!("{}  {}", vm.name, vm.number());
+                // Le GUID d'une machine Hyper-V n'aide personne à la reconnaître.
+                let name = if self.entry.is_hyperv() { vm.name.clone() } else { format!("{}  {}", vm.name, vm.number()) };
                 let cpu = vm.cpu.map_or("—".into(), |c| percent(c * 100.0));
                 let mem = vm.mem.map_or(fmt_bytes(vm.mem_max), |m| format!("{} / {}", fmt_bytes(m), fmt_bytes(vm.mem_max)));
                 let addr = vm.ips.first().cloned().unwrap_or_else(|| "—".into());
@@ -906,7 +1003,7 @@ impl HyperHost {
             ui.label(RichText::new(&vm.name).strong());
             ui.menu_button(tr!("Connexion"), |ui| self.links_menu(ui, db, vm, &m, out));
             if ui.add_enabled(vm.power == Power::On, egui::Button::new(tr!("Console"))).clicked() {
-                self.send(Cmd::Console(vm.clone()), out);
+                self.open_console(vm.clone(), out);
             }
             let free = !self.busy.iter().any(|(id, _)| *id == vm.id);
             for op in PowerOp::ALL {
@@ -966,7 +1063,7 @@ impl HyperHost {
         ui.separator();
         if ui.add_enabled(vm.power == Power::On, egui::Button::new(tr!("Console"))).clicked() {
             ui.close();
-            self.send(Cmd::Console(vm.clone()), out);
+            self.open_console(vm.clone(), out);
         }
         let free = !self.busy.iter().any(|(id, _)| *id == vm.id);
         for op in PowerOp::ALL {
@@ -1013,7 +1110,7 @@ impl HyperHost {
             })
             .collect();
         rows.sort_by_cached_key(|r| r.0.name.to_lowercase());
-        self.create = Some(CreateDialog { folder, rows });
+        self.create = Some(CreateDialog { folder, rows, host: self.entry.is_hyperv().then(|| self.entry.clone()) });
     }
 
     fn create_ui(&mut self, ctx: &egui::Context, p: &Palette, out: &mut Vec<HyperAction>) {
@@ -1041,17 +1138,25 @@ impl HyperHost {
                     egui::Grid::new("hyper-create-rows").num_columns(4).spacing([16.0, 6.0]).show(ui, |ui| {
                         for (vm, on, proto, far) in &mut d.rows {
                             ui.checkbox(on, vm.name.as_str());
-                            ui.horizontal(|ui| {
-                                ui.selectable_value(proto, Protocol::Rdp, "RDP");
-                                ui.selectable_value(proto, Protocol::Ssh, "SSH");
-                            });
-                            ui.label(RichText::new(vm.address()).monospace());
+                            let by = d.host.as_ref().filter(|_| vm.ips.is_empty());
+                            if by.is_some() {
+                                ui.label(tr!("Console"));
+                            } else {
+                                ui.horizontal(|ui| {
+                                    ui.selectable_value(proto, Protocol::Rdp, "RDP");
+                                    ui.selectable_value(proto, Protocol::Ssh, "SSH");
+                                });
+                            }
+                            ui.label(RichText::new(by.map_or(vm.address(), |h| h.host.trim())).monospace());
                             match far {
                                 Some(f) => ui.label(
                                     RichText::new(tr!("ressemble à une fiche de {}", if f.is_empty() { "la racine" } else { f }))
                                         .small()
                                         .color(p.muted),
                                 ),
+                                None if by.is_some() => {
+                                    ui.label(RichText::new(tr!("adresse inconnue : console par l'hôte")).small().color(p.muted))
+                                }
                                 None if vm.ips.is_empty() => ui.label(RichText::new(tr!("adresse inconnue")).small().color(p.muted)),
                                 None => ui.label(""),
                             };
@@ -1065,7 +1170,11 @@ impl HyperHost {
                 let n = d.rows.iter().filter(|r| r.1).count();
                 let label = trn!("Créer {} fiche(s)", n);
                 if n > 0 && theme::primary_button(ui, ic::ADD, &label).clicked() {
-                    let made = d.rows.iter().filter(|r| r.1).map(|r| hyper::entry_for(&r.0, r.2, &d.folder)).collect();
+                    let made = d.rows.iter().filter(|r| r.1).map(|r| match &d.host {
+                        Some(h) if r.0.ips.is_empty() => hyperv::console_entry(h, &r.0, &d.folder),
+                        _ => hyper::entry_for(&r.0, r.2, &d.folder),
+                    });
+                    let made = made.collect();
                     out.push(HyperAction::Create(made));
                     close = true;
                 }
@@ -1145,7 +1254,8 @@ impl HyperHost {
                     ui.label(tr!("Description"));
                     ui.add(egui::TextEdit::singleline(&mut d.description).desired_width(320.0));
                     ui.end_row();
-                    if !d.vm.container && d.vm.power == Power::On {
+                    // Hyper-V : chaque machine porte son type de snapshot, avec ou sans mémoire.
+                    if !d.vm.container && d.vm.power == Power::On && kind != WebKind::HyperV {
                         ui.label("");
                         ui.checkbox(&mut d.memory, tr!("Inclure la mémoire (plus long, plus gros)"));
                         ui.end_row();
@@ -1276,7 +1386,7 @@ mod tests {
             if *self.logins.lock().unwrap() < 2 {
                 return Err(Error::Expired);
             }
-            Ok(Inventory { storages: vec![Storage { name: "s".into(), used: 1, total: 2 }], ..crate::demo::machines() })
+            Ok(Inventory { storages: vec![Storage { name: "s".into(), used: 1, total: 2 }], ..crate::demo::machines(WebKind::Proxmox) })
         }
         fn details(&mut self, _: &Vm) -> Option<Result<Details, Error>> {
             None
@@ -1384,7 +1494,7 @@ mod tests {
         theme::install_fonts(&ctx);
         theme::apply(&ctx, hublot_core::ThemeChoice::Dark);
         let entry = Entry { web_kind: WebKind::Proxmox, ..Entry::new("pve", Protocol::Web) };
-        let mut h = HyperHost::demo(entry, crate::demo::machines());
+        let mut h = HyperHost::demo(entry, crate::demo::machines(WebKind::Proxmox));
         let (tx, rx) = channel();
         (h.tx, h.demo) = (tx, false);
         click(&ctx, &mut h, "Forcer l'arrêt");
@@ -1397,10 +1507,106 @@ mod tests {
         assert!(rx.try_recv().is_err(), "une seule fois");
     }
 
+    fn hyperv() -> Entry {
+        let (host, username) = ("127.77.8.1".into(), "HV01\\admin".into());
+        Entry { web_kind: WebKind::HyperV, host, username, ..Entry::new("HV01", Protocol::Web) }
+    }
+
+    fn themed() -> egui::Context {
+        let ctx = egui::Context::default();
+        theme::install_fonts(&ctx);
+        theme::apply(&ctx, hublot_core::ThemeChoice::Dark);
+        ctx
+    }
+
+    fn texts(ctx: &egui::Context, h: &mut HyperHost) -> Vec<String> {
+        (0..3).for_each(|_| drop(draw(ctx, h, vec![])));
+        draw(ctx, h, vec![]).into_iter().map(|(t, _)| t).collect()
+    }
+
+    /// Hyper-V n'a ni page web ni certificat, et sa console est un bureau de l'hôte.
+    #[test]
+    fn hyperv_sans_interface_web() {
+        let ctx = themed();
+        let mut inv = crate::demo::machines(WebKind::Proxmox);
+        inv.vms[0].id = "11111111-AAAA-4000-8000-000000000001".into();
+        let mut h = HyperHost::demo(hyperv(), inv);
+        let shown = texts(&ctx, &mut h);
+        assert!(shown.iter().any(|t| t == "Machines") && !shown.iter().any(|t| t == "Interface web"));
+        assert!(!shown.iter().any(|t| t.contains("rebond SSH")));
+        h.entry.via = Some(Uuid::new_v4());
+        assert!(texts(&ctx, &mut h).iter().any(|t| t.contains("ne transporte pas DCOM")));
+        h.demo = false;
+        click(&ctx, &mut h, "Console");
+        assert!(matches!(h.console(), Some(Screen::Rdp(_))) && h.web().is_none());
+        // Sans fenêtre où se poser, le bureau ne se connecte pas.
+        assert!(h.connecting());
+        let shown = texts(&ctx, &mut h);
+        assert!(shown.iter().any(|t| t == "Console SRV-AD01") && shown.iter().any(|t| t.contains("127.77.8.1")), "{shown:?}");
+        h.hide_unseen(0, false);
+        // Avertissement d'identité demandé derrière un VPN : la console en hérite.
+        h.entry.rdp.auth_level = hublot_core::rdp_options::AuthLevel::Warn;
+        let vm = h.consoles[0].0.clone();
+        assert_eq!(h.console_entry(&vm).rdp.auth_level, hublot_core::rdp_options::AuthLevel::Warn);
+    }
+
+    #[test]
+    fn hyperv_sans_mot_de_passe() {
+        let ctx = themed();
+        // Un utilisateur sans mot de passe : rien ne part avant la saisie.
+        let mut h = HyperHost::new(&ctx, hyperv(), None);
+        assert!(matches!(h.state, State::Login(_)));
+        let shown = texts(&ctx, &mut h);
+        assert!(shown.iter().any(|t| t.contains("ton compte Windows")), "{shown:?}");
+        // Sans utilisateur, le compte Windows suffit. L'adresse vide échoue avant tout échange.
+        let e = Entry { username: String::new(), domain: "HV01".into(), host: String::new(), ..hyperv() };
+        let mut h = HyperHost::new(&ctx, e, None);
+        assert!(matches!(h.state, State::Connecting));
+        let Ok(ev) = h.rx.recv_timeout(Duration::from_secs(20)) else { panic!("le fil rend toujours sa réponse") };
+        assert!(matches!(&ev, Event::Failed(Error::Other(m)) if m.contains("Adresse de l'hôte")));
+        let (tx, rx) = channel();
+        tx.send(ev).unwrap();
+        h.rx = rx;
+        h.poll(&mut Vec::new());
+        assert!(h.ended());
+    }
+
+    #[test]
+    fn hyperv_cree_les_fiches() {
+        let ctx = themed();
+        let inv = crate::demo::machines(WebKind::Proxmox);
+        let mut h = HyperHost::demo(hyperv(), inv);
+        h.open_create(&Database::default());
+        let shown = texts(&ctx, &mut h);
+        assert!(shown.iter().any(|t| t.contains("console par l'hôte")), "{shown:?}");
+        let label = shown.iter().find(|t| t.contains("Créer 6")).unwrap().clone();
+        let pos = draw(&ctx, &mut h, vec![]).into_iter().rfind(|(t, _)| *t == label).unwrap().1;
+        let press =
+            |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        let mut made = Vec::new();
+        for ev in [egui::Event::PointerMoved(pos), press(true), press(false)] {
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1100.0, 700.0));
+            let input = egui::RawInput { screen_rect: Some(screen), events: vec![ev], ..Default::default() };
+            let mut out = ctx.run_ui(input, |ui| made.extend(h.ui(ui, &Database::default(), None, false, false, PathBuf::new())));
+            out.textures_delta.clear();
+        }
+        let list = made.into_iter().find_map(|a| if let HyperAction::Create(l) = a { Some(l) } else { None }).unwrap();
+        let of = |name: &str| list.iter().find(|e| e.name == name).unwrap();
+        assert_eq!((of("SRV-AD01").host.as_str(), of("SRV-AD01").port, of("SRV-AD01").rdp.vm_id.as_str()), ("10.20.0.11", 3389, ""));
+        let console = of("test-migration");
+        assert_eq!((console.host.as_str(), console.port, console.rdp.vm_id.as_str()), ("127.77.8.1", 2179, "qemu/120"));
+        assert_eq!(console.username, "HV01\\admin");
+        // Relue, la liste ne propose plus rien.
+        let mut db = Database::default();
+        list.into_iter().for_each(|e| db.upsert(e));
+        h.open_create(&db);
+        assert!(h.create.as_ref().unwrap().rows.is_empty());
+    }
+
     #[test]
     fn action_finie_apres_un_changement_de_langue() {
         let entry = Entry { web_kind: WebKind::Proxmox, ..Entry::new("pve", Protocol::Web) };
-        let machines = crate::demo::machines();
+        let machines = crate::demo::machines(WebKind::Proxmox);
         let vm = machines.vms[0].clone();
         let mut h = HyperHost::demo(entry, machines);
         let (tx, rx) = channel();

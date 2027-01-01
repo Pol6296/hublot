@@ -8,6 +8,7 @@ Tudo fica ao lado do `hublot.exe`.
 |---|---|---|
 | `data.json` | Entradas, pastas, grupos, configurações | Opcional |
 | `vault.bin` | Senhas | Sim |
+| `hello.bin` | Chave do cofre, se o [Windows Hello](coffre.md) estiver ativado | Sim |
 | `journal.jsonl` | Registro de conexões | Opcional |
 | `hublot.log`, `hublot-ancien.log` | Registro técnico | Não |
 | `scans.json` | Varreduras de rede salvas | Opcional |
@@ -42,6 +43,15 @@ Os limites a conhecer:
 - A otimização “Usar a placa de vídeo mais potente” não é aplicada: essa configuração é lida antes da abertura do caderno.
 - Uma versão do Hublot anterior à 0.15 não lê um caderno criptografado. Use antes **Descriptografar…**.
 
+## Windows Hello, o que muda
+
+Sem a opção, só a senha mestra abre o cofre. Com ela, existe uma **segunda forma de entrar**: quem souber seu PIN do Windows e usar sua sessão pode abrir o cofre.
+
+- O `hello.bin` contém a chave do cofre, criptografada. Para lê-la, é preciso uma assinatura que o Windows só fornece depois da sua impressão digital, do seu rosto ou do seu PIN. A chave do Windows não sai do PC.
+- A senha mestra não é gravada em lugar nenhum, nem criptografada. O `vault.bin` não muda.
+- O `hello.bin` não entra em nenhum backup. Copiado para outro PC, não serve para nada.
+- Um PIN curto protege menos que uma senha mestra longa. Um programa malicioso executado na sua sessão também pode exibir uma solicitação do Windows Hello: aceite somente a que você acabou de pedir.
+
 ## O que o Hublot faz na rede
 
 Ele contata somente as máquinas das suas entradas, as que você informa às ferramentas de rede, a VPN de uma pasta e, se você usar, o Bitwarden pelo `bw`. A cada inicialização, também pergunta ao GitHub o número da última versão, sem enviar nada do seu caderno nem do seu PC. Ele não envia nenhuma estatística e não instala nada sem sua autorização.
@@ -73,4 +83,4 @@ Se uma etapa falhar, a versão instalada continua em uso. Pré-lançamentos nunc
 
 ## Voltar a uma versão anterior
 
-Uma nova versão pode converter o caderno. Ela guarda o antigo como `data.json.vN.bak`. Para voltar da 0.18.2 para a 0.18.1: feche o Hublot, guarde o `data.json` à parte, renomeie `data.json.v17.bak` para `data.json` e depois reponha o exe da 0.18.1, disponível nas versões publicadas no GitHub. Você recupera o caderno de antes da atualização; o `vault.bin` não muda. Uma versão antiga demais se recusa a salvar um caderno mais recente, para não danificá-lo.
+Uma nova versão pode converter o caderno. Ela guarda o antigo como `data.json.vN.bak`. Para voltar da 0.19.0 para a 0.18.2: feche o Hublot, guarde o `data.json` à parte, renomeie `data.json.v18.bak` para `data.json` e depois reponha o exe da 0.18.2, disponível nas versões publicadas no GitHub. Você recupera o caderno de antes da atualização; o `vault.bin` não muda. Uma versão antiga demais se recusa a salvar um caderno mais recente, para não danificá-lo.

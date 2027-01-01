@@ -15,14 +15,26 @@ Eleven themes, applied immediately. **Same as Windows** follows the Windows ligh
 ## Connections
 
 - **Sessions**: whether or not to close the tab when you disconnect, see [RDP](rdp.md), and ask before closing a connected session.
+- **At startup, reopen the sessions from last time**: ask, always or never, see below.
 - **OpenVPN**: the client used by [OpenVPN](openvpn.md) entries.
 - **Terminal**: program used to open SSH outside Hublot.
 - **External launch commands**: for VNC, Web and PowerShell, see [VNC and PowerShell](vnc.md).
 - **SSH commands**: the buttons shown above the [terminal](ssh.md).
 
+## Resuming your sessions
+
+Hublot remembers the open sessions when you close it. At the next startup, it offers to reopen them: check the ones you want, then **Reopen**. The setting can also reopen them without asking, or never reopen them.
+
+![The offer to reopen sessions](../img/en/reprise.png)
+
+- The vault opens first, if a session needs it.
+- Sessions open one after the other. One that fails doesn't stop the next ones.
+- A deleted entry, or one with the “Locked” status, isn't offered.
+- After a crash, the offer is the same. Hublot keeps neither passwords nor session content.
+
 ## Passwords
 
-Shared accounts, [vault locking](coffre.md), [notebook encryption](securite.md), health check, [Bitwarden](bitwarden.md) and retrieval from [Remote Desktop Manager](import.md).
+Shared accounts, [vault locking](coffre.md), [notebook encryption](securite.md), [Windows Hello](coffre.md), health check, [Bitwarden](bitwarden.md) and retrieval from [Remote Desktop Manager](import.md).
 
 ## Backups
 

@@ -1,7 +1,7 @@
 //! Tableau de bord par client : ce que Hublot sait déjà, avec sa date.
 //!
-//! `releves.json` garde le dernier état lu dans chaque onglet d'hyperviseur ou de
-//! Veeam. Rien n'est demandé au réseau ici : un relevé vieillit, il ne s'invente pas.
+//! `releves.json` garde le dernier état lu dans chaque onglet d'hyperviseur, de
+//! Veeam ou de santé. Rien n'est demandé au réseau ici : un relevé vieillit, il ne s'invente pas.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -35,6 +35,16 @@ pub enum Content {
         unknown: usize,
         repositories_down: Vec<String>,
     },
+    /// Santé d'un serveur, lue sur sa carte de gestion.
+    Health {
+        model: String,
+        serial: String,
+        problems: Vec<String>,
+        warnings: Vec<String>,
+        /// Composants dont la carte ne dit pas l'état.
+        unknown: usize,
+        ok: usize,
+    },
 }
 
 impl From<&Inventory> for Content {
@@ -66,13 +76,36 @@ impl From<&Overview> for Content {
 
 /// Dernier relevé d'une fiche.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "Stored", into = "Stored")]
 pub struct Reading {
     /// Dernière lecture réussie et son contenu.
-    #[serde(default)]
     pub ok: Option<(u64, Content)>,
     /// Lecture ratée depuis : les données affichées datent.
-    #[serde(default)]
     pub failed: Option<(u64, String)>,
+}
+
+/// Forme enregistrée. La santé a son champ à part : avant la 0.19.0, `ok` refuse un contenu
+/// inconnu, et le fichier entier serait illisible.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Stored {
+    ok: Option<(u64, Content)>,
+    failed: Option<(u64, String)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    health: Option<(u64, Content)>,
+}
+
+impl From<Stored> for Reading {
+    fn from(s: Stored) -> Self {
+        Self { ok: s.ok.or(s.health), failed: s.failed }
+    }
+}
+
+impl From<Reading> for Stored {
+    fn from(r: Reading) -> Self {
+        let (health, ok) = if matches!(r.ok, Some((_, Content::Health { .. }))) { (r.ok, None) } else { (None, r.ok) };
+        Self { ok, failed: r.failed, health }
+    }
 }
 
 pub type Readings = BTreeMap<Uuid, Reading>;
@@ -176,6 +209,16 @@ mod tests {
         assert_eq!(load(&path).unwrap(), r);
         std::fs::write(&path, "{").unwrap();
         assert!(load(&path).is_err());
+    }
+
+    /// La 0.18.2 ne connaît pas la santé : elle doit relire le fichier, sans perdre les autres relevés.
+    #[test]
+    fn health_does_not_break_an_older_version() {
+        let health = Content::Health { model: "M".into(), serial: "S".into(), problems: vec![], warnings: vec![], unknown: 0, ok: 3 };
+        let r = Reading { ok: Some((5, health)), failed: None };
+        let json = serde_json::to_value(&r).unwrap();
+        assert!(json["ok"].is_null() && json["health"][0] == 5, "{json}");
+        assert_eq!(serde_json::from_value::<Reading>(json).unwrap(), r);
     }
 
     /// Une machine éteinte n'est pas une panne ; un état inconnu n'est pas « éteinte ».

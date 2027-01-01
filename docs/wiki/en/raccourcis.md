@@ -7,7 +7,7 @@
 | Enter | Connect to the selected entry |
 | Ctrl+Enter | In the palette: open the entry |
 | Ctrl+N | New connection |
-| Ctrl+E | Edit the selected entry |
+| Ctrl+E | Edit the selected entry, or all the selected ones |
 | F2 | Rename |
 | Ctrl+D | Duplicate |
 | Del | Delete the chosen entry or entries, after confirmation |

@@ -1,4 +1,4 @@
-//! Saisie groupée : la même commande envoyée à plusieurs sessions SSH ouvertes,
+//! Saisie groupée : la même commande envoyée à plusieurs terminaux ouverts (SSH, Telnet, série),
 //! après confirmation.
 use std::collections::BTreeSet;
 
@@ -16,7 +16,7 @@ pub struct Broadcast {
     confirm: bool,
 }
 
-/// Session SSH ouverte dans un onglet.
+/// Terminal ouvert dans un onglet.
 struct Target {
     id: Uuid,
     name: String,
@@ -34,7 +34,7 @@ fn target_row(ui: &mut egui::Ui, p: &theme::Palette, who: &str, name: impl FnOnc
 }
 
 impl HublotApp {
-    fn ssh_targets(&self) -> Vec<Target> {
+    fn terminals(&self) -> Vec<Target> {
         if self.demo {
             let list = self.db.entries.iter().filter(|e| e.protocol == Protocol::Ssh);
             return list
@@ -45,9 +45,13 @@ impl HublotApp {
             .iter()
             .filter_map(|t| {
                 let Tab::Session(s) = t else { return None };
-                let SessionKind::Ssh(h) = &s.kind else { return None };
-                let name = self.db.get(s.entry_id).map_or_else(|| h.who(), |e| e.name.clone());
-                Some(Target { id: s.entry_id, name, who: h.who(), ready: h.ready() })
+                let (who, ready) = match &s.kind {
+                    SessionKind::Ssh(h) => (h.who(), h.ready()),
+                    SessionKind::Line(h) => (h.who(), h.ready()),
+                    _ => return None,
+                };
+                let name = self.db.get(s.entry_id).map_or_else(|| who.clone(), |e| e.name.clone());
+                Some(Target { id: s.entry_id, name, who, ready })
             })
             .collect()
     }
@@ -59,14 +63,14 @@ impl HublotApp {
 
     /// Fenêtre remplie, pour les captures.
     pub fn demo_broadcast(&mut self) {
-        let chosen = self.ssh_targets().into_iter().map(|t| t.id).collect();
+        let chosen = self.terminals().into_iter().map(|t| t.id).collect();
         self.broadcast = Some(Broadcast { command: "df -h".into(), chosen, confirm: true });
     }
 
     pub fn broadcast_modal(&mut self, ctx: &egui::Context) {
         let Some(mut b) = self.broadcast.take() else { return };
         let p = theme::palette(ctx);
-        let targets = self.ssh_targets();
+        let targets = self.terminals();
         // Une session coupée entre-temps ne reçoit rien.
         b.chosen.retain(|id| targets.iter().any(|t| t.id == *id && t.ready));
         let (mut close, mut send) = (false, false);
@@ -118,7 +122,7 @@ impl HublotApp {
             }
             ui.add_space(theme::SPACE_ML);
             ui.horizontal(|ui| {
-                ui.label(tr!("Sessions SSH ouvertes"));
+                ui.label(tr!("Terminaux ouverts"));
                 let ready: BTreeSet<Uuid> = targets.iter().filter(|t| t.ready).map(|t| t.id).collect();
                 if ready.len() > 1 && ui.link(if b.chosen == ready { tr!("Tout décocher") } else { tr!("Tout cocher") }).clicked() {
                     b.chosen = if b.chosen == ready { BTreeSet::new() } else { ready };
@@ -163,12 +167,15 @@ impl HublotApp {
         let mut sent = 0;
         for t in &self.tabs {
             let Tab::Session(s) = t else { continue };
-            if let SessionKind::Ssh(h) = &s.kind {
-                if b.chosen.contains(&s.entry_id) && h.ready() {
-                    h.write(keys.clone());
-                    sent += 1;
-                }
+            if !b.chosen.contains(&s.entry_id) || !s.connected() {
+                continue;
             }
+            match &s.kind {
+                SessionKind::Ssh(h) => h.write(keys.clone()),
+                SessionKind::Line(h) => h.write(keys.clone()),
+                _ => continue,
+            }
+            sent += 1;
         }
         self.toasts.ok(trn!("Commande envoyée à {sent} serveur(s)", sent = sent));
     }

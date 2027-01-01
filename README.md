@@ -57,7 +57,7 @@ serveurs fictifs.
 
 ### Se connecter
 
-RDP, SSH, VNC, PowerShell à distance et pages web s'ouvrent **dans Hublot**, un
+RDP, SSH, VNC, Telnet, port série, PowerShell à distance et pages web s'ouvrent **dans Hublot**, un
 onglet par entrée, côte à côte si tu veux. Un clic montre la fiche, un
 double-clic la remplace par la session. « Ouvrir en externe » reste possible.
 
@@ -70,6 +70,9 @@ double-clic la remplace par la session. « Ouvrir en externe » reste possible.
 - **iLO et iDRAC** : la page s'ouvre et les identifiants se remplissent, seulement
   à l'adresse de la fiche. L'avertissement de certificat peut être levé fiche par
   fiche.
+- **Santé d'un serveur** : disques, RAID, alimentations, ventilateurs et températures lus
+  dans l'iLO ou l'iDRAC, à la demande.
+- **Telnet et port série** : la console d'un switch dans un onglet, avec le signal Break.
 - **NAS Synology et QNAP** : l'identifiant et le mot de passe sont saisis sur leurs
   deux pages, et envoyés une seule fois pour ne pas te faire bloquer.
 - **OpenVPN** : une fiche ouvre le profil du client par OpenVPN GUI et montre s'il est
@@ -86,12 +89,14 @@ double-clic la remplace par la session. « Ouvrir en externe » reste possible.
 - **Commandes SSH enregistrées** : un bouton par commande au-dessus du terminal,
   un clic l'exécute. La même commande peut partir vers plusieurs serveurs, après
   confirmation.
+- **Reprise des sessions** : au démarrage, Hublot propose de rouvrir celles de la dernière
+  fois, au choix.
 - **Rebond SSH** : un SSH, un RDP ou une page web joignable seulement depuis un
   autre serveur s'ouvre en choisissant ce serveur dans la fiche.
 
-### Piloter Proxmox et vCenter
+### Piloter Proxmox, vCenter et Hyper-V
 
-Une fiche Proxmox, vCenter ou ESXi affiche les machines virtuelles, leur état et
+Une fiche Proxmox, vCenter, ESXi ou Hyper-V affiche les machines virtuelles, leur état et
 leur charge. Un double-clic ouvre la fiche RDP ou SSH de la machine.
 
 - **Console** dans un onglet, même si le réseau de la machine est en panne.
@@ -104,7 +109,7 @@ leur charge. Un double-clic ouvre la fiche RDP ou SSH de la machine.
 </p>
 
 Cette partie a été essayée sur des serveurs simulés, pas encore sur un vrai
-Proxmox, vCenter ou ESXi.
+Proxmox, vCenter, ESXi ou Hyper-V.
 
 ### Surveiller les sauvegardes Veeam
 
@@ -117,7 +122,7 @@ confirmation.
 </p>
 
 Veeam et les NAS ont été essayés sur des serveurs simulés, pas encore sur de vrais
-équipements. Le wiki détaille [ce qui a été essayé, et sur quoi](docs/wiki/fiabilite.md).
+équipements. C'est aussi le cas de Telnet, du port série, de la santé iLO et iDRAC et de Windows Hello. Le wiki détaille [ce qui a été essayé, et sur quoi](docs/wiki/fiabilite.md).
 
 ### Voir l'état de chaque client
 
@@ -146,7 +151,8 @@ Chaque fiche porte le logo de son type ou de son constructeur, sans rien régler
 
 Glisse une fiche ou un dossier au-dessus, en dessous ou dedans : un trait montre où
 il se posera. <kbd>Maj</kbd>+clic choisit plusieurs fiches, à déplacer, ouvrir ou
-supprimer ensemble. Un dossier entier se supprime après la liste de ce qui part.
+supprimer ensemble. **Modifier** change aussi leur compte, leur port ou leurs étiquettes d'un
+coup, avec un aperçu et une annulation. Un dossier entier se supprime après la liste de ce qui part.
 
 <p align="center">
   <img src="docs/assets/fiche.gif" alt="Animation : création d'une fiche Synology, du menu Nouvelle à la fiche enregistrée" width="100%">
@@ -201,6 +207,7 @@ les droits administrateur, au moment voulu.
 - **État en direct** : une pastille par fiche dit si le serveur répond. Au choix,
   dossier par dossier.
 - **Modèles** : enregistre un réglage, relance-le d'un clic.
+- **Traceroute** : chaque saut vers un serveur, avec son nom et ses pertes. Export CSV.
 - **Outils rapides**, dans un onglet à côté des connexions : ping, ports, DNS, Wake-on-LAN, sous-réseau, mot de passe.
 - **Profils réseau** : adresse, passerelle et DNS d'une carte changés en un clic, avec DHCP, DNS
   Google et DNS Cloudflare déjà prêts. Hublot montre l'avant et l'après, vérifie le résultat
@@ -237,6 +244,8 @@ Journal technique, filtre « Erreurs et plantages ».
   d'un an, sur tout le carnet et sans rien envoyer.
 - **Coffre** chiffré par un mot de passe maître, verrouillé seul après le
   délai de ton choix et quand tu verrouilles Windows.
+- **Windows Hello**, au choix : le coffre s'ouvre par empreinte, visage ou code PIN. Coupé au
+  départ, et le mot de passe maître marche toujours.
 - **Bitwarden** : identifiants fournis par la CLI officielle `bw`, gardés en mémoire.
 - **Mot de passe affiché** : sur demande, 30 secondes au plus, coffre ouvert.
 - **Mot de passe copié** : absent de l'historique Windows (Win+V), effacé après 30 s.
@@ -273,7 +282,9 @@ change dans Réglages › Apparence, sans redémarrer.
 ### Apprendre à s'en servir
 
 Le **wiki** explique chaque fonction, captures à l'appui. Il est dans Hublot (F1,
-sans connexion) et [sur GitHub](docs/wiki/README.md), avec le même texte.
+sans connexion) et [sur GitHub](docs/wiki/README.md), avec le même texte. Juste en dessous dans le
+menu, les [notes de version](docs/wiki/versions.md) disent ce que chaque version a
+changé, depuis la première.
 
 ## Raccourcis
 
@@ -368,6 +379,12 @@ Importe directement `confCons.xml` (dans `%APPDATA%\mRemoteNG`). Dossiers, adres
 comptes et passerelles sont repris. Les mots de passe, chiffrés par mRemoteNG, ne le sont
 pas : l'aperçu dit combien, et liste les réglages laissés de côté.
 
+## Venir de KeePass
+
+Choisis ta base `.kdbx`, saisis son mot de passe et son fichier-clé si elle en a un : les
+groupes deviennent des dossiers et les mots de passe vont droit dans le coffre, sans
+fichier en clair.
+
 ## Hublot et RDM : performances
 
 Mesures du 25 décembre 2026 sur le même PC : Core i7-11800H, 32 Go de mémoire,
@@ -431,9 +448,9 @@ flowchart TB
     subgraph core [hublot-core : la logique, sans interface, testée]
         MOD[Modèle et carnet<br/>data.json]
         VAULT[Coffre chiffré<br/>vault.bin]
-        IMP[Import RDM, mRemoteNG<br/>XML · CSV · JSON]
+        IMP[Import RDM, mRemoteNG, KeePass<br/>XML · KDBX · CSV · JSON]
         FUZ[Recherche floue]
-        LAU[Clients SSH, SFTP, VNC<br/>lanceurs externes]
+        LAU[Clients SSH, SFTP, VNC, Telnet, série<br/>lanceurs externes]
         NET[Outils réseau]
     end
     UI --> MOD & VAULT & IMP & FUZ & LAU & NET
@@ -495,11 +512,6 @@ docs/            wiki (embarqué dans l'exe), captures, plans et audit de l'inte
 tools/icongen/   rendu des icônes
 tools/logos/     logos des constructeurs et fabrication de leur police
 ```
-
-## Feuille de route
-
-- Import KeePass : un `.kdbx` demande un déchiffrement que Hublot n'a pas encore, et
-  l'export XML de KeePass écrit les mots de passe en clair
 
 ## Licence
 

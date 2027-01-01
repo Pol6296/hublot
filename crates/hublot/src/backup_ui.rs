@@ -251,6 +251,7 @@ impl HublotApp {
                 }
             },
         );
+        self.copies_block(ui, p);
         let hint = tr!("Une copie de chaque élément, dans un dossier daté.");
         crate::settings_ui::block(ui, p, tr!("Ce que contient une sauvegarde"), hint, |ui| {
             let sealed = !self.demo && hublot_core::sealed::is_sealed_file(&self.db_path);

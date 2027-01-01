@@ -509,6 +509,15 @@ mod tests {
         let _: File = File::open(&log).unwrap();
     }
 
+    /// Journal d'un tunnel établi, gardé ouvert comme le fait openvpn.exe. Créé et tenu d'un
+    /// seul geste : rouvert ensuite, il pourrait être pris par la relecture de l'application.
+    fn tunnel_up(log: &std::path::Path) -> File {
+        use std::os::windows::fs::OpenOptionsExt;
+        let mut held = fs::OpenOptions::new().create_new(true).append(true).share_mode(1).open(log).unwrap();
+        std::io::Write::write_all(&mut held, b"Initialization Sequence Completed\n").unwrap();
+        held
+    }
+
     #[test]
     fn un_refus_se_voit_et_se_retente() {
         let dir = tempfile::tempdir().unwrap();
@@ -517,10 +526,7 @@ mod tests {
         app.connect(id);
         until(&mut app, id, |s| s.why().is_some_and(|w| w.contains("refusé d'ouvrir")));
         // Ouvert ensuite à la main dans OpenVPN GUI : la fiche le voit.
-        use std::os::windows::fs::OpenOptionsExt;
-        let log = dir.path().join("log").join("Client.log");
-        fs::write(&log, "Initialization Sequence Completed\n").unwrap();
-        let held = fs::OpenOptions::new().append(true).share_mode(1).open(&log).unwrap();
+        let held = tunnel_up(&dir.path().join("log").join("Client.log"));
         until(&mut app, id, |s| *s == State::Connected);
         drop(held);
         until(&mut app, id, |s| *s == State::Disconnected);
@@ -553,10 +559,7 @@ mod tests {
         b.host = "Client B".into();
         let other = b.id;
         app.db.upsert(b);
-        use std::os::windows::fs::OpenOptionsExt;
-        let log = dir.path().join("log").join("Client B.log");
-        fs::write(&log, "Initialization Sequence Completed\n").unwrap();
-        let _held = fs::OpenOptions::new().append(true).share_mode(1).open(&log).unwrap();
+        let _held = tunnel_up(&dir.path().join("log").join("Client B.log"));
         until(&mut app, other, |s| *s == State::Connected);
         until(&mut app, id, |s| *s == State::Disconnected);
         app.openvpn_order(id, Order::Connect);

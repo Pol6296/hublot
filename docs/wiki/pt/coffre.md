@@ -16,6 +16,21 @@ O cofre criptografa todas as suas senhas no `vault.bin`, com uma **senha mestra*
 - O bloqueio apaga as senhas da memória. As sessões abertas continuam; para abrir outra, ou restabelecer uma sessão interrompida, o Hublot pede a senha mestra de novo.
 - **Menu › Alterar senha mestra…** recriptografa o cofre inteiro.
 
+## Abrir com o Windows Hello
+
+**Configurações › Senhas › Windows Hello › Ativar…** Sua impressão digital, seu rosto ou seu PIN do Windows passa então a abrir o cofre. É opcional e vem desativado.
+
+![A ativação do Windows Hello](../img/pt/hello.png)
+
+> **Nunca testado em um PC real**, só em simulação. Guarde bem sua senha mestra: ela sempre abre o cofre.
+
+- O Hublot pede a senha mestra para ativar a opção, e depois o Windows pede que você confirme duas ou três vezes.
+- A janela do cofre passa a mostrar um botão **Windows Hello**. Se ele for cancelado, estiver bloqueado ou falhar, você pode digitar a senha mestra.
+- A opção se desativa sozinha quando você altera a senha mestra ou restaura um backup. Ela não acompanha o Hublot para outro PC.
+- **Desativar**, no mesmo lugar, apaga o `hello.bin` e a chave guardada pelo Windows.
+
+O que isso muda na segurança: veja [Arquivos e segurança](securite.md).
+
 ## Criptografia
 
 | Item | Escolha |

@@ -272,6 +272,8 @@ impl HublotApp {
         self.read_only = false;
         self.locked_notebook = None;
         self.vault = None;
+        self.forget_hello();
+        self.bulk_undo = None;
         (self.pending_connect, self.pending_copy, self.pending_rdm, self.pending_regroup) = (None, None, false, false);
         (self.pending_show, self.shown_secret) = (None, None);
         while !self.tabs.is_empty() {

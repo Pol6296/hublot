@@ -25,6 +25,7 @@ Ctrl+K abre a paleta. Digite algumas letras em ordem, sem se preocupar com acent
 
 `client:acme type:ssh pare` combina dois filtros e uma busca. O mesmo filtro escrito duas vezes significa “ou”. Use aspas se o valor tiver um espaço: `client:"acme lyon"`. Os nomes em francês também funcionam: `nom:`, `hote:`, `compte:`, `etat:injoignable`.
 - As ações também estão lá: digite “scanner”, “registro”, “tema” ou “wiki”.
+- O menu ≡, no canto superior direito, também abre este wiki e, logo abaixo, as **Notas de versão**: o que cada versão mudou, desde a primeira.
 
 ## Três layouts para a coluna da esquerda
 
@@ -59,7 +60,7 @@ Uma pasta recolhida também mostra se uma das entradas dela está aberta. Deixe 
 - **Um clique** mostra a entrada, **um clique duplo** conecta. **Ctrl+clique** ou um clique com o botão do meio abre mais uma aba.
 - **Arraste uma entrada, uma pasta ou um grupo**: um traço mostra onde o item vai ficar, acima ou abaixo de uma linha. Solto no meio de uma pasta, ele vai para dentro. Uma entrada solta sobre um grupo de abertura é adicionada a ele. Perto de uma borda, a lista rola.
 - **Sem o mouse**: Alt+↑ e Alt+↓, ou **Subir** e **Descer** no clique direito. **Ordenar o conteúdo por nome**, no clique direito em uma pasta ordenada à mão, restaura a ordem automática.
-- **Várias entradas de uma vez**: clique na primeira e depois na última com **Shift**. **Ctrl+Shift+clique** adiciona ou remove uma única entrada. Arraste-as juntas, ou clique direito para abri-las, movê-las, adicioná-las a um grupo ou excluí-las. Esc cancela a seleção.
+- **Várias entradas de uma vez**: clique na primeira e depois na última com **Shift**. **Ctrl+Shift+clique** adiciona ou remove uma única entrada. Arraste-as juntas, ou clique direito para abri-las, [editá-las juntas](fiches.md), movê-las, adicioná-las a um grupo ou excluí-las. Esc cancela a seleção.
 - O campo **Filtrar** mantém apenas as entradas correspondentes. As duas setas expandem ou recolhem tudo.
 - **Clique direito em uma entrada**: conectar, abrir externamente, editar, renomear, duplicar, favoritos, copiar o host ou a senha, [diagnosticar](diagnostic.md), exportar para .rdp, adicionar a um grupo, mover, excluir.
 - **Clique direito em uma pasta**: nova conexão, nova subpasta, novo grupo de abertura, configurações da pasta, renomear, ícone e cor, subir ou descer, excluir.

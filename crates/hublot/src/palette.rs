@@ -35,9 +35,11 @@ enum Cmd {
     Log,
     Update,
     Wiki,
+    Versions,
     Report,
     Dashboard,
     Account,
+    UndoMany,
 }
 
 #[derive(Clone, Copy)]
@@ -78,9 +80,13 @@ impl HublotApp {
         v.push((Cmd::Log, tr!("Journal technique : actions, erreurs, plantages").into(), ic::WARNING));
         v.push((Cmd::Update, tr!("Mises à jour : chercher une nouvelle version de Hublot").into(), ic::REFRESH));
         v.push((Cmd::Wiki, tr!("Wiki : aide et mode d'emploi de chaque fonction").into(), ic::HELP));
+        v.push((Cmd::Versions, tr!("Notes de version").into(), ic::RECENT));
         v.push((Cmd::Report, tr!("Bilan des mots de passe : score et ancienneté de chacun").into(), ic::KEY));
         v.push((Cmd::Dashboard, tr!("Tableau de bord : état de chaque client").into(), ic::BOARD));
         v.push((Cmd::Account, tr!("Nouveau compte partagé").into(), ic::ADD));
+        if let Some(n) = self.can_undo_bulk() {
+            v.push((Cmd::UndoMany, trn!("Annuler la modification de {n} fiche(s)", n = n), ic::REFRESH));
+        }
         v
     }
 
@@ -308,9 +314,11 @@ impl HublotApp {
             Cmd::Log => self.open_log(),
             Cmd::Update => self.ask_update(ctx),
             Cmd::Wiki => self.open_wiki(""),
+            Cmd::Versions => self.open_tab(Tab::Versions),
             Cmd::Report => self.open_report(),
             Cmd::Dashboard => self.open_dashboard(),
             Cmd::Account => self.new_account(),
+            Cmd::UndoMany => self.undo_bulk(),
         }
     }
 }

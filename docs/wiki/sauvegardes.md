@@ -36,6 +36,14 @@ Chaque copie est un dossier `hublot-AAAAMMJJ-HHMMSS` avec le carnet, le coffre t
 
 Ne sont pas copiés : le journal technique, la disposition des volets et les connexions gardées par les pages web.
 
+## Anciennes copies du carnet
+
+Hublot copie le carnet avant chaque changement de format, à côté de l'exe (`data.json.vN.bak`). Après une mise à jour, il propose une fois de supprimer les plus anciennes. **Réglages › Sauvegardes › Anciennes copies du carnet** le fait quand tu veux.
+
+![La liste des copies à supprimer](img/copies.png)
+
+Les **deux plus récentes** restent toujours, ainsi que celle qui permet de revenir à la version précédente. Rien n'est supprimé sans ton accord. Une copie d'un format plus récent que ton Hublot n'est jamais proposée.
+
 ## Restaurer
 
 **Réglages › Sauvegardes › Restaurer une sauvegarde…** remet le carnet et le coffre à une date passée.
