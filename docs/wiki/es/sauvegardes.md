@@ -36,6 +36,14 @@ Cada copia es una carpeta `hublot-YYYYMMDD-HHMMSS` con la libreta, la bóveda si
 
 No se copian: el registro técnico, la disposición de los paneles ni los inicios de sesión que guardan las páginas web.
 
+## Copias antiguas de la libreta
+
+Hublot copia la libreta antes de cada cambio de formato, junto al exe (`data.json.vN.bak`). Después de una actualización, propone una vez eliminar las más antiguas. **Ajustes › Copias de seguridad › Copias antiguas de la libreta** lo hace cuando quieras.
+
+![La lista de las copias que se van a eliminar](../img/es/copies.png)
+
+Las **dos más recientes** se conservan siempre, así como la que permite volver a la versión anterior. No se elimina nada sin tu permiso. Nunca se propone una copia con un formato más reciente que el de tu Hublot.
+
 ## Restaurar
 
 **Ajustes › Copias de seguridad › Restaurar una copia…** devuelve la libreta y la bóveda a una fecha anterior.

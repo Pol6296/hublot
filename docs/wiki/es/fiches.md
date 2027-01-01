@@ -1,6 +1,6 @@
 # Fichas
 
-Una ficha describe una conexión. **+ Nueva** ofrece trece tipos: RDP, SSH, VNC, PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, Veeam, Synology y QNAP.
+Una ficha describe una conexión. **+ Nueva** ofrece dieciséis tipos: RDP, SSH, VNC, [Telnet, Puerto serie](telnet.md), PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, [Hyper-V](hyperv.md), Veeam, Synology y QNAP.
 
 ![El editor de una ficha](../img/es/editeur.png)
 
@@ -33,6 +33,18 @@ El editor da una **puntuación** a la contraseña, de 0 a 4 (débil, media o fue
 - **Fecha de caducidad**: `AAAA-MM-DD`. Una ficha caducada muestra una advertencia antes de conectar.
 - **Prioridad**: las más altas primero, en una carpeta que no hayas ordenado a mano.
 - **Título de la pestaña**: sustituye al nombre en la pestaña.
+
+## Cambiar varias fichas
+
+Elige fichas en la columna izquierda, con Mayús o Ctrl+Mayús, y después clic derecho › **Cambiar las … conexiones…**. Un clic derecho en una carpeta lo ofrece para todo su contenido.
+
+![La ventana de cambio en grupo](../img/es/plusieurs.png)
+
+1. Marca solo lo que deba cambiar. El resto no se toca.
+2. **Vista previa** muestra cada ficha, el valor anterior y el nuevo. Las fichas que no admiten un ajuste se dejan como están, con el motivo.
+3. **Aplicar** lo guarda todo de una vez: o se aplica todo, o no cambia nada.
+
+**Deshacer el cambio** lo restaura todo, contraseñas incluidas, mientras Hublot siga abierto y ninguna de estas fichas haya cambiado desde entonces. También lo encuentras con Ctrl+K.
 
 ## Logotipo, icono y color
 

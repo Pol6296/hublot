@@ -71,6 +71,7 @@ const SECTIONS: [(&str, &[Page]); 6] = [
         &[
             page!("rdp", "Bureau à distance (RDP)", ic::DESKTOP),
             page!("ssh", "SSH et fichiers (SFTP)", ic::TERMINAL),
+            page!("telnet", "Telnet et port série", ic::TERMINAL),
             page!("vnc", "VNC et PowerShell", ic::EXTERNAL),
             page!("web", "Pages web, iLO, iDRAC", ic::GLOBE),
             page!("nas", "NAS Synology et QNAP", ic::DISK),
@@ -79,14 +80,19 @@ const SECTIONS: [(&str, &[Page]); 6] = [
     ),
     (
         msg!("Hyperviseurs et sauvegardes"),
-        &[page!("proxmox", "Proxmox", ic::LAYERS), page!("vcenter", "vCenter et ESXi", ic::LAYERS), page!("veeam", "Veeam", ic::BACKUP)],
+        &[
+            page!("proxmox", "Proxmox", ic::LAYERS),
+            page!("vcenter", "vCenter et ESXi", ic::LAYERS),
+            page!("hyperv", "Hyper-V", ic::LAYERS),
+            page!("veeam", "Veeam", ic::BACKUP),
+        ],
     ),
     (
         msg!("Mots de passe"),
         &[
             page!("coffre", "Coffre et bilan", ic::LOCK),
             page!("bitwarden", "Bitwarden", ic::KEY),
-            page!("import", "Venir de RDM ou mRemoteNG", ic::IMPORT),
+            page!("import", "Venir de RDM, mRemoteNG ou KeePass", ic::IMPORT),
         ],
     ),
     (

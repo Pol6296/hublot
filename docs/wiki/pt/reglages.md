@@ -15,14 +15,26 @@ Onze temas, aplicados na hora. **Igual ao Windows** segue o modo claro ou escuro
 ## Conexões
 
 - **Sessões**: fechar ou não a aba quando você se desconecta, veja [RDP](rdp.md), e perguntar antes de fechar uma sessão conectada.
+- **Na inicialização, reabrir as sessões da última vez**: perguntar, sempre ou nunca, veja abaixo.
 - **OpenVPN**: o cliente usado pelas entradas [OpenVPN](openvpn.md).
 - **Terminal**: programa usado para abrir SSH fora do Hublot.
 - **Comandos de abertura externa**: para VNC, Web e PowerShell, veja [VNC e PowerShell](vnc.md).
 - **Comandos SSH**: os botões exibidos acima do [terminal](ssh.md).
 
+### Retomar suas sessões
+
+O Hublot lembra as sessões abertas quando você o fecha. Na próxima inicialização, ele se oferece para reabri-las: marque as que quiser e depois **Reabrir**. A configuração também permite reabri-las sem perguntar, ou nunca.
+
+![A oferta de reabrir as sessões](../img/pt/reprise.png)
+
+- O cofre é aberto primeiro, se uma sessão precisar dele.
+- As sessões são abertas uma após a outra. Uma que falhe não interrompe as seguintes.
+- Uma entrada excluída ou com o status “Bloqueado” não é oferecida.
+- Depois de um travamento, a oferta é a mesma. O Hublot não guarda senhas nem o conteúdo das sessões.
+
 ## Senhas
 
-Contas compartilhadas, [bloqueio do cofre](coffre.md), [criptografia do caderno](securite.md), análise, [Bitwarden](bitwarden.md) e recuperação a partir do [Remote Desktop Manager](import.md).
+Contas compartilhadas, [bloqueio do cofre](coffre.md), [criptografia do caderno](securite.md), [Windows Hello](coffre.md), análise, [Bitwarden](bitwarden.md) e recuperação a partir do [Remote Desktop Manager](import.md).
 
 ## Backups
 

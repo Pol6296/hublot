@@ -36,6 +36,14 @@ Each copy is a `hublot-YYYYMMDD-HHMMSS` folder with the notebook, the vault stil
 
 Not copied: the technical log, the pane layout and the sign-ins kept by web pages.
 
+## Old notebook copies
+
+Hublot copies the notebook before each format change, next to the exe (`data.json.vN.bak`). After an update, it offers once to delete the oldest ones. **Settings › Backups › Old notebook copies** does it whenever you like.
+
+![The list of copies to delete](../img/en/copies.png)
+
+The **two most recent** always stay, as does the one that lets you go back to the previous version. Nothing is deleted without your consent. A copy in a format newer than your Hublot is never offered.
+
 ## Restoring
 
 **Settings › Backups › Restore a backup…** puts the notebook and the vault back to a past date.

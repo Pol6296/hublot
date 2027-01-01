@@ -1,6 +1,6 @@
-# Vindo do RDM ou mRemoteNG
+# Vindo do RDM, mRemoteNG ou KeePass
 
-Primeiro o Remote Desktop Manager (RDM), depois o [mRemoteNG](import.md) mais abaixo.
+Primeiro o Remote Desktop Manager (RDM), depois o mRemoteNG e o KeePass mais abaixo.
 
 Vir do RDM é feito em três etapas, nesta ordem. **As senhas vêm por último, à parte.**
 
@@ -28,7 +28,7 @@ Clique em **Tenho meu arquivo: escolher**. Nada é adicionado antes de você cli
 
 ![A prévia antes da importação](../img/pt/import.png)
 
-Em **menu › Importar conexões…**, a prévia permite desmarcar itens, colocar tudo em uma pasta e escolher o que fazer com as duplicatas: ignorá-las, completar a entrada existente ou importar mesmo assim. Essa aba também aceita um arquivo `.csv` ou `.rdp`, o `confCons.xml` do mRemoteNG e a exportação JSON do Hublot.
+Em **menu › Importar conexões…**, a prévia permite desmarcar itens, colocar tudo em uma pasta e escolher o que fazer com as duplicatas: ignorá-las, completar a entrada existente ou importar mesmo assim. Essa aba também aceita um arquivo `.csv` ou `.rdp`, o `confCons.xml` do mRemoteNG, um banco de dados KeePass `.kdbx` e a exportação JSON do Hublot.
 
 | No RDM | No Hublot |
 |---|---|
@@ -83,16 +83,31 @@ Importe direto o `confCons.xml`, em `%APPDATA%\mRemoteNG` (ou ao lado do program
 | VNC, ARD | VNC |
 | HTTP, HTTPS | Web |
 | PowerShell | PowerShell |
-| Telnet, Rlogin, RAW, programa externo | Não importados, listados |
+| Telnet | Telnet |
+| Rlogin, RAW, programa externo | Não importados, listados |
 
 - **As senhas não são importadas**: o mRemoteNG as criptografa e o Hublot não consegue lê-las. A prévia diz quantas são. Uma [conta compartilhada](clients.md) evita digitá-las uma a uma.
 - **Configurações não importadas** lista o que o Hublot não tem, como o endereço MAC ou a sessão PuTTY, com o número de conexões afetadas.
 - A herança das pastas é aplicada: cada entrada recebe o valor herdado.
 - Um arquivo criptografado **por inteiro** é recusado. Desative essa opção no mRemoteNG, salve, importe e depois reative-a.
 
-## E o KeePass?
+## Vindo do KeePass
 
-Por enquanto não. Ler um `.kdbx` exige uma descriptografia que o Hublot não tem, e a exportação XML do KeePass grava todas as senhas em texto puro no disco.
+O Hublot lê um banco de dados `.kdbx` diretamente, sem passar por uma exportação em texto puro.
+
+![A abertura de um banco de dados KeePass](../img/pt/keepass.png)
+
+1. **Menu › Importar conexões…** e depois escolha seu banco de dados.
+2. Digite a senha dele e, se ele tiver um, escolha o arquivo-chave. O Hublot usa os dois uma vez e não os guarda.
+3. Confira a prévia e depois importe. As senhas vão para o seu cofre.
+
+- O tipo vem do endereço: `rdp://`, `ssh://`, `https://`… Sem indicação, escolha-o em **Tipo a definir**.
+- Os grupos viram pastas.
+- A lixeira, o histórico, os anexos e os campos personalizados não são importados. A prévia mostra quantos são.
+- Uma nota protegida no KeePass também não é importada: as notas do Hublot não ficam no cofre. Mantenha-a no KeePass.
+- Uma senha que aponta para outra entrada (`{REF:…}`) fica vazia.
+- Formatos aceitos: KDBX 3 e 4. Um banco de dados protegido por uma YubiKey ou criptografado em Twofish não abre.
+- A abertura pode levar até um minuto se o banco de dados estiver configurado para ser lento.
 
 ## Exportar o caderno
 

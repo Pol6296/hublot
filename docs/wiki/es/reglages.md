@@ -15,14 +15,26 @@ Once temas, que se aplican al instante. **Como Windows** sigue el modo claro u o
 ## Conexiones
 
 - **Sesiones**: cerrar o no la pestaña cuando te desconectas, consulta [RDP](rdp.md), y preguntar antes de cerrar una sesión conectada.
+- **Al iniciar, reabrir las sesiones de la última vez**: preguntar, siempre o nunca, ver más abajo.
 - **OpenVPN**: el cliente que usan las fichas [OpenVPN](openvpn.md).
 - **Terminal**: programa usado para abrir SSH fuera de Hublot.
 - **Comandos de apertura externa**: para VNC, Web y PowerShell, consulta [VNC y PowerShell](vnc.md).
 - **Comandos SSH**: los botones que aparecen encima del [terminal](ssh.md).
 
+### Recuperar las sesiones
+
+Hublot recuerda las sesiones abiertas cuando lo cierras. En el siguiente arranque propone reabrirlas: marca las que quieras y después **Reabrir**. El ajuste también permite reabrirlas sin preguntar, o nunca.
+
+![La propuesta de reabrir las sesiones](../img/es/reprise.png)
+
+- Primero se abre la bóveda, si una sesión la necesita.
+- Las sesiones se abren una tras otra. Si una falla, las siguientes continúan.
+- Una ficha eliminada o en estado «Bloqueado» no se propone.
+- Tras un cierre inesperado, la propuesta es la misma. Hublot no recuerda contraseñas ni el contenido de las sesiones.
+
 ## Contraseñas
 
-Cuentas compartidas, [bloqueo de la bóveda](coffre.md), [cifrado de la libreta](securite.md), informe, [Bitwarden](bitwarden.md) y recuperación desde [Remote Desktop Manager](import.md).
+Cuentas compartidas, [bloqueo de la bóveda](coffre.md), [cifrado de la libreta](securite.md), [Windows Hello](coffre.md), informe, [Bitwarden](bitwarden.md) y recuperación desde [Remote Desktop Manager](import.md).
 
 ## Copias de seguridad
 

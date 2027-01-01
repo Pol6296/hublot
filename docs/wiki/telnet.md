@@ -11,8 +11,8 @@ Pour la console d'un commutateur, d'un routeur ou d'un automate. Le [terminal](s
 > Telnet ne chiffre rien : mot de passe et commandes circulent en clair. Prends SSH dès que l'équipement le propose, et garde Telnet pour le réseau local ou un VPN.
 
 - Port 23, modifiable dans la fiche.
-- **Par défaut, tu tapes toi-même l'identifiant.** Une case de la fiche demande à Hublot de l'envoyer quand l'équipement le réclame.
-- Hublot l'envoie une seule fois. Refusé, il ne le renvoie jamais seul, pour ne pas bloquer le compte. Dès que tu tapes une touche, il te laisse la main.
+- **Par défaut, tu tapes toi-même l'utilisateur et le mot de passe.** Une case de la fiche demande à Hublot de les envoyer quand l'équipement les réclame.
+- Hublot ne les envoie qu'une fois. Refusés, il ne les renvoie jamais seul, pour ne pas bloquer le compte. Dès que tu tapes une touche, il te laisse la main.
 - Les questions reconnues sont en anglais et en français : « login: », « Password: », « Mot de passe : ». Dans le doute, Hublot n'envoie rien.
 - `exit` laisse l'onglet ouvert : Telnet ne dit pas qui a fermé la session.
 

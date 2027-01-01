@@ -16,6 +16,21 @@ La bóveda cifra todas tus contraseñas en `vault.bin`, con una **contraseña ma
 - El bloqueo borra las contraseñas de la memoria. Las sesiones abiertas continúan; para abrir otra, o restablecer una sesión cortada, Hublot vuelve a pedir la contraseña maestra.
 - **Menú › Cambiar la contraseña maestra…** vuelve a cifrar toda la bóveda.
 
+## Abrir con Windows Hello
+
+**Ajustes › Contraseñas › Windows Hello › Activar…** Así, tu huella, tu cara o tu PIN de Windows abre la bóveda. Es opcional y está desactivado de entrada.
+
+![La activación de Windows Hello](../img/es/hello.png)
+
+> **Nunca probado en un PC real**, solo en simulación. No pierdas tu contraseña maestra: siempre abre la bóveda.
+
+- Hublot pide la contraseña maestra para activar la opción y después Windows te pide que confirmes dos o tres veces.
+- La ventana de la bóveda muestra entonces un botón **Windows Hello**. Si se cancela, se bloquea o falla, puedes escribir la contraseña maestra.
+- La opción se desactiva sola cuando cambias la contraseña maestra o restauras una copia de seguridad. No acompaña a Hublot a otro PC.
+- **Desactivar**, en el mismo sitio, elimina `hello.bin` y la clave que guarda Windows.
+
+Qué cambia para la seguridad: consulta [Archivos y seguridad](securite.md).
+
 ## Cifrado
 
 | Elemento | Elección |

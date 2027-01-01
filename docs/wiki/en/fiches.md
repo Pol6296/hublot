@@ -1,6 +1,6 @@
 # Entries
 
-An entry describes a connection. **+ New** offers thirteen types: RDP, SSH, VNC, PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, Veeam, Synology and QNAP.
+An entry describes a connection. **+ New** offers sixteen types: RDP, SSH, VNC, [Telnet, Serial port](telnet.md), PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, [Hyper-V](hyperv.md), Veeam, Synology and QNAP.
 
 ![The entry editor](../img/en/editeur.png)
 
@@ -33,6 +33,18 @@ The editor gives the password a **score** from 0 to 4 (weak, fair or strong), es
 - **Expiration date**: `YYYY-MM-DD`. An expired entry shows a warning before connecting.
 - **Priority**: the highest come first, in a folder you haven't arranged by hand.
 - **Tab title**: replaces the name on the tab.
+
+## Editing several entries
+
+Select entries in the left column, with Shift or Ctrl+Shift, then right-click › **Edit … connections…**. A right-click on a folder offers it for all its contents.
+
+![The bulk editing window](../img/en/plusieurs.png)
+
+1. Check the boxes only for what should change. The rest stays put.
+2. **Preview** lists each entry, the old value and the new one. Entries that don't accept a setting are left as they are, with the reason.
+3. **Apply** saves everything at once: either it all goes through, or nothing changes.
+
+**Undo change** puts everything back, passwords included, as long as Hublot is open and none of these entries has changed since. You can also find it with Ctrl+K.
 
 ## Logo, icon and color
 

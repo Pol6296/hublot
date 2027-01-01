@@ -110,10 +110,16 @@ impl HublotApp {
         self.launch_all(todo);
     }
 
-    /// Ouvre plusieurs connexions, l'une après l'autre.
+    /// Ouvre plusieurs connexions, l'une après l'autre. Les sessions de la dernière fois qui attendent encore suivent.
     pub fn launch_all(&mut self, entries: impl Into<VecDeque<Uuid>>) {
-        let todo = entries.into();
-        self.launch_queue = LaunchQueue { first: todo.front().copied(), todo, current: None, resume: false };
+        let mut todo = entries.into();
+        let first = todo.front().copied();
+        let LaunchQueue { todo: waiting, current, resume, .. } = std::mem::take(&mut self.launch_queue);
+        if resume {
+            let waiting: Vec<_> = waiting.into_iter().filter(|id| !todo.contains(id)).collect();
+            todo.extend(waiting);
+        }
+        self.launch_queue = LaunchQueue { first, todo, current: current.filter(|_| resume), resume };
         self.ctx.request_repaint();
     }
 

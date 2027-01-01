@@ -1,6 +1,6 @@
 # 条目
 
-一个条目描述一个连接。**+ 新建** 提供十三种类型：RDP、SSH、VNC、PowerShell、[OpenVPN](openvpn.md)、Web、iLO、iDRAC、Proxmox、vCenter、Veeam、Synology 和 QNAP。
+一个条目描述一个连接。**+ 新建** 提供十六种类型：RDP、SSH、VNC、[Telnet、串行端口](telnet.md)、PowerShell、[OpenVPN](openvpn.md)、Web、iLO、iDRAC、Proxmox、vCenter、[Hyper-V](hyperv.md)、Veeam、Synology 和 QNAP。
 
 ![条目编辑器](../img/zh/editeur.png)
 
@@ -33,6 +33,18 @@
 - **到期日期**：`YYYY-MM-DD`。已过期的条目在连接前显示警告。
 - **优先级**：在未经手动排序的文件夹中，数值大的排在前面。
 - **标签页标题**：在标签页上代替名称显示。
+
+## 同时编辑多个条目
+
+在左侧栏中用 Shift 或 Ctrl+Shift 选中若干条目，然后右键单击 › **编辑这 … 个连接…**。右键单击文件夹，可对其全部内容执行此操作。
+
+![批量编辑窗口](../img/zh/plusieurs.png)
+
+1. 只勾选需要更改的内容。其余保持不变。
+2. **预览** 逐个列出条目的旧值和新值。不接受某项设置的条目保持原样，并说明原因。
+3. **应用** 一次性保存全部内容：要么全部生效，要么什么都不变。
+
+只要 Hublot 一直打开且这些条目此后均未再改动，**撤销更改** 就能恢复全部内容（包括密码）。也可以按 Ctrl+K 找到它。
 
 ## 徽标、图标和颜色
 

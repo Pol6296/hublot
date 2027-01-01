@@ -1972,7 +1972,7 @@ pub(crate) mod tests {
         assert_eq!(app.db.settings.theme, Corail);
     }
 
-    fn right_click(app: &mut HublotApp, pos: egui::Pos2) {
+    pub fn right_click(app: &mut HublotApp, pos: egui::Pos2) {
         let b =
             |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Secondary, pressed, modifiers: Default::default() };
         step(app, vec![egui::Event::PointerMoved(pos)]);

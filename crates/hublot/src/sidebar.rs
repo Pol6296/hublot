@@ -602,14 +602,14 @@ impl HublotApp {
             ui.set_min_size(ui.available_size());
             // Sous les lignes : le clic droit dans le vide ajoute à la racine.
             let empty = ui.interact(ui.max_rect().expand2(egui::vec2(8.0, 12.0)), ui.scope_id().with("vide"), Sense::click());
-            let undoable = self.bulk_undo.as_ref().map(hublot_core::bulk::Undo::touched);
             empty.context_menu(|ui| {
                 new_entry_menu(ui, tr!("Nouvelle connexion"), "", &mut act);
                 if ui.button(tr!("Nouveau dossier…")).clicked() {
                     act = Some(Act::NewFolder(String::new()));
                     ui.close();
                 }
-                if let Some(n) = undoable {
+                let undo = self.bulk_undo.as_ref().filter(|u| u.possible(&self.db));
+                if let Some(n) = undo.map(hublot_core::bulk::Undo::touched) {
                     if ui.button(trn!("Annuler la modification de {n} fiche(s)", n = n)).clicked() {
                         act = Some(Act::UndoMany);
                         ui.close();

@@ -1,6 +1,6 @@
-# 从 RDM 或 mRemoteNG 迁移
+# 从 RDM、mRemoteNG 或 KeePass 迁移
 
-先讲 Remote Desktop Manager（RDM），[mRemoteNG](import.md) 见下文。
+先讲 Remote Desktop Manager（RDM），mRemoteNG 和 KeePass 见下文。
 
 从 RDM 迁移分三步，按以下顺序进行。**密码放在最后，单独处理。**
 
@@ -28,7 +28,7 @@ Hublot 在首次启动时、在 **菜单 › 从 RDM 迁移…**、**菜单 › 
 
 ![导入前的预览](../img/zh/import.png)
 
-从 **菜单 › 导入连接…** 进入时，可在预览中取消勾选条目、把全部内容归入一个文件夹，并选择如何处理重复项：忽略、补全现有条目或仍然导入。此标签页还接受 `.csv` 或 `.rdp` 文件、mRemoteNG 的 `confCons.xml` 以及 Hublot 的 JSON 导出文件。
+从 **菜单 › 导入连接…** 进入时，可在预览中取消勾选条目、把全部内容归入一个文件夹，并选择如何处理重复项：忽略、补全现有条目或仍然导入。此标签页还接受 `.csv` 或 `.rdp` 文件、mRemoteNG 的 `confCons.xml`、KeePass 的 `.kdbx` 数据库以及 Hublot 的 JSON 导出文件。
 
 | 在 RDM 中 | 在 Hublot 中 |
 |---|---|
@@ -83,16 +83,31 @@ Hublot 在首次启动时、在 **菜单 › 从 RDM 迁移…**、**菜单 › 
 | VNC、ARD | VNC |
 | HTTP、HTTPS | Web |
 | PowerShell | PowerShell |
-| Telnet、Rlogin、RAW、外部程序 | 不沿用，会列出 |
+| Telnet | Telnet |
+| Rlogin、RAW、外部程序 | 不沿用，会列出 |
 
 - **密码不会沿用**：mRemoteNG 将其加密，Hublot 无法读取。预览中会显示数量。用[共享账户](clients.md)可避免逐个重新输入。
 - **未沿用的设置** 列出 Hublot 没有的内容，例如 MAC 地址或 PuTTY 会话，以及涉及的连接数量。
 - 会应用文件夹继承：每个条目获得继承的值。
 - **整个** 加密的文件会被拒绝。请在 mRemoteNG 中关闭该选项，保存、导入，然后再重新启用。
 
-## KeePass 呢？
+## 从 KeePass 迁移
 
-目前不支持。读取 `.kdbx` 需要 Hublot 不具备的解密功能，而 KeePass 的 XML 导出会将所有密码以明文写入磁盘。
+Hublot 直接读取 `.kdbx` 数据库，无需经过明文导出。
+
+![打开 KeePass 数据库](../img/zh/keepass.png)
+
+1. **菜单 › 导入连接…**，然后选择你的数据库。
+2. 输入数据库密码；如果它使用密钥文件，再选择密钥文件。Hublot 只使用一次，不会保存。
+3. 检查预览，然后导入。密码会存入你的保险库。
+
+- 类型根据地址判断：`rdp://`、`ssh://`、`https://`… 地址没有标明时，在 **指定类型** 中选择。
+- 组会变成文件夹。
+- 回收站、历史记录、附件和自定义字段不会沿用。预览中会列出它们的数量。
+- KeePass 中受保护的备注同样不沿用：Hublot 的备注不在保险库中。请把它留在 KeePass 里。
+- 引用另一个条目的密码（`{REF:…}`）保持为空。
+- 支持的格式：KDBX 3 和 4。受 YubiKey 保护或用 Twofish 加密的数据库无法打开。
+- 如果数据库被设置为慢速打开，打开过程可能长达一分钟。
 
 ## 导出连接簿
 

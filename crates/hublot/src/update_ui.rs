@@ -117,7 +117,7 @@ fn download(url: &str, exe: &Path, r: &Release, cancel: &AtomicBool, mut progres
     update::install(exe, r)
 }
 
-fn megabytes(n: u64) -> String {
+pub fn megabytes(n: u64) -> String {
     hublot_core::lang::decimal(format!("{:.1} {}", n as f64 / 1e6, tr!("Mo")))
 }
 

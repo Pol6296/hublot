@@ -191,13 +191,17 @@ impl TraceView {
             let cell = |ui: &mut egui::Ui, text: String| ui.label(RichText::new(text).monospace().size(12.0));
             for r in &self.rows {
                 cell(ui, r.ttl.to_string());
-                ui.vertical(|ui| {
-                    cell(ui, r.addr.map_or("—".into(), |a| a.to_string()));
-                    if let Some(name) = &r.name {
-                        ui.set_max_width(160.0);
-                        ui.add(egui::Label::new(RichText::new(name).small().color(p.muted)).truncate());
+                let addr = r.addr.map_or("—".into(), |a| a.to_string());
+                match &r.name {
+                    None => _ = cell(ui, addr),
+                    Some(name) => {
+                        ui.vertical(|ui| {
+                            cell(ui, addr);
+                            ui.set_max_width(160.0);
+                            ui.add(egui::Label::new(RichText::new(name).small().color(p.muted)).truncate());
+                        });
                     }
-                });
+                }
                 for (i, time) in r.times.iter().enumerate() {
                     cell(
                         ui,
@@ -236,7 +240,8 @@ mod tests {
 
     fn click(app: &mut HublotApp, label: &str) {
         let out = step(app, vec![]);
-        let pos = out.shapes.iter().find_map(|s| match &s.shape {
+        // Le dernier dessiné : une fenêtre passe devant la fiche, qui a le même bouton.
+        let pos = out.shapes.iter().rev().find_map(|s| match &s.shape {
             egui::Shape::Text(t) if t.galley.text().ends_with(label) => Some(t.visual_bounding_rect().center()),
             _ => None,
         });

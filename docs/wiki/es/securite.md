@@ -8,6 +8,7 @@ Todo está junto a `hublot.exe`.
 |---|---|---|
 | `data.json` | Fichas, carpetas, grupos, ajustes | Opcional |
 | `vault.bin` | Contraseñas | Sí |
+| `hello.bin` | Clave de la bóveda, si [Windows Hello](coffre.md) está activado | Sí |
 | `journal.jsonl` | Registro de conexiones | Opcional |
 | `hublot.log`, `hublot-ancien.log` | Registro técnico | No |
 | `scans.json` | Escaneos de red guardados | Opcional |
@@ -42,6 +43,15 @@ Las limitaciones que hay que conocer:
 - La optimización «Usar la tarjeta gráfica más potente» no se aplica: ese ajuste se lee antes de abrir la libreta.
 - Una versión de Hublot anterior a la 0.15 no lee una libreta cifrada. Primero **Descifrar…**.
 
+## Windows Hello, qué cambia
+
+Sin la opción, solo la contraseña maestra abre la bóveda. Con ella, hay una **segunda forma de entrar**: quien conozca tu PIN de Windows y use tu sesión puede abrir la bóveda.
+
+- `hello.bin` contiene la clave de la bóveda, cifrada. Para leerla hace falta una firma que Windows solo da después de tu huella, tu cara o tu PIN. La clave de Windows no sale del PC.
+- La contraseña maestra no se escribe en ningún sitio, ni siquiera cifrada. `vault.bin` no cambia.
+- `hello.bin` no entra en ninguna copia de seguridad. Copiado en otro PC, no sirve de nada.
+- Un PIN corto protege menos que una contraseña maestra larga. Un programa malicioso ejecutado en tu sesión también puede mostrar una petición de Windows Hello: acepta solo la que acabas de pedir.
+
 ## Qué hace Hublot en la red
 
 Solo contacta con las máquinas de tus fichas, las que indicas en las herramientas de red, la VPN de una carpeta y, si lo usas, Bitwarden mediante `bw`. En cada arranque, también pregunta a GitHub el número de la última versión, sin enviar nada de tu libreta ni de tu PC. No envía ninguna estadística ni instala nada sin tu permiso.
@@ -73,4 +83,4 @@ Si un paso falla, se sigue usando la versión instalada. Las versiones prelimina
 
 ## Volver a una versión anterior
 
-Una versión nueva puede convertir la libreta. Conserva la antigua como `data.json.vN.bak`. Para volver de la 0.18.2 a la 0.18.1: cierra Hublot, aparta `data.json`, cambia el nombre de `data.json.v17.bak` a `data.json` y vuelve a poner el exe de la 0.18.1, disponible en las versiones publicadas en GitHub. Recuperas la libreta de antes de la actualización; `vault.bin` no cambia. Una versión demasiado antigua se niega a guardar una libreta más reciente, para no dañarla.
+Una versión nueva puede convertir la libreta. Conserva la antigua como `data.json.vN.bak`. Para volver de la 0.19.0 a la 0.18.2: cierra Hublot, aparta `data.json`, cambia el nombre de `data.json.v18.bak` a `data.json` y vuelve a poner el exe de la 0.18.2, disponible en las versiones publicadas en GitHub. Recuperas la libreta de antes de la actualización; `vault.bin` no cambia. Una versión demasiado antigua se niega a guardar una libreta más reciente, para no dañarla.

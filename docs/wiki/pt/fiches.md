@@ -1,6 +1,6 @@
 # Entradas
 
-Uma entrada descreve uma conexão. **+ Nova** oferece treze tipos: RDP, SSH, VNC, PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, Veeam, Synology e QNAP.
+Uma entrada descreve uma conexão. **+ Nova** oferece dezesseis tipos: RDP, SSH, VNC, [Telnet, Porta serial](telnet.md), PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, [Hyper-V](hyperv.md), Veeam, Synology e QNAP.
 
 ![O editor de uma entrada](../img/pt/editeur.png)
 
@@ -33,6 +33,18 @@ O editor dá uma **pontuação** à senha, de 0 a 4 (fraca, média ou forte), es
 - **Data de expiração**: `AAAA-MM-JJ`. Uma entrada expirada mostra um aviso antes da conexão.
 - **Prioridade**: as maiores primeiro, em uma pasta que você não ordenou à mão.
 - **Título da aba**: substitui o nome na aba.
+
+## Editar várias entradas
+
+Selecione entradas na coluna da esquerda, com Shift ou Ctrl+Shift, e depois clique direito › **Editar as … conexões…**. Um clique direito em uma pasta oferece isso para todo o conteúdo dela.
+
+![A janela de edição em grupo](../img/pt/plusieurs.png)
+
+1. Marque só o que deve mudar. O resto fica como está.
+2. **Prévia** lista cada entrada, o valor antigo e o novo. As entradas que não aceitam uma configuração ficam como estão, com o motivo.
+3. **Aplicar** salva tudo de uma vez: ou tudo é salvo, ou nada muda.
+
+**Desfazer a alteração** restaura tudo, inclusive as senhas, enquanto o Hublot estiver aberto e nenhuma dessas entradas tiver mudado desde então. A opção também aparece com Ctrl+K.
 
 ## Logotipo, ícone e cor
 

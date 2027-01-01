@@ -9,7 +9,8 @@
 | Zeile | Woher die Information stammt |
 |---|---|
 | Server | Der [Live-Status](clients.md), falls für den Ordner aktiviert |
-| Ein Hypervisor | Das letzte Auslesen seines Eintrags vom Typ [Proxmox](proxmox.md) oder [vCenter](vcenter.md) |
+| Ein Hypervisor | Das letzte Auslesen seines Eintrags vom Typ [Proxmox](proxmox.md), [vCenter](vcenter.md) oder [Hyper-V](hyperv.md) |
+| Eine iLO oder eine iDRAC | Der letzte Abruf des [Zustands](web.md), aus ihrem Eintrag angefordert |
 | Ein Veeam-Server | Das letzte Auslesen seines [Veeam](veeam.md)-Eintrags |
 | Letzte Besuche | Die drei letzten Verbindungen bei diesem Kunden |
 
@@ -24,7 +25,7 @@ Schlägt der letzte Abruf fehl, behält Hublot den vorherigen Stand mit seinem A
 
 ## Aktualisieren
 
-Klicke auf den Namen des Hypervisors oder Veeam-Servers und verbinde dich. Solange sein Tab offen ist, werden seine Zahlen aktualisiert. Sie werden in `releves.json` gespeichert, ohne Passwort.
+Klicke auf den Namen des Hypervisors, der iLO- oder iDRAC-Karte oder des Veeam-Servers und verbinde dich. Solange sein Tab offen ist, werden seine Zahlen aktualisiert, außer bei einer iLO- oder iDRAC-Karte, die nur auf deine Anforderung neu ausgelesen wird. Sie werden in `releves.json` gespeichert, ohne Passwort.
 
 ## Was ein Kunde ist
 

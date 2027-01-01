@@ -8,6 +8,7 @@ Everything is next to `hublot.exe`.
 |---|---|---|
 | `data.json` | Entries, folders, groups, settings | Optional |
 | `vault.bin` | Passwords | Yes |
+| `hello.bin` | Vault key, if [Windows Hello](coffre.md) is on | Yes |
 | `journal.jsonl` | Connection log | Optional |
 | `hublot.log`, `hublot-ancien.log` | Technical log | No |
 | `scans.json` | Saved network scans | Optional |
@@ -42,6 +43,15 @@ Limits to know:
 - The “Use the most powerful graphics card” optimization isn't applied: this setting is read before the notebook is opened.
 - A version of Hublot older than 0.15 can't read an encrypted notebook. Use **Decrypt…** first.
 
+## Windows Hello, what it changes
+
+Without the option, only the master password opens the vault. With it, there is a **second way in**: whoever knows your Windows PIN and uses your session can open the vault.
+
+- `hello.bin` contains the vault key, encrypted. Reading it takes a signature that Windows only gives after your fingerprint, face or PIN. The Windows key never leaves the PC.
+- The master password isn't written anywhere, even encrypted. `vault.bin` doesn't change.
+- `hello.bin` goes into no backup. Copied to another PC, it is useless.
+- A short PIN protects less than a long master password. A malicious program running in your session can also show a Windows Hello request: only accept one you have just asked for.
+
 ## What Hublot does on the network
 
 It only contacts the machines in your entries, those you give to the network tools, a folder's VPN and, if you use it, Bitwarden through `bw`. At every startup, it also asks GitHub for the number of the latest version, without sending anything from your notebook or your PC. It sends no statistics and installs nothing without your consent.
@@ -73,4 +83,4 @@ If a step fails, the current version stays in service. Pre-releases are never of
 
 ## Going back to a previous version
 
-A new version may convert the notebook. It keeps the old one as `data.json.vN.bak`. To go back from 0.18.2 to 0.18.1: close Hublot, set `data.json` aside, rename `data.json.v17.bak` to `data.json`, then put back the 0.18.1 exe, available in the releases published on GitHub. You get back the notebook from before the update; `vault.bin` doesn't change. A version that is too old refuses to save a newer notebook, so as not to damage it.
+A new version may convert the notebook. It keeps the old one as `data.json.vN.bak`. To go back from 0.19.0 to 0.18.2: close Hublot, set `data.json` aside, rename `data.json.v18.bak` to `data.json`, then put back the 0.18.2 exe, available in the releases published on GitHub. You get back the notebook from before the update; `vault.bin` doesn't change. A version that is too old refuses to save a newer notebook, so as not to damage it.

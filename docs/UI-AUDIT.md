@@ -167,6 +167,17 @@ Le test des écrans tourne maintenant dans les huit langues, aux tailles 760 × 
 
 Les 296 captures du wiki, 37 par langue, ont servi à relire les écrans dans chaque langue.
 
+## Neuf ajouts (0.19.0)
+
+Les écrans nouveaux sont dans le même test : modification groupée, reprise des sessions, ménage des copies, Windows Hello, Telnet, port série, Hyper-V, santé d'un serveur, import KeePass et traceroute.
+
+| # | Problème | Correction |
+|---|---|---|
+| 57 | Menu « Nouvelle » trop long pour une fenêtre basse, avec 16 types. | Il défile. |
+| 58 | Barre d'une session série : les boutons sortaient à droite à 760 points. | Les commandes enregistrées laissent la place aux boutons fixes. |
+| 59 | Traceroute : l'adresse d'un saut sans nom était plus haute que le reste de sa ligne. | Centrée comme les autres cellules. |
+| 60 | Clic droit dans le vide : « Annuler la modification » restait proposé quand l'annulation ne pouvait plus réussir. | Proposé seulement tant qu'elle est possible. |
+
 ## Non vérifié ici
 
 Le test ne voit pas l'intérieur d'une vraie session (bureau RDP, page web, console), ni le scintillement pendant un redimensionnement.

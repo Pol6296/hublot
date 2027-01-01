@@ -7,14 +7,20 @@ Esta página separa o que rodou em equipamentos reais do que só foi testado em 
 | Proxmox VE | Servidor simulado | **Nunca testado** |
 | vCenter | Servidor simulado | **Nunca testado** |
 | ESXi isolado | Servidor simulado | **Nunca testado** |
+| Hyper-V | Host simulado | **Nunca testado** |
 | Veeam Backup & Replication | Servidor simulado | **Nunca testado** |
 | NAS Synology e QNAP | Páginas de login imitadas | **Nunca testado** |
-| iLO e iDRAC | Páginas de login imitadas | **Nunca testado** |
+| iLO e iDRAC, página web | Páginas de login imitadas | **Nunca testado** |
+| iLO e iDRAC, integridade | Placas simuladas | **Nunca testado** |
 | SSH, SFTP, host de salto e túneis | Servidor SSH de teste, neste PC | Nenhum equipamento real |
 | VNC | Servidor de teste, neste PC | Nenhum equipamento real |
+| Telnet | Servidor simulado, neste PC | **Nunca testado** |
+| Porta serial | Porta simulada e porta ausente deste PC | **Nunca testado** |
 | RDP em uma aba | Porta fechada, teclado e cursor, sem área de trabalho remota | Nenhum servidor RDP nos testes |
 | OpenVPN | OpenVPN GUI falso e túnel isolado entre dois programas deste PC | Nenhuma VPN de cliente, nenhuma ordem dada ao OpenVPN GUI verdadeiro |
 | Importação do RDM e do mRemoteNG | Arquivos fictícios | Nenhum arquivo real do mRemoteNG |
+| Importação do KeePass | Bancos de dados fictícios e bancos de teste públicos do KeePassXC | Nenhum banco de dados pessoal |
+| Windows Hello | Assinador simulado | **Nunca testado** |
 | Backup, restauração, caderno criptografado | Arquivos fictícios, no aplicativo | Somente pastas deste PC |
 
 ## Falhas simuladas

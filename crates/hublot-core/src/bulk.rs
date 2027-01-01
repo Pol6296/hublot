@@ -7,7 +7,7 @@ use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use crate::model::{CredentialMode, Entry, OpenMode, Protocol};
-use crate::rdp_options::{DesktopSize, RdpOptions, Tri};
+use crate::rdp_options::{DesktopSize, RdpOptions, RdpType, Tri};
 use crate::{rdpfile, Database, Vault};
 
 fn yes_no(on: bool) -> String {
@@ -187,8 +187,8 @@ fn linked(db: &Database, e: &Entry) -> bool {
     e.credentials == CredentialMode::Stored && e.credential.is_some_and(|id| db.credential(id).is_some())
 }
 
-/// Pourquoi ce champ n'a pas de sens pour cette fiche.
-fn refusal(db: &Database, field: Field, e: &Entry) -> Option<&'static str> {
+/// Pourquoi ce champ n'a pas de sens pour cette fiche. `own` : elle a son mot de passe dans le coffre.
+fn refusal(db: &Database, field: Field, e: &Entry, own: bool) -> Option<&'static str> {
     let no_login = matches!(e.protocol, Protocol::OpenVpn | Protocol::Serial);
     match field {
         Field::Account | Field::Username | Field::Domain | Field::Password if no_login => {
@@ -197,9 +197,13 @@ fn refusal(db: &Database, field: Field, e: &Entry) -> Option<&'static str> {
         Field::Account | Field::Username | Field::Domain | Field::Password if e.bitwarden_item.is_some() => {
             Some(tr!("identifiants pris dans Bitwarden"))
         }
-        Field::Username | Field::Domain | Field::Password if linked(db, e) => Some(tr!("identifiants d'un compte partagé")),
+        Field::Username if linked(db, e) => Some(tr!("identifiants d'un compte partagé")),
+        // Le compte vient aussi du dossier : un mot de passe propre en détacherait la fiche, sans utilisateur.
+        Field::Domain | Field::Password if db.effective(e, own).account.is_some() => Some(tr!("identifiants d'un compte partagé")),
         Field::Password if e.credentials != CredentialMode::Stored => Some(tr!("la fiche ne retient pas de mot de passe")),
-        Field::Port if no_login || e.protocol == Protocol::Web => Some(tr!("ce type de fiche n'a pas de port à part")),
+        Field::Port if no_login || e.protocol == Protocol::Web || (e.protocol == Protocol::Rdp && e.rdp.rdp_type == RdpType::HyperV) => {
+            Some(tr!("ce type de fiche n'a pas de port à part"))
+        }
         Field::Via if !e.can_jump() => Some(tr!("ce type de fiche ne passe pas par un rebond")),
         Field::Browser if e.protocol != Protocol::Web || e.only_here() => Some(tr!("ce n'est pas une page web")),
         Field::Rdp(_) if e.protocol != Protocol::Rdp => Some(tr!("ce n'est pas une fiche RDP")),
@@ -275,12 +279,13 @@ pub fn plan(db: &Database, vault: Option<&Vault>, ids: &[Uuid], c: &Changes, bus
         let Some(old) = db.get(*id) else { continue };
         let mut new = old.clone();
         let mut password = false;
+        let own = vault.is_some_and(|v| v.get(*id).is_some());
         for &field in &c.fields {
             if busy.contains(id) {
                 plan.skip(field, tr!("fiche en cours de modification dans un onglet"), old);
                 continue;
             }
-            if let Some(why) = refusal(db, field, &new) {
+            if let Some(why) = refusal(db, field, &new, own) {
                 plan.skip(field, why, old);
                 continue;
             }
@@ -530,6 +535,39 @@ mod tests {
             let want = (i >= 100).then_some(old.as_str());
             assert_eq!((lab.vault.get(*id), back.get(*id)), (want, want));
         }
+    }
+
+    /// Un mot de passe propre couperait la fiche du compte de son dossier, sans utilisateur pour le remplacer.
+    #[test]
+    fn compte_du_dossier_garde() {
+        let mut lab = Lab::new();
+        let account = Credential { name: "Compte client".into(), username: "svc".into(), ..Credential::new() };
+        let defaults = crate::shared::FolderDefaults { credential: Some(account.id), ..Default::default() };
+        lab.db.upsert_credential(account);
+        lab.db.set_folder_meta("Client", crate::store::FolderMeta { defaults, ..Default::default() });
+        let id = lab.add(Entry { folder: "Client".into(), ..Entry::new("srv", Protocol::Rdp) });
+        let mut c = asks(&[Field::Domain, Field::Password]);
+        c.model.domain = "CLIENT".into();
+        c.password = Zeroizing::new("nouveau-fictif".into());
+        let p = lab.plan(&[id], &c);
+        assert_eq!((p.touched(), p.skipped.len()), (0, 2), "{:?}", p.skipped);
+        // Un utilisateur donné en même temps remplace le compte : le mot de passe va avec.
+        c.fields.insert(Field::Username);
+        c.model.username = "local".into();
+        assert_eq!(lab.plan(&[id], &c).lines.len(), 3);
+    }
+
+    /// La console Hyper-V passe toujours par le port de l'hôte : le changer fausserait l'état et le diagnostic.
+    #[test]
+    fn port_d_une_console_hyperv_garde() {
+        let mut lab = Lab::new();
+        let mut e = Entry::new("console", Protocol::Rdp);
+        (e.port, e.rdp.rdp_type) = (2179, crate::rdp_options::RdpType::HyperV);
+        let ids = [lab.add(e), lab.add(Entry::new("bureau", Protocol::Rdp))];
+        let mut c = asks(&[Field::Port]);
+        c.model.port = 3390;
+        let p = lab.plan(&ids, &c);
+        assert_eq!((p.ids().collect::<Vec<_>>(), &p.skipped[0].names), (vec![ids[1]], &vec!["console".to_string()]));
     }
 
     #[test]

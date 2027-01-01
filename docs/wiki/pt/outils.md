@@ -9,6 +9,7 @@ A aba **Ferramentas**, ao lado de **Conexões** na barra da esquerda, reúne tod
 | Ferramenta | O que faz |
 |---|---|
 | Ping | Envia quatro pings e mostra os tempos de resposta |
+| Traceroute | Mostra os roteadores atravessados até um host, salto por salto |
 | Portas | Testa portas TCP. Escreva `22, 80, 443-445` |
 | DNS | Informa os endereços IP por trás de um nome |
 | Wake-on-LAN | Liga uma máquina a partir do endereço MAC dela |
@@ -20,6 +21,19 @@ A aba **Ferramentas**, ao lado de **Conexões** na barra da esquerda, reúne tod
 - **Wake-on-LAN**: a máquina precisa permiti-lo no BIOS e na placa de rede. O endereço de broadcast `255.255.255.255` não sai da rede local.
 
 Duas ferramentas mais completas abrem no mesmo lugar: o [multi-ping](multiping.md) e o [scanner de rede](scanner.md).
+
+## Traceroute
+
+Para saber **onde** uma conexão se perde entre o seu PC e um servidor.
+
+![A rota até um servidor, salto por salto](../img/pt/route.png)
+
+Digite um host e clique em **Traçar rota**. O mesmo botão está na entrada e no [diagnóstico](diagnostic.md). O Hublot faz três tentativas por salto, no máximo 30 saltos, em IPv4 ou IPv6. **Parar** interrompe na hora.
+
+- **“não responde”**: esse roteador ignora a solicitação, o que é comum. A medição continua, e só o último salto conta de verdade.
+- **Loop de roteamento**: dois roteadores devolvem os pacotes um ao outro. O problema está com quem os administra.
+- **Destino não alcançado**: talvez o servidor ignore o ping. Teste as portas dele.
+- **Exportar (CSV)** ou **Copiar** guardam a tabela para um chamado.
 
 ## Perfis de rede
 

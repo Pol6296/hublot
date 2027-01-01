@@ -21,4 +21,5 @@ Jeder Schritt sagt, was **festgestellt** wurde. Vermutet Hublot eine Ursache, sc
 - **Es wird kein Passwort gesendet.** Ein weiterer Versuch könnte das Konto sperren. Eine abgelehnte Anmeldung stammt also vom letzten Verbindungsversuch, nicht von der Diagnose.
 - Hinter einem SSH-Sprunghost oder einem RDP-Gateway wird nur dieser erste Server geprüft. Die Zielmaschine ist von hier aus nicht sichtbar.
 - Ein Ping ohne Antwort beweist nichts: Viele Firewalls blockieren ihn.
+- **Route verfolgen** zeigt, über welche Router die Verbindung läuft, siehe [Netzwerktools](outils.md).
 - **Ergebnis kopieren** liefert einen Text ohne Passwort, mit den vorgeschlagenen Maßnahmen, zum Einfügen in ein Ticket. Er enthält den Namen und die Adresse des Servers.

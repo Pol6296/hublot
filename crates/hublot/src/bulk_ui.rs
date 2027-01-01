@@ -98,7 +98,10 @@ impl HublotApp {
     }
 
     fn apply_bulk(&mut self) {
-        // Refait : une session a pu mettre une fiche à jour pendant la lecture de l'aperçu.
+        // Refait : une session a pu mettre une fiche à jour, ou le coffre se verrouiller, pendant la lecture.
+        if let Some(b) = &mut self.bulk {
+            b.plan = None;
+        }
         self.preview_bulk();
         let Some(b) = &mut self.bulk else { return };
         if self.demo || self.read_only {
@@ -376,6 +379,62 @@ mod tests {
         a.vault = vault;
         a.undo_bulk();
         assert_eq!(a.vault.as_ref().unwrap().get(id), None);
+    }
+
+    /// Coffre verrouillé pendant la lecture de l'aperçu : rien n'est tenté sans lui.
+    #[test]
+    fn coffre_verrouille_avant_d_appliquer() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut a = app(dir.path());
+        a.vault = Some(hublot_core::Vault::create(&a.vault_path, "essai fictif").unwrap());
+        a.edit_many(a.db.entries.iter().map(|e| e.id).collect());
+        let b = a.bulk.as_mut().unwrap();
+        b.changes.fields.insert(Field::Password);
+        b.changes.password = zeroize::Zeroizing::new("nouveau-fictif".into());
+        a.preview_bulk();
+        a.vault = None;
+        a.apply_bulk();
+        let b = a.bulk.as_ref().unwrap();
+        assert!(a.vault_dialog.is_some() && b.error.is_none() && !b.done);
+        assert!(!a.db_path.exists(), "rien d'écrit");
+    }
+
+    /// Le clic droit dans le vide ne propose l'annulation que tant qu'elle peut réussir.
+    #[test]
+    fn annulation_proposee_seulement_si_possible() {
+        use crate::app::tests::{drawn_app, right_click, texts};
+        let dir = tempfile::tempdir().unwrap();
+        let mut a = drawn_app(dir.path());
+        (a.demo, a.db_path) = (false, dir.path().join("data.json"));
+        a.edit_many(a.db.entries.iter().map(|e| e.id).collect());
+        let b = a.bulk.as_mut().unwrap();
+        b.changes.fields.insert(Field::AddTags);
+        b.add = "prod".into();
+        a.preview_bulk();
+        a.apply_bulk();
+        a.bulk = None;
+        for possible in [true, false] {
+            if !possible {
+                a.db.entries[0].name = "changée depuis".into();
+            }
+            for _ in 0..3 {
+                step(&mut a, vec![]);
+            }
+            right_click(&mut a, egui::pos2(80.0, 700.0));
+            let menu = texts(&step(&mut a, vec![]));
+            assert!(menu.contains("Nouveau dossier…"), "{menu}");
+            assert_eq!(menu.contains("Annuler la modification de"), possible, "{menu}");
+            step(
+                &mut a,
+                vec![egui::Event::Key {
+                    key: egui::Key::Escape,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: Default::default(),
+                }],
+            );
+        }
     }
 
     #[test]

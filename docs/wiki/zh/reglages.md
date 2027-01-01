@@ -15,14 +15,26 @@ Ctrl+, 打开设置，分为六个类别。每项更改都会立即保存。
 ## 连接
 
 - **会话**：断开连接时是否关闭标签页（见 [RDP](rdp.md)），以及关闭已连接会话前是否询问。
+- **启动时重新打开上次的会话**：询问、始终或从不，见下文。
 - **OpenVPN**：[OpenVPN](openvpn.md) 条目使用的客户端。
 - **终端**：在 Hublot 之外打开 SSH 时使用的程序。
 - **外部打开命令**：用于 VNC、Web 和 PowerShell，见 [VNC 和 PowerShell](vnc.md)。
 - **SSH 命令**：显示在[终端](ssh.md)上方的按钮。
 
+### 恢复会话
+
+关闭 Hublot 时，它会记住打开着的会话。下次启动时，它会提议重新打开：勾选需要的会话，然后点击 **重新打开**。也可以通过该设置让它不询问直接重新打开，或从不重新打开。
+
+![重新打开会话的提示](../img/zh/reprise.png)
+
+- 如果某个会话需要密码，会先打开保险库。
+- 会话逐个打开。某个会话失败不会阻止后面的会话。
+- 已删除或状态为“已锁定”的条目不会列出。
+- 崩溃之后，同样会给出这一提议。Hublot 既不记录密码，也不记录会话内容。
+
 ## 密码
 
-共享账户、[保险库锁定](coffre.md)、[连接簿加密](securite.md)、检查报告、[Bitwarden](bitwarden.md) 以及从 [Remote Desktop Manager](import.md) 取回密码。
+共享账户、[保险库锁定](coffre.md)、[连接簿加密](securite.md)、[Windows Hello](coffre.md)、检查报告、[Bitwarden](bitwarden.md) 以及从 [Remote Desktop Manager](import.md) 取回密码。
 
 ## 备份
 

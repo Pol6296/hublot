@@ -7,14 +7,20 @@ This page separates what has run on real hardware from what has only been tried 
 | Proxmox VE | Simulated server | **Never tried** |
 | vCenter | Simulated server | **Never tried** |
 | Standalone ESXi | Simulated server | **Never tried** |
+| Hyper-V | Simulated host | **Never tried** |
 | Veeam Backup & Replication | Simulated server | **Never tried** |
 | Synology and QNAP NAS | Imitation sign-in pages | **Never tried** |
-| iLO and iDRAC | Imitation sign-in pages | **Never tried** |
+| iLO and iDRAC, web page | Imitation sign-in pages | **Never tried** |
+| iLO and iDRAC, health | Simulated cards | **Never tried** |
 | SSH, SFTP, jump host and tunnels | Test SSH server, on this PC | No real equipment |
 | VNC | Test server, on this PC | No real equipment |
+| Telnet | Simulated server, on this PC | **Never tried** |
+| Serial port | Simulated port, and port missing from this PC | **Never tried** |
 | RDP in a tab | Closed port, keyboard and cursor, without a remote desktop | No RDP server in the tests |
 | OpenVPN | Fake OpenVPN GUI, and isolated tunnel between two programs on this PC | No client VPN, no command given to the real OpenVPN GUI |
 | RDM, mRemoteNG import | Fictitious files | No real mRemoteNG file |
+| KeePass import | Fictitious databases, and KeePassXC public test databases | No personal database |
+| Windows Hello | Simulated signer | **Never tried** |
 | Backup, restore, encrypted notebook | Fictitious files, in the application | Folders on this PC only |
 
 ## Simulated failures

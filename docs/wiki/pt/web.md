@@ -36,6 +36,21 @@ Escolha um servidor SSH em **Conectar via**: a página abre como se fosse a part
 
 Esses dois tipos abrem a página de uma placa de gerenciamento HPE ou Dell. Formulários que aparecem tarde ou dentro de um quadro são aguardados por 20 segundos.
 
+### Integridade do servidor
+
+![A integridade de um servidor, lida pela placa iLO](../img/pt/sante.png)
+
+**Integridade**, na entrada ou no clique direito, lê o estado do servidor na placa: discos, RAID, fontes de alimentação, ventoinhas, temperaturas e memória, com o modelo, o número de série e o firmware. Os problemas ficam sempre no alto.
+
+- A leitura é feita **quando você pede**, nunca sozinha. **Ler novamente** a atualiza. A [visão geral](tableau.md) guarda o último resultado.
+- O Hublot só lê: não altera nada e, no final, encerra a sessão dele na placa.
+- “Não informado” quer dizer que a placa não respondeu nada sobre isso. Não é uma falha.
+- Na primeira vez, o Hublot mostra a impressão digital do certificado e não envia nada antes da sua autorização.
+- Uma senha recusada nunca é reenviada sozinha.
+- É preciso ter a interface **Redfish**, em HTTPS: iLO 4, 5 ou 6, iDRAC 8 ou 9. Uma iLO 3 ou uma iDRAC 7 antiga não a tem.
+
+> Testado somente com placas **simuladas**, veja [O que foi testado](fiabilite.md).
+
 ## Escolher o navegador
 
 Na entrada, **Navegador** oferece Hublot, Padrão do Windows, Chrome, Edge ou Firefox. Fora do Hublot, o preenchimento não é possível: a senha é copiada por 30 segundos para você colar.

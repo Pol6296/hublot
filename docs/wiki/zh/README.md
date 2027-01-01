@@ -15,6 +15,7 @@
 
 - [远程桌面（RDP）](rdp.md)
 - [SSH 和文件（SFTP）](ssh.md)
+- [Telnet 和串行端口](telnet.md)
 - [VNC 和 PowerShell](vnc.md)
 - [网页、iLO、iDRAC](web.md)
 - [Synology 和 QNAP NAS](nas.md)
@@ -24,13 +25,14 @@
 
 - [Proxmox](proxmox.md)
 - [vCenter 和 ESXi](vcenter.md)
+- [Hyper-V](hyperv.md)
 - [Veeam](veeam.md)
 
 ## 密码
 
 - [保险库和检查报告](coffre.md)
 - [Bitwarden](bitwarden.md)
-- [从 RDM 或 mRemoteNG 迁移](import.md)
+- [从 RDM、mRemoteNG 或 KeePass 迁移](import.md)
 
 ## 网络和监控
 

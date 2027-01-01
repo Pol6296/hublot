@@ -7,10 +7,9 @@ use crate::theme::{self, ic, Palette};
 
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 
-/// Taille totale, au dixième de Mo.
+/// Taille totale, 0,1 Mo au moins.
 fn weight(list: &[OldCopy]) -> String {
-    let mb = list.iter().map(|c| c.size).sum::<u64>() as f64 / 1e6;
-    hublot_core::lang::decimal(format!("{:.1} {}", mb.max(0.1), tr!("Mo")))
+    crate::update_ui::megabytes(list.iter().map(|c| c.size).sum::<u64>().max(100_000))
 }
 
 impl HublotApp {

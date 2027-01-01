@@ -1,6 +1,6 @@
 # Einträge
 
-Ein Eintrag beschreibt eine Verbindung. **+ Neu** bietet dreizehn Typen an: RDP, SSH, VNC, PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, Veeam, Synology und QNAP.
+Ein Eintrag beschreibt eine Verbindung. **+ Neu** bietet sechzehn Typen an: RDP, SSH, VNC, [Telnet, Serieller Port](telnet.md), PowerShell, [OpenVPN](openvpn.md), Web, iLO, iDRAC, Proxmox, vCenter, [Hyper-V](hyperv.md), Veeam, Synology und QNAP.
 
 ![Der Editor eines Eintrags](../img/de/editeur.png)
 
@@ -33,6 +33,18 @@ Der Editor gibt dem Passwort eine **Bewertung** von 0 bis 4 (schwach, mittel ode
 - **Ablaufdatum**: `JJJJ-MM-TT`. Ein abgelaufener Eintrag zeigt vor der Verbindung eine Warnung.
 - **Priorität**: Die höchsten zuerst, in einem Ordner, den du nicht von Hand sortiert hast.
 - **Titel des Tabs**: ersetzt den Namen auf dem Tab.
+
+## Mehrere Einträge bearbeiten
+
+Wähle in der linken Spalte Einträge mit Umschalt oder Strg+Umschalt aus, dann Rechtsklick › **… Verbindungen bearbeiten…**. Ein Rechtsklick auf einen Ordner bietet das für seinen gesamten Inhalt an.
+
+![Das Fenster zum gemeinsamen Bearbeiten](../img/de/plusieurs.png)
+
+1. Kreuze nur an, was sich ändern soll. Der Rest bleibt, wie er ist.
+2. **Vorschau** listet jeden Eintrag mit dem alten und dem neuen Wert auf. Einträge, die eine Einstellung nicht annehmen, bleiben unverändert, mit Angabe des Grunds.
+3. **Anwenden** speichert alles auf einmal: Entweder klappt alles, oder nichts ändert sich.
+
+**Änderung rückgängig machen** stellt alles wieder her, auch Passwörter, solange Hublot offen ist und keiner dieser Einträge seitdem geändert wurde. Du findest es auch mit Strg+K.
 
 ## Logo, Symbol und Farbe
 

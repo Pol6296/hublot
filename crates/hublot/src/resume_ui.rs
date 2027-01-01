@@ -222,6 +222,17 @@ mod tests {
         assert_eq!(a.sessions_to_keep(), known, "la file reste retenue jusqu'à l'ouverture");
     }
 
+    /// Un groupe lancé pendant la reprise passe devant, sans faire perdre les sessions qui attendent.
+    #[test]
+    fn un_groupe_lance_pendant_la_reprise_ne_perd_rien() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut a = app(dir.path());
+        let known = ids(&a);
+        a.launch_resumed(known.clone());
+        a.launch_all(vec![known[1]]);
+        assert_eq!(a.sessions_to_keep(), [known[1], known[0]]);
+    }
+
     #[test]
     fn coffre_refuse_la_proposition_attend() {
         let dir = tempfile::tempdir().unwrap();

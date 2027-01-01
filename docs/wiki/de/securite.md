@@ -8,6 +8,7 @@ Alles liegt neben `hublot.exe`.
 |---|---|---|
 | `data.json` | Einträge, Ordner, Gruppen, Einstellungen | Wahlweise |
 | `vault.bin` | Passwörter | Ja |
+| `hello.bin` | Schlüssel des Tresors, falls [Windows Hello](coffre.md) aktiviert ist | Ja |
 | `journal.jsonl` | Verbindungsprotokoll | Wahlweise |
 | `hublot.log`, `hublot-ancien.log` | Technisches Protokoll | Nein |
 | `scans.json` | Gespeicherte Netzwerkscans | Wahlweise |
@@ -42,6 +43,15 @@ Die Grenzen, die du kennen solltest:
 - Die Optimierung „Leistungsstärkste Grafikkarte verwenden“ wird nicht angewendet: Diese Einstellung wird vor dem Öffnen des Notizbuchs gelesen.
 - Eine Hublot-Version, die älter als 0.15 ist, kann ein verschlüsseltes Notizbuch nicht lesen. Wähle zuerst **Wieder entschlüsseln…**.
 
+## Windows Hello: was sich ändert
+
+Ohne die Option öffnet nur das Masterpasswort den Tresor. Mit ihr gibt es einen **zweiten Weg hinein**: Wer deine Windows-PIN kennt und deine Sitzung benutzt, kann den Tresor öffnen.
+
+- `hello.bin` enthält den Schlüssel des Tresors, verschlüsselt. Um ihn zu lesen, braucht es eine Signatur, die Windows erst nach deinem Fingerabdruck, deinem Gesicht oder deiner PIN liefert. Der Schlüssel von Windows verlässt den PC nicht.
+- Das Masterpasswort wird nirgends gespeichert, auch nicht verschlüsselt. `vault.bin` ändert sich nicht.
+- `hello.bin` ist in keiner Sicherung enthalten. Auf einen anderen PC kopiert, ist die Datei nutzlos.
+- Eine kurze PIN schützt schlechter als ein langes Masterpasswort. Auch ein Schadprogramm, das in deiner Sitzung läuft, kann eine Windows-Hello-Abfrage anzeigen: Bestätige nur die, die du gerade selbst ausgelöst hast.
+
 ## Was Hublot im Netzwerk tut
 
 Es kontaktiert nur die Maschinen deiner Einträge, die, die du in den Netzwerktools angibst, das VPN eines Ordners und, wenn du es nutzt, Bitwarden über `bw`. Bei jedem Start fragt es außerdem GitHub nach der Nummer der neuesten Version, ohne etwas aus deinem Notizbuch oder von deinem PC zu senden. Es sendet keine Statistiken und installiert nichts ohne deine Zustimmung.
@@ -73,4 +83,4 @@ Schlägt ein Schritt fehl, bleibt die vorhandene Version in Betrieb. Vorabversio
 
 ## Zu einer früheren Version zurückkehren
 
-Eine neue Version kann das Notizbuch umwandeln. Sie behält das alte als `data.json.vN.bak`. Um von 0.18.2 zu 0.18.1 zurückzukehren: Schließe Hublot, lege `data.json` beiseite, benenne `data.json.v17.bak` in `data.json` um und setze dann die exe der 0.18.1 wieder ein, die du unter den auf GitHub veröffentlichten Versionen findest. Du erhältst das Notizbuch von vor dem Update zurück; `vault.bin` ändert sich nicht. Eine zu alte Version weigert sich, ein neueres Notizbuch zu speichern, um es nicht zu beschädigen.
+Eine neue Version kann das Notizbuch umwandeln. Sie behält das alte als `data.json.vN.bak`. Um von 0.19.0 zu 0.18.2 zurückzukehren: Schließe Hublot, lege `data.json` beiseite, benenne `data.json.v18.bak` in `data.json` um und setze dann die exe der 0.18.2 wieder ein, die du unter den auf GitHub veröffentlichten Versionen findest. Du erhältst das Notizbuch von vor dem Update zurück; `vault.bin` ändert sich nicht. Eine zu alte Version weigert sich, ein neueres Notizbuch zu speichern, um es nicht zu beschädigen.

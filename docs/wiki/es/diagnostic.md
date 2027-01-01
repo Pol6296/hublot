@@ -21,4 +21,5 @@ Cada paso dice lo que se ha **constatado**. Cuando Hublot supone una causa, escr
 - **No se envía ninguna contraseña.** Un intento más podría bloquear la cuenta. Por eso, un rechazo de credenciales viene del último intento de conexión, no del diagnóstico.
 - Detrás de un host de salto SSH o de una puerta de enlace RDP, solo se comprueba ese primer servidor. La máquina final no se ve desde aquí.
 - Un ping sin respuesta no demuestra nada: muchos firewalls lo bloquean.
+- **Trazar la ruta** muestra por qué routers pasa la conexión, consulta [Herramientas de red](outils.md).
 - **Copiar el resultado** da un texto sin contraseñas, con las acciones propuestas, para pegarlo en un ticket. Contiene el nombre y la dirección del servidor.

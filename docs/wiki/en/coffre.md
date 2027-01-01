@@ -16,6 +16,21 @@ The vault encrypts all your passwords in `vault.bin`, with a **master password**
 - Locking erases the passwords from memory. Open sessions carry on; to open another one, or to restore a dropped session, Hublot asks for the master password again.
 - **Menu › Change master password…** re-encrypts the whole vault.
 
+## Opening with Windows Hello
+
+**Settings › Passwords › Windows Hello › Turn on…** Your fingerprint, face or Windows PIN then opens the vault. Optional, and off by default.
+
+![Turning on Windows Hello](../img/en/hello.png)
+
+> **Never tried on a real PC**, only in simulation. Keep your master password safe: it always opens the vault.
+
+- Hublot asks for the master password to turn the option on, then Windows asks you to confirm two or three times.
+- The vault window then shows a **Windows Hello** button. If Windows Hello is canceled, blocked or broken, you can still type the master password.
+- The option turns itself off when you change the master password or restore a backup. It doesn't follow Hublot to another PC.
+- **Turn off**, in the same place, deletes `hello.bin` and the key kept by Windows.
+
+What this changes for security: see [Files and security](securite.md).
+
 ## Encryption
 
 | Item | Choice |
