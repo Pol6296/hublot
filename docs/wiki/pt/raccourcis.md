@@ -7,7 +7,7 @@
 | Enter | Conectar à entrada selecionada |
 | Ctrl+Enter | Na paleta: abrir a entrada |
 | Ctrl+N | Nova conexão |
-| Ctrl+E | Editar a entrada selecionada |
+| Ctrl+E | Editar a entrada selecionada ou todas as selecionadas |
 | F2 | Renomear |
 | Ctrl+D | Duplicar |
 | Del | Excluir a entrada ou as entradas escolhidas, após confirmação |

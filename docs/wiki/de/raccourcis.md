@@ -7,7 +7,7 @@
 | Eingabe | Mit dem ausgewählten Eintrag verbinden |
 | Strg+Eingabe | In der Palette: den Eintrag öffnen |
 | Strg+N | Neue Verbindung |
-| Strg+E | Den ausgewählten Eintrag bearbeiten |
+| Strg+E | Den ausgewählten Eintrag oder alle ausgewählten Einträge bearbeiten |
 | F2 | Umbenennen |
 | Strg+D | Duplizieren |
 | Entf | Den oder die gewählten Einträge löschen, nach Bestätigung |

@@ -358,7 +358,7 @@ fn marks_menu(ui: &mut egui::Ui, ids: &[Uuid], folder: &str, folders: &[String],
     }
     group_menu(ui, ids, folder, groups, act);
     move_menu(ui, ids, None, folders, act);
-    if ui.button(tr!("Modifier les {} connexions…", ids.len())).clicked() {
+    if ui.add(egui::Button::new(tr!("Modifier les {} connexions…", ids.len())).shortcut_text("Ctrl+E")).clicked() {
         *act = Some(Act::EditMany(ids.to_vec()));
         ui.close();
     }

@@ -324,7 +324,19 @@ fn preview_ui(ui: &mut egui::Ui, p: &Palette, plan: &Plan, height: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::tests::{app, step};
+    use crate::app::tests::{app, key, step};
+
+    #[test]
+    fn ctrl_e_modifie_toutes_les_fiches_choisies() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut a = app(dir.path());
+        let ids: Vec<Uuid> = a.db.entries.iter().map(|e| e.id).collect();
+        assert!(ids.len() > 1);
+        (a.marks, a.selected) = (ids.clone(), Some(ids[0]));
+        step(&mut a, vec![key(egui::Key::E, egui::Modifiers::CTRL)]);
+        assert_eq!(a.bulk.as_ref().map(|b| &b.ids), Some(&ids));
+        assert!(!a.tabs.iter().any(|t| matches!(t, Tab::Editor(_))), "aucune fiche ouverte seule");
+    }
 
     #[test]
     fn aperçu_puis_application_puis_annulation() {

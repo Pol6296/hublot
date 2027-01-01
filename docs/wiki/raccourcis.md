@@ -7,7 +7,7 @@
 | Entrée | Se connecter à la fiche sélectionnée |
 | Ctrl+Entrée | Dans la palette : ouvrir la fiche |
 | Ctrl+N | Nouvelle connexion |
-| Ctrl+E | Modifier la fiche sélectionnée |
+| Ctrl+E | Modifier la fiche sélectionnée, ou toutes les fiches choisies |
 | F2 | Renommer |
 | Ctrl+D | Dupliquer |
 | Suppr | Supprimer la fiche ou les fiches choisies, après confirmation |

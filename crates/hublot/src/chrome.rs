@@ -384,6 +384,10 @@ impl HublotApp {
             if pressed(Modifiers::NONE, Key::Escape) {
                 self.marks.clear();
             }
+            if pressed(Modifiers::CTRL, Key::E) {
+                self.edit_many(self.marks.clone());
+                return;
+            }
         }
         let Some(id) = self.selected.filter(|id| self.db.get(*id).is_some()) else { return };
         if self.filter.trim().is_empty() {
