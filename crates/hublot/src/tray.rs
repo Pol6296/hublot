@@ -77,8 +77,9 @@ pub fn show(ctx: &egui::Context, title: &str, text: &str, warning: bool) -> bool
     let Some(window) = window() else { return false };
     // SAFETY : la structure est remplie ici et Windows la copie pendant l'appel.
     unsafe {
+        // Icône numéro 1 de l'exe.
         let icon = GetModuleHandleW(None)
-            .and_then(|m| LoadIconW(Some(m.into()), PCWSTR(1 as *const u16)))
+            .and_then(|m| LoadIconW(Some(m.into()), PCWSTR(std::ptr::without_provenance(1))))
             .or_else(|_| LoadIconW(None, IDI_APPLICATION))
             .unwrap_or_default();
         let data = NOTIFYICONDATAW {

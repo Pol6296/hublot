@@ -439,7 +439,7 @@ mod tests {
             (c.down.join(","), c.up.join(","))
         };
         let (none, down, up) = ((String::new(), String::new()), ("a".to_string(), String::new()), (String::new(), "a".to_string()));
-        let seen = [echo(1), None, None, echo(1), None, None, None, None, echo(1), echo(1)].map(|r| play(r));
+        let seen = [echo(1), None, None, echo(1), None, None, None, None, echo(1), echo(1)].map(&mut play);
         assert_eq!(seen, [&none, &none, &none, &none, &none, &none, &down, &none, &up, &none].map(Clone::clone));
     }
 
