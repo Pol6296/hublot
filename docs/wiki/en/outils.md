@@ -1,6 +1,6 @@
 # Network tools
 
-The **Tools** tab, next to **Connections** in the left bar, gives all the tools in one click. The button to the right of **+ New** opens their page. They are built into Hublot and don't need administrator rights, except to apply a network profile.
+The **Tools** tab, next to **Connections** in the left bar, gives all the tools in one click. The button to the right of **+ New** opens their page. When the **Tools** pane is showing, the page does not repeat its menu. They are built into Hublot and don't need administrator rights, except to apply a network profile.
 
 ![The Tools pane](../img/en/volet-outils.png)
 

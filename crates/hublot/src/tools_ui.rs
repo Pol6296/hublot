@@ -10,7 +10,7 @@ use hublot_core::lang::tr;
 use hublot_core::tools::{self, PasswordSpec, Subnet};
 
 use crate::netprofile_ui::{self, NetState};
-use crate::settings_ui::{block, rail_item, rail_width, RAIL_MAX, RAIL_W};
+use crate::settings_ui::{block, rail_item, rail_width, PAGE_W, RAIL_MAX, RAIL_W};
 use crate::theme::{self, ic, Palette};
 use crate::trace_ui::TraceView;
 
@@ -185,6 +185,16 @@ fn fields(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui) -> bool) 
     enter
 }
 
+/// Largeur du menu de la page.
+fn menu_width(ui: &egui::Ui) -> f32 {
+    rail_width(ui, Tab::ALL.iter().map(|t| tr(t.2))).clamp(RAIL_W, RAIL_MAX)
+}
+
+/// Largeur utile de la page : un bloc et ses marges, plus le menu quand elle le montre.
+pub fn page_width(ui: &egui::Ui, menu: bool) -> f32 {
+    PAGE_W + 34.0 + if menu { menu_width(ui) + theme::SPACE_L + ui.spacing().item_spacing.x } else { 0.0 }
+}
+
 const HOST_HINT: &str = msg!("192.168.1.1 ou srv-fichiers.lan");
 
 impl ToolsState {
@@ -251,10 +261,14 @@ impl ToolsState {
     }
 
     /// Contenu de l'onglet « Outils réseau » ; `true` si le carnet est à enregistrer.
-    pub fn ui(&mut self, ui: &mut egui::Ui, p: &Palette, settings: &mut hublot_core::Settings, demo: bool) -> bool {
+    /// Sans `menu`, le volet « Outils » à gauche sert à choisir l'outil.
+    pub fn ui(&mut self, ui: &mut egui::Ui, p: &Palette, settings: &mut hublot_core::Settings, demo: bool, menu: bool) -> bool {
+        if !menu {
+            return self.tool(ui, p, settings, demo);
+        }
         if ui.available_width() >= 620.0 {
             ui.horizontal_top(|ui| {
-                let width = rail_width(ui, Tab::ALL.iter().map(|t| tr(t.2))).clamp(RAIL_W, RAIL_MAX);
+                let width = menu_width(ui);
                 ui.vertical(|ui| {
                     ui.set_width(width);
                     ui.spacing_mut().item_spacing.y = 2.0;

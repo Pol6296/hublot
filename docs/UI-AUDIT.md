@@ -179,6 +179,13 @@ Les écrans nouveaux sont dans le même test : modification groupée, reprise de
 | 60 | Clic droit dans le vide : « Annuler la modification » restait proposé quand l'annulation ne pouvait plus réussir. | Proposé seulement tant qu'elle est possible. |
 | 61 | Menu ≡ trop long pour une fenêtre basse, avec les notes de version. | Il défile. |
 
+## Un seul menu des outils (0.19.1)
+
+| # | Problème | Correction |
+|---|---|---|
+| 62 | Outils réseau : la page répétait le menu du volet de gauche. | Le menu de la page disparaît quand le volet « Outils » est devant, et revient sinon. |
+| 63 | Outils réseau sur un grand écran : contenu collé à gauche, cartes et blocs de largeurs différentes. | Colonne centrée, bords alignés, à toutes les largeurs. |
+
 ## Non vérifié ici
 
 Le test ne voit pas l'intérieur d'une vraie session (bureau RDP, page web, console), ni le scintillement pendant un redimensionnement.

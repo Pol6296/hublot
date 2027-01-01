@@ -59,10 +59,23 @@ impl HublotApp {
             }
             Tab::Editor(_) => self.editor_ui(ui, i),
             Tab::Tools => {
-                self.net_tool_cards(ui, p);
-                if self.tools.ui(ui, p, &mut self.db.settings, self.demo) {
-                    self.save();
-                }
+                let menu = !self.tools_in_front;
+                let width = ui.available_width().min(crate::tools_ui::page_width(ui, menu));
+                let column = ui.available_rect_before_wrap();
+                let column = egui::Rect::from_min_size(
+                    egui::pos2((column.center().x - width / 2.0).round(), column.top()),
+                    egui::vec2(width, column.height()),
+                );
+                ui.scope_builder(egui::UiBuilder::new().max_rect(column), |ui| {
+                    ui.label(RichText::new(tr!("Outils réseau")).heading());
+                    ui.add_space(theme::SPACE_L);
+                    if menu {
+                        self.net_tool_cards(ui, p);
+                    }
+                    if self.tools.ui(ui, p, &mut self.db.settings, self.demo, menu) {
+                        self.save();
+                    }
+                });
             }
             Tab::Settings => self.settings_ui(ui, p),
             Tab::Import(_) => self.import_ui(ui, p, i),

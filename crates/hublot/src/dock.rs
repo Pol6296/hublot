@@ -259,6 +259,18 @@ impl HublotApp {
         self.dock.find_tab(&Pane::Side(pane)).is_some()
     }
 
+    /// Le volet est affiché, et pas caché derrière un autre onglet.
+    fn side_in_front(&self, pane: SidePane) -> bool {
+        self.dock.iter_leaves().any(|(_, l)| l.tabs().get(l.active.0) == Some(&Pane::Side(pane)))
+    }
+
+    /// Met le volet « Outils » devant « Connexions », pour les captures.
+    pub fn show_tools_pane(&mut self) {
+        if let Some(path) = self.dock.find_tab(&Pane::Side(SidePane::Tools)) {
+            let _ = self.dock.set_active_tab(path);
+        }
+    }
+
     /// Affiche ou masque un volet latéral.
     pub fn toggle_side(&mut self, pane: SidePane) {
         if self.side_visible(pane) {
@@ -290,6 +302,7 @@ impl HublotApp {
             crate::session::forget_keyboard(ui.ctx());
         }
         let p = theme::palette(ui.ctx());
+        self.tools_in_front = self.side_in_front(SidePane::Tools);
         let mut dock = std::mem::replace(&mut self.dock, DockState::new(Vec::new()));
         dock.translations.tab_context_menu.close_button = tr!("Fermer").into();
         dock.translations.accessibility.close_button = tr!("Fermer l'onglet").into();

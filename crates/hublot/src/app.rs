@@ -176,6 +176,8 @@ pub struct HublotApp {
     pub renaming: Option<(Uuid, String)>,
     /// Tailles choisies pour les volets latéraux.
     pub side_sizes: crate::dock::SideSizes,
+    /// Le volet « Outils » est devant : la page des outils ne répète pas son menu.
+    pub tools_in_front: bool,
     pub wiki: crate::wiki_ui::WikiState,
     pub folder_rename: Option<(String, String)>,
     pub group_editor: Option<crate::groups::GroupEditor>,
@@ -350,6 +352,7 @@ impl HublotApp {
             Some("route") => {
                 app.tools.trace_to("srv-ad01.armateur.lan");
                 app.open_tab(Tab::Tools);
+                app.show_tools_pane();
             }
             Some("reprise") => app.demo_resume(),
             Some("copies") => app.demo_cleanup(),
@@ -382,14 +385,11 @@ impl HublotApp {
                     app.show_entry(id);
                 }
             }
-            Some("volet-outils") => {
-                if let Some(path) = app.dock.find_tab(&crate::dock::Pane::Side(crate::sidebar::SidePane::Tools)) {
-                    let _ = app.dock.set_active_tab(path);
-                }
-            }
+            Some("volet-outils") => app.show_tools_pane(),
             Some(d) if d.starts_with("reseau") => {
                 app.open_tab(Tab::Tools);
                 app.tools.show_net(d, &app.db.settings);
+                app.show_tools_pane();
             }
             Some("bilan") => app.open_report(),
             Some("tableau") => app.open_dashboard(),
@@ -527,6 +527,7 @@ impl HublotApp {
             palette: None,
             renaming: None,
             side_sizes: Default::default(),
+            tools_in_front: false,
             folder_rename: None,
             group_editor: None,
             launch_queue: Default::default(),
@@ -2054,6 +2055,62 @@ pub(crate) mod tests {
         assert!(matches!(app.tabs.get(app.active), Some(Tab::Tools)));
         click(&mut app, "Multi-ping");
         assert!(matches!(app.tabs.get(app.active), Some(Tab::MultiPing(_))));
+    }
+
+    /// Un seul menu des outils à l'écran, et une page centrée à toutes les largeurs.
+    #[test]
+    fn page_outils_centree_avec_un_seul_menu() {
+        use crate::sidebar::SidePane;
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = drawn_app(dir.path());
+        app.demo = true;
+        app.open_tab(Tab::Tools);
+        let shown = |app: &mut HublotApp, width: f32| {
+            let size = egui::vec2(width, 1400.0);
+            let ctx = app.ctx.clone();
+            let mut out = None;
+            // Assez d'images pour finir le fondu d'ouverture, qui change les couleurs.
+            for _ in 0..30 {
+                let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)), ..Default::default() };
+                let mut o = ctx.run_ui(input, |ui| app.draw(ui));
+                o.textures_delta.clear();
+                out = Some(o);
+            }
+            out.unwrap()
+        };
+        let surface = theme::palette(&app.ctx).surface;
+        let blocks = |out: &egui::FullOutput| -> Vec<egui::Rect> {
+            let rect = |s: &egui::epaint::ClippedShape| match &s.shape {
+                egui::Shape::Rect(r) if r.fill == surface && r.rect.width() > 400.0 && r.rect.height() > 60.0 => Some(r.rect),
+                _ => None,
+            };
+            out.shapes.iter().filter_map(rect).collect()
+        };
+        let count = |out: &egui::FullOutput, name: &str| texts(out).lines().filter(|l| l.ends_with(name)).count();
+        // Volet « Connexions » devant : la page montre son propre menu.
+        let out = shown(&mut app, 1900.0);
+        assert_eq!((count(&out, "Wake-on-LAN"), count(&out, "Scanner réseau")), (1, 1));
+        let right = blocks(&out).iter().map(|b| b.right()).fold(0.0, f32::max);
+        assert_eq!(
+            blocks(&out).iter().filter(|b| (b.right() - right).abs() < 2.0).count(),
+            2,
+            "carte et bloc alignés : {:?}",
+            blocks(&out)
+        );
+        // Volet « Outils » devant : il suffit.
+        app.toggle_side(SidePane::Tools);
+        app.toggle_side(SidePane::Tools);
+        for width in [1000.0, 1400.0, 1900.0, 2600.0] {
+            let out = shown(&mut app, width);
+            assert_eq!((count(&out, "Wake-on-LAN"), count(&out, "Scanner réseau")), (1, 0), "{width}");
+            let page =
+                app.dock.iter_leaves().find(|(_, l)| l.tabs().iter().any(|t| matches!(t, crate::dock::Pane::Doc(_)))).unwrap().1.viewport;
+            let blocks = blocks(&out);
+            assert!(!blocks.is_empty(), "{width}");
+            for b in blocks {
+                assert!((b.center().x - page.center().x).abs() < 2.0, "{width} : bloc {b:?} dans {page:?}");
+            }
+        }
     }
 
     #[test]

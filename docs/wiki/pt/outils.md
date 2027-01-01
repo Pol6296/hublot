@@ -1,6 +1,6 @@
 # Ferramentas de rede
 
-A aba **Ferramentas**, ao lado de **Conexões** na barra da esquerda, reúne todas as ferramentas a um clique. O botão à direita de **+ Nova** abre a página delas. Elas são integradas ao Hublot e não pedem direitos de administrador, a não ser para aplicar um perfil de rede.
+A aba **Ferramentas**, ao lado de **Conexões** na barra da esquerda, reúne todas as ferramentas a um clique. O botão à direita de **+ Nova** abre a página delas. Se o painel **Ferramentas** estiver visível, a página não repete o menu. Elas são integradas ao Hublot e não pedem direitos de administrador, a não ser para aplicar um perfil de rede.
 
 ![O painel Ferramentas](../img/pt/volet-outils.png)
 
