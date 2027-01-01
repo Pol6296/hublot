@@ -36,7 +36,7 @@ Wähle unter **Verbinden über** einen SSH-Server: Die Seite öffnet sich wie vo
 
 Diese beiden Typen öffnen die Seite einer Verwaltungskarte von HPE oder Dell. Auf Formulare, die verspätet oder in einem Frame erscheinen, wird 20 Sekunden lang gewartet.
 
-### Zustand des Servers
+## Zustand des Servers
 
 ![Der Zustand eines Servers, über seine iLO-Karte ausgelesen](../img/de/sante.png)
 

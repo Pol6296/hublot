@@ -10,7 +10,7 @@ Una ficha Hyper-V abre la lista de las máquinas virtuales de un host Windows, s
 
 1. **+ Nueva › Hyper-V**.
 2. Host: el nombre o la dirección del servidor Hyper-V, sin puerto.
-3. Usuario: `HOST\nombre` para un host fuera del dominio; si no, una cuenta del dominio. Si está vacío, Hublot usa tu cuenta de Windows.
+3. Usuario: `SRV-HV01\admin` para un host fuera del dominio; si no, una cuenta del dominio. Si está vacío, Hublot usa tu cuenta de Windows.
 
 El host debe tener Windows Server 2012 o posterior. Los clústeres no se gestionan: crea una ficha por host.
 
@@ -22,7 +22,7 @@ Hublot no cambia nada en el host. Si se rechaza la conexión, comprueba en el ho
 |---|---|
 | El host deniega el acceso | La cuenta está en los grupos «Administradores de Hyper-V» y «Usuarios COM distribuidos» |
 | RPC (puerto 135) no responde | El firewall deja pasar «Instrumental de administración de Windows (WMI)» |
-| No se puede verificar la cuenta | Host fuera del dominio: escribe el usuario como `HOST\nombre` |
+| No se puede verificar la cuenta | Host fuera del dominio: escribe el usuario como `SRV-HV01\admin` |
 | Servicio detenido | El servicio de Hyper-V (`vmms`) está en ejecución |
 
 Un [host de salto SSH](ssh.md) no sirve aquí: no transporta este tipo de enlace. Usa una VPN.

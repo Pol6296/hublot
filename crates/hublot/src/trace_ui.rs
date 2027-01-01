@@ -203,15 +203,13 @@ impl TraceView {
                     }
                 }
                 for (i, time) in r.times.iter().enumerate() {
-                    cell(
-                        ui,
-                        match time {
-                            Some(0) => "<1 ms".into(),
-                            Some(ms) => format!("{ms} ms"),
-                            None if i < r.sent as usize => tr!("perdu").into(),
-                            None => "…".into(),
-                        },
-                    );
+                    match time {
+                        Some(0) => cell(ui, "<1 ms".into()),
+                        Some(ms) => cell(ui, format!("{ms} ms")),
+                        // Pas de chasse fixe : en chinois et en japonais, elle remonterait le mot.
+                        None if i < r.sent as usize => ui.label(RichText::new(tr!("perdu")).size(12.0)),
+                        None => cell(ui, "…".into()),
+                    };
                 }
                 cell(ui, tr!("{} %", r.loss()));
                 let color = match r.state {

@@ -10,7 +10,7 @@ Une fiche Hyper-V ouvre la liste des machines virtuelles d'un hôte Windows, san
 
 1. **+ Nouvelle › Hyper-V**.
 2. Hôte : le nom ou l'adresse du serveur Hyper-V, sans port.
-3. Utilisateur : `HÔTE\nom` pour un hôte hors domaine, sinon un compte du domaine. Vide, Hublot utilise ton compte Windows.
+3. Utilisateur : `SRV-HV01\admin` pour un hôte hors domaine, sinon un compte du domaine. Vide, Hublot utilise ton compte Windows.
 
 L'hôte doit être sous Windows Server 2012 ou plus récent. Les clusters ne sont pas gérés : crée une fiche par hôte.
 
@@ -22,7 +22,7 @@ Hublot ne change rien à l'hôte. Si la connexion est refusée, vérifie sur l'h
 |---|---|
 | Accès refusé | Le compte est dans les groupes « Administrateurs Hyper-V » et « Utilisateurs du modèle COM distribué » |
 | RPC (port 135) ne répond pas | Le pare-feu laisse passer « Infrastructure de gestion Windows (WMI) » |
-| Compte impossible à vérifier | Hôte hors domaine : écris l'utilisateur sous la forme `HÔTE\nom` |
+| Compte impossible à vérifier | Hôte hors domaine : écris l'utilisateur sous la forme `SRV-HV01\admin` |
 | Service arrêté | Le service Hyper-V (`vmms`) tourne |
 
 Un [rebond SSH](ssh.md) ne sert pas ici : il ne transporte pas ce type de liaison. Passe par un VPN.

@@ -21,7 +21,7 @@ Onze temas, aplicados na hora. **Igual ao Windows** segue o modo claro ou escuro
 - **Comandos de abertura externa**: para VNC, Web e PowerShell, veja [VNC e PowerShell](vnc.md).
 - **Comandos SSH**: os botões exibidos acima do [terminal](ssh.md).
 
-### Retomar suas sessões
+## Retomar suas sessões
 
 O Hublot lembra as sessões abertas quando você o fecha. Na próxima inicialização, ele se oferece para reabri-las: marque as que quiser e depois **Reabrir**. A configuração também permite reabri-las sem perguntar, ou nunca.
 

@@ -21,7 +21,7 @@ Eleven themes, applied immediately. **Same as Windows** follows the Windows ligh
 - **External launch commands**: for VNC, Web and PowerShell, see [VNC and PowerShell](vnc.md).
 - **SSH commands**: the buttons shown above the [terminal](ssh.md).
 
-### Resuming your sessions
+## Resuming your sessions
 
 Hublot remembers the open sessions when you close it. At the next startup, it offers to reopen them: check the ones you want, then **Reopen**. The setting can also reopen them without asking, or never reopen them.
 

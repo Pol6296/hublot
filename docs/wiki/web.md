@@ -36,7 +36,7 @@ Choisis un serveur SSH dans **Passer par** : la page s'ouvre comme depuis ce ser
 
 Ces deux types ouvrent la page d'une carte de gestion HPE ou Dell. Les formulaires affichés tard ou dans un cadre sont attendus pendant 20 secondes.
 
-### Santé du serveur
+## Santé du serveur
 
 ![La santé d'un serveur, lue par sa carte iLO](img/sante.png)
 

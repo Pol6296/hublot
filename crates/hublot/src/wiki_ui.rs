@@ -161,6 +161,16 @@ images!(
     "diagnostic",
     "chiffrer",
     "profils-reseau",
+    "plusieurs",
+    "reprise",
+    "copies",
+    "hello",
+    "telnet",
+    "serie",
+    "hyperv",
+    "sante",
+    "keepass",
+    "route",
 );
 
 /// Largeur de lecture du texte ; les images peuvent aller au-delà.

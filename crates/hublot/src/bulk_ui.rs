@@ -300,7 +300,7 @@ fn preview_ui(ui: &mut egui::Ui, p: &Palette, plan: &Plan, height: f32) {
                 let line = if let Some(l) = plan.lines.get(i) {
                     let what =
                         if l.field == Field::Password { l.after.clone() } else { format!("{} → {}", some(&l.before), some(&l.after)) };
-                    RichText::new(format!("{}  ·  {} : {what}", l.name, l.field.label()))
+                    RichText::new(format!("{}  ·  {}", l.name, tr!("{} : {}", l.field.label(), what)))
                 } else if i == plan.lines.len() {
                     RichText::new(tr!("Laissé tel quel")).strong()
                 } else {

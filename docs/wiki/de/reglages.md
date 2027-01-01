@@ -21,7 +21,7 @@ Elf Designs, sofort angewendet. **Wie Windows** folgt dem hellen oder dunklen Mo
 - **Befehle zum externen Öffnen**: für VNC, Web und PowerShell, siehe [VNC und PowerShell](vnc.md).
 - **SSH-Befehle**: die Schaltflächen über dem [Terminal](ssh.md).
 
-### Sitzungen wieder aufnehmen
+## Sitzungen wieder aufnehmen
 
 Hublot merkt sich die offenen Sitzungen, wenn du es schließt. Beim nächsten Start bietet es an, sie wieder zu öffnen: Kreuze an, welche du willst, dann **Wieder öffnen**. Über die Einstellung lassen sie sich auch ohne Nachfrage wieder öffnen, oder gar nicht.
 

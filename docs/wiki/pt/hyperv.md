@@ -10,7 +10,7 @@ Uma entrada Hyper-V abre a lista das máquinas virtuais de um host Windows, sem 
 
 1. **+ Nova › Hyper-V**.
 2. Host: o nome ou o endereço do servidor Hyper-V, sem porta.
-3. Usuário: `HOST\nome` para um host fora do domínio; caso contrário, uma conta do domínio. Se ficar vazio, o Hublot usa sua conta do Windows.
+3. Usuário: `SRV-HV01\admin` para um host fora do domínio; caso contrário, uma conta do domínio. Se ficar vazio, o Hublot usa sua conta do Windows.
 
 O host precisa ter Windows Server 2012 ou mais recente. Clusters não são compatíveis: crie uma entrada por host.
 
@@ -22,7 +22,7 @@ O Hublot não altera nada no host. Se a conexão for recusada, verifique no host
 |---|---|
 | Acesso negado | A conta está nos grupos “Administradores do Hyper-V” e “Usuários COM Distribuídos” |
 | O RPC (porta 135) não responde | O firewall libera “Instrumentação de Gerenciamento do Windows (WMI)” |
-| Não foi possível verificar a conta | Host fora do domínio: escreva o usuário no formato `HOST\nome` |
+| Não foi possível verificar a conta | Host fora do domínio: escreva o usuário no formato `SRV-HV01\admin` |
 | Serviço parado | O serviço Hyper-V (`vmms`) está em execução |
 
 Um [host de salto SSH](ssh.md) não serve aqui: ele não transporta esse tipo de conexão. Use uma VPN.

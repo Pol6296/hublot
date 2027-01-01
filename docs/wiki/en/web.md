@@ -36,7 +36,7 @@ Choose an SSH server in **Connect via**: the page opens as if from that server, 
 
 These two types open the page of an HPE or Dell management card. Hublot waits 20 seconds for forms that appear late or inside a frame.
 
-### Server health
+## Server health
 
 ![A server's health, read through its iLO card](../img/en/sante.png)
 

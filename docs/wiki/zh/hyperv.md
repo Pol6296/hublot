@@ -10,7 +10,7 @@ Hyper-V 条目会打开一台 Windows 主机的虚拟机列表，不需要网页
 
 1. **+ 新建 › Hyper-V**。
 2. 主机：Hyper-V 服务器的名称或地址，不带端口。
-3. 用户名：主机不在域中时写 `主机名\用户名`，否则填域账户。留空时，Hublot 使用你的 Windows 账户。
+3. 用户名：主机不在域中时写 `SRV-HV01\admin`，否则填域账户。留空时，Hublot 使用你的 Windows 账户。
 
 主机必须运行 Windows Server 2012 或更高版本。不支持群集：请为每台主机创建一个条目。
 
@@ -22,7 +22,7 @@ Hublot 不会对主机做任何更改。如果连接被拒绝，请在主机上�
 |---|---|
 | 拒绝访问 | 账户属于“Hyper-V Administrators”和“Distributed COM Users”组 |
 | RPC（端口 135）无响应 | 防火墙放行了“Windows Management Instrumentation (WMI)” |
-| 无法验证账户 | 主机不在域中时：用户名请写成 `主机名\用户名` |
+| 无法验证账户 | 主机不在域中时：用户名请写成 `SRV-HV01\admin` |
 | 服务已停止 | Hyper-V 服务（`vmms`）正在运行 |
 
 [SSH 跳板机](ssh.md)在这里不起作用：它无法传输这类连接。请改用 VPN。

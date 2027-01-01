@@ -10,7 +10,7 @@ Ein Hyper-V-Eintrag öffnet die Liste der virtuellen Maschinen eines Windows-Hos
 
 1. **+ Neu › Hyper-V**.
 2. Host: der Name oder die Adresse des Hyper-V-Servers, ohne Port.
-3. Benutzer: `HOST\Name` für einen Host außerhalb der Domäne, sonst ein Domänenkonto. Bleibt das Feld leer, verwendet Hublot dein Windows-Konto.
+3. Benutzer: `SRV-HV01\admin` für einen Host außerhalb der Domäne, sonst ein Domänenkonto. Bleibt das Feld leer, verwendet Hublot dein Windows-Konto.
 
 Auf dem Host muss Windows Server 2012 oder neuer laufen. Cluster werden nicht unterstützt: Lege einen Eintrag pro Host an.
 
@@ -22,7 +22,7 @@ Hublot ändert nichts am Host. Wird die Verbindung abgelehnt, prüfe auf dem Hos
 |---|---|
 | Zugriff verweigert | Das Konto ist in den Gruppen „Hyper-V-Administratoren“ und „Distributed COM-Benutzer“ |
 | RPC (Port 135) antwortet nicht | Die Firewall lässt „Windows-Verwaltungsinstrumentation (WMI)“ durch |
-| Konto kann nicht geprüft werden | Host außerhalb der Domäne: Schreib den Benutzer in der Form `HOST\Name` |
+| Konto kann nicht geprüft werden | Host außerhalb der Domäne: Schreib den Benutzer in der Form `SRV-HV01\admin` |
 | Dienst angehalten | Der Hyper-V-Dienst (`vmms`) läuft |
 
 Ein [SSH-Sprunghost](ssh.md) hilft hier nicht: Er leitet diese Art von Verbindung nicht weiter. Nutze ein VPN.

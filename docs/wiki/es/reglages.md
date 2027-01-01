@@ -21,7 +21,7 @@ Once temas, que se aplican al instante. **Como Windows** sigue el modo claro u o
 - **Comandos de apertura externa**: para VNC, Web y PowerShell, consulta [VNC y PowerShell](vnc.md).
 - **Comandos SSH**: los botones que aparecen encima del [terminal](ssh.md).
 
-### Recuperar las sesiones
+## Recuperar las sesiones
 
 Hublot recuerda las sesiones abiertas cuando lo cierras. En el siguiente arranque propone reabrirlas: marca las que quieras y después **Reabrir**. El ajuste también permite reabrirlas sin preguntar, o nunca.
 

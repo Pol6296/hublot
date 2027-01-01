@@ -36,7 +36,7 @@ Escolha um servidor SSH em **Conectar via**: a página abre como se fosse a part
 
 Esses dois tipos abrem a página de uma placa de gerenciamento HPE ou Dell. Formulários que aparecem tarde ou dentro de um quadro são aguardados por 20 segundos.
 
-### Integridade do servidor
+## Integridade do servidor
 
 ![A integridade de um servidor, lida pela placa iLO](../img/pt/sante.png)
 

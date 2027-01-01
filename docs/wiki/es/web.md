@@ -36,7 +36,7 @@ Elige un servidor SSH en **Pasar por**: la página se abre como desde ese servid
 
 Estos dos tipos abren la página de una tarjeta de gestión HPE o Dell. Los formularios que aparecen tarde o dentro de un marco se esperan durante 20 segundos.
 
-### Estado del servidor
+## Estado del servidor
 
 ![El estado de un servidor, leído desde su tarjeta iLO](../img/es/sante.png)
 

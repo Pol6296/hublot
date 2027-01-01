@@ -378,7 +378,7 @@ fn commit(
 }
 
 /// Écrit la modification préparée par [`plan`].
-pub fn apply(db: &mut Database, mut vault: Option<&mut Vault>, path: &Path, plan: Plan, c: &Changes) -> Result<Undo> {
+pub fn apply(db: &mut Database, vault: Option<&mut Vault>, path: &Path, plan: Plan, c: &Changes) -> Result<Undo> {
     let before: Vec<Entry> = plan.entries.iter().filter_map(|e| db.get(e.id).cloned()).collect();
     // Chiffrés avant d'écrire : sans annulation possible, rien ne change.
     let sealed = match vault.as_deref() {
@@ -391,7 +391,7 @@ pub fn apply(db: &mut Database, mut vault: Option<&mut Vault>, path: &Path, plan
         _ => None,
     };
     let new = plan.passwords.iter().map(|id| (*id, c.password.clone())).collect();
-    commit(db, vault.as_deref_mut(), path, &plan.entries, new)?;
+    commit(db, vault, path, &plan.entries, new)?;
     Ok(Undo { before, after: plan.entries, passwords: sealed })
 }
 

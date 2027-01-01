@@ -368,7 +368,7 @@ mod tests {
         let released = Mutex::new(released);
         let trace = Trace::spawn(
             || Ok(ip(2)),
-            |_, ttl| Ok(route(&[Some(1), Some(2)], HopState::Reached)(ttl)?),
+            |_, ttl| route(&[Some(1), Some(2)], HopState::Reached)(ttl),
             move |a| {
                 released.lock().unwrap().recv().ok()?;
                 Some(format!("hote-{a}.exemple.lan"))

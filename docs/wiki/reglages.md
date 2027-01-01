@@ -21,7 +21,7 @@ Onze thèmes, appliqués immédiatement. **Comme Windows** suit le mode clair ou
 - **Commandes d'ouverture externe** : pour VNC, Web et PowerShell, voir [VNC et PowerShell](vnc.md).
 - **Commandes SSH** : les boutons affichés au-dessus du [terminal](ssh.md).
 
-### Reprendre ses sessions
+## Reprendre ses sessions
 
 Hublot retient les sessions ouvertes quand tu le fermes. Au démarrage suivant, il propose de les rouvrir : coche celles que tu veux, puis **Rouvrir**. Le réglage permet aussi de les rouvrir sans demander, ou jamais.
 
